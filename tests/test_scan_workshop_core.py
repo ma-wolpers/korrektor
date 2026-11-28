@@ -24,6 +24,9 @@ def _pdf(path: Path, pages: int) -> Path:
     return path
 
 
+_CM = 72.0 / 2.54
+
+
 def _texts(path: Path) -> list[str]:
     document = fitz.open(path)
     try:
@@ -160,6 +163,30 @@ def test_existing_rotate_flag_is_respected_as_visible_orientation(tmp_path):
         source.close()
 
 
+@pytest.mark.parametrize("page_rotation", [90, 180, 270])
+@pytest.mark.parametrize("edit", [PageEdit(offset_x_pt=_CM),PageEdit(rotation_deg=2.0), PageEdit(rotation_deg=-90.0)])
+def test_rotate_flag_source_content_follows_the_visible_page(tmp_path, page_rotation, edit):
+    """Regression: `show_pdf_page` ignores the source's /Rotate, so edited scan pages turned by it (e.g. 90° + step)."""
+    path = tmp_path / "rot.pdf"
+    document = fitz.open()
+    page = document.new_page(width=842, height=595)
+    page.insert_text((100, 100), "R", fontsize=20)
+    page.set_rotation(page_rotation)
+    document.save(path)
+    document.close()
+    target = tmp_path / "out.pdf"
+    write_edited_pdf(path, [1], {1: edit}, target)
+    source, edited = fitz.open(path), fitz.open(target)
+    try:
+        raw_x, raw_y = _word_center(source[0], "R")  # get_text: unrotated coordinates
+        visible = fitz.Point(raw_x, raw_y) * source[0].rotation_matrix
+        expected = source_transform(source, 1, edit).map_point(visible.x, visible.y)
+        assert _word_center(edited[0], "R") == pytest.approx(expected, abs=1.5)
+    finally:
+        source.close()
+        edited.close()
+
+
 def test_deleting_every_page_is_rejected(tmp_path):
     source = _pdf(tmp_path / "a.pdf", 1)
     with pytest.raises(ValueError, match="alle Seiten"):
@@ -168,9 +195,6 @@ def test_deleting_every_page_is_rejected(tmp_path):
 
 def test_fresh_state_is_unchanged():
     assert not PdfEditState.fresh(3).is_changed()
-
-
-_CM = 72.0 / 2.54
 
 
 def test_shift_is_applied_after_rotation_in_edited_page_coordinates():

@@ -55,6 +55,12 @@ def _append_edited_page(target: fitz.Document, source: fitz.Document, page_numbe
     shows the visible source content rotated clockwise around the center at
     scale 1:1 (`show_pdf_page` rotates counter-clockwise, hence the sign)
     and shifted by the offset; what lies outside the page is clipped.
+
+    `show_pdf_page` does not support a source page carrying ``/Rotate``
+    (scanners often store pages that way): it draws the unrotated content
+    and clips the wrong area, so every rotated or shifted scan page turned
+    by that extra ``/Rotate`` (typically 90°). Such pages are therefore
+    drawn from an upright copy (`_upright_copy`) that looks identical.
     """
     rotation = normalize_rotation(edit.rotation_deg)
     if rotation == 0.0 and not edit.is_shifted:
@@ -63,7 +69,28 @@ def _append_edited_page(target: fitz.Document, source: fitz.Document, page_numbe
     transform = source_transform(source, page_number, edit)
     width, height = transform.target_size
     page = target.new_page(width=width, height=height)
-    page.show_pdf_page(fitz.Rect(*transform.bounding_box_of_rotated_source()), source, page_number - 1, rotate=-rotation)
+    box = fitz.Rect(*transform.bounding_box_of_rotated_source())
+    if not source.load_page(page_number - 1).rotation:
+        page.show_pdf_page(box, source, page_number - 1, rotate=-rotation)
+        return
+    upright = _upright_copy(source, page_number)
+    try:
+        page.show_pdf_page(box, upright, 0, rotate=-rotation)
+    finally:
+        close_quietly(upright)
+
+
+def _upright_copy(source: fitz.Document, page_number: int) -> fitz.Document:
+    """One-page copy of original page ``page_number`` (1-based) with ``/Rotate`` removed, looking exactly as before.
+
+    `Page.remove_rotation` prepends a de-rotation to the copy's content and
+    swaps its mediabox, so the copy's unrotated content equals the visible
+    page; the source document stays untouched. The caller closes the copy.
+    """
+    upright = fitz.open()
+    upright.insert_pdf(source, from_page=page_number - 1, to_page=page_number - 1, links=False, annots=False, widgets=False)
+    upright[0].remove_rotation()
+    return upright
 
 
 def render_edited_page(source: fitz.Document, page_number: int, edit: PageEdit, zoom: float) -> fitz.Pixmap:
