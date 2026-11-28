@@ -104,6 +104,36 @@ def test_keys_navigate_rotate_and_delete(scan_window):
     assert state.edit_for(2).deleted and window._scan_session.student_index == 1
 
 
+def test_ctrl_plus_minus_zoom_centres_on_the_crosshair_and_clicks_still_hit(scan_window):
+    window, _folder = scan_window
+    session, view = window._scan_session, window._scan_view
+    session.set_crosshair(0.5, 0.9)
+    window._render_scan_workshop()
+    settle(window)
+    fit_width = view.image_box[2]
+
+    for _ in range(5):
+        assert window._on_ctrl_plus_key(None) is EventResult.HANDLED
+    settle(window)
+    assert view.zoom_percent == 150 and view.image_box[2] == pytest.approx(fit_width * 1.5, abs=2)
+    assert "Zoom 150 %" in view.info_var.get()
+    assert view.canvas.yview()[0] > 0  # scrolled down towards the crosshair
+
+    left, top, width, height = view.image_box  # canvas coordinates; the click arrives in window coordinates
+    canvas = view.canvas
+    canvas.event_generate("<ButtonPress-1>", x=int(left + 0.5 * width - canvas.canvasx(0)), y=int(top + 0.8 * height - canvas.canvasy(0)))
+    settle(window)
+    assert session.crosshair == pytest.approx((0.5, 0.8), abs=0.02)
+
+    window._on_ctrl_minus_key(None)
+    assert view.zoom_percent == 140
+    assert window._on_ctrl_zero_key(None) is EventResult.HANDLED
+    settle(window)
+    assert view.zoom_percent == 100 and view.image_box[2] == pytest.approx(fit_width, abs=1)
+    assert view.canvas.yview()[0] == 0 and "Zoom" not in view.info_var.get()
+
+
+
 _CM = 72.0 / 2.54
 
 

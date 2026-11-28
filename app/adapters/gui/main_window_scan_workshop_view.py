@@ -64,7 +64,12 @@ class MainWindowScanWorkshopViewMixin:
         view.pending_render = view.canvas.after(120, self._render_scan_workshop)
 
     def _render_scan_workshop(self) -> None:
-        """Render the current page exactly as it will be written (same transform), fitted into the canvas, plus crosshair and deleted overlay."""
+        """Render the current page exactly as it will be written (same transform), plus crosshair and deleted overlay.
+
+        Scale = page fitted into the canvas × the view's zoom level; a page
+        bigger than the canvas sets the scroll region (canvas coordinates,
+        see `_on_scan_canvas_click`), a smaller one is centred horizontally.
+        """
         session, view = self._scan_session, self._scan_view
         if session is None or view is None or self._current_exam is None:
             return
@@ -75,17 +80,20 @@ class MainWindowScanWorkshopViewMixin:
         try:
             document = self._scan_document(pdf)
             width, height = source_transform(document, page, edit).target_size
-            canvas_width = max(int(canvas.winfo_width()), 200)
-            canvas_height = max(int(canvas.winfo_height()), 200)
-            zoom = max(0.05, min((canvas_width - 16) / width, (canvas_height - 16) / height))
-            pix = render_edited_page(document, page, edit, zoom)
+            inset = 2 * (int(canvas.cget("highlightthickness")) + int(canvas.cget("borderwidth")))  # Tk scrolls the interior only
+            canvas_width = max(int(canvas.winfo_width()) - inset, 200)
+            canvas_height = max(int(canvas.winfo_height()) - inset, 200)
+            fit = max(0.05, min((canvas_width - 16) / width, (canvas_height - 16) / height))
+            pix = render_edited_page(document, page, edit, fit * view.zoom_percent / 100)
         except Exception as exc:
             view.info_var.set(f"{session.display_names[pdf]}: Seite kann nicht dargestellt werden ({exc})")
             return
         view.photo = ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
-        left = (canvas_width - pix.width) / 2
+        left = max(8.0, (canvas_width - pix.width) / 2)
         top = 8.0
         view.image_box = (left, top, float(pix.width), float(pix.height))
+        view.scroll_size = (left + pix.width + 8, top + pix.height + 8)  # smaller than the canvas = nothing to scroll
+        canvas.configure(scrollregion=(0, 0, *view.scroll_size))
         canvas.create_image(left, top, anchor=ui.NW, image=view.photo)
         if edit.deleted:
             canvas.create_rectangle(left, top, left + pix.width, top + pix.height, fill="#808080", stipple="gray50", outline="")
@@ -105,6 +113,8 @@ class MainWindowScanWorkshopViewMixin:
             f"Seite {session.position}/{len(state.order)} (Original {session.current_original_page}) · "
             f"Drehung {edit.rotation_deg:+.1f}°"
         )
+        if view.zoom_percent != 100:
+            info += f" · Zoom {view.zoom_percent} %"
         if edit.is_shifted:
             info += f" · Verschiebung {edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f} cm"
         if edit.deleted:
@@ -222,13 +232,14 @@ class MainWindowScanWorkshopViewMixin:
         return EventResult.HANDLED
 
     def _on_scan_canvas_click(self, event) -> None:
-        """Click on the page: move the crosshair there (it stays for all pages and persons)."""
+        """Click on the page: move the crosshair there (it stays for all pages and persons); window -> canvas coordinates when zoomed/scrolled."""
         view, session = self._scan_view, self._scan_session
         if session is None:
             return
         left, top, width, height = view.image_box
-        if left <= event.x <= left + width and top <= event.y <= top + height:
-            session.set_crosshair((event.x - left) / width, (event.y - top) / height)
+        x, y = float(view.canvas.canvasx(event.x)), float(view.canvas.canvasy(event.y))
+        if left <= x <= left + width and top <= y <= top + height:
+            session.set_crosshair((x - left) / width, (y - top) / height)
             self._render_scan_workshop()
 
     def _on_scan_page_selected(self, _event=None) -> None:

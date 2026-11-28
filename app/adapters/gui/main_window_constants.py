@@ -3,8 +3,6 @@ from __future__ import annotations
 from app.core.domain.grading_scale import SCALE_TYPE_POINTS_0_15, SCALE_TYPE_SCHOOL_1_6
 from app.core.domain.score_filter import FilterOperator
 
-CORRECTION_ZOOM_MIN_PERCENT = 10
-CORRECTION_ZOOM_MAX_PERCENT = 240
 
 SUPERSYMBOL_OPERATOR_BY_LABEL: dict[str, FilterOperator] = {
     "<": "<",

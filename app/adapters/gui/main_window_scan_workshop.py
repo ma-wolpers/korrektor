@@ -12,11 +12,11 @@ from bw_gui.theming import theme_canvas
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
-from bw_gui.runtime import bind_click, on_focus_change, on_key, on_resize, on_treeview_select, ui, widgets
+from bw_gui.runtime import bind_click, bind_wheel, on_focus_change, on_key, on_resize, on_treeview_select, ui, widgets
 
 SCAN_KEY_HELP = (
     "←/→ Person · ↑/↓ Seite · Strg+↑/↓ Seite umsortieren · Entf löschen · Strg+←/→ drehen · Shift+←/→ 90° · "
-    "Strg+Shift+Pfeile Inhalt verschieben · Klick: Fadenkreuz"
+    "Strg+Shift+Pfeile Inhalt verschieben · Strg++/−/0 Zoom (Rad scrollt) · Klick: Fadenkreuz"
 )
 _MAX_LISTED = 15
 
@@ -38,6 +38,8 @@ class ScanWorkshopView:
     delete_button: Any
     photo: Any = None
     image_box: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)
+    scroll_size: tuple[float, float] = (1.0, 1.0)
+    zoom_percent: int = 100
     pending_render: str | None = None
     degree_flush: str | None = None
     shift_flush: str | None = None
@@ -125,6 +127,7 @@ class MainWindowScanWorkshopMixin:
         canvas.pack(side=ui.LEFT, fill=ui.BOTH, expand=True)
         theme_canvas(canvas, self._tooltip_theme_key)
         bind_click(canvas, self._on_scan_canvas_click)
+        bind_wheel(canvas, self._on_scan_mousewheel)
         on_resize(canvas, lambda _event: self._schedule_scan_render())
 
         self._scan_view = ScanWorkshopView(

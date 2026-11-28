@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.adapters.gui.canvas_zoom import ZOOM_STEP_PERCENT
 from app.adapters.gui.dialog_services import messagebox
 from app.adapters.gui.ui_intents import UiIntent
 from app.core.domain.models import ExamProject
@@ -56,7 +57,7 @@ class MainWindowCorrectionCoreMixin:
             correction_zoom_actions,
             text="+",
             style="SecondaryAction.TButton",
-            command=lambda: self._change_correction_zoom(10),
+            command=lambda: self._change_correction_zoom(ZOOM_STEP_PERCENT),
             width=3,
         )
         zoom_in_correction_button.pack(side=ui.RIGHT, padx=(8, 0))
@@ -66,7 +67,7 @@ class MainWindowCorrectionCoreMixin:
             correction_zoom_actions,
             text="-",
             style="SecondaryAction.TButton",
-            command=lambda: self._change_correction_zoom(-10),
+            command=lambda: self._change_correction_zoom(-ZOOM_STEP_PERCENT),
             width=3,
         )
         zoom_out_correction_button.pack(side=ui.RIGHT, padx=(8, 0))

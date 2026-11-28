@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.adapters.gui.canvas_zoom import ZOOM_STEP_PERCENT
 from app.core.domain.models import StudentExam
 from bw_gui.contracts.hsm import ESCAPE_CLOSE_POPUP, ESCAPE_EXIT_INLINE_EDITOR, ESCAPE_POP_PARENT
 
@@ -177,23 +178,32 @@ class MainWindowDispatchMixin:
         self._menu_export_scores()
         return EventResult.HANDLED
 
-    def _on_ctrl_plus_key(self, _event: object):
-        if self._active_view != "correction" or not self._correction_mode_active:
+    def _zoom_active_view(self, delta: int | None):
+        """Strg++/-/0: zoom the active page canvas (Korrekturmodus or Scan-Werkstatt); ``delta=None`` resets to 100 %.
+
+        One key binding serves both views (they share the PREVIEW mode, so a
+        second binding of the same key would collide); ``None`` elsewhere.
+        """
+        if self._active_view == "correction" and self._correction_mode_active:
+            change, reset = self._change_correction_zoom, self._reset_correction_zoom
+        elif self._scan_active():
+            change, reset = self._change_scan_zoom, self._reset_scan_zoom
+        else:
             return None
-        self._change_correction_zoom(10)
+        if delta is None:
+            reset()
+        else:
+            change(delta)
         return EventResult.HANDLED
+
+    def _on_ctrl_plus_key(self, _event: object):
+        return self._zoom_active_view(ZOOM_STEP_PERCENT)
 
     def _on_ctrl_minus_key(self, _event: object):
-        if self._active_view != "correction" or not self._correction_mode_active:
-            return None
-        self._change_correction_zoom(-10)
-        return EventResult.HANDLED
+        return self._zoom_active_view(-ZOOM_STEP_PERCENT)
 
     def _on_ctrl_zero_key(self, _event: object):
-        if self._active_view != "correction" or not self._correction_mode_active:
-            return None
-        self._reset_correction_zoom()
-        return EventResult.HANDLED
+        return self._zoom_active_view(None)
 
     def _on_ctrl_c_key(self, _event: object):
         if self._active_view != "correction" or not self._correction_mode_active:

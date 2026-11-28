@@ -18,8 +18,6 @@ from app.adapters.gui.main_window_constants import (
     CORRECTION_DEFAULT_COLOR_NAME,
     CORRECTION_DEFAULT_FONT_SIZE_PT,
     CORRECTION_MARKER_COLORS,
-    CORRECTION_ZOOM_MAX_PERCENT,
-    CORRECTION_ZOOM_MIN_PERCENT,
     SUPERSYMBOL_OPERATOR_BY_LABEL,
     SUPERSYMBOL_OPERATOR_LABELS,
     SUPERSYMBOL_SUM_SCOPE_LABEL,
@@ -42,6 +40,7 @@ from app.adapters.gui.main_window_correction_keys import MainWindowCorrectionKey
 from app.adapters.gui.main_window_naming import MainWindowNamingMixin
 from app.adapters.gui.main_window_scan_workshop import MainWindowScanWorkshopMixin
 from app.adapters.gui.main_window_scan_workshop_view import MainWindowScanWorkshopViewMixin
+from app.adapters.gui.main_window_scan_workshop_zoom import MainWindowScanWorkshopZoomMixin
 from app.adapters.gui.main_window_naming_capture import MainWindowNamingCaptureMixin
 from app.adapters.gui.main_window_extra_pages import MainWindowExtraPagesMixin
 from app.adapters.gui.main_window_extra_pages_popup import MainWindowExtraPagesPopupMixin
@@ -100,6 +99,7 @@ class MainWindow(
     MainWindowNamingMixin,
     MainWindowScanWorkshopMixin,
     MainWindowScanWorkshopViewMixin,
+    MainWindowScanWorkshopZoomMixin,
     MainWindowNamingCaptureMixin,
     MainWindowExtraPagesMixin,
     MainWindowExtraPagesPopupMixin,
