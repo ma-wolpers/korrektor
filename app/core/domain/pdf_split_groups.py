@@ -14,14 +14,15 @@ following sections* up to the next marker. Markers are kept normalized
 actually changes - so a redundant later marker disappears when an earlier one
 makes it superfluous.
 
-Folder rule: if only one group has sections, the split is written straight
+Folder rule: if only one group gets files, the split is written straight
 into the chosen target folder exactly as before (folder ``""``). With two or
-more used groups, every used group gets a subfolder named after the group
+more such groups, each of them gets a subfolder named after the group
 (`folder_name_for`, Windows-safe via the shared `sanitize_filename_stem`).
+A group that only holds trash pages (unnamed sections) writes nothing and
+does not count for that decision.
 
-Per group the unchanged `plan_split_files` decides merging, placeholder names
-and filename suffixes - so equal names are only merged *within* one exam and
-``Abgabe_NN`` counts per exam.
+Per group the unchanged `plan_split_files` decides merging, trash pages and
+filename suffixes - so equal names are only merged *within* one exam.
 """
 
 from __future__ import annotations
@@ -145,8 +146,9 @@ class SplitGroupPlan:
     """The split plan of one used group.
 
     ``folder`` is the subfolder below the target folder (``""`` = the
-    target folder itself, i.e. only one group is used). ``plan.files``
-    carry plain filenames (as `CreateExamUseCase` needs them).
+    target folder itself, i.e. only one group gets files - also for a
+    group that writes nothing). ``plan.files`` carry plain filenames (as
+    `CreateExamUseCase` needs them).
     """
 
     index: int
@@ -162,7 +164,7 @@ class SplitGroupPlan:
 
 @dataclass(frozen=True, slots=True)
 class GroupedSplitPlan:
-    """Result of `plan_grouped_split`: one `SplitGroupPlan` per used group, in group order.
+    """Result of `plan_grouped_split`: one `SplitGroupPlan` per group with sections, in group order.
 
     The aggregate properties mirror `SplitFilePlan` so the wizard texts work
     on either; their files carry the *relative* path (``"Bio 10b/Anna.pdf"``)
@@ -172,9 +174,14 @@ class GroupedSplitPlan:
     groups: tuple[SplitGroupPlan, ...]
 
     @property
+    def written_groups(self) -> tuple[SplitGroupPlan, ...]:
+        """Groups that get at least one file (a group of only trash pages writes nothing)."""
+        return tuple(group for group in self.groups if group.plan.files)
+
+    @property
     def uses_subfolders(self) -> bool:
-        """True when more than one group has sections (each gets its own folder)."""
-        return len(self.groups) > 1
+        """True when more than one group gets files (each gets its own folder)."""
+        return len(self.written_groups) > 1
 
     @property
     def files(self) -> tuple[PlannedSplitFile, ...]:
@@ -186,9 +193,9 @@ class GroupedSplitPlan:
         )
 
     @property
-    def fallback_sections(self) -> tuple[SplitSection, ...]:
-        """Unnamed sections of all groups."""
-        return tuple(section for group in self.groups for section in group.plan.fallback_sections)
+    def discarded_sections(self) -> tuple[SplitSection, ...]:
+        """Unnamed sections (trash pages) of all groups."""
+        return tuple(section for group in self.groups for section in group.plan.discarded_sections)
 
     @property
     def invalid_name_sections(self) -> tuple[SplitSection, ...]:
@@ -208,11 +215,6 @@ class GroupedSplitPlan:
             for group in self.groups
             for planned in group.plan.suffixed_files
         )
-
-    @property
-    def needs_fallback_confirmation(self) -> bool:
-        """True when some section of any group is exported under a placeholder name."""
-        return bool(self.fallback_sections or self.invalid_name_sections)
 
     def group_of(self, section: SplitSection) -> SplitGroupPlan | None:
         """The group plan that contains ``section`` (``None`` for an unknown section)."""
@@ -236,11 +238,12 @@ def plan_grouped_split(
     by_group: dict[int, list[SplitSection]] = {}
     for section in sorted(sections, key=lambda item: item.start_page):
         by_group.setdefault(group_for_start(section.start_page, switches), []).append(section)
-    multiple = len(by_group) > 1
+    plans = {index: plan_split_files(members) for index, members in by_group.items()}
+    multiple = sum(1 for plan in plans.values() if plan.files) > 1
     groups = []
     for index in sorted(by_group):
         name = group_names[index] if 0 <= index < len(group_names) else default_group_name(index)
-        folder = (folder_name_for(name) or folder_name_for(default_group_name(index)) or "") if multiple else ""
-        members = tuple(by_group[index])
-        groups.append(SplitGroupPlan(index=index, name=name, folder=folder, sections=members, plan=plan_split_files(members)))
+        written = multiple and bool(plans[index].files)
+        folder = (folder_name_for(name) or folder_name_for(default_group_name(index)) or "") if written else ""
+        groups.append(SplitGroupPlan(index=index, name=name, folder=folder, sections=tuple(by_group[index]), plan=plans[index]))
     return GroupedSplitPlan(groups=tuple(groups))

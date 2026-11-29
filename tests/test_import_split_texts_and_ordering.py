@@ -4,7 +4,8 @@ from app.adapters.gui.import_split_ordering import move_item, natural_sort_paths
 from app.adapters.gui.import_split_texts import (
     counter_text,
     duplicate_hint,
-    fallback_warning_text,
+    discard_warning_text,
+    invalid_names_text,
     format_page_ranges,
     group_label,
     group_name_problem_text,
@@ -43,15 +44,24 @@ def test_caption_counter_and_status():
     sections = [SplitSection(1, 2, "Anna"), SplitSection(3, 4, ""), SplitSection(5, 6, "anna")]
     plan = plan_split_files(sections)
     assert name_caption(sections[0]) == "Name (Abgabe S. 1-2):"
-    assert counter_text(3, plan) == "3 Abgaben · 1 ohne gültigen Namen · 1 Name doppelt"
-    assert [section_status(s, plan) for s in sections] == ["zusammengeführt", "ohne Namen", "zusammengeführt"]
+    assert counter_text(3, plan) == "3 Abgaben · 1 verworfen · 1 Name doppelt"
+    assert [section_status(s, plan) for s in sections] == ["zusammengeführt", "verworfen", "zusammengeführt"]
+    invalid = plan_split_files([SplitSection(1, 2, "???")])
+    assert counter_text(1, invalid) == "1 Abgabe · 1 Name ungültig"
 
 
-def test_fallback_warning_lists_placeholder_files():
+def test_discard_warning_lists_trash_pages_with_their_exam():
     plan = plan_split_files([SplitSection(1, 2, "Anna"), SplitSection(3, 4, "")])
-    text = fallback_warning_text(plan)
-    assert "Seiten 3-4 → Abgabe_02.pdf" in text
+    text = discard_warning_text(plan)
+    assert "• Seiten 3-4\n" in text and "verworfen" in text
     assert "Anna" not in text
+    grouped = plan_grouped_split([SplitSection(1, 2, ""), SplitSection(3, 4, "Ben")], {3: 1}, ["10a", "10b"])
+    assert "• Seiten 1-2 (10a)" in discard_warning_text(grouped)
+
+
+def test_invalid_names_text_quotes_the_typed_name():
+    plan = plan_split_files([SplitSection(1, 2, "???")])
+    assert "• Seiten 1-2: „???“" in invalid_names_text(plan)
 
 
 def test_write_error_text_mentions_leftovers_or_clean_rollback():

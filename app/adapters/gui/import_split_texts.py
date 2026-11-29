@@ -85,11 +85,11 @@ def duplicate_hint(other_sections: Sequence[SplitSection]) -> str:
 
 def invalid_name_hint() -> str:
     """Live hint for a name that sanitizes to no valid filename."""
-    return "⚠ Ergibt keinen gültigen Dateinamen – wird mit Ersatznamen gespeichert"
+    return "⚠ Ergibt keinen gültigen Dateinamen – bitte ändern, sonst lässt sich nicht aufteilen"
 
 
 def counter_text(section_count: int, plan: SplitFilePlan | GroupedSplitPlan, *, exam_count: int = 1) -> str:
-    """Navigation bar summary, e.g. ``"5 Abgaben · 2 Klausuren · 2 ohne Namen · 1 Name doppelt"``.
+    """Navigation bar summary, e.g. ``"5 Abgaben · 2 Klausuren · 2 verworfen · 1 Name doppelt"``.
 
     ``exam_count`` is the number of Klausuren that have sections; it is only
     mentioned from two on (one Klausur is the normal case).
@@ -97,9 +97,11 @@ def counter_text(section_count: int, plan: SplitFilePlan | GroupedSplitPlan, *, 
     parts = [f"{section_count} Abgabe" + ("" if section_count == 1 else "n")]
     if exam_count > 1:
         parts.append(f"{exam_count} Klausuren")
-    unnamed = len(plan.fallback_sections) + len(plan.invalid_name_sections)
-    if unnamed:
-        parts.append(f"{unnamed} ohne gültigen Namen")
+    if plan.discarded_sections:
+        parts.append(f"{len(plan.discarded_sections)} verworfen")
+    if plan.invalid_name_sections:
+        count = len(plan.invalid_name_sections)
+        parts.append(f"{count} Name{'' if count == 1 else 'n'} ungültig")
     if plan.merged_groups:
         count = len(plan.merged_groups)
         parts.append(f"{count} Name{'' if count == 1 else 'n'} doppelt")
@@ -107,9 +109,9 @@ def counter_text(section_count: int, plan: SplitFilePlan | GroupedSplitPlan, *, 
 
 
 def section_status(section: SplitSection, plan: SplitFilePlan | GroupedSplitPlan) -> str:
-    """Status column of the section list: ohne Namen / ungültig / zusammengeführt / empty."""
-    if section in plan.fallback_sections:
-        return "ohne Namen"
+    """Status column of the section list: verworfen (no name) / ungültig / zusammengeführt / empty."""
+    if section in plan.discarded_sections:
+        return "verworfen"
     if section in plan.invalid_name_sections:
         return "ungültig"
     if any(section in group for group in plan.merged_groups):
@@ -136,20 +138,42 @@ def group_name_problem_text(problem: GroupNameProblem) -> str:
     }[problem]
 
 
-def fallback_warning_text(plan: SplitFilePlan | GroupedSplitPlan) -> str:
-    """Confirmation text before exporting with placeholder names (wish 3a)."""
-    lines = []
-    for planned in plan.files:
-        if planned.uses_fallback_name:
-            lines.append(f"• {format_page_ranges(planned.page_ranges)} → {planned.filename}")
-    shown = lines[:_MAX_LISTED]
+def _listed(lines: Sequence[str]) -> str:
+    """At most `_MAX_LISTED` bullet lines plus ``"… und N weitere"``."""
+    shown = list(lines[:_MAX_LISTED])
     if len(lines) > len(shown):
         shown.append(f"… und {len(lines) - len(shown)} weitere")
+    return "\n".join(shown)
+
+
+def _section_line(section: SplitSection, plan: SplitFilePlan | GroupedSplitPlan) -> str:
+    """``"• Seiten 3-4"``, with several Klausuren ``"• Seiten 3-4 (Bio 10b)"``."""
+    line = f"• {format_page_ranges([(section.start_page, section.end_page)])}"
+    group = plan.group_of(section) if isinstance(plan, GroupedSplitPlan) and len(plan.groups) > 1 else None
+    return f"{line} ({group.name})" if group is not None else line
+
+
+def discard_warning_text(plan: SplitFilePlan | GroupedSplitPlan) -> str:
+    """Question before a split that drops unnamed sections (trash pages) - asked every time something is dropped."""
+    lines = [_section_line(section, plan) for section in plan.discarded_sections]
     return (
-        "Diese Abschnitte haben keinen (gültigen) Namen und werden mit Ersatznamen gespeichert:\n\n"
-        + "\n".join(shown)
-        + "\n\nTrotzdem aufteilen?"
+        "Diese Abschnitte haben keinen Namen und werden verworfen (nirgendwo gespeichert):\n\n"
+        + _listed(lines)
+        + "\n\nNur den Namen vergessen? Dann „Nein“ wählen und den Namen eintragen.\n\nVerwerfen und aufteilen?"
     )
+
+
+def invalid_names_text(plan: SplitFilePlan | GroupedSplitPlan) -> str:
+    """Error text: some names yield no valid filename, so the split is refused until they are changed."""
+    lines = [f"{_section_line(section, plan)}: „{section.name}“" for section in plan.invalid_name_sections]
+    return (
+        "Diese Namen ergeben keinen gültigen Dateinamen:\n\n"
+        + _listed(lines)
+        + "\n\nBitte die Namen ändern (oder leeren, um die Seiten zu verwerfen)."
+    )
+
+
+NOTHING_TO_WRITE_TEXT = "Kein Abschnitt hat einen Namen – beim Aufteilen würde nichts gespeichert."
 
 
 def source_problems_text(problems: Sequence[PdfSourceProblem]) -> str:
@@ -163,11 +187,14 @@ def source_problems_text(problems: Sequence[PdfSourceProblem]) -> str:
 
 
 def split_summary_text(plan: SplitFilePlan | GroupedSplitPlan, output_dir: Path, created_count: int) -> str:
-    """Final message of the standalone wizard: count, folder(s), merged names, suffixed files."""
+    """Final message of the standalone wizard: count, folder(s), discarded pages, merged names, suffixed files."""
     text = f"{created_count} Datei(en) erstellt in:\n{output_dir}"
     if isinstance(plan, GroupedSplitPlan) and plan.uses_subfolders:
-        folders = [f"• {group.folder}: {len(group.plan.files)} Datei(en)" for group in plan.groups]
+        folders = [f"• {group.folder}: {len(group.plan.files)} Datei(en)" for group in plan.written_groups]
         text += "\n\nJe Klausur ein Ordner:\n" + "\n".join(folders)
+    if plan.discarded_sections:
+        ranges = [(section.start_page, section.end_page) for section in plan.discarded_sections]
+        text += f"\n\nVerworfen (ohne Namen): {format_page_ranges(ranges)}"
     if plan.merged_groups:
         merged = [
             f"• {group[0].name}: {format_page_ranges([(s.start_page, s.end_page) for s in group])}"

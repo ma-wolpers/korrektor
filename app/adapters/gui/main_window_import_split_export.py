@@ -4,8 +4,15 @@ from pathlib import Path
 
 from app.adapters.gui.dialog_services import filedialog, messagebox
 from app.adapters.gui.import_split_session import SplitExamFolder
-from app.adapters.gui.import_split_texts import fallback_warning_text, split_summary_text, write_error_text
+from app.adapters.gui.import_split_texts import (
+    NOTHING_TO_WRITE_TEXT,
+    discard_warning_text,
+    invalid_names_text,
+    split_summary_text,
+    write_error_text,
+)
 from app.core.domain.pdf_split_groups import GroupedSplitPlan
+from app.core.domain.pdf_split_naming import SplitSection
 from app.infrastructure.pdf.pdf_splitter import SplitWriteError, write_split_outputs
 from app.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME
 
@@ -26,16 +33,30 @@ class MainWindowImportSplitExportMixin:
     """
 
     def _run_import_split(self) -> None:
-        """Run the split for the current session (button "Aufteilen…")."""
+        """Run the split for the current session (button "Aufteilen…").
+
+        Before anything is asked or written: names without a valid filename
+        refuse the split (jump to the first one), and a split that would
+        write nothing is refused. Unnamed sections are trash pages; when
+        there are any, the user confirms dropping them every time ("Nein"
+        jumps to the first one, e.g. when only the name was forgotten).
+        """
         session = self._import_split_session
         view = self._import_split_view
         if session is None or view is None:
             return
         plan = session.plan()
-        if plan.needs_fallback_confirmation and not messagebox.askyesno(
-            "Abschnitte ohne Namen", fallback_warning_text(plan), parent=view.popup
+        if plan.invalid_name_sections:
+            self._report_import_split_error("Ungültige Namen", invalid_names_text(plan))
+            self._jump_to_import_split_section(plan.invalid_name_sections)
+            return
+        if not plan.files:
+            self._report_import_split_error("Nichts zu speichern", NOTHING_TO_WRITE_TEXT)
+            return
+        if plan.discarded_sections and not messagebox.askyesno(
+            "Seiten ohne Namen verwerfen?", discard_warning_text(plan), parent=view.popup
         ):
-            self._jump_to_first_unnamed_import_split_section(plan)
+            self._jump_to_import_split_section(plan.discarded_sections)
             return
 
         output_dir = self._ask_import_split_output_dir(plan, creates_exam=session.creates_exam)
@@ -66,7 +87,7 @@ class MainWindowImportSplitExportMixin:
                 folder=output_dir / group.folder,
                 display_name_by_filename={planned.filename: planned.display_name for planned in group.plan.files},
             )
-            for group in plan.groups
+            for group in plan.written_groups
         ]
         self._end_import_split_session()
         if callback is None:
@@ -86,8 +107,9 @@ class MainWindowImportSplitExportMixin:
         """Ask for the target folder; in the "Neue Klausur" flow no exam folder may hold PDFs or exam data yet.
 
         The exam folders are the target folder itself (one Klausur) or its
-        per-Klausur subfolders (``plan.groups[*].folder``); with subfolders
-        the target folder itself may contain anything.
+        per-Klausur subfolders (``plan.written_groups[*].folder``); with
+        subfolders the target folder itself may contain anything. A Klausur
+        of only trash pages writes nothing and is not checked.
 
         Returns ``None`` when the user cancels or a folder is rejected (the
         rejection is reported; the wizard stays open).
@@ -101,7 +123,7 @@ class MainWindowImportSplitExportMixin:
         output_dir = Path(raw)
         if not creates_exam:
             return output_dir
-        exam_folders = [output_dir / group.folder for group in plan.groups]
+        exam_folders = [output_dir / group.folder for group in plan.written_groups]
         with_exam = [folder for folder in exam_folders if (folder / EXAM_DATA_FILENAME).exists()]
         if with_exam:
             self._report_import_split_error(
@@ -128,10 +150,10 @@ class MainWindowImportSplitExportMixin:
         self._refresh_import_split_view()
         self._focus_import_split_name_field()
 
-    def _jump_to_first_unnamed_import_split_section(self, plan) -> None:
-        """After "Nein" on the fallback warning: show the first section without a valid name."""
+    def _jump_to_import_split_section(self, sections: tuple[SplitSection, ...]) -> None:
+        """Show the first of ``sections`` (after "Nein" on the discard question, or an invalid name)."""
         session = self._import_split_session
-        starts = [section.start_page for section in (*plan.fallback_sections, *plan.invalid_name_sections)]
+        starts = [section.start_page for section in sections]
         if session is not None and starts and session.go_to_page(min(starts)):
             self._refresh_import_split_view(page_changed=True)
         self._focus_import_split_name_field()

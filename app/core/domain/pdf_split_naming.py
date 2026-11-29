@@ -30,14 +30,11 @@ class PlannedSplitFile:
 
     ``page_ranges`` are in document order; more than one range means that
     several sections with the same name key were merged into this file.
-    ``uses_fallback_name`` marks a placeholder name (``Abgabe_NN``) for an
-    unnamed section or one whose name yields no valid filename.
     """
 
     filename: str
     display_name: str
     page_ranges: tuple[PageRange, ...]
-    uses_fallback_name: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,9 +42,11 @@ class SplitFilePlan:
     """Result of `plan_split_files`: what will be written, plus what the user must be told.
 
     - ``files``: every output file, ordered by its first page.
-    - ``fallback_sections``: sections without a name (get ``Abgabe_NN``).
+    - ``discarded_sections``: sections without a name - trash pages
+      (Müllseiten: cover sheets, blank pages) that are written nowhere.
     - ``invalid_name_sections``: sections whose name sanitizes to nothing
-      (e.g. ``"???"``); they also get a fallback name.
+      (e.g. ``"???"``); they block the export until renamed (no placeholder
+      name - a typed name is never silently replaced or dropped).
     - ``merged_groups``: sections combined into one file because their names
       share a name key (only groups with more than one section).
     - ``suffixed_files``: files that got a ``_2``/``_3`` suffix because a
@@ -55,15 +54,10 @@ class SplitFilePlan:
     """
 
     files: tuple[PlannedSplitFile, ...]
-    fallback_sections: tuple[SplitSection, ...]
+    discarded_sections: tuple[SplitSection, ...]
     invalid_name_sections: tuple[SplitSection, ...]
     merged_groups: tuple[tuple[SplitSection, ...], ...]
     suffixed_files: tuple[PlannedSplitFile, ...]
-
-    @property
-    def needs_fallback_confirmation(self) -> bool:
-        """True when some section is exported under a placeholder name (wish: warn before export)."""
-        return bool(self.fallback_sections or self.invalid_name_sections)
 
 
 def build_split_sections(
@@ -114,8 +108,8 @@ def find_other_sections_with_name(
     ]
 
 
-def plan_split_files(sections: Iterable[SplitSection], *, fallback_prefix: str = "Abgabe") -> SplitFilePlan:
-    """Plan the output files of a split: merging, fallback names and filename collisions.
+def plan_split_files(sections: Iterable[SplitSection]) -> SplitFilePlan:
+    """Plan the output files of a split: merging, trash pages and filename collisions.
 
     Rules (binding, see the Korrektor import contract V8):
 
@@ -124,28 +118,26 @@ def plan_split_files(sections: Iterable[SplitSection], *, fallback_prefix: str =
        as entered. All its page ranges go into one file, in document order.
     2. The filename comes from `build_pdf_filename_from_name` (Namenmodus
        convention, e.g. ``Anna_Müller.pdf``). A name that sanitizes to
-       nothing is treated like a missing name and reported in
-       ``invalid_name_sections``.
-    3. Unnamed (and invalid) sections are never merged with each other:
-       each gets ``f"{fallback_prefix}_{NN}"`` where NN is its 1-based
-       position among all sections.
+       nothing gets no file and is reported in ``invalid_name_sections``
+       (the export refuses until it is renamed).
+    3. Unnamed sections are trash pages (user rule "Müllseiten, in dem man
+       ihnen keinen Namen gibt"): they get no file and are reported in
+       ``discarded_sections`` so the export can ask before dropping them.
     4. Filenames are made unique case-insensitively (Windows): a later
        colliding name gets ``_2``, ``_3``, ... (as in
-       `plan_target_filenames`). Explicit names are resolved before
-       fallback names, so a real name never loses its plain filename to a
-       placeholder.
+       `plan_target_filenames`).
 
-    Example: sections "Anna" (1-2), "" (3-4), "anna" (5-6) -> files
-    ``Anna.pdf`` with ranges ``((1, 2), (5, 6))`` and ``Abgabe_02.pdf``.
+    Example: sections "Anna" (1-2), "" (3-4), "anna" (5-6) -> one file
+    ``Anna.pdf`` with ranges ``((1, 2), (5, 6))``; pages 3-4 are discarded.
     """
     ordered = sorted(sections, key=lambda section: section.start_page)
     groups: dict[str, list[SplitSection]] = {}
-    fallback_sections: list[SplitSection] = []
+    discarded: list[SplitSection] = []
     invalid_sections: list[SplitSection] = []
     for section in ordered:
         key = section_name_key(section.name)
         if not key:
-            fallback_sections.append(section)
+            discarded.append(section)
         elif build_pdf_filename_from_name(section.name) is None:
             invalid_sections.append(section)
         else:
@@ -154,32 +146,21 @@ def plan_split_files(sections: Iterable[SplitSection], *, fallback_prefix: str =
     used_filenames: set[str] = set()
     suffixed: list[PlannedSplitFile] = []
     planned: list[PlannedSplitFile] = []
-
-    def _add(base_filename: str, display_name: str, members: list[SplitSection], uses_fallback: bool) -> None:
-        filename = _unique_filename(base_filename, used_filenames)
-        planned_file = PlannedSplitFile(
-            filename=filename,
-            display_name=display_name,
-            page_ranges=tuple((member.start_page, member.end_page) for member in members),
-            uses_fallback_name=uses_fallback,
-        )
-        planned.append(planned_file)
-        if filename != base_filename:
-            suffixed.append(planned_file)
-
     for members in groups.values():
         display_name = members[0].name
-        _add(build_pdf_filename_from_name(display_name), display_name, members, False)
+        base_filename = build_pdf_filename_from_name(display_name)
+        planned_file = PlannedSplitFile(
+            filename=_unique_filename(base_filename, used_filenames),
+            display_name=display_name,
+            page_ranges=tuple((member.start_page, member.end_page) for member in members),
+        )
+        planned.append(planned_file)
+        if planned_file.filename != base_filename:
+            suffixed.append(planned_file)
 
-    position_by_start = {section.start_page: index + 1 for index, section in enumerate(ordered)}
-    for section in sorted(fallback_sections + invalid_sections, key=lambda item: item.start_page):
-        display_name = f"{fallback_prefix}_{position_by_start[section.start_page]:02d}"
-        _add(f"{display_name}.pdf", display_name, [section], True)
-
-    planned.sort(key=lambda planned_file: planned_file.page_ranges[0][0])
     return SplitFilePlan(
         files=tuple(planned),
-        fallback_sections=tuple(fallback_sections),
+        discarded_sections=tuple(discarded),
         invalid_name_sections=tuple(invalid_sections),
         merged_groups=tuple(tuple(members) for members in groups.values() if len(members) > 1),
         suffixed_files=tuple(suffixed),

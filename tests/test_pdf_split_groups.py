@@ -84,10 +84,10 @@ def test_single_used_group_writes_into_the_target_folder_as_before():
     plan = plan_grouped_split(sections, {}, ["Klausur 1", "Leer"])
 
     assert plan.uses_subfolders is False
-    assert [planned.filename for planned in plan.files] == ["Anna.pdf", "Abgabe_02.pdf"]
+    assert [planned.filename for planned in plan.files] == ["Anna.pdf"]
 
 
-def test_several_groups_get_subfolders_and_merge_and_number_per_group():
+def test_several_groups_get_subfolders_merge_per_group_and_drop_trash_pages():
     sections = _sections((1, 2, "Anna"), (3, 4, ""), (5, 6, "Anna"), (7, 8, "anna"), (9, 10, ""))
 
     plan = plan_grouped_split(sections, {5: 1}, ["Bio 10a", "Bio: 10b"])
@@ -96,14 +96,12 @@ def test_several_groups_get_subfolders_and_merge_and_number_per_group():
     assert [(group.name, group.folder) for group in plan.groups] == [("Bio 10a", "Bio 10a"), ("Bio: 10b", "Bio 10b")]
     assert [(planned.filename, planned.page_ranges) for planned in plan.files] == [
         ("Bio 10a/Anna.pdf", ((1, 2),)),
-        ("Bio 10a/Abgabe_02.pdf", ((3, 4),)),
         ("Bio 10b/Anna.pdf", ((5, 6), (7, 8))),
-        ("Bio 10b/Abgabe_03.pdf", ((9, 10),)),
     ]
     # The group plans keep plain filenames (for the exam's display names).
-    assert [planned.filename for planned in plan.groups[1].plan.files] == ["Anna.pdf", "Abgabe_03.pdf"]
-    assert len(plan.merged_groups) == 1 and len(plan.fallback_sections) == 2
-    assert plan.needs_fallback_confirmation is True
+    assert [planned.filename for planned in plan.groups[1].plan.files] == ["Anna.pdf"]
+    assert len(plan.merged_groups) == 1
+    assert [section.start_page for section in plan.discarded_sections] == [3, 9]
     assert plan.group_of(sections[2]).index == 1
 
 
@@ -113,3 +111,15 @@ def test_unused_groups_get_no_folder_and_stale_markers_fall_back_to_default_name
     plan = plan_grouped_split(sections, {3: 4}, ["10a", "unbenutzt"])
 
     assert [(group.index, group.folder) for group in plan.groups] == [(0, "10a"), (4, "Klausur 5")]
+
+
+def test_a_group_of_only_trash_pages_writes_nothing_and_needs_no_subfolder():
+    sections = _sections((1, 2, "Anna"), (3, 4, ""))
+
+    plan = plan_grouped_split(sections, {3: 1}, ["10a", "Deckblätter"])
+
+    assert [group.index for group in plan.groups] == [0, 1]  # still listed (status column, Klausur bar)
+    assert [group.index for group in plan.written_groups] == [0]
+    assert plan.uses_subfolders is False
+    assert [(group.folder, [f.filename for f in group.plan.files]) for group in plan.groups] == [("", ["Anna.pdf"]), ("", [])]
+    assert [section.start_page for section in plan.discarded_sections] == [3]

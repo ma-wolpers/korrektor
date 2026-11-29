@@ -157,7 +157,7 @@ def test_write_error_keeps_wizard_and_state(window, dialogs, sources, monkeypatc
     assert "keine Dateien angelegt" in dialogs.errors[-1][1]
 
 
-def test_fallback_warning_no_jumps_to_unnamed_section(window, dialogs, sources):
+def test_discard_question_no_jumps_to_unnamed_section(window, dialogs, sources):
     session, view = open_single(window, dialogs, sources["scan2"])
     view.name_entry.insert(0, "Anna")
     session.mark_boundary(3)
@@ -165,7 +165,7 @@ def test_fallback_warning_no_jumps_to_unnamed_section(window, dialogs, sources):
 
     window._run_import_split()
 
-    assert "Seiten 3-4 → Abgabe_02.pdf" in dialogs.questions[-1][1]
+    assert "• Seiten 3-4" in dialogs.questions[-1][1] and "verworfen" in dialogs.questions[-1][1]
     assert session.current_page == 3
     assert window._import_split_session is session
 
@@ -301,3 +301,44 @@ def test_new_exam_flow_rejects_folder_with_existing_exam_data(window, dialogs, s
 
     assert window._import_split_session is session
     assert "bereits eine Klausur" in dialogs.errors[-1][0]
+
+
+def test_invalid_name_refuses_the_split_and_jumps_to_it(window, dialogs, sources, tmp_path):
+    session, view = open_single(window, dialogs, sources["scan2"])
+    view.name_entry.insert(0, "Anna")
+    session.mark_boundary(3)
+    session.set_name_for_page(3, "???")
+    dialogs.directory = str(tmp_path / "out")
+
+    window._run_import_split()
+
+    assert dialogs.errors[-1][0] == "Ungültige Namen" and "„???“" in dialogs.errors[-1][1]
+    assert dialogs.questions == []
+    assert session.current_page == 3 and window._import_split_session is session
+    assert not (tmp_path / "out").exists()
+
+
+def test_split_without_any_name_is_refused(window, dialogs, sources, tmp_path):
+    session, _view = open_single(window, dialogs, sources["scan2"])
+    dialogs.directory = str(tmp_path / "out")
+
+    window._run_import_split()
+
+    assert dialogs.errors[-1][0] == "Nichts zu speichern"
+    assert window._import_split_session is session
+    assert not (tmp_path / "out").exists()
+
+
+def test_confirmed_trash_pages_are_written_nowhere(window, dialogs, sources, tmp_path):
+    session, view = open_single(window, dialogs, sources["scan2"])
+    view.name_entry.insert(0, "Anna")
+    session.mark_boundary(3)
+    dialogs.yesno_answers = [True]
+    out = tmp_path / "out"
+    dialogs.directory = str(out)
+
+    window._run_import_split()
+
+    assert window._import_split_session is None
+    assert sorted(path.name for path in out.iterdir()) == ["Anna.pdf"]
+    assert pdf_texts(out / "Anna.pdf") == pdf_texts(sources["scan2"])[:2]
