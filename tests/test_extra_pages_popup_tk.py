@@ -3,6 +3,7 @@ import wizard) and its own Left/Right page keys (synthetic PDFs, synthetic key p
 
 from __future__ import annotations
 
+import pytest
 from bw_gui.testing.keys import press_key
 from tk_test_support import build_pdf, settle
 
@@ -36,7 +37,7 @@ def _open_popup(window, tmp_path) -> None:
 
 
 def test_extra_pages_popup_keeps_navigation_visible_and_scrolls(korrektor_window, tmp_path):
-    """Navigation stays fully visible at small heights; the page scrolls and starts at the top on page change."""
+    """Navigation stays fully visible at small heights; the page scrolls and keeps its scroll height on page change."""
     window = korrektor_window
     try:
         _open_popup(window, tmp_path)
@@ -52,11 +53,12 @@ def test_extra_pages_popup_keeps_navigation_visible_and_scrolls(korrektor_window
                 assert widget.winfo_ismapped() and y + widget.winfo_height() <= popup.winfo_height()
         preview.scroll(2, "pages")
         window.update()
-        assert preview.canvas.yview()[0] > 0
+        scrolled = preview.canvas.yview()[0]
+        assert scrolled > 0
         window._change_extra_popup_page(1)
         window.update()
         assert "Einzelseite 2/2 | Seite 3 | Bereiche C: 1A" in window._extra_popup_info_var.get()
-        assert preview.canvas.yview()[0] == 0
+        assert preview.canvas.yview()[0] == pytest.approx(scrolled)
     finally:
         window._close_extra_popup()
         window._current_exam = None

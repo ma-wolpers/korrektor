@@ -167,3 +167,29 @@ def test_all_pages_switch_walks_superseiten_pages_and_shows_them_grey(step2_wind
     assert "Superseite" in window._reading_info_var.get()
     assert str(window._unscored_switch.cget("state")) == "disabled"
     window._on_extra_all_pages_switch(False)
+
+
+def test_page_change_keeps_the_scroll_height_in_both_steps(step2_window):
+    """User rule: switching pages keeps the scroll position on the page (Schritt 1 and Schritt 2)."""
+    window = step2_window
+    canvas = window._reading_canvas
+
+    def scroll_and_turn(turn) -> None:
+        canvas.yview_moveto(0.25)
+        window.update()
+        scrolled = canvas.yview()[0]
+        assert scrolled > 0, "the page must overflow the canvas for this check"
+        turn()
+        settle(window, 150)
+        assert canvas.yview()[0] == pytest.approx(scrolled)
+
+    scroll_and_turn(lambda: window._change_reading_page(1))
+    window._superpage_var.set(True)
+    window._on_superpage_toggle()
+    settle(window, 150)
+    scroll_and_turn(lambda: window._change_reading_page(-1))
+    window._superpage_var.set(False)
+    window._on_superpage_toggle()
+    window._toggle_zuschnitt_step()
+    settle(window, 150)
+    scroll_and_turn(lambda: window._change_extra_page(1))

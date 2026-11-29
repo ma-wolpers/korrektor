@@ -275,12 +275,14 @@ def test_keyboard_contract_with_focus_in_name_field(window, dialogs, sources):
     key("<Down>")
     key("<Next>")
     assert entry.get() == "Anna" and entry.index("insert") == insert_index
-    assert view.preview.canvas.yview()[0] > 0
+    scrolled = view.preview.canvas.yview()[0]
+    assert scrolled > 0
     entry.focus_force()
     settle(window, 60)
     assert str(window.focus_get()) == str(entry), "the name field needs the OS keyboard focus - run undisturbed"
     key("<Control-Left>")
     assert session.current_page == 1 and entry.index("insert") < insert_index
+    assert view.preview.canvas.yview()[0] == pytest.approx(scrolled)  # page change keeps the scroll height
     view.boundary_check.invoke()
     settle(window, 100)
     assert str(window.focus_get()) == str(entry)

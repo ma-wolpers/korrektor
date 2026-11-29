@@ -243,7 +243,7 @@ class MainWindowImportSplitViewMixin:
 
         Args:
             page_changed: The current page changed: reload the name field,
-                re-render the preview and scroll it to the top.
+                re-render the preview (its scroll height is kept).
             reload_name: Reload the name field from the session without
                 touching the preview (after Enter / Shift+Enter). Reloading
                 is the only programmatic write to the field (V7) - plain
@@ -268,7 +268,7 @@ class MainWindowImportSplitViewMixin:
         self._refresh_import_split_section_list(sections, plan, current)
         self._refresh_import_split_group_bar(sections)
         if page_changed:
-            view.preview.refresh(scroll_to_top=True)
+            view.preview.refresh()  # keeps the scroll height across pages
 
     def _import_split_origin_text(self, session: ImportSplitSession) -> str:
         page = session.current_page

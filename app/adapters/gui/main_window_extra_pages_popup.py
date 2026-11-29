@@ -176,7 +176,7 @@ class MainWindowExtraPagesPopupMixin:
         self._extra_popup_info_var.set(
             f"Einzelseite {self._extra_popup_cursor + 1}/{len(self._gradable_extra_pages(student))} | Seite {page_number} | Bereiche {area_text}"
         )
-        self._extra_popup_preview.refresh(scroll_to_top=True)
+        self._extra_popup_preview.refresh()  # keeps the scroll height across pages
 
     def _render_extra_popup_image(self, width: int):
         """`ScrollableImagePreview` render callback: the current extra page scaled to ``width`` pixels.
