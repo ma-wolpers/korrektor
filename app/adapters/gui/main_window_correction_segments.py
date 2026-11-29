@@ -17,7 +17,7 @@ from bw_gui.runtime import ui
 
 _HEADER_HEIGHT = 20.0
 _GAP = 12.0
-_TARGET_WIDTH = 560.0
+PREVIEW_TARGET_WIDTH = 560.0  # pixel width of a region crop (and of the page in Schritt 2) at 100 % zoom
 
 
 class MainWindowCorrectionSegmentsMixin:
@@ -31,8 +31,9 @@ class MainWindowCorrectionSegmentsMixin:
     `_segment_at` (a click), `_segment_for_annotation` (drawing a mark), or
     the remembered drag segment (a drag moves the mark into the region under
     the cursor, see `_drag_target_segment`).
-    The full-page Supersymbol/Superposition previews install a single
-    segment the same way (`_install_single_segment`).
+    The full-page Supersymbol preview and the page of Korrektur-Schritt 2
+    install a single segment the same way (`_install_single_segment`);
+    `_render_correction_preview` hands Schritt 2 to `_render_results_page`.
     """
 
     # --- templates (all regions, keyed by region_id) ---------------------------------
@@ -58,9 +59,9 @@ class MainWindowCorrectionSegmentsMixin:
     def _current_correction_template(self) -> CorrectionTemplate | None:
         """Primary region of the current task: its first Superseiten-Bereich, reduced to that one task.
 
-        Supersymbol and Punkte-/Noten-Superposition need a page all persons
-        share, so they work on this region; ``None`` if the task lives only
-        in Einzelseiten-Bereiche (those features are then unavailable).
+        The Supersymbol needs a page all persons share, so it works on this
+        region; ``None`` if the task lives only in Einzelseiten-Bereiche (the
+        Supersymbol is then unavailable).
         """
         code, _max_points = self._selected_correction_task()
         if code is None or self._current_exam is None:
@@ -163,12 +164,23 @@ class MainWindowCorrectionSegmentsMixin:
             return None
         return (x - segment.clip_box[0]) * segment.scale, segment.y_offset + (y - segment.clip_box[1]) * segment.scale
 
-    def _install_single_segment(self, *, region_id: str, page_number: int, clip_box, scale: float, height: float) -> None:
-        """Full-page/one-crop previews (Supersymbol, Superposition): exactly one segment at the canvas top."""
-        self._correction_segments = [CorrectionSegment(region_id, page_number, tuple(map(float, clip_box)), scale, 0.0, height)]
+    def _install_single_segment(self, *, region_id: str, page_number: int, clip_box, scale: float, height: float, holds_page_marks: bool = False) -> None:
+        """Full-page previews (Supersymbol; Schritt 2 with ``holds_page_marks``): exactly one segment at the canvas top."""
+        self._correction_segments = [
+            CorrectionSegment(region_id, page_number, tuple(map(float, clip_box)), scale, 0.0, height, holds_page_marks=holds_page_marks)
+        ]
 
     def _render_correction_preview(self) -> None:
-        """Render every region of the current task for the current person, stacked, and refresh the status line."""
+        """Render the correction view: in Schritt 2 the page (`_render_results_page`), else every region of the current task.
+
+        Schritt 1: every region of the current task for the current person,
+        stacked, and the status line. Every re-render (person/task switch,
+        zoom, undo, a placed mark) goes through here, so it always follows
+        the current step.
+        """
+        if self._correction_in_results_step():
+            self._render_results_page()
+            return
         self._correction_canvas.delete("all")
         self._correction_segments = []
         self._correction_photos = []
@@ -192,7 +204,7 @@ class MainWindowCorrectionSegmentsMixin:
                 clip = fitz.Rect(region.box.x0, region.box.y0, region.box.x1, region.box.y1).intersect(page.rect)
                 if clip.is_empty:
                     clip = page.rect
-                scale = (_TARGET_WIDTH / max(clip.width, 1.0)) * (self._correction_zoom_percent / 100.0)
+                scale = (PREVIEW_TARGET_WIDTH / max(clip.width, 1.0)) * (self._correction_zoom_percent / 100.0)
                 pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, alpha=False, annots=False)
                 header = f"Seite {region.page_number}" + (" · Einzelseite" if region.student_pdf else "")
                 self._correction_canvas.create_text(2, y + 2, anchor=ui.NW, text=header, fill="#6b7280", tags=("segment_header",))

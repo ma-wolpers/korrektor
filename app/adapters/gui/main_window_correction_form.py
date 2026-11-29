@@ -60,7 +60,10 @@ class MainWindowCorrectionFormMixin:
         self._correction_form_frame = correction_form
 
     def _save_current_correction_score(self) -> bool:
+        """Save the points field for the current person and task (Schritt 1 only; Schritt 2 has no points field)."""
         if not self._correction_mode_active or self._controller is None or self._current_exam is None:
+            return False
+        if self._correction_in_results_step():
             return False
         if self._is_current_person_area_finished():
             return False
@@ -81,7 +84,10 @@ class MainWindowCorrectionFormMixin:
         return saved
 
     def _save_current_correction_comment(self) -> bool:
+        """Save the comment field for the current person and task (Schritt 1 only)."""
         if not self._correction_mode_active or self._controller is None or self._current_exam is None:
+            return False
+        if self._correction_in_results_step():
             return False
         student = self._current_correction_student()
         if student is None:

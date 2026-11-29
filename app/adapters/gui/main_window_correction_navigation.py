@@ -28,16 +28,28 @@ class MainWindowCorrectionNavigationMixin:
     """Task/person state of the correction view and every way to change it."""
 
     def _build_correction_nav_dropdowns(self, parent: widgets.Frame) -> None:
-        """Add "Aufgabe" and "Abgabe" dropdowns to the correction action row.
+        """Add "Aufgabe" (Schritt 1) / "Seite" (Schritt 2) and "Abgabe" dropdowns to the correction action row.
+
+        Each label+dropdown pair sits in its own frame, so the step switch
+        (`_show_correction_step`) swaps "Aufgabe" and "Seite" in place, before
+        the "Abgabe" pair.
 
         Args:
             parent: The action row (packed left to right).
         """
-        widgets.Label(parent, text="Aufgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
-        self._correction_task_dropdown = NavDropdown(parent, width=14, on_pick=self._on_correction_task_picked)
+        self._correction_task_nav_frame = widgets.Frame(parent, style="Surface.TFrame")
+        self._correction_task_nav_frame.pack(side=ui.LEFT)
+        widgets.Label(self._correction_task_nav_frame, text="Aufgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
+        self._correction_task_dropdown = NavDropdown(self._correction_task_nav_frame, width=14, on_pick=self._on_correction_task_picked)
         self._correction_task_dropdown.widget.pack(side=ui.LEFT)
-        widgets.Label(parent, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
-        self._correction_student_dropdown = NavDropdown(parent, width=22, on_pick=self._on_correction_student_picked)
+        self._results_page_nav_frame = widgets.Frame(parent, style="Surface.TFrame")
+        widgets.Label(self._results_page_nav_frame, text="Seite", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
+        self._results_page_dropdown = NavDropdown(self._results_page_nav_frame, width=22, on_pick=self._on_results_page_picked)
+        self._results_page_dropdown.widget.pack(side=ui.LEFT)
+        self._correction_student_nav_frame = widgets.Frame(parent, style="Surface.TFrame")
+        self._correction_student_nav_frame.pack(side=ui.LEFT)
+        widgets.Label(self._correction_student_nav_frame, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
+        self._correction_student_dropdown = NavDropdown(self._correction_student_nav_frame, width=22, on_pick=self._on_correction_student_picked)
         self._correction_student_dropdown.widget.pack(side=ui.LEFT)
 
     def _refresh_correction_nav_dropdowns(self) -> None:
@@ -55,6 +67,7 @@ class MainWindowCorrectionNavigationMixin:
                 student_items.append((student.student_id, student.display_name))
         current = self._current_correction_student()
         self._correction_student_dropdown.set_items(student_items, current.student_id if current else None)
+        self._results_page_dropdown.set_items(self._results_page_items(), self._results_page)
 
     def _current_correction_student(self) -> StudentExam | None:
         """The person currently shown in the correction view, or ``None``."""

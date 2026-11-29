@@ -58,4 +58,5 @@ class MainWindowLayoutMixin:
         self._build_correction_view_form_markers()
         self._build_correction_view_form_markers_transform()
         self._build_correction_view_form_supersymbol()
+        self._build_correction_view_form_results()  # Schritt 2; packed by _show_correction_step
         self._build_correction_view_form_save_nav()

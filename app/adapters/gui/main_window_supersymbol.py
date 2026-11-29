@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import Sequence
 
-import fitz
-
 from app.adapters.gui.dialog_services import messagebox
 from app.adapters.gui.main_window_constants import (
     SUPERSYMBOL_OPERATOR_BY_LABEL,
@@ -16,14 +14,19 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import on_combobox_select, ui, widgets
-from app.adapters.gui.main_window_superposition import MainWindowSuperpositionMixin
 from app.adapters.gui.main_window_supersymbol_scope import MainWindowSupersymbolScopeMixin
 
 
-class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSuperpositionMixin):
+class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin):
+    """Supersymbol (Korrektur-Schritt 1): one symbol for every person whose points meet a condition.
+
+    Inserting values (Punkte/Prozent/Note) is Schritt 2 (`main_window_correction_results.py`).
+    """
+
     def _build_correction_view_form_supersymbol(self) -> None:
         supersymbol_controls = widgets.Frame(self._correction_form_panel.content, style="Surface.TFrame")
         supersymbol_controls.pack(fill=ui.X, pady=(10, 0))
+        self._supersymbol_controls_frame = supersymbol_controls
         widgets.Label(supersymbol_controls, text="Supersymbol (Filter)", style="Muted.TLabel").pack(anchor=ui.W)
 
         supersymbol_row1 = widgets.Frame(supersymbol_controls, style="Surface.TFrame")
@@ -81,8 +84,6 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         )
         self._supersymbol_cancel_button.pack(side=ui.LEFT, padx=(8, 0))
         self._supersymbol_cancel_button.pack_forget()
-
-        self._build_superposition_controls(supersymbol_controls)
 
         self._supersymbol_info_var = ui.StringVar(value="")
         widgets.Label(
@@ -144,41 +145,24 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         )
 
     def _cancel_supersymbol_filter(self) -> None:
-        """Leave any active bulk-preview (Supersymbol filter or a Punkte-/Noten-Superposition).
-
-        Shared cancel path for all three "preview a Superseite, click to
-        apply" flows - only one is ever active at a time (starting one
-        preview always goes through here first, via `_render_correction_preview`
-        never having a stale filter/superposition state left behind).
-        """
-        if not self._supersymbol_filter_active and self._superposition_mode is None:
+        """Leave an active Supersymbol preview and show the normal correction view again (no-op otherwise)."""
+        if not self._supersymbol_filter_active:
             return
         self._supersymbol_filter_active = False
         self._supersymbol_matched_student_ids = []
-        self._superposition_mode = None
-        self._superposition_task_codes = []
-        self._superposition_page_number = None
         self._supersymbol_preview_button.configure(state="normal")
         self._supersymbol_cancel_button.pack_forget()
-        self._superposition_page_nav_frame.pack_forget()
         self._supersymbol_info_var.set("")
         self._render_correction_preview()
 
-    def _render_supersymbol_filtered_page(
-        self, *, students: Sequence[StudentExam], page_number: int, clip: fitz.Rect | None = None
-    ) -> int:
+    def _render_supersymbol_filtered_page(self, *, students: Sequence[StudentExam], page_number: int) -> int:
         """Render the Supersymbol filtered Superseite onto the correction canvas.
 
-        Full page (uncropped) by default, matching the Supersymbol-Filter
-        and the Noten-Superposition (which deliberately keeps the whole
-        page, see `_start_superposition_preview`'s docstring): installs a
-        single correction segment covering the whole reference page
-        (origin 0,0), so `_canvas_to_pdf_coords` yields absolute PDF
-        coordinates. When `clip` is given (the Punkte-Superposition's
-        Bereich crop), the segment instead covers just that box, exactly
-        like one segment of the normal Korrektur-Vorschau.
+        Full page: installs a single correction segment covering the whole
+        reference page (origin 0,0), so `_canvas_to_pdf_coords` yields
+        absolute PDF coordinates for every matched person alike.
         """
-        built = self._build_superposed_pixmap(students=students, page_number=page_number, clip=clip)
+        built = self._build_superposed_pixmap(students=students, page_number=page_number)
         if built is None:
             self._correction_canvas.delete("all")
             self._correction_info_var.set("Supersymbol: keine renderbaren Seiten für die Treffer")
@@ -188,10 +172,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         pgm_header = f"P5 {pixmap.width} {pixmap.height} 255\n".encode("ascii")
         self._correction_photo = ui.PhotoImage(data=pgm_header + pixmap.samples, format="ppm")
         scale = pixmap.width / max(reference_rect.width, 1.0)
-        if clip is not None:
-            clip_box = (float(reference_rect.x0), float(reference_rect.y0), float(reference_rect.x1), float(reference_rect.y1))
-        else:
-            clip_box = (0.0, 0.0, float(reference_rect.width), float(reference_rect.height))
+        clip_box = (0.0, 0.0, float(reference_rect.width), float(reference_rect.height))
         template = self._current_correction_template()
         self._install_single_segment(
             region_id=template.region_id if template is not None else "",

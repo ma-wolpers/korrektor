@@ -44,7 +44,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
 
         Rejects the whole batch if any id is unknown or its PDF file is
         missing - shared first pass for both append and remove, mirroring
-        `UiIntentControllerSuperpositionMixin._resolve_superposition_targets_or_none`.
+        `UiIntentControllerSuperpositionMixin._live_contents_or_none`.
         """
         students_by_id = {student.student_id: student for student in exam.students}
         resolved: list[tuple[StudentExam, Path]] = []
@@ -200,7 +200,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
         All-or-nothing: every selected student must currently have a
         consistent (flag+marker) appended Statistikseite, or the whole
         batch is rejected with a diagnostic naming the first offending
-        person - matching `apply_scored_superposition_immediate`'s
+        person - matching `apply_live_value_immediate`'s
         validate-then-execute contract.
         """
         target_ids = list(dict.fromkeys(student_ids))

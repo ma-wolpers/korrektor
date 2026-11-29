@@ -30,6 +30,7 @@ class MainWindowCorrectionMarkersTransformMixin:
         marker_controls = self._correction_marker_controls_frame
         transform_row = widgets.Frame(marker_controls, style="Surface.TFrame")
         transform_row.pack(fill=ui.X, pady=(6, 0))
+        self._marker_transform_row = transform_row
 
         shrink_button = widgets.Button(
             transform_row,

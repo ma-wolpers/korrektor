@@ -25,8 +25,8 @@ class MainWindowCorrectionMarkersMixin:
         correction_canvas_panel = widgets.Frame(correction_split, style="Surface.TFrame", padding=(0, 0, 8, 0))
         # ScrollableFrame (bw-gui scroll SSOT, see bw-gui/docs/SCROLLABILITY_CONTRACT.md):
         # this pane has grown to six stacked blocks (Punkte/Kommentar, Fertig-
-        # Checkboxen, Markierungswerkzeuge, Transform/Sync, Supersymbol+
-        # Superposition, Speichern/Navigation) - at a small window height the
+        # Checkboxen, Markierungswerkzeuge, Transform/Sync, Supersymbol or
+        # Ergebnisse (Schritt 2), Speichern/Navigation) - at a small window height the
         # lower blocks became unreachable without manually resizing the
         # window. It is a real ttk.Frame, so `correction_split.add(...)`
         # below works exactly as it did for the plain Frame it replaces;
@@ -125,7 +125,12 @@ class MainWindowCorrectionMarkersMixin:
         return normalize_rotation_deg(raw_deg)
 
     def _on_correction_canvas_press(self, event):
-        """Handle a press on the correction canvas (``DragEvent``): Supersymbol apply, or normal select/place."""
+        """Handle a press on the correction canvas (``DragEvent``).
+
+        Supersymbol preview: apply it. Otherwise a press on a mark grabs it
+        (select/drag); a press elsewhere places the current symbol (Schritt 1)
+        or inserts the chosen value (Schritt 2, `_apply_results_value_at`).
+        """
         if not self._correction_mode_active:
             return None
         self._correction_canvas.focus_set()
@@ -134,10 +139,6 @@ class MainWindowCorrectionMarkersMixin:
 
         if self._supersymbol_filter_active:
             self._apply_supersymbol_at_canvas_position(canvas_x, canvas_y)
-            return EventResult.HANDLED
-
-        if self._superposition_mode is not None:
-            self._apply_superposition_at_canvas_position(canvas_x, canvas_y)
             return EventResult.HANDLED
 
         self._correction_drag_alt_override = False
@@ -153,6 +154,10 @@ class MainWindowCorrectionMarkersMixin:
                     annotation_id, canvas_x, canvas_y, alt_override=self._event_has_alt_modifier(event)
                 )
                 return EventResult.HANDLED
+
+        if self._correction_in_results_step():
+            self._apply_results_value_at(canvas_x, canvas_y)
+            return EventResult.HANDLED
 
         lookup = self._marker_tool_lookup(self._correction_marker_tool_key)
         if lookup is None:

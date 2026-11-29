@@ -143,23 +143,26 @@ class MainWindowDispatchMixin:
         self._move_student(1)
 
     def _on_up_key(self, _event: object) -> None:
-        if self._arrow_keys_stay_in_field():
-            return
-        if self._active_view == "correction" and self._correction_mode_active:
-            self._cycle_correction_task(-1)
-        elif self._active_view == "scan_workshop":
-            self._scan_go_page(-1)
+        """Up: previous (sub)task in Korrektur-Schritt 1, previous page in Schritt 2 and the Scan-Werkstatt."""
+        self._step_up_down(-1)
 
     def _on_down_key(self, _event: object) -> None:
+        """Down: next (sub)task in Korrektur-Schritt 1, next page in Schritt 2 and the Scan-Werkstatt."""
+        self._step_up_down(1)
+
+    def _step_up_down(self, delta: int) -> None:
+        """Shared body of Up/Down (one dispatch for both directions)."""
         if self._arrow_keys_stay_in_field():
             return
-        if self._active_view == "correction" and self._correction_mode_active:
-            self._cycle_correction_task(1)
+        if self._active_view == "correction" and self._correction_in_results_step():
+            self._change_results_page(delta)
+        elif self._active_view == "correction" and self._correction_mode_active:
+            self._cycle_correction_task(delta)
         elif self._active_view == "scan_workshop":
-            self._scan_go_page(1)
+            self._scan_go_page(delta)
 
     def _on_ctrl_up_key(self, _event: object) -> None:
-        if self._arrow_keys_stay_in_field():
+        if self._arrow_keys_stay_in_field() or self._correction_in_results_step():
             return
         if self._active_view == "correction" and self._correction_mode_active:
             self._cycle_correction_main_task(-1)
@@ -167,7 +170,7 @@ class MainWindowDispatchMixin:
             self._scan_move_page(-1)
 
     def _on_ctrl_down_key(self, _event: object) -> None:
-        if self._arrow_keys_stay_in_field():
+        if self._arrow_keys_stay_in_field() or self._correction_in_results_step():
             return
         if self._active_view == "correction" and self._correction_mode_active:
             self._cycle_correction_main_task(1)

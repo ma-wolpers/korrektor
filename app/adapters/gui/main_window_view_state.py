@@ -245,10 +245,11 @@ class MainWindowViewStateMixin:
         Correction: the points field, pre-selected so the next digits replace the
         value. If it is locked (person finished), the preview gets the focus - not the
         "Fertig" switch: Space/Ctrl+Space are application shortcuts that work from
-        there, a focused switch would only take keys away from them.
+        there, a focused switch would only take keys away from them. Schritt 2
+        has no points field (it is hidden): the preview gets the focus.
         """
         if self._correction_mode_active:
-            if str(self._correction_points_entry.cget("state")) == "disabled":
+            if self._correction_in_results_step() or str(self._correction_points_entry.cget("state")) == "disabled":
                 if self._correction_canvas is not None:
                     self._correction_canvas.focus_set()
                 return

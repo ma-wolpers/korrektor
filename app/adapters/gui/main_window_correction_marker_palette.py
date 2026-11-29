@@ -67,6 +67,7 @@ class MainWindowCorrectionMarkerPaletteMixin:
 
         grid = widgets.Frame(marker_controls, style="Surface.TFrame")
         grid.pack(anchor=ui.W, pady=(6, 0))
+        self._marker_palette_grid = grid  # hidden in Korrektur-Schritt 2 (a click inserts a value there)
         self._marker_palette_buttons: dict[str, widgets.Button] = {}
         self._marker_palette_photos: list[ui.PhotoImage] = []
         for position, symbol in enumerate(MARK_SYMBOLS):

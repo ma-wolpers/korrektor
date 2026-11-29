@@ -66,6 +66,9 @@ from app.adapters.gui.main_window_zuschnitt_navigation import MainWindowZuschnit
 from app.adapters.gui.main_window_correction_core import MainWindowCorrectionCoreMixin
 from app.adapters.gui.main_window_correction_navigation import MainWindowCorrectionNavigationMixin
 from app.adapters.gui.main_window_correction_segments import MainWindowCorrectionSegmentsMixin
+from app.adapters.gui.main_window_correction_steps import MainWindowCorrectionStepsMixin
+from app.adapters.gui.main_window_correction_results import MainWindowCorrectionResultsMixin
+from app.adapters.gui.main_window_correction_results_view import MainWindowCorrectionResultsViewMixin
 from app.adapters.gui.main_window_region_editor import MainWindowRegionEditorMixin
 from app.adapters.gui.main_window_region_form import MainWindowRegionFormMixin
 from app.adapters.gui.main_window_task_checklist import MainWindowTaskChecklistMixin
@@ -125,6 +128,9 @@ class MainWindow(
     MainWindowCorrectionCoreMixin,
     MainWindowCorrectionNavigationMixin,
     MainWindowCorrectionSegmentsMixin,
+    MainWindowCorrectionStepsMixin,
+    MainWindowCorrectionResultsMixin,
+    MainWindowCorrectionResultsViewMixin,
     MainWindowRegionEditorMixin,
     MainWindowRegionFormMixin,
     MainWindowTaskChecklistMixin,

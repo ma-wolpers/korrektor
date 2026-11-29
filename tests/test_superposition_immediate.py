@@ -1,3 +1,5 @@
+"""`apply_live_value_immediate` (Korrektur-Schritt 2: Werte einfügen) and `refresh_live_contents` (synthetic data)."""
+
 from pathlib import Path
 
 import pytest
@@ -6,7 +8,7 @@ from app.adapters.bootstrap.wiring import build_gui_dependencies
 from app.adapters.gui import ui_intent_controller as uic_module
 from app.adapters.gui.ui_intent_controller import UiIntentController
 from app.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScale
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from app.core.domain.models import ExamProject, LiveValue, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 
 
 @pytest.fixture(autouse=True)
@@ -76,41 +78,38 @@ def _reload(controller: UiIntentController) -> ExamProject:
     return controller._deps.exam_repository.load_exam(controller._deps.exam_repository.exam_file_for_id("exam-1"))
 
 
-def test_apply_scored_superposition_creates_personalized_content_per_student(tmp_path: Path) -> None:
-    controller, exam = _setup(tmp_path)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=8.0, max_points=10.0)
-    controller._deps.score_repository.save_score(exam=exam, student_id="bob", task_code="1A", points=5.0, max_points=10.0)
+def _score(controller, exam, student_id: str, points: float, code: str = "1A") -> None:
+    controller._deps.score_repository.save_score(exam=exam, student_id=student_id, task_code=code, points=points, max_points=10.0)
 
-    updated = controller.apply_scored_superposition_immediate(
-        exam=exam,
-        region_id="r-a",
-        page_number=1,
-        task_codes=["1A"],
-        student_ids=["alice", "bob"],
-        annotation_type="text",
-        color_hex="#d62828",
-        font_size=14.0,
-        x=10.0,
-        y=10.0,
+
+def _place(controller, exam, value: LiveValue, student_ids=("alice", "bob"), page_number: int = 1, x: float = 10.0, y: float = 10.0):
+    return controller.apply_live_value_immediate(
+        exam=exam, value=value, page_number=page_number, student_ids=list(student_ids),
+        color_hex="#d62828", font_size=14.0, x=x, y=y,
     )
+
+
+def test_points_are_personalized_page_marks_in_one_sync_group(tmp_path: Path) -> None:
+    controller, exam = _setup(tmp_path)
+    _score(controller, exam, "alice", 8.0)
+    _score(controller, exam, "bob", 5.0)
+
+    updated = _place(controller, exam, LiveValue("points", ("1A",)), x=150.0, y=250.0)
 
     assert updated is not None
     by_pdf = {a.student_pdf: a for a in updated.pdf_annotations}
-    assert by_pdf["Alice.pdf"].content == "8"
-    assert by_pdf["Bob.pdf"].content == "5"
+    assert (by_pdf["Alice.pdf"].content, by_pdf["Bob.pdf"].content) == ("8", "5")
     assert by_pdf["Alice.pdf"].sync_group_id == by_pdf["Bob.pdf"].sync_group_id
-    assert by_pdf["Alice.pdf"].x == by_pdf["Bob.pdf"].x == 10.0
+    assert by_pdf["Alice.pdf"].x == by_pdf["Bob.pdf"].x == 150.0  # outside every region: a page mark needs none
+    assert all(a.page_level and a.region_id == "" and a.task_code == "" for a in by_pdf.values())
 
 
-def test_apply_scored_superposition_is_one_undoable_action(tmp_path: Path) -> None:
+def test_inserting_is_one_undoable_action(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=8.0, max_points=10.0)
-    controller._deps.score_repository.save_score(exam=exam, student_id="bob", task_code="1A", points=5.0, max_points=10.0)
+    _score(controller, exam, "alice", 8.0)
+    _score(controller, exam, "bob", 5.0)
 
-    controller.apply_scored_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice", "bob"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
+    _place(controller, exam, LiveValue("points", ("1A",)))
     assert len(_reload(controller).pdf_annotations) == 2
 
     assert controller.undo() is True
@@ -120,45 +119,31 @@ def test_apply_scored_superposition_is_one_undoable_action(tmp_path: Path) -> No
     assert len(_reload(controller).pdf_annotations) == 2
 
 
-def test_apply_scored_superposition_rejects_entirely_when_one_student_missing_points(tmp_path: Path) -> None:
+def test_rejects_entirely_when_one_student_misses_points(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=8.0, max_points=10.0)
-    # Bob has no recorded points for 1A.
+    _score(controller, exam, "alice", 8.0)  # Bob has no recorded points for 1A.
 
-    updated = controller.apply_scored_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice", "bob"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
-
-    assert updated is None
+    assert _place(controller, exam, LiveValue("points", ("1A",))) is None
     assert len(_reload(controller).pdf_annotations) == 0
 
 
-def test_scored_superposition_style_change_never_touches_personalized_content(tmp_path: Path) -> None:
+def test_style_change_never_touches_personalized_content(tmp_path: Path) -> None:
     """Meilenstein 3 invariant: sync-group style propagation must never overwrite personalized content."""
     controller, exam = _setup(tmp_path)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=8.0, max_points=10.0)
-    controller._deps.score_repository.save_score(exam=exam, student_id="bob", task_code="1A", points=5.0, max_points=10.0)
+    _score(controller, exam, "alice", 8.0)
+    _score(controller, exam, "bob", 5.0)
 
-    updated = controller.apply_scored_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice", "bob"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
+    updated = _place(controller, exam, LiveValue("points", ("1A",)))
     assert updated is not None
     alice_annotation_id = next(a.annotation_id for a in updated.pdf_annotations if a.student_pdf == "Alice.pdf")
 
     resized = controller.resize_annotation_immediate(exam=updated, annotation_id=alice_annotation_id, delta=4.0)
     assert resized is not None
-    resized = controller.set_annotation_orientation_immediate(
-        exam=resized, annotation_id=alice_annotation_id, rotation_deg=90.0, mirrored=True
-    )
+    resized = controller.set_annotation_orientation_immediate(exam=resized, annotation_id=alice_annotation_id, rotation_deg=90.0, mirrored=True)
     by_pdf = {a.student_pdf: a for a in resized.pdf_annotations}
     assert {(a.rotation_deg, a.mirrored) for a in by_pdf.values()} == {(90.0, True)}
-    assert by_pdf["Alice.pdf"].font_size == 18.0
-    assert by_pdf["Bob.pdf"].font_size == 18.0
-    # content stayed personalized despite the shared style change
-    assert by_pdf["Alice.pdf"].content == "8"
-    assert by_pdf["Bob.pdf"].content == "5"
+    assert by_pdf["Alice.pdf"].font_size == by_pdf["Bob.pdf"].font_size == 18.0
+    assert (by_pdf["Alice.pdf"].content, by_pdf["Bob.pdf"].content) == ("8", "5")
 
 
 def _assign_scale(controller: UiIntentController, exam: ExamProject) -> None:
@@ -175,189 +160,88 @@ def _assign_scale(controller: UiIntentController, exam: ExamProject) -> None:
     controller.assign_grading_scale_immediate(exam=exam, scale_id=saved.scale_id)
 
 
-def test_apply_grade_superposition_requires_assigned_scale(tmp_path: Path) -> None:
+def test_grade_requires_an_assigned_scale(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=8.0, max_points=10.0)
+    _score(controller, exam, "alice", 8.0)
 
-    updated = controller.apply_grade_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
-
-    assert updated is None
+    assert _place(controller, exam, LiveValue("grade"), student_ids=["alice"]) is None
 
 
-def test_apply_grade_superposition_computes_personalized_grades(tmp_path: Path) -> None:
+def test_grade_is_personalized(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     _assign_scale(controller, exam)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=9.0, max_points=10.0)
-    controller._deps.score_repository.save_score(exam=exam, student_id="bob", task_code="1A", points=6.0, max_points=10.0)
+    _score(controller, exam, "alice", 9.0)
+    _score(controller, exam, "bob", 6.0)
 
-    updated = controller.apply_grade_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice", "bob"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
+    updated = _place(controller, exam, LiveValue("grade"))
 
-    assert updated is not None
     by_pdf = {a.student_pdf: a for a in updated.pdf_annotations}
-    assert by_pdf["Alice.pdf"].content == "1"
-    assert by_pdf["Bob.pdf"].content == "2"
+    assert (by_pdf["Alice.pdf"].content, by_pdf["Bob.pdf"].content) == ("1", "2")
 
 
-def test_apply_grade_superposition_rejects_entirely_when_one_student_below_lowest_threshold(tmp_path: Path) -> None:
+def test_grade_rejects_entirely_when_one_student_is_below_the_lowest_threshold(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     _assign_scale(controller, exam)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=9.0, max_points=10.0)
-    controller._deps.score_repository.save_score(exam=exam, student_id="bob", task_code="1A", points=1.0, max_points=10.0)
+    _score(controller, exam, "alice", 9.0)
+    _score(controller, exam, "bob", 1.0)
 
-    updated = controller.apply_grade_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice", "bob"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
-
-    assert updated is None
+    assert _place(controller, exam, LiveValue("grade")) is None
     assert len(_reload(controller).pdf_annotations) == 0
 
 
-def _build_two_region_exam(exam_folder: Path) -> ExamProject:
-    """Second Bereich, so a Bereich-scoped grade would diverge from the exam-wide Auswertung grade."""
-    now = utc_now_iso()
-    return ExamProject(
-        exam_id="exam-1",
-        exam_name="Mathe",
-        folder_path=str(exam_folder),
-        created_at=now,
-        updated_at=now,
-        standard_page_count=1,
-        students=[
-            StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1),
-        ],
-        regions=[
-            RegionAssignment(
-                region_id="r-a",
-                student_pdf="",
-                page_number=1,
-                box=RegionBox(0, 0, 100, 100),
-                task_codes=["1A"],
-                assigned_area_codes=["A"],
-                is_read_complete=True,
-            ),
-            RegionAssignment(
-                region_id="r-b",
-                student_pdf="",
-                page_number=1,
-                box=RegionBox(0, 100, 100, 200),
-                task_codes=["2A"],
-                assigned_area_codes=["B"],
-                is_read_complete=True,
-            ),
-        ],
-        tasks=[TaskDefinition(code="1A", name="1A", max_points=10.0), TaskDefinition(code="2A", name="2A", max_points=10.0)],
-    )
-
-
-def test_apply_grade_superposition_uses_exam_wide_grade_not_just_the_active_bereich(tmp_path: Path) -> None:
-    """Regression test: the placed grade must equal the Auswertung's exam-wide grade, not a Bereich-only one.
-
-    Alice scores full points (10/10) in Bereich r-a alone - a Bereich-scoped
-    grade computed only from r-a would place a "1". Her second Bereich (r-b)
-    drags the exam-wide total down to 12/20 (60%), which this Notenschluessel
-    resolves to "2" - exactly the grade the Auswertung shows. Before the fix,
-    this test would have observed content == "1" (the old, wrong, Bereich-
-    scoped behavior) instead of "2".
-    """
+def test_grade_is_exam_wide_like_the_auswertung(tmp_path: Path) -> None:
+    """Alice: 10/10 in 1A, 2/10 in 2A -> 60 % -> "2", exactly the Auswertung's grade (never a per-region "1")."""
     controller, exam = _setup(tmp_path)
-    # Replacing the whole exam under the same exam_id right after _setup's own
-    # save - carry over its updated_at so this is recognized as building on
-    # that save, not as an unrelated stale write (see ExamConflictError).
-    current_updated_at = exam.updated_at
-    exam = _build_two_region_exam(Path(exam.folder_path))
-    exam.updated_at = current_updated_at
+    exam.tasks.append(TaskDefinition(code="2A", name="2A", max_points=10.0))
+    exam.regions.append(RegionAssignment("r-b", "", 1, RegionBox(0, 100, 100, 200), ["2A"], ["B"], is_read_complete=True))
     controller._deps.exam_repository.save_exam(exam)
+    exam = _reload(controller)
     _assign_scale(controller, exam)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=10.0, max_points=10.0)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="2A", points=2.0, max_points=10.0)
+    _score(controller, exam, "alice", 10.0)
+    _score(controller, exam, "alice", 2.0, code="2A")
 
-    updated = controller.apply_grade_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
+    updated = _place(controller, exam, LiveValue("grade"), student_ids=["alice"])
 
-    assert updated is not None
     placed = next(a for a in updated.pdf_annotations if a.student_pdf == "Alice.pdf")
-    assert placed.content == "2"
-
-    result = controller.compute_student_result_for_exam(
-        exam=updated, student_id="alice", scores=controller._deps.score_repository.load_scores(exam=updated)
-    )
-    assert result is not None
-    assert placed.content == result.grade_label
+    result = controller.compute_student_result_for_exam(exam=updated, student_id="alice", scores=controller._deps.score_repository.load_scores(exam=updated))
+    assert placed.content == "2" == result.grade_label
 
 
-def test_apply_scored_superposition_shows_achieved_only_by_default(tmp_path: Path) -> None:
+def test_points_show_the_maximum_only_when_requested(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=8.0, max_points=10.0)
+    _score(controller, exam, "alice", 8.0)
 
-    updated = controller.apply_scored_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
+    plain = _place(controller, exam, LiveValue("points", ("1A",)), student_ids=["alice"])
+    with_max = _place(controller, plain, LiveValue("points", ("1A",), True), student_ids=["alice"])
 
-    assert updated is not None
-    placed = next(a for a in updated.pdf_annotations if a.student_pdf == "Alice.pdf")
-    assert placed.content == "8"
+    assert [a.content for a in with_max.pdf_annotations] == ["8", "8/10"]
 
 
-def test_apply_scored_superposition_shows_achieved_over_max_when_requested(tmp_path: Path) -> None:
-    controller, exam = _setup(tmp_path)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=8.0, max_points=10.0)
-
-    updated = controller.apply_scored_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-        show_max_points=True,
-    )
-
-    assert updated is not None
-    placed = next(a for a in updated.pdf_annotations if a.student_pdf == "Alice.pdf")
-    assert placed.content == "8/10"
-
-
-def test_apply_grade_superposition_rejects_entirely_when_page_missing_for_one_student(tmp_path: Path) -> None:
-    """Regression: a page navigated to independent of the Bereich must exist for every target student."""
+@pytest.mark.parametrize("kind", ["points", "percent", "grade"])
+def test_every_kind_rejects_a_page_one_student_does_not_have(tmp_path: Path, kind: str) -> None:
     controller, exam = _setup(tmp_path)
     _assign_scale(controller, exam)
-    exam.students[0].page_count = 2  # Alice has 2 pages
-    # Bob keeps page_count=1 from _build_exam - does not have page 2
+    exam.students[0].page_count = 2  # Alice has 2 pages, Bob keeps 1
     controller._deps.exam_repository.save_exam(exam)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=9.0, max_points=10.0)
-    controller._deps.score_repository.save_score(exam=exam, student_id="bob", task_code="1A", points=9.0, max_points=10.0)
+    _score(controller, exam, "alice", 9.0)
+    _score(controller, exam, "bob", 9.0)
 
-    updated = controller.apply_grade_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=2, task_codes=["1A"], student_ids=["alice", "bob"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
-
-    assert updated is None
+    assert _place(controller, exam, LiveValue(kind, ("1A",) if kind != "grade" else ()), page_number=2) is None
     assert len(_reload(controller).pdf_annotations) == 0
 
 
-def test_apply_grade_superposition_places_when_page_exists_for_all(tmp_path: Path) -> None:
+def test_places_on_a_page_without_any_region_when_everyone_has_it(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     _assign_scale(controller, exam)
     exam.students[0].page_count = 2
     exam.students[1].page_count = 2
     controller._deps.exam_repository.save_exam(exam)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=9.0, max_points=10.0)
-    controller._deps.score_repository.save_score(exam=exam, student_id="bob", task_code="1A", points=9.0, max_points=10.0)
+    _score(controller, exam, "alice", 9.0)
+    _score(controller, exam, "bob", 9.0)
 
-    updated = controller.apply_grade_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=2, task_codes=["1A"], student_ids=["alice", "bob"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0,
-    )
+    updated = _place(controller, exam, LiveValue("grade"), page_number=2)
 
-    assert updated is not None
-    assert len(updated.pdf_annotations) == 2
+    assert [(a.page_number, a.page_level) for a in updated.pdf_annotations] == [(2, True), (2, True)]
 
 
 def _whole_task_exam(controller: UiIntentController, exam: ExamProject) -> ExamProject:
@@ -367,37 +251,29 @@ def _whole_task_exam(controller: UiIntentController, exam: ExamProject) -> ExamP
     controller._deps.exam_repository.save_exam(exam)
     exam = _reload(controller)
     for code, points in (("1A", 8.0), ("1B", 2.0), ("1C", 5.0)):
-        controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code=code, points=points, max_points=10.0)
+        _score(controller, exam, "alice", points, code=code)
     return exam
 
 
-def _place(controller, exam, method, task_codes, **extra):
-    return getattr(controller, method)(
-        exam=exam, region_id="r-a", page_number=1, task_codes=task_codes, student_ids=["alice"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=10.0, y=10.0, **extra,
-    )
-
-
-def test_scored_superposition_of_a_whole_task_sums_all_subtasks_and_their_maximum(tmp_path: Path) -> None:
+def test_points_of_a_whole_task_sum_all_subtasks_and_their_maximum(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     exam = _whole_task_exam(controller, exam)
 
-    updated = _place(controller, exam, "apply_scored_superposition_immediate", ["1A", "1B", "1C"], show_max_points=True)
+    updated = _place(controller, exam, LiveValue("points", ("1A", "1B", "1C"), True), student_ids=["alice"])
 
     placed = next(a for a in updated.pdf_annotations if a.student_pdf == "Alice.pdf")
     assert placed.content == "15/16"  # bonus 1B counts to the points, not to the maximum
     assert placed.live_value.kind == "points" and placed.live_value.task_codes == ("1A", "1B", "1C")
 
 
-def test_percent_superposition_of_a_task_and_of_the_whole_exam(tmp_path: Path) -> None:
+def test_percent_of_a_task_and_of_the_whole_exam(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     exam = _whole_task_exam(controller, exam)
 
-    task = _place(controller, exam, "apply_percent_superposition_immediate", ["1C"])
-    whole = _place(controller, task, "apply_percent_superposition_immediate", [])
+    task = _place(controller, exam, LiveValue("percent", ("1C",)), student_ids=["alice"])
+    whole = _place(controller, task, LiveValue("percent"), student_ids=["alice"])
 
-    contents = [a.content for a in whole.pdf_annotations]
-    assert contents == ["83 %", "94 %"]  # 5/6; (8+2+5)/16 = 93.75 %
+    assert [a.content for a in whole.pdf_annotations] == ["83 %", "94 %"]  # 5/6; (8+2+5)/16 = 93.75 %
 
 
 def test_refresh_brings_every_live_text_to_the_current_points_and_keeps_the_rest(tmp_path: Path) -> None:
@@ -405,14 +281,11 @@ def test_refresh_brings_every_live_text_to_the_current_points_and_keeps_the_rest
     controller, exam = _setup(tmp_path)
     _assign_scale(controller, exam)
     exam = _reload(controller)
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=9.0, max_points=10.0)
-    controller._deps.score_repository.save_score(exam=exam, student_id="bob", task_code="1A", points=9.0, max_points=10.0)
-    exam = _place(controller, exam, "apply_scored_superposition_immediate", ["1A"])
-    exam = controller.apply_grade_superposition_immediate(
-        exam=exam, region_id="r-a", page_number=1, task_codes=["1A"], student_ids=["alice", "bob"],
-        annotation_type="text", color_hex="#d62828", font_size=14.0, x=20.0, y=20.0,
-    )
-    controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=6.0, max_points=10.0)
+    _score(controller, exam, "alice", 9.0)
+    _score(controller, exam, "bob", 9.0)
+    exam = _place(controller, exam, LiveValue("points", ("1A",)), student_ids=["alice"])
+    exam = _place(controller, exam, LiveValue("grade"), x=20.0, y=20.0)
+    _score(controller, exam, "alice", 6.0)
     controller._deps.score_repository.delete_score(exam=exam, student_id="bob", task_code="1A")
 
     refreshed, problems = controller.refresh_live_contents(exam=exam)

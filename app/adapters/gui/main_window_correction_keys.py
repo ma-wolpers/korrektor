@@ -49,8 +49,8 @@ class MainWindowCorrectionKeysMixin:
     """Handlers and gating of the correction view's single-key shortcuts."""
 
     def _correction_keys_active(self) -> bool:
-        """True while the correction view is shown and active."""
-        return self._active_view == "correction" and self._correction_mode_active
+        """True while the correction view shows Schritt 1 (symbols, digits, "Fertig" belong to bewerten, not to Schritt 2)."""
+        return self._active_view == "correction" and self._correction_mode_active and not self._correction_in_results_step()
 
     def _event_widget(self, event):
         """The widget a key event went to (falls back to the focus widget)."""

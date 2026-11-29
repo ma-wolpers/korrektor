@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.core.domain.grading_scale import SCALE_TYPE_POINTS_0_15, SCALE_TYPE_SCHOOL_1_6
+from app.core.domain.model_students import LIVE_GRADE, LIVE_PERCENT, LIVE_POINTS
 from app.core.domain.score_filter import FilterOperator
 
 
@@ -15,6 +16,12 @@ SUPERSYMBOL_OPERATOR_LABELS: tuple[str, ...] = tuple(SUPERSYMBOL_OPERATOR_BY_LAB
 SUPERSYMBOL_SUM_SCOPE_LABEL = "Summe aller Aufgaben"
 SUPERSYMBOL_MAIN_TASK_SCOPE_LABEL = "Aufgabe {main} gesamt ({members})"
 SUPERPOSITION_WHOLE_EXAM_LABEL = "Gesamte Klausur"
+
+# Korrektur in two steps (like the Zuschnitt): bewerten, then Ergebnisse eintragen.
+CORRECTION_STEP_TASKS = "tasks"
+CORRECTION_STEP_RESULTS = "results"
+# "Wert" choice of Schritt 2 -> LiveValue kind (app/core/domain/model_students.py).
+RESULTS_KIND_BY_LABEL: dict[str, str] = {"Note": LIVE_GRADE, "Prozent": LIVE_PERCENT, "Punkte": LIVE_POINTS}
 
 CORRECTION_MARKER_COLORS: dict[str, str] = {
     "Rot": "#d62828",

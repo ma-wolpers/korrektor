@@ -7,6 +7,7 @@ import fitz
 from app.adapters.bootstrap.wiring import GuiDependencies
 from app.app_info import APP_INFO
 from app.adapters.gui.import_split_session import ImportSplitPending, ImportSplitSession
+from app.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
 from app.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
 from app.adapters.gui.ui_intents import UiIntent
 from app.adapters.gui.view_models import ExamOverviewRow
@@ -128,9 +129,9 @@ class MainWindowBase(BwBaseWindow):
         self._correction_annotation_photos: list[ui.PhotoImage] = []
         self._supersymbol_filter_active = False
         self._supersymbol_matched_student_ids: list[str] = []
-        self._superposition_mode: str | None = None
-        self._superposition_task_codes: list[str] = []
-        self._superposition_page_number: int | None = None
+        # Korrektur-Schritt (main_window_correction_steps.py) and the page shown in Schritt 2.
+        self._correction_step = CORRECTION_STEP_TASKS
+        self._results_page = 1
         settings = self.deps.runtime_settings
         self._default_annotation_color_hex = self._normalize_marker_color_hex(settings.default_annotation_color)
         self._default_annotation_font_size = self._normalize_marker_font_size(settings.default_annotation_pdf_font_size)
@@ -256,7 +257,11 @@ class MainWindowBase(BwBaseWindow):
         self._correction_finished_hint_var = ui.StringVar(value="Fertigstatus nicht aktiv")
         self._correction_finished_all_var = ui.BooleanVar(value=False)
         self._correction_finished_all_hint_var = ui.StringVar(value="")
-        self._superposition_show_max_points_var = ui.BooleanVar(value=False)
+        self._correction_title_var = ui.StringVar(value="Korrektur")
+        self._results_kind_var = ui.StringVar(value=next(iter(RESULTS_KIND_BY_LABEL)))
+        self._results_scope_var = ui.StringVar(value=SUPERPOSITION_WHOLE_EXAM_LABEL)
+        self._results_show_max_var = ui.BooleanVar(value=False)
+        self._results_superpage_var = ui.BooleanVar(value=True)
         self._shortcut_debug_offline_var = ui.BooleanVar(value=False)
         self._shortcut_runtime_debug_context_var = ui.StringVar(value="")
         self._shortcut_runtime_debug_summary_var = ui.StringVar(value="")

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from app.adapters.gui.canvas_zoom import ZOOM_STEP_PERCENT
 from app.adapters.gui.dialog_services import messagebox
+from app.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS
 from app.adapters.gui.ui_intents import UiIntent
 from app.core.domain.models import ExamProject
 
@@ -19,8 +20,8 @@ class MainWindowCorrectionCoreMixin:
     """
 
     def _build_correction_view_canvas_header(self) -> None:
-        """Title, status line and the action row (back, task combo, max points, zoom) of the correction view."""
-        widgets.Label(self._correction_view, text="Korrektur", style="Title.TLabel").pack(anchor=ui.W)
+        """Title, status line and the action row (back, task/page combo, max points, step switch, zoom) of the correction view."""
+        widgets.Label(self._correction_view, textvariable=self._correction_title_var, style="Title.TLabel").pack(anchor=ui.W)
         self._correction_info_var = ui.StringVar(value="Korrektur: nicht aktiv")
         widgets.Label(self._correction_view, textvariable=self._correction_info_var, style="Muted.TLabel").pack(anchor=ui.W, pady=(4, 8))
 
@@ -72,6 +73,7 @@ class MainWindowCorrectionCoreMixin:
         )
         zoom_out_correction_button.pack(side=ui.RIGHT, padx=(8, 0))
         self._attach_hover_help(zoom_out_correction_button, label="Korrektur-Zoom verkleinern", intent=UiIntent.CORRECTION_ZOOM_OUT)
+        self._build_correction_step_button(correction_actions)
 
     def _build_correction_view_form_save_nav(self) -> None:
         correction_buttons = widgets.Frame(self._correction_form_panel.content, style="Surface.TFrame")
@@ -136,6 +138,8 @@ class MainWindowCorrectionCoreMixin:
         self._correction_task_items = [(task.code, float(task.max_points)) for task in self._current_exam.tasks]
         codes = [code for code, _max_points in self._correction_task_items]
         self._correction_task_code = start_code if start_code in codes else codes[0]
+        self._results_page = 1
+        self._show_correction_step(CORRECTION_STEP_TASKS)
         self._refresh_correction_nav_dropdowns()
         self._set_correction_marker_tool(self._correction_marker_tool_key)
         self._show_view("correction")
@@ -145,7 +149,7 @@ class MainWindowCorrectionCoreMixin:
         self._status_var.set(f"Korrektur aktiv ab Aufgabe {self._selected_correction_task()[0]}")
 
     def _stop_correction_mode(self, *, silent: bool = False) -> None:
-        """Leave the correction view, clearing templates, segments and any Supersymbol/Superposition state."""
+        """Leave the correction view, clearing templates, segments and any Supersymbol state (back to Schritt 1)."""
         self._commit_points_if_possible()
         self._correction_mode_active = False
         self._correction_templates = {}
@@ -159,14 +163,13 @@ class MainWindowCorrectionCoreMixin:
         self._correction_drag_annotation_id = None
         self._correction_drag_offset_pdf = None
         self._correction_annotation_items.clear()
-        if self._supersymbol_filter_active or self._superposition_mode is not None:
+        if self._supersymbol_filter_active:
             self._supersymbol_filter_active = False
             self._supersymbol_matched_student_ids = []
-            self._superposition_mode = None
-            self._superposition_task_codes = []
             self._supersymbol_preview_button.configure(state="normal")
             self._supersymbol_cancel_button.pack_forget()
             self._supersymbol_info_var.set("")
+        self._show_correction_step(CORRECTION_STEP_TASKS)
         self._correction_finished_var.set(False)
         self._correction_finished_all_var.set(False)
         self._refresh_correction_completion_controls()
@@ -188,7 +191,6 @@ class MainWindowCorrectionCoreMixin:
         self._correction_selected_annotation_id = None
         self._cancel_supersymbol_filter()
         self._refresh_supersymbol_scope_choices(self._current_correction_template())
-        self._refresh_superposition_value_choices()
         self._refresh_correction_task_meta(load_saved_points=True)
         self._render_correction_preview()
         self._refresh_correction_completion_controls()

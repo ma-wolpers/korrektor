@@ -274,12 +274,18 @@ class UiIntentControllerAnnotationsMixin:
         previous_sync_group_id = annotation.sync_group_id
 
         sync_group_id = f"sg-{uuid4().hex[:12]}"
-        annotation.sync_group_id = sync_group_id
-        annotation.position_detached = False
-        other_students = [student for student in exam.students if student.pdf_filename in other_student_pdfs]
+        # Only persons who have the page: a Seitenmarke (Schritt 2) may sit on a page some lack;
+        # Superseiten-Bereiche lie on shared pages anyway (`superseiten_page_violations`).
+        # Clones first: without any, the mark must stay untouched (no group of one).
+        other_students = [
+            student for student in exam.students
+            if student.pdf_filename in other_student_pdfs and student.page_count >= annotation.page_number
+        ]
         clones = build_annotation_clones(annotation, other_students, sync_group_id)
         if not clones:
             return None
+        annotation.sync_group_id = sync_group_id
+        annotation.position_detached = False
         exam.pdf_annotations.extend(clones)
 
         def _rollback() -> None:
