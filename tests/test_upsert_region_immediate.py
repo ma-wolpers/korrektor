@@ -260,3 +260,18 @@ def test_reference_without_points_keeps_the_bonus_flag(tmp_path, dialogs) -> Non
     updated = _upsert(controller, exam, [("1A", None)], box=(0, 100, 50, 150))
 
     assert updated is not None and updated.tasks[0].is_bonus is True and not dialogs["asked"]
+
+
+def test_point_change_and_removed_marks_are_confirmed_in_one_question(tmp_path, dialogs) -> None:
+    """User rule: never two single questions in a row - task changes and removed marks are asked together."""
+    controller, exam = _setup(tmp_path)
+    exam = _upsert(controller, exam, [("1A", 5.0), ("1B", 2.0)], region_id="r-a", box=(0, 0, 100, 100))
+    exam.pdf_annotations.append(PdfAnnotation("m2", "Alice.pdf", 1, "symbol", "x", "#ff0000", 20, 20, task_code="1B", region_id="r-a"))
+    exam = controller._deps.exam_repository.load_exam(controller._deps.exam_repository.save_exam(exam))
+    dialogs["asked"].clear()
+
+    updated = _upsert(controller, exam, [("1A", 8.0)], region_id="r-a", box=(0, 0, 100, 100))
+
+    assert updated is not None and [mark.annotation_id for mark in updated.pdf_annotations] == []
+    assert len(dialogs["asked"]) == 1
+    assert "1A: 5 → 8 P." in dialogs["asked"][0] and "werden entfernt" in dialogs["asked"][0]

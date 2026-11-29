@@ -163,18 +163,26 @@ class MainWindowScanWorkshopMixin:
             self._render_scan_workshop()
 
     def _leave_scan_workshop(self) -> None:
-        """Back to the exam; with pending edits ask: übernehmen / verwerfen / abbrechen."""
+        """Back to the exam; with pending edits ask once: übernehmen / verwerfen / abbrechen.
+
+        The question already lists what "übernehmen" changes (same text as the
+        button's confirmation), so choosing it applies directly - never a
+        second question after the first (user rule). If planning fails, the
+        error is shown and only "Verwerfen" stays available.
+        """
         session = self._scan_session
         if session is not None and session.changed_pdfs():
+            planned = self._plan_scan_workshop_apply()
+            details = planned[2] if planned is not None else "Übernehmen ist nicht möglich (Planung fehlgeschlagen)."
             choice = choicedialog.askchoice(
                 "Scan-Werkstatt verlassen",
-                f"Es gibt ungespeicherte Änderungen bei {len(session.changed_pdfs())} Person(en).",
+                f"Es gibt ungespeicherte Änderungen bei {len(session.changed_pdfs())} Person(en).\n\n{details}",
                 (
-                    ChoiceOption("apply", "Änderungen übernehmen", "PDFs werden geändert, Originale gesichert."),
+                    ChoiceOption("apply", "Änderungen übernehmen", "PDFs werden geändert, Originale gesichert.", enabled=planned is not None),
                     ChoiceOption("discard", "Verwerfen", "Alle offenen Änderungen gehen verloren."),
                 ),
             )
-            if choice is None or (choice == "apply" and not self._apply_scan_workshop()):
+            if choice is None or (choice == "apply" and not self._run_scan_workshop_apply(planned[0], planned[1])):
                 return
         self._scan_session = None
         self._show_detail_mode()
@@ -189,18 +197,20 @@ class MainWindowScanWorkshopMixin:
             session.discard()
             self._render_scan_workshop()
 
-    def _apply_scan_workshop(self) -> bool:
-        """"Änderungen übernehmen": confirm (with what gets dropped), then run the controller transaction."""
+    def _plan_scan_workshop_apply(self) -> tuple[dict, Any, str] | None:
+        """``(states, remap, details text)`` of the pending edits; ``None`` if planning failed (reported).
+
+        The details text says whose PDFs change and what gets dropped; it is
+        the one wording for the button's confirmation and the leave question.
+        """
         session = self._scan_session
-        if session is None or self._controller is None or not session.changed_pdfs():
-            return True
         changed = session.changed_pdfs()
         states = {pdf: session.states[pdf] for pdf in changed}
         try:
             remap = self._controller.plan_scan_workshop_apply(exam=self._current_exam, states=states)
         except Exception as exc:
             messagebox.showerror("Scan-Werkstatt", f"Planung fehlgeschlagen:\n{exc}")
-            return False
+            return None
         names = ", ".join(session.display_names[pdf] for pdf in changed)
         dropped = list(remap.dropped[:_MAX_LISTED]) + ([f"… und {len(remap.dropped) - _MAX_LISTED} weitere"] if len(remap.dropped) > _MAX_LISTED else [])
         text = f"Geändert werden die PDFs von: {names}.\n\nDie Originale werden im Klausurordner unter .korrektor_originale gesichert."
@@ -209,10 +219,22 @@ class MainWindowScanWorkshopMixin:
         text += (
             "\n\nSymbole wandern mit ihrer Seite (auch beim Drehen). Wurden Markierungen schon mit "
             "„Alle PDFs überschreiben“ in die PDFs geschrieben, dies danach erneut ausführen.\n\n"
-            "Rückgängig ist mit Strg+Z möglich. Übernehmen?"
+            "Rückgängig ist mit Strg+Z möglich."
         )
-        if not messagebox.askyesno("Änderungen übernehmen", text):
+        return states, remap, text
+
+    def _apply_scan_workshop(self) -> bool:
+        """"Änderungen übernehmen": confirm (with what gets dropped), then run the controller transaction."""
+        session = self._scan_session
+        if session is None or self._controller is None or not session.changed_pdfs():
+            return True
+        planned = self._plan_scan_workshop_apply()
+        if planned is None or not messagebox.askyesno("Änderungen übernehmen", planned[2] + " Übernehmen?"):
             return False
+        return self._run_scan_workshop_apply(planned[0], planned[1])
+
+    def _run_scan_workshop_apply(self, states: dict, remap: Any) -> bool:
+        """Run the controller transaction for already confirmed edits; refresh the view on success."""
         updated = self._controller.apply_scan_workshop_immediate(exam=self._current_exam, states=states, remap=remap)
         if updated is None:
             return False

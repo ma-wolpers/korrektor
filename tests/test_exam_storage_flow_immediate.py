@@ -4,9 +4,11 @@ from pathlib import Path
 
 import fitz
 import pytest
+from form_dialog_fake import FakeForm
 
 from app.adapters.bootstrap.wiring import build_gui_dependencies
 from app.adapters.gui import ui_intent_controller_exam_storage as storage_module
+from app.adapters.gui import dialog_services
 from app.adapters.gui import ui_intent_controller_overview as overview_module
 from app.adapters.gui.ui_intent_controller import UiIntentController
 from app.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME
@@ -45,13 +47,13 @@ class _FakeApp:
 
 @pytest.fixture
 def dialogs(monkeypatch):
-    state = {"yesno": [], "choice": [], "strings": [], "errors": []}
+    state = {"yesno": [], "choice": [], "form": FakeForm(), "errors": []}
     for module in (overview_module, storage_module):
         monkeypatch.setattr(module.messagebox, "askyesno", lambda *a, **k: state["yesno"].pop(0))
         monkeypatch.setattr(module.messagebox, "showerror", lambda t, m, **k: state["errors"].append(m))
         monkeypatch.setattr(module.messagebox, "showinfo", lambda *a, **k: None)
         monkeypatch.setattr(module.choicedialog, "askchoice", lambda *a, **k: state["choice"].pop(0))
-    monkeypatch.setattr(overview_module.simpledialog, "askstring", lambda *a, **k: state["strings"].pop(0))
+    monkeypatch.setattr(dialog_services.formdialog, "askform", state["form"])
     return state
 
 
@@ -72,7 +74,7 @@ def _exam_folder(tmp_path: Path, name: str = "exam") -> Path:
 
 
 def _create(controller, dialogs, folder: Path, exam_name: str = "Mathe"):
-    dialogs["strings"] += [exam_name, "", ""]
+    dialogs["form"].answers.append([{"name": exam_name}])
     assert controller._create_exam_from_folder(folder) is True
     return controller._deps.exam_repository.exam_file_for_id(controller._app.opened[-1].exam_id)
 
@@ -92,7 +94,7 @@ def test_folder_copied_to_another_pc_is_adopted_with_all_data(tmp_path, monkeypa
     adopted = app2.opened[-1]
     assert adopted.exam_id == exam.exam_id and adopted.task_comments == {"anna": {"1A": "Gut gemacht"}}
     assert pc2._deps.exam_repository.exam_file_for_id(exam.exam_id) == exam_file
-    assert dialogs["strings"] == []  # no name prompts for an adopted exam
+    assert dialogs["form"].answers == []  # no details form for an adopted exam
 
 
 def test_same_folder_is_just_opened(tmp_path, monkeypatch, dialogs):

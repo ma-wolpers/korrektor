@@ -131,10 +131,11 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     # deliberately exempt - they mutate a global store, not an open exam,
     # and never go through the exam-content undo/redo history by design
     # (see that file's docstring).
-    # Exam creation: `create_exam` (folder choice) and the PDF-import
-    # completion callback `_create_exam_from_split` both go through the
-    # shared tail-helper `_create_exam_from_folder`, which is itself tracked
-    # here and must call `_record_history_action` directly.
+    # Exam creation: `create_exam` (folder choice) goes through
+    # `_create_exam_from_folder`; that and the PDF-import completion callback
+    # `_create_exam_from_split` both create through the shared tail-helper
+    # `_create_exam_with_history`, which is itself tracked here and must call
+    # `_record_history_action` directly.
     # Region edits: `upsert_region_immediate`/`delete_region_immediate` save
     # through the shared tail-helper `_save_region_edit`
     # (ui_intent_controller_regions.py), which is itself tracked here and must
@@ -146,6 +147,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     baseline_mutators = {
         "create_exam",
         "_create_exam_from_folder",
+        "_create_exam_with_history",
         "_save_region_edit",
         "delete_selected_exam",
         "update_exam_index_dir",
@@ -157,6 +159,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_save_annotation_mutation_immediate",
         "_apply_superposition_clones",
         "_create_exam_from_folder",
+        "_create_exam_with_history",
         "_save_region_edit",
         "_remove_annotations_immediate",
     }

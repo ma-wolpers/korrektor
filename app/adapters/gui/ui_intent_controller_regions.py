@@ -17,10 +17,11 @@ class UiIntentControllerRegionsMixin:
     Order of checks in `upsert_region_immediate` (binding): placement (rule
     A4) -> unknown codes -> point change of a scored task (rejected) -> code
     re-created with old CSV scores of a different maximum (rejected, A5) ->
-    confirm point and bonus changes (a bonus change alone is allowed even for
-    scored tasks, with a warning) -> pure edit on a copy (`region_edit`) -> confirm
-    removed marks -> save -> one history action with full payload snapshots.
-    Any "no"/error leaves the exam and the files unchanged.
+    pure edit on a copy (`region_edit`) -> **one** confirmation listing point
+    and bonus changes (a bonus change alone is allowed even for scored tasks,
+    with a warning) and removed marks together (user rule: never two
+    questions in a row) -> save -> one history action with full payload
+    snapshots. Any "no"/error leaves the exam and the files unchanged.
     """
 
     @staticmethod
@@ -53,15 +54,15 @@ class UiIntentControllerRegionsMixin:
         )
         return True
 
-    def _confirm_task_changes(self, *, exam: ExamProject, plan: TaskChangePlan) -> bool:
-        """Ask before changing points or the bonus flag of existing tasks; ``True`` = go ahead.
+    def _task_change_text(self, *, exam: ExamProject, plan: TaskChangePlan) -> str | None:
+        """Confirmation section for changed points or bonus flags of existing tasks; ``None`` = nothing to confirm.
 
         A bonus change alone keeps the points, so it is allowed even for scored tasks
         (unlike a point change, `_reject_scored_point_changes`) - but totals, percentages
         and grades of every person change, which the question says for scored tasks.
         """
         if not plan.changed and not plan.bonus_changed:
-            return True
+            return None
         lines = [f"{code}: {old:g} → {new:g} P." for code, old, new in plan.changed]
         lines += [f"{code}: {'Bonus' if old else 'normal'} → {'Bonus' if new else 'normal'}" for code, old, new in plan.bonus_changed]
         text = "\n".join(lines) + "\n\nDie Änderung gilt für alle Bereiche dieser Aufgaben."
@@ -69,7 +70,7 @@ class UiIntentControllerRegionsMixin:
         if scored:
             text += (f"\n\nBereits bewertet ({', '.join(scored)}): Gesamtpunktzahl, Prozent und Noten "
                      "ändern sich für alle Personen.")
-        return messagebox.askyesno("Aufgaben ändern?", text + "\n\nÄndern?")
+        return text
 
     def _check_recreated_tasks(self, *, exam: ExamProject, plan: TaskChangePlan) -> str | None:
         """Rule A5 for codes created (again) while old scores remain in the CSV.
@@ -136,8 +137,7 @@ class UiIntentControllerRegionsMixin:
         note = self._check_recreated_tasks(exam=exam, plan=plan)
         if note is None:
             return None
-        if not self._confirm_task_changes(exam=exam, plan=plan):
-            return None
+        task_text = self._task_change_text(exam=exam, plan=plan)
         try:
             result = apply_region_upsert(
                 exam,
@@ -152,7 +152,9 @@ class UiIntentControllerRegionsMixin:
             messagebox.showerror("Bereich nicht gespeichert", str(exc))
             return None
         label = next(r.assigned_area_codes[0] for r in result.exam.regions if r.region_id == result.region_id)
-        return self._save_region_edit(exam, result, description=f"Bereich gespeichert: {label}", note=note)
+        return self._save_region_edit(
+            exam, result, description=f"Bereich gespeichert: {label}", note=note, task_text=task_text
+        )
 
     def delete_region_immediate(self, *, exam: ExamProject, region_id: str) -> ExamProject:
         """Remove one region (other regions keep id and label); orphaned tasks and invalid marks go with it.
@@ -167,18 +169,28 @@ class UiIntentControllerRegionsMixin:
         updated = self._save_region_edit(exam, result, description="Bereich gelöscht", note="")
         return exam if updated is None else updated
 
-    def _save_region_edit(self, exam: ExamProject, result: RegionEditResult, *, description: str, note: str) -> ExamProject | None:
-        """Confirm removed marks, save ``result.exam`` and record one history action (payload snapshots)."""
+    def _save_region_edit(
+        self, exam: ExamProject, result: RegionEditResult, *, description: str, note: str, task_text: str | None = None
+    ) -> ExamProject | None:
+        """Confirm task changes and removed marks in one question, save ``result.exam``, record one history action.
+
+        ``task_text`` is the section from `_task_change_text` (``None`` when
+        no existing task changes); removed marks add their own section. Both
+        are asked together, never as two dialogs in a row.
+        """
+        sections = [task_text] if task_text else []
         if result.removed_marks:
             listed = list(result.removed_marks[:_MAX_LISTED])
             if len(result.removed_marks) > _MAX_LISTED:
                 listed.append(f"… und {len(result.removed_marks) - _MAX_LISTED} weitere")
-            if not messagebox.askyesno(
-                "Symbole werden entfernt",
+            sections.append(
                 "Diese Symbole gehören danach zu keiner Aufgabe ihres Bereichs mehr und werden entfernt:\n"
                 + "\n".join(f"• {item}" for item in listed)
-                + "\n\nRückgängig ist mit Strg+Z möglich. Fortfahren?",
-            ):
+            )
+        if sections:
+            title = "Aufgaben ändern?" if task_text else "Symbole werden entfernt"
+            question = "\n\n".join(sections) + "\n\nRückgängig ist mit Strg+Z möglich. Fortfahren?"
+            if not messagebox.askyesno(title, question):
                 return None
         before_payload = exam.to_dict()
         try:

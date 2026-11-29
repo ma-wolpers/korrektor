@@ -187,3 +187,20 @@ def test_shift_arrow_turns_90_and_ctrl_shift_arrows_shift_without_side_effects(s
     step = window._scan_shift_step_cm * _CM
     assert (edit.offset_x_pt, edit.offset_y_pt) == pytest.approx((step, step))
     assert edit.rotation_deg == pytest.approx(90.0) and session.student_index == 0 and session.position == 1
+
+
+def test_leaving_with_apply_asks_only_once_and_lists_the_changes(scan_window, monkeypatch):
+    """User rule: no second question after the first - the leave question already says what changes."""
+    window, folder = scan_window
+    asked: list[str] = []
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda title, text, **kw: asked.append(text) or True)
+    monkeypatch.setattr(dialog_services.choicedialog, "askchoice", lambda title, text, options, **kw: asked.append(text) or "apply")
+    window._scan_go_page(1)
+    window._scan_toggle_delete()
+
+    window._leave_scan_workshop()
+    settle(window)
+
+    assert len(asked) == 1 and "Geändert werden die PDFs von: Anna" in asked[0]
+    assert pdf_texts(folder / "a.pdf") == ["A 1", "A 3"]
+    assert window._scan_session is None

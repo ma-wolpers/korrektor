@@ -4,8 +4,10 @@ from pathlib import Path
 
 import fitz
 import pytest
+from form_dialog_fake import FakeForm
 
 from app.adapters.bootstrap.wiring import build_gui_dependencies
+from app.adapters.gui import dialog_services
 from app.adapters.gui import ui_intent_controller_overview as overview_module
 from app.adapters.gui.import_split_session import SplitExamFolder
 from app.adapters.gui.ui_intent_controller import UiIntentController
@@ -53,12 +55,10 @@ def _build_pdf(path: Path) -> None:
 
 @pytest.fixture
 def dialogs(monkeypatch: pytest.MonkeyPatch):
-    state = {"choice": None, "folder": "", "strings": [], "infos": [], "errors": []}
+    state = {"choice": None, "folder": "", "form": FakeForm(), "infos": [], "errors": []}
     monkeypatch.setattr(overview_module.choicedialog, "askchoice", lambda *args, **kwargs: state["choice"])
     monkeypatch.setattr(overview_module.filedialog, "askdirectory", lambda **kwargs: state["folder"])
-    monkeypatch.setattr(
-        overview_module.simpledialog, "askstring", lambda *args, **kwargs: state["strings"].pop(0)
-    )
+    monkeypatch.setattr(dialog_services.formdialog, "askform", state["form"])
     monkeypatch.setattr(overview_module.messagebox, "showinfo", lambda t, m, **kw: state["infos"].append(m))
     monkeypatch.setattr(overview_module.messagebox, "showerror", lambda t, m, **kw: state["errors"].append(m))
     return state
@@ -75,7 +75,8 @@ def test_folder_choice_keeps_the_previous_flow(tmp_path, dialogs):
     _build_pdf(folder / "Anna_Müller.pdf")
     app = _FakeApp()
     controller = _controller(tmp_path, app)
-    dialogs.update(choice="folder", folder=str(folder), strings=["Mathe", "", ""])
+    dialogs.update(choice="folder", folder=str(folder))
+    dialogs["form"].answers = [[{"name": "Mathe"}]]
 
     controller.create_exam()
 
@@ -96,13 +97,16 @@ def test_split_choice_opens_wizard_and_callback_creates_exam_with_typed_names(tm
     split_folder.mkdir()
     _build_pdf(split_folder / "Anna_Müller.pdf")
     _build_pdf(split_folder / "Abgabe_02.pdf")
-    dialogs["strings"] = ["Mathe 10a", "10a", "Mathe"]
+    dialogs["form"].answers = [[{"name": "Mathe 10a", "school_class": "10a", "subject": "Mathe"}]]
 
     app.wizard_calls[0]([SplitExamFolder(split_folder, {"Anna_Müller.pdf": "Anna Müller", "Abgabe_02.pdf": "Abgabe_02"})])
 
     exam = app.opened_exams[0]
     assert sorted(student.display_name for student in exam.students) == ["Abgabe_02", "Anna Müller"]
     assert exam.exam_name == "Mathe 10a" and app.reading_started == 1
+    assert (exam.school_class, exam.subject) == ("10a", "Mathe")
+    title, sections = dialogs["form"].calls[0]
+    assert title == "Neue Klausur" and [f.initial for f in sections[0].fields] == ["split", "", ""]
 
 
 def test_split_callback_cancelled_name_dialog_reports_folder(tmp_path, dialogs):
@@ -111,7 +115,7 @@ def test_split_callback_cancelled_name_dialog_reports_folder(tmp_path, dialogs):
     split_folder = tmp_path / "split"
     split_folder.mkdir()
     _build_pdf(split_folder / "Anna.pdf")
-    dialogs["strings"] = [None]
+    dialogs["form"].answers = [None]
 
     controller._create_exam_from_split([SplitExamFolder(split_folder, {"Anna.pdf": "Anna"})])
 

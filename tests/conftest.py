@@ -13,6 +13,7 @@ import pytest  # noqa: E402
 _DIALOG_METHODS = {
     "messagebox": ("showerror", "showwarning", "showinfo", "askyesno", "askyesnocancel", "askretrycancel"),
     "simpledialog": ("askstring",),
+    "formdialog": ("askform",),
     "choicedialog": ("askchoice",),
     "filedialog": ("askdirectory", "askopenfilename", "askopenfilenames", "asksaveasfilename"),
 }

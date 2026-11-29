@@ -3,8 +3,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from app.adapters.gui.dialog_services import choicedialog, filedialog, messagebox, simpledialog
+from app.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
+from app.adapters.gui.exam_details_form import ask_exam_details, ask_many_exam_details
 from app.adapters.gui.import_split_session import SplitExamFolder
+from app.core.domain.exam_details import ExamDetails
 from app.adapters.gui.view_models import ExamOverviewRow
 from bw_gui.dialogs import ChoiceOption
 
@@ -96,18 +98,25 @@ class UiIntentControllerOverviewMixin:
     def _create_exam_from_split(self, folders: Sequence[SplitExamFolder]) -> None:
         """Completion callback of the import wizard: one exam per freshly split folder, then open the first.
 
-        Uses the names typed in the wizard as display names; the name dialog
-        is prefilled with the folder name (= the Klausur name of the wizard)
-        and numbered "(1/2)" when there are several. The wizard only writes
+        Uses the names typed in the wizard as display names. Name, Klasse
+        and Fach of *all* exams are asked in one form (one section per
+        folder, name prefilled with the folder name = the Klausur name of
+        the wizard) - never one prompt after another. The wizard only writes
         into folders without exam data, so no adoption is needed here.
-        Folders whose exam was not created (dialog cancelled or an error) are
+        Folders whose exam was not created (form cancelled or an error) are
         listed in one message, so split PDFs are never silently orphaned.
         """
         created = []
         missing: list[Path] = []
-        for position, item in enumerate(folders, start=1):
-            title = "Neue Klausur" if len(folders) == 1 else f"Neue Klausur ({position}/{len(folders)})"
-            result = self._create_new_exam(item.folder, display_name_by_filename=item.display_name_by_filename, title=title)
+        answers = ask_many_exam_details(
+            "Neue Klausur", [(item.folder.name, ExamDetails(item.folder.name)) for item in folders]
+        )
+        for position, item in enumerate(folders):
+            result = None
+            if answers is not None:
+                result = self._create_exam_with_history(
+                    item.folder, answers[position], display_name_by_filename=item.display_name_by_filename
+                )
             if result is None:
                 missing.append(item.folder)
             else:
@@ -125,10 +134,10 @@ class UiIntentControllerOverviewMixin:
     def _create_exam_from_folder(
         self, folder: Path, *, display_name_by_filename: Mapping[str, str] | None = None
     ) -> bool:
-        """Ask for name/class/subject, create the exam for ``folder``, open it in reading mode.
+        """Ask name, Klasse and Fach in one form, create the exam for ``folder``, open it in reading mode.
 
         Returns ``True`` if the exam was created, ``False`` if the user
-        cancelled the name dialog or creation failed (the error is shown).
+        cancelled the form or creation failed (the error is shown).
         ``display_name_by_filename`` is passed through to `CreateExamUseCase`.
         If the folder already holds exam data (``korrektor_klausur.json``, e.g.
         copied from another PC), that exam is adopted instead of creating a
@@ -137,7 +146,10 @@ class UiIntentControllerOverviewMixin:
         analysis = self._deps.adopt_exam_usecase.analyze(folder)
         if analysis is not None:
             return self._adopt_existing_exam(analysis)
-        result = self._create_new_exam(folder, display_name_by_filename=display_name_by_filename)
+        details = ask_exam_details("Neue Klausur", ExamDetails(folder.name))
+        if details is None:
+            return False
+        result = self._create_exam_with_history(folder, details, display_name_by_filename=display_name_by_filename)
         if result is None:
             return False
         self._open_created_exam(result)
@@ -149,29 +161,22 @@ class UiIntentControllerOverviewMixin:
         self._app.open_exam_detail(result.exam, result.exam_file)
         self._app.start_reading_mode_for_current_exam()
 
-    def _create_new_exam(
-        self, folder: Path, *, display_name_by_filename: Mapping[str, str] | None = None, title: str = "Neue Klausur"
+    def _create_exam_with_history(
+        self, folder: Path, details: ExamDetails, *, display_name_by_filename: Mapping[str, str] | None = None
     ):
-        """Ask for name/class/subject and create the exam for ``folder`` (with undo entry), without opening it.
+        """Create the exam for ``folder`` from already asked ``details`` (with undo entry), without opening it.
 
-        Returns the `CreateExamUseCase` result, or ``None`` if the name
-        dialog was cancelled or creation failed (the error is shown).
+        The one place that creates an exam (folder flow and import flow);
+        tracked by the history guardrail as a tail-helper. Returns the
+        `CreateExamUseCase` result, or ``None`` if creation failed (the
+        error is shown).
         """
-        suggested = folder.name
-        exam_name = simpledialog.askstring(title, "Name der Klausur:", initialvalue=suggested)
-        if exam_name is None:
-            return None
-        # Optional, leer lassen erlaubt - nur Platzhalter fuers Namensschema
-        # des zentralen Exportmodus ({Klasse}/{Fach}), keine Pflichtangabe.
-        school_class = simpledialog.askstring(title, "Klasse (optional):", initialvalue="") or ""
-        subject = simpledialog.askstring(title, "Fach (optional):", initialvalue="") or ""
-
         try:
             result = self._deps.create_exam_usecase.execute(
                 folder_path=folder,
-                exam_name=exam_name,
-                school_class=school_class,
-                subject=subject,
+                exam_name=details.name,
+                school_class=details.school_class,
+                subject=details.subject,
                 display_name_by_filename=display_name_by_filename,
             )
         except Exception as exc:  # pragma: no cover - UI messaging
