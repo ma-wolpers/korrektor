@@ -171,11 +171,20 @@ class MainWindowOverviewMixin:
         self._return_to_overview()
 
     def sync_current_exam_from_repository(self) -> None:
+        """Reopen the current exam from disk after a "lifecycle" change (mode state is reset).
+
+        Finds the exam in its folder, or - after its folder was renamed or a
+        rename was undone - in the folder the Klausurliste now names for its
+        ``exam_id``; only if neither exists, back to the overview.
+        """
         if self._current_exam is None:
             return
 
-        exam_file = self.deps.exam_repository.exam_file_for(self._current_exam)
+        repo = self.deps.exam_repository
+        exam_file = repo.exam_file_for(self._current_exam)
         if not exam_file.exists():
+            exam_file = repo.exam_file_for_id(self._current_exam.exam_id)
+        if exam_file is None or not exam_file.exists():
             self._return_to_overview()
             return
 
@@ -235,7 +244,8 @@ class MainWindowOverviewMixin:
     def _apply_detail_labels(self, exam: ExamProject) -> None:
         progress = ProgressCalculator().compute(exam)
 
-        self._detail_name.set(f"Name: {exam.exam_name}")
+        extras = [f"Klasse: {exam.school_class}"] * bool(exam.school_class) + [f"Fach: {exam.subject}"] * bool(exam.subject)
+        self._detail_name.set(" · ".join([f"Name: {exam.exam_name}", *extras]))
         self._detail_pages.set(f"Standardseiten: {exam.standard_page_count}")
         self._detail_students.set(f"Schüler:innen: {len(exam.students)}")
         self._detail_regions.set(f"Fertig korrigiert {progress.corrected_task_count}/{progress.total_task_count} Aufgaben")
@@ -260,6 +270,21 @@ class MainWindowOverviewMixin:
         overview (which also releases the Windows file locks of the PDFs).
         """
         self.invalidate_doc_cache(list(self._doc_cache))
+
+    def release_exam_files(self) -> None:
+        """Let go of every open handle into exam folders before one is renamed (Windows locks open files).
+
+        Closes the cached PDFs and the windows that keep paths or data of the
+        open exam (Auswertung, Sammelexport, Namen, Einzelseiten) and drops a
+        Scan-Werkstatt session (the caller refuses while it has pending
+        edits). The exam is reopened afterwards (`sync_current_exam_from_repository`).
+        """
+        self._close_all_cached_documents()
+        self._close_evaluation_popup()
+        self._close_batch_export_popup()
+        self._end_naming_window()
+        self._close_extra_popup()
+        self._scan_session = None
 
     def invalidate_doc_cache(self, pdf_filenames: Iterable[str]) -> None:
         """Close and evict cached PDF documents for the given filenames.

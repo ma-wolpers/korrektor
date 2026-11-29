@@ -62,7 +62,7 @@ class ExamProject:
     task_categories: list[TaskCategory] = field(default_factory=list)
     task_category_assignments: dict[str, str] = field(default_factory=dict)
     # Optionale Klausur-Metadaten fuer den zentralen Exportmodus (Namensschema-Platzhalter
-    # {Klasse}/{Fach}) - einmalig bei der Klausur-Anlage eingetragen, leer erlaubt.
+    # {Klasse}/{Fach}) - bei der Anlage eingetragen, jederzeit über "Klausurdaten bearbeiten" änderbar, leer erlaubt.
     school_class: str = ""
     subject: str = ""
 

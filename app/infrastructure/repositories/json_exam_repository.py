@@ -10,7 +10,7 @@ from app.core.domain.validation import ExamConflictError, validate_regions
 from app.core.ports.repositories import ExamRepository
 from app.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
 from app.infrastructure.repositories.exam_registry import ExamRegistry
-from app.infrastructure.repositories.file_utils import atomic_write_bytes, atomic_write_json
+from app.infrastructure.repositories.file_utils import atomic_write_bytes, atomic_write_json, same_directory
 from app.infrastructure.repositories.legacy_exam_migration import LegacyMigrationReport, migrate_legacy_index
 from app.core.domain.live_mark_migration import detach_live_marks
 from app.core.domain.schema_migration import migrate_v1_tasks
@@ -176,6 +176,32 @@ class JsonExamRepository(ExamRepository):
         if exam_id:
             self._registry.register(exam_id, exam_file.parent)
 
+    def move_exam_folder(self, folder: Path, target: Path) -> Path:
+        """Rename the exam folder ``folder`` to ``target`` and point its Klausurliste entry there.
+
+        The folder is the exam's identity on disk, so everything in it (PDFs,
+        scores, Scan-Werkstatt backups) moves along; ``folder_path`` follows on
+        the next load/save by contract. A case-only rename (same folder on
+        Windows) is allowed. Callers must release open PDF handles first.
+
+        Raises:
+            FileExistsError: ``target`` already exists as another folder.
+            OSError: the system refused the rename (e.g. a file inside is open
+                in another program); nothing changed.
+
+        Returns:
+            The exam data file at the new place.
+        """
+        source = folder.resolve()
+        if target.exists() and not same_directory(source, target):
+            raise FileExistsError(f"Es gibt dort schon einen Ordner „{target.name}“.")
+        header = self.read_exam_header(self.exam_file_for_folder(source))
+        source.rename(target)
+        exam_id = (header or {}).get("exam_id")
+        if exam_id:
+            self._registry.register(exam_id, target)
+        return self.exam_file_for_folder(target)
+
     def delete_exam(self, exam_file: Path) -> None:
         """Delete the exam data file and unregister it (PDFs and scores are untouched)."""
         if exam_file.name != EXAM_DATA_FILENAME:
@@ -257,3 +283,4 @@ class JsonExamRepository(ExamRepository):
 def _label(exam_file: Path) -> str:
     """Human label of a data file: ``<folder>/korrektor_klausur.json`` (all data files share one name)."""
     return f"{exam_file.parent.name}/{exam_file.name}"
+

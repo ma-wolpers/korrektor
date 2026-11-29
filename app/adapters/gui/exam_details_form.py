@@ -10,9 +10,13 @@ exam), the PDF import (one section per exam, all in one window) and
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
 from app.adapters.gui.dialog_services import formdialog
+from app.adapters.gui.import_split_texts import group_name_problem_text
 from app.core.domain.exam_details import ExamDetails
+from app.core.domain.folder_names import folder_name_for
+from app.infrastructure.repositories.file_utils import same_directory
 from bw_gui.dialogs import FormField, FormSection
 
 NAME_REQUIRED_TEXT = "Bitte einen Namen für die Klausur eingeben."
@@ -67,3 +71,41 @@ def ask_many_exam_details(
     if values is None:
         return None
     return [details_from_values(values, key_prefix=prefix) for prefix in prefixes]
+
+
+FOLDER_EXISTS_TEXT = "Einen Ordner mit diesem Namen gibt es dort schon."
+_FOLDER = "folder"
+
+
+def folder_name_problem(text: str) -> str | None:
+    """Field check of a typed exam folder name: it must be usable on disk exactly as typed."""
+    usable = folder_name_for(text)
+    if usable is None:
+        return group_name_problem_text("invalid")
+    if usable != text.strip():
+        return f"Enthält Zeichen, die in Ordnernamen nicht erlaubt sind – möglich wäre „{usable}“."
+    return None
+
+
+def ask_exam_details_with_folder(
+    title: str, details: ExamDetails, folder: Path, *, parent: object | None = None
+) -> tuple[ExamDetails, str] | None:
+    """"Klausurdaten bearbeiten": name, Klasse, Fach and the folder name in one window; ``None`` when cancelled.
+
+    Returns the stripped details and the stripped folder name (unchanged =
+    the current name). A name that another folder next to it already has is
+    rejected inline; a case-only change of the same folder is allowed.
+    """
+
+    def _target_taken(values: Mapping[str, str]) -> tuple[str, str] | None:
+        target = folder.with_name(values[_FOLDER].strip())
+        if target.name != folder.name and target.exists() and not same_directory(target, folder):
+            return _FOLDER, FOLDER_EXISTS_TEXT
+        return None
+
+    fields = [*exam_detail_fields(details), FormField(_FOLDER, "Ordnername", folder.name, validate=folder_name_problem)]
+    values = formdialog.askform(title, [FormSection(None, fields)], validate=_target_taken, parent=parent)
+    if values is None:
+        return None
+    return details_from_values(values), values[_FOLDER].strip()
+

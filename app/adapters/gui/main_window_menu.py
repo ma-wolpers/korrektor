@@ -63,18 +63,9 @@ class MainWindowMenuMixin:
     def _menu_export_scores(self) -> None:
         if self._controller is None:
             return
-        exam = self._current_exam
-        if exam is None:
-            selected = self.get_selected_row()
-            if selected is None:
-                messagebox.showinfo("Hinweis", "Bitte zuerst eine Klausur auswählen.")
-                return
-            try:
-                exam = self.deps.load_exam_usecase.execute(exam_file=selected.source_file)
-            except Exception as exc:
-                messagebox.showerror("Fehler", f"Klausur konnte nicht geladen werden: {exc}")
-                return
-        self._controller.export_scores_for_exam(exam=exam)
+        exam = self._exam_for_menu_action()
+        if exam is not None:
+            self._controller.export_scores_for_exam(exam=exam)
 
     def _menu_undo(self) -> None:
         if self._controller is not None:
@@ -122,6 +113,7 @@ class MainWindowMenuMixin:
     def _menu_items_exam(self):
         """Menü "Klausur": actions on the open exam (the former Namenmodus lives here as a window)."""
         return (
+            SharedMenuItem(type="command", label="Klausurdaten bearbeiten…", command=self._menu_edit_exam_details),
             SharedMenuItem(type="command", label="Namen erfassen & umbenennen…", command=self.open_naming_window),
         )
 

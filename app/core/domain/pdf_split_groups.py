@@ -17,7 +17,7 @@ makes it superfluous.
 Folder rule: if only one group gets files, the split is written straight
 into the chosen target folder exactly as before (folder ``""``). With two or
 more such groups, each of them gets a subfolder named after the group
-(`folder_name_for`, Windows-safe via the shared `sanitize_filename_stem`).
+(`folder_names.folder_name_for`, the same rule as renaming an exam folder).
 A group that only holds trash pages (unnamed sections) writes nothing and
 does not count for that decision.
 
@@ -32,7 +32,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from app.core.domain.pdf_split_naming import PlannedSplitFile, SplitFilePlan, SplitSection, plan_split_files
-from app.infrastructure.repositories.file_utils import sanitize_filename_stem
+from app.core.domain.folder_names import folder_name_for
 
 MAX_GROUPS = 9
 """Upper bound of groups per import - one per digit key Ctrl+1 … Ctrl+9."""
@@ -44,11 +44,6 @@ GroupNameProblem = Literal["invalid", "duplicate", "too_many"]
 def default_group_name(index: int) -> str:
     """Name a group gets until the user renames it: ``0`` -> ``"Klausur 1"``."""
     return f"Klausur {index + 1}"
-
-
-def folder_name_for(group_name: str) -> str | None:
-    """Windows-safe folder name of a group (spaces kept); ``None`` if nothing valid remains."""
-    return sanitize_filename_stem(group_name, replace_spaces_with=None)
 
 
 def group_name_problem(

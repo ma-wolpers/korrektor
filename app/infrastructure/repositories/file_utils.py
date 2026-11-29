@@ -63,6 +63,14 @@ def sanitize_filename_stem(name: str, *, replace_spaces_with: str | None = "_") 
     return stem or None
 
 
+def same_directory(first: Path, second: Path) -> bool:
+    """True when both paths name the same existing folder (e.g. differ only in letter case on Windows)."""
+    try:
+        return first.samefile(second)
+    except OSError:
+        return False
+
+
 _FILENAME_TEMPLATE_PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
