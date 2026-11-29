@@ -6,17 +6,25 @@ from uuid import uuid4
 from app.core.domain.models import PdfAnnotation, StudentExam
 
 
-def normalize_rotation_deg(raw_deg: float) -> float:
-    """Snap a mark rotation to the nearest 45-degree step, wrapped into [0, 360).
+# The rotation grid of correction marks (product decision 2026-11-29: 15°, was 45°).
+# The rotate buttons turn by this step and `normalize_rotation_deg` snaps to it.
+MARK_ROTATION_STEP_DEG = 15.0
 
-    Marks rotate in 45° steps (the rotate buttons; the wish list's mirror example
-    uses 45°). Every write path and the renderer (`mark_renderer`) normalize through
-    this one function, so a stored off-grid value (older data, e.g. 15°) is shown
-    and exported on the grid. Exact halves follow Python's round-half-to-even
-    (22.5° -> 0°, 67.5° -> 90°); the GUI only ever stores grid values.
+
+def normalize_rotation_deg(raw_deg: float) -> float:
+    """Snap a mark rotation to the nearest `MARK_ROTATION_STEP_DEG` step, wrapped into [0, 360).
+
+    Every write path and the renderer (`mark_renderer`) normalize through this one
+    function, so a stored off-grid value (older data, e.g. 10°) is shown and
+    exported on the grid. Exact halves follow Python's round-half-to-even
+    (7.5° -> 0°, 22.5° -> 30°); the GUI only ever stores grid values.
+
+    Any grid is safe for the PDF: marks are burnt in as image stamps rendered by
+    `mark_renderer` (`mark_stamps`), the same pixels as the preview. The former
+    90° limit came from the old FreeText export, which is gone.
     """
-    snapped = int(round(float(raw_deg) / 45.0)) * 45
-    return float(snapped % 360)
+    snapped = round(float(raw_deg) / MARK_ROTATION_STEP_DEG) * MARK_ROTATION_STEP_DEG
+    return float(snapped % 360.0)
 
 
 def sync_group_members(

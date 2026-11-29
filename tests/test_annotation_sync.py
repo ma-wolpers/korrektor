@@ -100,8 +100,11 @@ def test_sync_group_members_empty_sync_group_id_returns_empty_list() -> None:
     assert sync_group_members([a], "", include_detached=True) == []
 
 
-def test_normalize_rotation_deg_snaps_to_nearest_45_and_wraps() -> None:
+def test_normalize_rotation_deg_snaps_to_nearest_15_and_wraps() -> None:
     assert normalize_rotation_deg(0.0) == 0.0
+    assert normalize_rotation_deg(8.0) == 15.0
+    assert normalize_rotation_deg(22.0) == 15.0
+    assert normalize_rotation_deg(-15.0) == 345.0
     assert normalize_rotation_deg(89.0) == 90.0
     assert normalize_rotation_deg(50.0) == 45.0
     assert normalize_rotation_deg(-45.0) == 315.0

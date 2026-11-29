@@ -52,11 +52,11 @@ def _page(rotation: int = 0) -> tuple[fitz.Document, fitz.Page]:
 
 
 @pytest.mark.parametrize("symbol", MARK_SYMBOLS, ids=lambda s: s.key)
-@pytest.mark.parametrize(("rotation", "mirrored"), [(0.0, False), (45.0, False), (90.0, False), (180.0, False), (0.0, True), (135.0, True)])
+@pytest.mark.parametrize(("rotation", "mirrored"), [(0.0, False), (15.0, False), (45.0, False), (90.0, False), (180.0, False), (0.0, True), (135.0, True), (285.0, True)])
 def test_stamp_is_centred_on_the_anchor(symbol, rotation, mirrored):
     """The stamp's image centre (= rotation pivot) is the anchor; the ink lands where the rendered image puts it.
 
-    For 0°/90°/180° the ink box is centred on the anchor; at 45° an asymmetric
+    For 0°/90°/180° the ink box is centred on the anchor; at 15°/45° an asymmetric
     shape (bubble tail, arc) has its ink box off the pivot - the same offset the
     rendered image (and therefore the canvas preview) shows.
     """

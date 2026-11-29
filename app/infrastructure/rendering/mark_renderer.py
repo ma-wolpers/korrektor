@@ -83,7 +83,7 @@ class MarkStyle:
 
     @classmethod
     def of(cls, annotation: Any) -> "MarkStyle":
-        """Style of a ``PdfAnnotation`` (rotation snapped to the 45° grid)."""
+        """Style of a ``PdfAnnotation`` (rotation snapped to the ``MARK_ROTATION_STEP_DEG`` grid)."""
         return cls(
             annotation_type=str(annotation.annotation_type),
             content=str(annotation.content),

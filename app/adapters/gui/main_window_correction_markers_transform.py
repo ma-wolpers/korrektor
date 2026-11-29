@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from app.adapters.gui.dialog_services import messagebox
 from app.core.domain.annotation_move import clamp_into_box
+from app.core.domain.annotation_sync import MARK_ROTATION_STEP_DEG
 from app.core.domain.mark_transform import Orientation, flipped_horizontally, flipped_vertically, rotated
 from app.core.domain.models import PdfAnnotation
 from app.infrastructure.rendering.mark_renderer import validate_mark_text
@@ -52,9 +53,10 @@ class MainWindowCorrectionMarkersTransformMixin:
         grow_button.pack(side=ui.LEFT, padx=(0, 4))
         self._attach_hover_help(grow_button, label="Ausgewählte Markierung vergrößern")
 
+        step = MARK_ROTATION_STEP_DEG
         for text, label, change, mirrors, padx in (
-            ("↺", "Ausgewählte Markierung um 45° nach links drehen", lambda o: rotated(o, 45.0), False, (8, 4)),
-            ("↻", "Ausgewählte Markierung um 45° nach rechts drehen", lambda o: rotated(o, -45.0), False, (0, 4)),
+            ("↺", f"Ausgewählte Markierung um {step:g}° nach links drehen", lambda o: rotated(o, step), False, (8, 4)),
+            ("↻", f"Ausgewählte Markierung um {step:g}° nach rechts drehen", lambda o: rotated(o, -step), False, (0, 4)),
             ("↔", "Ausgewähltes Symbol horizontal spiegeln (links/rechts tauschen)", flipped_horizontally, True, (8, 4)),
             ("↕", "Ausgewähltes Symbol vertikal spiegeln (oben/unten tauschen)", flipped_vertically, True, (0, 4)),
         ):

@@ -78,7 +78,7 @@ class PdfAnnotation:
     `task_code` is a `TaskDefinition.code` and is unrelated to region
     identity; it is never rewritten by region relabeling.
 
-    Orientation is ``rotation_deg`` (counter-clockwise, 45° grid) plus ``mirrored``:
+    Orientation is ``rotation_deg`` (counter-clockwise, on the ``MARK_ROTATION_STEP_DEG`` grid) plus ``mirrored``:
     the mark is drawn mirrored horizontally first (if ``mirrored``), then rotated
     (see ``app/core/domain/mark_transform.py``). ``mirrored`` is optional in JSON
     (missing = ``False``), so older exam files load unchanged.

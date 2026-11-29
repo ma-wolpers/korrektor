@@ -1,6 +1,7 @@
-"""Orientation algebra of a correction mark: rotation on the 45° grid plus a mirror flag.
+"""Orientation algebra of a correction mark: rotation on the grid plus a mirror flag.
 
-A mark stores only ``rotation_deg`` (θ, counter-clockwise, 45° grid, [0, 360)) and
+A mark stores only ``rotation_deg`` (θ, counter-clockwise, on the
+``annotation_sync.MARK_ROTATION_STEP_DEG`` grid, [0, 360)) and
 ``mirrored`` (m). Its drawing is defined as **mirror horizontally first (if m), then
 rotate by θ**, i.e. the transform ``R(θ) · H^m`` (H = horizontal mirror, flipping
 x). The two mirror buttons work in screen terms on whatever is currently shown and
@@ -27,14 +28,17 @@ from app.core.domain.annotation_sync import normalize_rotation_deg
 
 @dataclass(frozen=True)
 class Orientation:
-    """Stored orientation of a mark: ``rotation_deg`` (45° grid) and ``mirrored``."""
+    """Stored orientation of a mark: ``rotation_deg`` (rotation grid) and ``mirrored``."""
 
     rotation_deg: float
     mirrored: bool
 
     @classmethod
     def of(cls, rotation_deg: float, mirrored: bool) -> "Orientation":
-        """Normalized orientation (rotation snapped to the 45° grid, wrapped into [0, 360))."""
+        """Normalized orientation (rotation snapped to the rotation grid, wrapped into [0, 360)).
+
+        Mirroring keeps a grid angle on the grid (−θ and 180° − θ), for any grid step.
+        """
         return cls(normalize_rotation_deg(rotation_deg), bool(mirrored))
 
 

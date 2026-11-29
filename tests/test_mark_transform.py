@@ -7,10 +7,11 @@ import itertools
 import pytest
 from PIL import Image
 
+from app.core.domain.annotation_sync import MARK_ROTATION_STEP_DEG
 from app.core.domain.mark_transform import Orientation, flipped_horizontally, flipped_vertically, rotated
 from app.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
 
-GRID = [45.0 * step for step in range(8)]
+GRID = [MARK_ROTATION_STEP_DEG * step for step in range(round(360 / MARK_ROTATION_STEP_DEG))]
 
 
 def test_wish_list_example_45_left_mirrored_vertically_is_mirrored_and_135_left():
@@ -25,9 +26,11 @@ def test_mirroring_twice_restores_and_h_then_v_is_a_half_turn(theta, mirrored):
     assert flipped_vertically(flipped_horizontally(start)) == rotated(start, 180.0)
 
 
-def test_rotation_snaps_to_45_degree_grid_and_keeps_the_mirror_flag():
+def test_rotation_snaps_to_15_degree_grid_and_keeps_the_mirror_flag():
     assert rotated(Orientation.of(0.0, True), -45.0) == Orientation(315.0, True)
-    assert Orientation.of(15.0, False).rotation_deg == 0.0
+    assert rotated(Orientation.of(30.0, False), -15.0) == Orientation(15.0, False)
+    assert Orientation.of(15.0, False).rotation_deg == 15.0
+    assert Orientation.of(7.0, False).rotation_deg == 0.0
     assert Orientation.of(-90.0, False).rotation_deg == 270.0
 
 
