@@ -21,6 +21,7 @@ from app.adapters.gui.main_window_import_split_input import (
     SCROLL_UP_KEY,
     UNMARK_KEY,
 )
+from app.adapters.gui.scan_workshop_texts import scan_key_help_text
 from app.adapters.gui.ui_intents import UiIntent
 from bw_gui.shortcuts import compose_hover_text, humanize_shortcut
 
@@ -78,6 +79,18 @@ def test_no_key_names_as_text_in_menus_or_tooltips():
 def test_klausur_key_constants_show_german_names():
     shown = [humanize_shortcut(key) for key in (GROUP_KEYS[0], GROUP_KEYS[-1], GROUP_PREV_KEY, GROUP_NEXT_KEY, GROUP_RENAME_KEY)]
     assert shown == ["Strg+1", "Strg+9", "Strg+Hoch", "Strg+Runter", "F2"]
+
+
+def test_scan_workshop_key_line_is_built_from_the_registry(korrektor_window):
+    registry = korrektor_window._runtime_shortcuts
+    assert scan_key_help_text(registry.shortcut_for_intent) == (
+        "Links/Rechts: Person · Hoch/Runter: Seite · Strg+Hoch/Runter: umsortieren · Entf: löschen · "
+        "Strg+Links/Rechts: drehen · Shift+Links/Rechts: 90° · Strg+Shift+Pfeile: verschieben · "
+        "Strg++/-/0: Zoom · Mausrad: scrollen · Klick: Fadenkreuz"
+    )
+    unbound = {UiIntent.DETAIL_DELETE, UiIntent.SCAN_ROTATE_CW}
+    text = scan_key_help_text(lambda intent: None if intent in unbound else registry.shortcut_for_intent(intent))
+    assert "löschen" not in text and "Strg+Links: drehen" in text  # unbound keys are left out, never invented
 
 
 def test_wizard_key_line_is_built_from_the_bound_keys():

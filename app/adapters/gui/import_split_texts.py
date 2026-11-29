@@ -16,7 +16,7 @@ from app.core.domain.pdf_split_naming import SplitFilePlan, SplitSection
 from app.infrastructure.pdf.pdf_merger import MergedSourceSpan
 from app.infrastructure.pdf.pdf_sources import PdfSourceProblem
 from bw_gui.contracts.key_spec import KeySpec
-from bw_gui.shortcuts import humanize_shortcut
+from bw_gui.shortcuts import humanize_key_group, humanize_shortcut
 
 ALREADY_RUNNING_TEXT = "Es läuft bereits ein PDF-Import. Bitte erst abschließen oder schließen."
 _MAX_LISTED = 12
@@ -32,16 +32,13 @@ def key_help_text(
 ) -> str:
     """Key line of the wizard, built from the bound ``KeySpec`` constants (never written as text).
 
+    Key pairs go through bw-gui's `humanize_key_group` (one rule for every key line).
     Example: ``"Links/Rechts: Seite · Enter: hier aufteilen · Shift+Enter: zurücknehmen ·
     Hoch/Runter, Bild auf/Bild ab: Vorschau"``.
     """
-
-    def pair(keys: tuple[KeySpec, KeySpec]) -> str:
-        return "/".join(humanize_shortcut(key) for key in keys)
-
     return (
-        f"{pair(page)}: Seite · {humanize_shortcut(mark)}: hier aufteilen · "
-        f"{humanize_shortcut(unmark)}: zurücknehmen · {pair(scroll)}, {pair(scroll_page)}: Vorschau"
+        f"{humanize_key_group(page)}: Seite · {humanize_shortcut(mark)}: hier aufteilen · "
+        f"{humanize_shortcut(unmark)}: zurücknehmen · {humanize_key_group(scroll)}, {humanize_key_group(scroll_page)}: Vorschau"
     )
 
 

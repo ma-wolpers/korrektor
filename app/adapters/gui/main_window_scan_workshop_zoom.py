@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.adapters.gui.canvas_zoom import handle_zoom_wheel, stepped_zoom_percent
+from app.adapters.gui.canvas_zoom import handle_canvas_wheel, stepped_zoom_percent
 
 
 class MainWindowScanWorkshopZoomMixin:
@@ -44,4 +44,4 @@ class MainWindowScanWorkshopZoomMixin:
         """Wheel over the page: scroll (Shift sideways), Strg zooms; ``None`` outside the Scan-Werkstatt."""
         if not self._scan_active():
             return None
-        return handle_zoom_wheel(self._scan_view.canvas, event, self._change_scan_zoom)
+        return handle_canvas_wheel(self._scan_view.canvas, event, self._change_scan_zoom)

@@ -6,6 +6,7 @@ from typing import Any
 from app.adapters.gui.dialog_services import choicedialog, messagebox
 from app.adapters.gui.local_keys import ENTER, bind_widget_keys
 from app.adapters.gui.scan_workshop_session import ScanWorkshopSession
+from app.adapters.gui.scan_workshop_texts import scan_key_help_text
 from bw_gui.dialogs import ChoiceOption
 from bw_gui.theming import theme_canvas
 
@@ -14,10 +15,6 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 ensure_bw_gui_on_path()
 from bw_gui.runtime import bind_click, bind_wheel, on_focus_change, on_key, on_resize, on_treeview_select, ui, widgets
 
-SCAN_KEY_HELP = (
-    "←/→ Person · ↑/↓ Seite · Strg+↑/↓ Seite umsortieren · Entf löschen · Strg+←/→ drehen · Shift+←/→ 90° · "
-    "Strg+Shift+Pfeile Inhalt verschieben · Strg++/−/0 Zoom (Rad scrollt) · Klick: Fadenkreuz"
-)
 _MAX_LISTED = 15
 
 
@@ -27,6 +24,7 @@ class ScanWorkshopView:
 
     info_var: Any
     pending_var: Any
+    key_help_var: Any
     degree_var: Any
     degree_hint_var: Any
     degree_entry: Any
@@ -109,7 +107,8 @@ class MainWindowScanWorkshopMixin:
             bind_widget_keys(entry, ((ENTER, f"scan.shift_{label}.commit", lambda _event: self._flush_scan_shift()),))
             on_focus_change(entry, on_lost=lambda _change: self._flush_scan_shift())
             shift_entries.append(entry)
-        widgets.Label(root, text=SCAN_KEY_HELP, style="Muted.TLabel", anchor=ui.W).pack(side=ui.BOTTOM, fill=ui.X, pady=(4, 0))
+        key_help_var = ui.StringVar(value="")  # filled from the bindings on entering (`_start_scan_workshop`)
+        widgets.Label(root, textvariable=key_help_var, style="Muted.TLabel", anchor=ui.W).pack(side=ui.BOTTOM, fill=ui.X, pady=(4, 0))
 
         middle = widgets.Frame(root, style="Surface.TFrame")
         middle.pack(side=ui.TOP, fill=ui.BOTH, expand=True, pady=(8, 0))
@@ -131,16 +130,17 @@ class MainWindowScanWorkshopMixin:
         on_resize(canvas, lambda _event: self._schedule_scan_render())
 
         self._scan_view = ScanWorkshopView(
-            info_var=info_var, pending_var=pending_var, degree_var=degree_var, degree_hint_var=degree_hint_var,
+            info_var=info_var, pending_var=pending_var, key_help_var=key_help_var, degree_var=degree_var, degree_hint_var=degree_hint_var,
             degree_entry=degree_entry, shift_x_var=shift_x_var, shift_y_var=shift_y_var, shift_entries=shift_entries, canvas=canvas, page_tree=page_tree, delete_button=delete_button,
         )
 
     def _start_scan_workshop(self) -> None:
-        """Enter the Scan-Werkstatt for the open exam (fresh session, no pending edits)."""
+        """Enter the Scan-Werkstatt for the open exam (fresh session, no pending edits); the key line is read from the bindings."""
         if self._current_exam is None or not self._current_exam.students:
             messagebox.showinfo("Hinweis", "Bitte zuerst eine Klausur öffnen.")
             return
         self._stop_correction_mode(silent=True)
+        self._scan_view.key_help_var.set(scan_key_help_text(self._runtime_shortcuts.shortcut_for_intent))
         self._scan_session = ScanWorkshopSession(self._current_exam.students)
         self._show_view("scan_workshop")
         self._render_scan_workshop()

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.adapters.gui.canvas_zoom import handle_zoom_wheel, stepped_zoom_percent
+from app.adapters.gui.canvas_zoom import handle_canvas_wheel, stepped_zoom_percent
 
 
 class MainWindowCorrectionZoomMixin:
@@ -33,7 +33,7 @@ class MainWindowCorrectionZoomMixin:
         self._render_correction_preview()
 
     def _on_correction_mousewheel(self, event):
-        """Mouse wheel over the correction canvas: Strg zooms, Shift scrolls sideways (`handle_zoom_wheel`)."""
+        """Mouse wheel over the correction canvas: Strg zooms, Shift scrolls sideways (`handle_canvas_wheel`)."""
         if self._active_view != "correction" or not self._correction_mode_active:
             return None
-        return handle_zoom_wheel(self._correction_canvas, event, self._change_correction_zoom)
+        return handle_canvas_wheel(self._correction_canvas, event, self._change_correction_zoom)

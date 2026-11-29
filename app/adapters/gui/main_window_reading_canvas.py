@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from app.adapters.gui.canvas_zoom import handle_canvas_wheel
 from app.adapters.gui.main_window_types import DraftRegion
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
-from bw_gui.contracts.pointer import Axis, wheel_axis
 from bw_gui.runtime import bind_canvas_item, bind_drag, bind_wheel, ui, widgets
 from bw_gui.widgets import ScrollableFrame
 
@@ -232,13 +232,8 @@ class MainWindowReadingCanvasMixin:
             self._status_var.set("Bereich markiert. Aufgaben eintragen - wird beim Verlassen des Feldes gespeichert.")
         self._focus_reading_task_input()
 
-    def _on_canvas_mousewheel(self, event) -> None:
-        """Mouse wheel over the reading canvas (``WheelEvent``): whole notches, Shift scrolls sideways."""
+    def _on_canvas_mousewheel(self, event):
+        """Mouse wheel over the reading canvas: scroll, Shift sideways (`handle_canvas_wheel`; no zoom, so Strg+Rad also scrolls)."""
         if not self._reading_active and not self._extra_mode_active:
-            return
-        if not event.whole_steps:
-            return
-        if wheel_axis(event) is Axis.HORIZONTAL:
-            self._reading_canvas.xview_scroll(event.whole_steps, "units")
-        else:
-            self._reading_canvas.yview_scroll(event.whole_steps, "units")
+            return None
+        return handle_canvas_wheel(self._reading_canvas, event)

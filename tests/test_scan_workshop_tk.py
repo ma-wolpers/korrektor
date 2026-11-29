@@ -52,6 +52,7 @@ def test_crosshair_starts_centred_stays_after_click_and_navigation(scan_window):
     window, _folder = scan_window
     session, view = window._scan_session, window._scan_view
     assert session.crosshair == (0.5, 0.5) and len(_crosshair_lines(view.canvas)) == 2
+    assert view.key_help_var.get().startswith("Links/Rechts: Person · ")  # key line read from the bindings on entering
 
     left, top, width, height = view.image_box
     view.canvas.event_generate("<ButtonPress-1>", x=int(left + width * 0.25), y=int(top + height * 0.1))

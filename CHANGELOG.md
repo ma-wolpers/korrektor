@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Scan-Werkstatt: Tastenzeile unten nennt die Tasten wie Menüs und Tooltips.** Sie wird jetzt aus der Tastenbelegung erzeugt und lautet z. B. „Links/Rechts: Person · Hoch/Runter: Seite · Strg+Hoch/Runter: umsortieren · … · Strg++/-/0: Zoom · Mausrad: scrollen · Klick: Fadenkreuz“ (bisher mit Pfeilsymbolen).
 - **Scan-Werkstatt: Zoom mit Strg + Plus/Minus.** Strg++ vergrößert die Seite, Strg+− verkleinert sie, Strg+0 zeigt wieder die ganze Seite. Strg+Mausrad zoomt ebenfalls. Beim Zoomen rückt das Fadenkreuz in die Mitte; ist die Seite größer als das Fenster, scrollst du mit dem Mausrad (mit Shift seitwärts). Der Zoom bleibt beim Blättern erhalten.
 - **Behoben: Scan-Werkstatt drehte gescannte Seiten um 90° zu viel.** Bei Scans, die ihre Ausrichtung als Seitendrehung speichern (häufig bei Scannern), kippte die Seite beim Drehen mit Strg+←/→ oder beim Verschieben zusätzlich um 90° ins Querformat. Drehen und Verschieben wirken jetzt genau auf die Seite, wie du sie siehst – in der Vorschau und in der übernommenen PDF.
 - **PDF-Import: Tastenzeile unten nennt die Tasten wie Menüs und Tooltips.** Sie wird jetzt aus der Tastenbelegung erzeugt und lautet „Links/Rechts: Seite · Enter: hier aufteilen · Shift+Enter: zurücknehmen · Hoch/Runter, Bild auf/Bild ab: Vorschau“ (bisher mit Pfeilsymbolen).
