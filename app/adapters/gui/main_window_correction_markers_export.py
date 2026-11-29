@@ -5,6 +5,7 @@ from pathlib import Path
 import fitz
 
 from app.adapters.gui.dialog_services import messagebox
+from app.core.domain.mark_bounds import mark_is_inside
 from app.core.domain.mark_labels import mark_label, mark_location_line
 from app.core.domain.models import PdfAnnotation
 from app.infrastructure.pdf.mark_stamps import add_mark_stamp, remove_marker_stamps
@@ -17,7 +18,9 @@ class MainWindowCorrectionMarkersExportMixin:
     The stamps are the same images the correction preview shows
     (``app/infrastructure/pdf/mark_stamps.py``); earlier Korrektor marks on a page
     are removed first, so re-running replaces instead of duplicating. Marks outside
-    their region are not burnt in; afterwards one question names each of them
+    their bounds (`mark_bounds`: the region box, the whole page for a Seitenmarke of
+    Korrektur-Schritt 2, or a page the PDF no longer has) are not burnt in;
+    afterwards one question names each of them
     (person, page, sub-task, symbol - `mark_labels.mark_location_line`) and offers to
     delete them in one undo step.
 
@@ -55,14 +58,6 @@ class MainWindowCorrectionMarkersExportMixin:
                 failures.append(f"Datei fehlt: {student_pdf}")
                 continue
 
-            exportable_annotations: list[PdfAnnotation] = []
-            for annotation in annotations:
-                clip_box = self._resolve_annotation_clip_box(annotation, templates)
-                if clip_box is None or not self._point_in_box(annotation.x, annotation.y, clip_box):
-                    skipped_annotations.append(annotation)
-                    continue
-                exportable_annotations.append(annotation)
-
             cached_document = self._doc_cache.pop(student_pdf, None)
             if cached_document is not None:
                 try:
@@ -70,18 +65,27 @@ class MainWindowCorrectionMarkersExportMixin:
                 except Exception:
                     pass
 
-            def _mutate(document: fitz.Document) -> None:
+            outside: list[PdfAnnotation] = []
+
+            def _mutate(document: fitz.Document, annotations=annotations, outside=outside) -> None:
+                outside.clear()
                 for page_index in range(document.page_count):
                     remove_marker_stamps(document.load_page(page_index))
-                for annotation in exportable_annotations:
-                    if annotation.page_number < 1 or annotation.page_number > document.page_count:
+                for annotation in annotations:
+                    if not 1 <= annotation.page_number <= document.page_count:
+                        outside.append(annotation)
                         continue
-                    add_mark_stamp(document.load_page(annotation.page_number - 1), annotation)
+                    page = document.load_page(annotation.page_number - 1)
+                    if not mark_is_inside(annotation, templates, tuple(page.rect)):
+                        outside.append(annotation)
+                        continue
+                    add_mark_stamp(page, annotation)
 
             try:
                 rewrite_pdf_atomically(pdf_path, _mutate)
             except Exception as exc:
                 failures.append(f"{student_pdf}: {exc}")
+            skipped_annotations.extend(outside)
 
         if failures:
             messagebox.showerror("PDF-Speichern fehlgeschlagen", "\n".join(failures))

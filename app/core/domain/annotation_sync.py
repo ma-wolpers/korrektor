@@ -80,6 +80,7 @@ def build_annotation_clones(
             rotation_deg=base.rotation_deg,
             mirrored=base.mirrored,
             live_value=base.live_value,
+            page_level=base.page_level,
             sync_group_id=sync_group_id,
             position_detached=False,
         )
@@ -126,6 +127,7 @@ def build_scored_annotation_clones(
             rotation_deg=base.rotation_deg,
             mirrored=base.mirrored,
             live_value=base.live_value,
+            page_level=base.page_level,
             sync_group_id=sync_group_id,
             position_detached=False,
         )

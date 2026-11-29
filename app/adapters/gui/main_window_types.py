@@ -41,8 +41,11 @@ class CorrectionSegment:
     pixels per point and ``y_offset`` the canvas y of the image's top edge;
     ``height`` is the image height in pixels. Canvas <-> PDF conversion of a
     point always goes through exactly one segment (see
-    `MainWindowCorrectionSegmentsMixin`). ``region_id`` is empty only for a
-    full-page Supersymbol/Superposition preview without a region.
+    `MainWindowCorrectionSegmentsMixin`). ``region_id`` is empty for a
+    full-page Supersymbol preview without a region and for the page of
+    Korrektur-Schritt 2. ``holds_page_marks`` is set only for that page: it
+    shows the Seitenmarken (``PdfAnnotation.page_level``) and nothing else, and
+    region segments never show them.
     """
 
     region_id: str
@@ -52,3 +55,4 @@ class CorrectionSegment:
     y_offset: float
     height: float
     is_single_page: bool = False
+    holds_page_marks: bool = False

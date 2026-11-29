@@ -86,6 +86,13 @@ class PdfAnnotation:
     ``live_value`` (optional in JSON, missing = ``None``) marks a
     Superposition text whose ``content`` is recomputed from the current
     points (`LiveValue`); ``None`` = fixed content.
+
+    ``page_level`` (optional in JSON, missing = ``False``) marks a *Seitenmarke*
+    of Korrektur-Schritt 2 ("Ergebnisse eintragen"): it belongs to the whole page,
+    not to a region, so ``region_id`` and ``task_code`` stay empty and its
+    bounds are the page (`app/core/domain/mark_bounds.py`). An empty
+    ``region_id`` alone is *not* that flag - it means a legacy mark whose region
+    is resolved by position.
     """
 
     annotation_id: str
@@ -104,6 +111,7 @@ class PdfAnnotation:
     position_detached: bool = False
     mirrored: bool = False
     live_value: LiveValue | None = None
+    page_level: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -123,6 +131,7 @@ class PdfAnnotation:
             "position_detached": self.position_detached,
             "mirrored": self.mirrored,
             "live_value": self.live_value.to_dict() if self.live_value is not None else None,
+            "page_level": self.page_level,
         }
 
     @classmethod
@@ -144,6 +153,7 @@ class PdfAnnotation:
             position_detached=bool(raw.get("position_detached", False)),
             mirrored=bool(raw.get("mirrored", False)),
             live_value=LiveValue.from_dict(raw.get("live_value")),
+            page_level=bool(raw.get("page_level", False)),
         )
 
 

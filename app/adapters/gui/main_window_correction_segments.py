@@ -6,6 +6,7 @@ import fitz
 
 from app.adapters.gui.main_window_types import CorrectionSegment, CorrectionTemplate
 from app.core.domain.annotation_move import MoveTarget
+from app.core.domain.mark_bounds import point_in_box
 from app.core.domain.models import ExamProject, PdfAnnotation, TaskDefinition
 from app.core.domain.task_regions import regions_for_task, tasks_of_region
 
@@ -85,14 +86,23 @@ class MainWindowCorrectionSegmentsMixin:
         return next((segment for segment in self._correction_segments if segment.y_offset <= y <= segment.y_offset + segment.height), None)
 
     def _segment_for_annotation(self, annotation: PdfAnnotation) -> CorrectionSegment | None:
-        """Segment a mark belongs to: same region, or (legacy, no region) same page and inside the crop."""
+        """Segment a mark belongs to, on the mark's page.
+
+        A Seitenmarke (``page_level``) belongs only to the page segment of
+        Schritt 2 (``holds_page_marks``), which in turn shows nothing else.
+        A region mark belongs to the segment of its region (or a full-page
+        preview without region); a legacy mark without region to a segment
+        whose crop contains it.
+        """
         for segment in self._correction_segments:
-            if segment.page_number != annotation.page_number:
+            if segment.page_number != annotation.page_number or segment.holds_page_marks != annotation.page_level:
                 continue
+            if annotation.page_level:
+                return segment
             if annotation.region_id:
                 if annotation.region_id == segment.region_id or not segment.region_id:
                     return segment
-            elif self._point_in_box(annotation.x, annotation.y, segment.clip_box):
+            elif point_in_box(annotation.x, annotation.y, segment.clip_box):
                 return segment
         return None
 

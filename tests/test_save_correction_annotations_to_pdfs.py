@@ -188,6 +188,51 @@ def test_marks_outside_their_region_are_named_and_deleted_on_request(tmp_path: P
         assert remaining == ["inside", "outside"]
 
 
+def test_page_marks_are_burnt_in_anywhere_on_their_page(tmp_path: Path, korrektor_window, monkeypatch) -> None:
+    """A Seitenmarke (Korrektur-Schritt 2) is exported outside every region and on a page without a region.
+
+    Regression: a grade navigated to another page, or placed beside the region,
+    used to be skipped silently because it was bound to the region.
+    """
+    from app.adapters.gui import main_window_correction_markers_export as export_module
+    from app.core.domain.models import LiveValue
+
+    exam_folder = tmp_path / "exam"
+    exam_folder.mkdir()
+    document = fitz.open()
+    document.new_page(width=200, height=300)
+    document.new_page(width=200, height=300)
+    document.save(exam_folder / "Alice.pdf")
+    document.close()
+    window = korrektor_window
+    now = utc_now_iso()
+    grade = LiveValue("percent")
+    exam = ExamProject(
+        exam_id="exam-page-marks", exam_name="Mathe", folder_path=str(exam_folder), created_at=now, updated_at=now,
+        standard_page_count=2,
+        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=2)],
+        regions=[RegionAssignment("r-a", "", 1, RegionBox(0, 0, 100, 100), ["1A"], ["A"], is_read_complete=True)],
+        tasks=[TaskDefinition(code="1A", name="1A", max_points=10.0)],
+        pdf_annotations=[
+            PdfAnnotation("beside", "Alice.pdf", 1, "text", "?", "#d62828", 150.0, 250.0, live_value=grade, page_level=True),
+            PdfAnnotation("page-2", "Alice.pdf", 2, "text", "?", "#d62828", 20.0, 20.0, live_value=grade, page_level=True),
+        ],
+    )
+    window.deps.exam_repository.save_exam(exam)
+    window.deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=7.5, max_points=10.0)
+    stamped: list[tuple[int, str]] = []
+    monkeypatch.setattr(export_module, "add_mark_stamp", lambda page, annotation: stamped.append((page.number, annotation.content)))
+    monkeypatch.setattr(export_module.messagebox, "askyesno", lambda *a, **k: pytest.fail("no mark may count as outside"))
+    window._current_exam = exam
+    try:
+        window._save_correction_annotations_to_pdfs()
+    finally:
+        window._current_exam = None
+        window.invalidate_doc_cache(["Alice.pdf"])
+
+    assert sorted(stamped) == [(0, "75 %"), (1, "75 %")]
+
+
 def test_overwriting_pdfs_burns_in_the_current_points_of_a_superposition(tmp_path: Path, korrektor_window, monkeypatch) -> None:
     """Points changed after "Punkte einfügen": the PDF gets the new value; a value missing now keeps the last one, with a hint."""
     from app.adapters.gui import main_window_correction_markers_export as export_module
