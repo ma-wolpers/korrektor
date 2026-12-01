@@ -153,6 +153,43 @@ def test_a_whole_task_ticks_its_subtasks_and_is_saved_as_them(step2_window):
     assert len(regions) == 1 and regions[0].task_codes == ["1A", "1B"]
 
 
+def test_invalid_task_input_reports_one_error_per_commit(step2_window, monkeypatch):
+    """A rejected input shows its error once, although the dialog steals the editor's focus.
+
+    The fake dialog generates the editor's <FocusOut> like the real modal one
+    (Tk keeps serving events while it is open); before the fix that nested
+    focus loss committed again and stacked a second error, and Enter's
+    ``focus_set`` afterwards a third. Enter keeps the focus in the field.
+    """
+    from app.adapters.gui import dialog_services
+
+    window = step2_window
+    entry = window._quick_tasks_entry
+    errors: list[str] = []
+
+    def fake_showerror(title, text, **_):
+        errors.append(text)
+        entry.event_generate("<FocusOut>")
+        window.update()
+
+    monkeypatch.setattr(dialog_services.messagebox, "showerror", fake_showerror)
+    focus_calls: list[bool] = []
+    monkeypatch.setattr(window.root, "focus_set", lambda: focus_calls.append(True))
+    window._select_region_by_id("r2")
+    settle(window)
+
+    window._quick_tasks_var.set("4a-")
+    window._on_reading_fields_commit(None)  # Enter
+    settle(window)
+    assert len(errors) == 1 and focus_calls == []
+
+    errors.clear()
+    entry.event_generate("<FocusOut>")  # leaving the field
+    settle(window)
+    assert len(errors) == 1
+    assert _editor(window) == "4a-" and window._reading_commit_running is False
+
+
 def test_all_pages_switch_walks_superseiten_pages_and_shows_them_grey(step2_window):
     window = step2_window
     window._toggle_zuschnitt_step()

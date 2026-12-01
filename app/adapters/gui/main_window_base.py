@@ -56,6 +56,9 @@ class MainWindowBase(BwBaseWindow):
         self._selected_region_kind: str | None = None
         self._region_tree_rows: dict[str, tuple[str, str]] = {}
         self._draft_regions: dict[str, DraftRegion] = {}
+        # True while `_commit_reading_fields_if_possible` runs: its own dialogs
+        # take the focus and must not re-enter the commit via <FocusOut>.
+        self._reading_commit_running = False
 
         self._detail_exam_file: Path | None = None
         self._current_exam: ExamProject | None = None

@@ -54,23 +54,44 @@ class MainWindowRegionFormMixin:
         self._sync_task_checklist_from_editor()
         self._rerender_active_page()
 
-    def _commit_reading_fields_if_possible(self) -> None:
+    def _commit_reading_fields_if_possible(self) -> bool:
         """Persist the task editor's content for the selected region or draft (both Zuschnitt steps).
 
         Single commit path (Enter, <FocusOut>, "Speichern"); a draft becomes
         a region on success and stays a draft on any rejection, so typed
         input is never lost.
+
+        Not re-entrant on purpose: a rejection shows a modal dialog, which
+        takes the focus from the editor while Tk keeps serving events, so the
+        editor's <FocusOut> would call this method again and stack a second
+        identical error (and a third after Enter's ``focus_set``). A call
+        while one is running is therefore ignored.
+
+        Returns:
+            ``True`` if the region was saved, ``False`` if nothing was saved
+            (no selection, rejected input, or an ignored nested call); Enter
+            uses it to leave the field only after a successful save.
         """
+        if self._reading_commit_running:
+            return False
+        self._reading_commit_running = True
+        try:
+            return self._commit_reading_fields_once()
+        finally:
+            self._reading_commit_running = False
+
+    def _commit_reading_fields_once(self) -> bool:
+        """One commit attempt of `_commit_reading_fields_if_possible` (see there); ``True`` if saved."""
         if self._current_exam is None or self._selected_region_id is None or self._controller is None:
-            return
+            return False
         task_specs = self._read_task_specs_from_editor()
         if task_specs is None:
-            return
+            return False
 
         region = next((item for item in self._current_exam.regions if item.region_id == self._selected_region_id), None)
         draft = None if region is not None else self._draft_regions.get(self._selected_region_id)
         if region is None and draft is None:
-            return
+            return False
         if region is not None:
             box = (region.box.x0, region.box.y0, region.box.x1, region.box.y1)
             student_pdf, page_number, labels, region_id = region.student_pdf, region.page_number, region.assigned_area_codes, region.region_id
@@ -87,7 +108,7 @@ class MainWindowRegionFormMixin:
             region_id=region_id,
         )
         if updated is None:
-            return
+            return False
         persisted_id = region_id or next((item.region_id for item in reversed(updated.regions) if item.region_id not in before_ids), None)
         if draft is not None:
             del self._draft_regions[draft.draft_id]
@@ -98,6 +119,7 @@ class MainWindowRegionFormMixin:
             self._select_region_by_id(persisted_id)
         self._apply_detail_labels(updated)
         self._rerender_active_page()
+        return True
 
     def _delete_selected_region(self) -> None:
         """Delete the selected draft (local) or region (one undo step; orphaned tasks/marks go with it)."""

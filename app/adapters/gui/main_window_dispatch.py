@@ -94,9 +94,14 @@ class MainWindowDispatchMixin:
         self._commit_reading_fields_if_possible()
 
     def _on_reading_fields_commit(self, _event: object) -> None:
-        """Commit the Aufgaben/Punkte editor on <Return> and leave the field."""
-        self._commit_reading_fields_if_possible()
-        self.root.focus_set()
+        """Commit the Aufgaben/Punkte editor on <Return>; leave the field only if it was saved.
+
+        After a rejection the focus stays in the field so the input can be
+        corrected right away; leaving it here would trigger <FocusOut> and
+        thus a second commit with the same error message.
+        """
+        if self._commit_reading_fields_if_possible():
+            self.root.focus_set()
 
     def _on_reading_fields_escape(self, _event: object) -> None:
         """Leave the Aufgaben/Punkte editor on <Escape> without a direct commit.
