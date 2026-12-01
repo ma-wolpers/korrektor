@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.adapters.gui.evaluation_format import task_label
-from app.core.domain.task_spec import TaskSpec, format_task_specs, task_sort_key
+from app.core.domain.task_spec import TaskSpec, task_sort_key
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
@@ -23,7 +23,8 @@ class MainWindowTaskChecklistMixin:
     shown. Otherwise only the ticked code is added (without points) or
     removed - every other entry, including new codes with points such as
     ``7A:2`` and points and bonus markers (``2C:2?``) of existing codes, stays - and the text is rewritten
-    with `format_task_specs`; a whole-task reference (``2``, ``1-4``) is
+    with `format_task_specs` (via `_show_task_specs_in_editor`; reading goes
+    through `_task_editor_text` - both the editor's only access points); a whole-task reference (``2``, ``1-4``) is
     parsed as its subtasks (`_parse_task_editor_text`), so it ticks them and
     a tick rewrites it as those subtasks. Nothing is saved: Enter, leaving the field or
     "Speichern" commits, exactly as in Schritt 1. The checkboxes are bw-gui
@@ -70,12 +71,6 @@ class MainWindowTaskChecklistMixin:
             self._task_checklist_hint_var.set("Noch keine Aufgaben – in Schritt 1 festlegen oder hier mit Punkten eintippen (z. B. 4a:2).")
         self._sync_task_checklist_from_editor()
 
-    def _task_editor_text(self) -> str:
-        """Current text of the active editor mode (quick entry or form text)."""
-        if self._assignment_mode_var.get() == "form":
-            return self._form_tasks_text.get("1.0", ui.END).strip()
-        return self._quick_tasks_var.get().strip()
-
     def _sync_task_checklist_from_editor(self) -> None:
         """Tick exactly the codes named in the editor text (invalid text: leave the ticks, show the problem)."""
         if not self._task_check_vars:
@@ -101,11 +96,5 @@ class MainWindowTaskChecklistMixin:
         items = [item for item in result.items if item.code != code]
         if requested:
             items.append(TaskSpec(code, None))
-        self._write_task_editor(sorted(items, key=lambda item: task_sort_key(item.code)))
+        self._show_task_specs_in_editor(sorted(items, key=lambda item: task_sort_key(item.code)))
         self._task_checklist_hint_var.set("Mit Enter oder „Speichern“ übernehmen.")
-
-    def _write_task_editor(self, items: list[TaskSpec]) -> None:
-        """Rewrite both editor modes from ``items`` (shorthand; see `format_task_specs`)."""
-        self._quick_tasks_var.set(format_task_specs(items))
-        self._form_tasks_text.delete("1.0", ui.END)
-        self._form_tasks_text.insert("1.0", format_task_specs(items, separator="\n"))

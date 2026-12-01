@@ -50,10 +50,7 @@ class MainWindowRegionSpecsMixin:
         Returns the specs, ``[]`` for an empty editor, or ``None`` after
         showing the parser's German error message.
         """
-        if self._assignment_mode_var.get() == "form":
-            raw = self._form_tasks_text.get("1.0", ui.END).strip()
-        else:
-            raw = self._quick_tasks_var.get().strip()
+        raw = self._task_editor_text()
         if not raw:
             return []
         result = self._parse_task_editor_text(raw)
@@ -61,6 +58,18 @@ class MainWindowRegionSpecsMixin:
             messagebox.showerror("Ungültige Aufgabeneingabe", result.error)
             return None
         return list(result.items)
+
+    def _task_editor_text(self) -> str:
+        """Current text of the active editor mode (quick entry or form text), stripped.
+
+        The only place that reads the task editor: saving
+        (`_read_task_specs_from_editor`) and the checklist
+        (`MainWindowTaskChecklistMixin`) both go through it, so they always
+        see the same mode's text.
+        """
+        if self._assignment_mode_var.get() == "form":
+            return self._form_tasks_text.get("1.0", ui.END).strip()
+        return self._quick_tasks_var.get().strip()
 
     def _parse_task_editor_text(self, raw: str) -> TaskSpecParseResult:
         """Parse task editor text and replace whole-task references by their existing subtasks.
@@ -78,7 +87,12 @@ class MainWindowRegionSpecsMixin:
         return TaskSpecParseResult(items=tuple(expand_main_task_references(result.items, existing)))
 
     def _show_task_specs_in_editor(self, task_specs: list) -> None:
-        """Fill both editor modes with ``task_specs`` in shorthand (runs compressed, see `format_task_specs`)."""
+        """Fill both editor modes with ``task_specs`` in shorthand (runs compressed, see `format_task_specs`).
+
+        The only place that writes the task editor: showing a region's tasks
+        and rewriting the text after a checklist tick both use it.
+        ``task_specs`` are `TaskSpec`s or ``(code, points[, bonus])`` tuples.
+        """
         self._quick_tasks_var.set(format_task_specs(task_specs))
         self._form_tasks_text.delete("1.0", ui.END)
         self._form_tasks_text.insert("1.0", format_task_specs(task_specs, separator="\n"))
