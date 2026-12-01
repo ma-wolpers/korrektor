@@ -61,29 +61,21 @@ class MainWindowRegionFormMixin:
         a region on success and stays a draft on any rejection, so typed
         input is never lost.
 
-        Not re-entrant on purpose: a rejection shows a modal dialog, which
-        takes the focus from the editor while Tk keeps serving events, so the
-        editor's <FocusOut> would call this method again and stack a second
-        identical error (and a third after Enter's ``focus_set``). A call
-        while one is running is therefore ignored.
+        Not re-entrant (`CommitGuard`): a rejection shows a modal dialog whose
+        focus change would otherwise call this method again via <FocusOut>
+        and stack the same error.
 
         Returns:
-            ``True`` if the region was saved, ``False`` if nothing was saved
-            (no selection, rejected input, or an ignored nested call); Enter
-            uses it to leave the field only after a successful save.
+            ``False`` only if the input was rejected (a message was shown),
+            ``True`` if it was saved or there was nothing to save; Enter
+            leaves the field only on ``True``.
         """
-        if self._reading_commit_running:
-            return False
-        self._reading_commit_running = True
-        try:
-            return self._commit_reading_fields_once()
-        finally:
-            self._reading_commit_running = False
+        return self._reading_commit_guard.run(self._commit_reading_fields_once)
 
     def _commit_reading_fields_once(self) -> bool:
-        """One commit attempt of `_commit_reading_fields_if_possible` (see there); ``True`` if saved."""
+        """One commit attempt of `_commit_reading_fields_if_possible` (same return contract, see there)."""
         if self._current_exam is None or self._selected_region_id is None or self._controller is None:
-            return False
+            return True
         task_specs = self._read_task_specs_from_editor()
         if task_specs is None:
             return False
@@ -91,7 +83,7 @@ class MainWindowRegionFormMixin:
         region = next((item for item in self._current_exam.regions if item.region_id == self._selected_region_id), None)
         draft = None if region is not None else self._draft_regions.get(self._selected_region_id)
         if region is None and draft is None:
-            return False
+            return True
         if region is not None:
             box = (region.box.x0, region.box.y0, region.box.x1, region.box.y1)
             student_pdf, page_number, labels, region_id = region.student_pdf, region.page_number, region.assigned_area_codes, region.region_id

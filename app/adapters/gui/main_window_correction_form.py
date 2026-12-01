@@ -60,19 +60,33 @@ class MainWindowCorrectionFormMixin:
         self._correction_form_frame = correction_form
 
     def _save_current_correction_score(self) -> bool:
-        """Save the points field for the current person and task (Schritt 1 only; Schritt 2 has no points field)."""
+        """Save the points field for the current person and task (Schritt 1 only; Schritt 2 has no points field).
+
+        Called on Enter/Escape, on focus loss and before every switch of
+        person, task or step. Not re-entrant (`CommitGuard`): a rejected value
+        shows its message once, although the dialog's focus change fires the
+        field's <FocusOut>.
+
+        Returns:
+            ``False`` only if the value was rejected (message shown), ``True``
+            if saved or there was nothing to save (`CommitGuard` contract).
+        """
+        return self._correction_score_guard.run(self._save_current_correction_score_once)
+
+    def _save_current_correction_score_once(self) -> bool:
+        """One attempt of `_save_current_correction_score` (same return contract, see there)."""
         if not self._correction_mode_active or self._controller is None or self._current_exam is None:
-            return False
+            return True
         if self._correction_in_results_step():
-            return False
+            return True
         if self._is_current_person_area_finished():
-            return False
+            return True
         student = self._current_correction_student()
         if student is None:
-            return False
+            return True
         task_code, max_points = self._selected_correction_task()
         if task_code is None:
-            return False
+            return True
         saved = self._controller.save_score_immediate(
             exam=self._current_exam,
             student_id=student.student_id,
@@ -84,17 +98,25 @@ class MainWindowCorrectionFormMixin:
         return saved
 
     def _save_current_correction_comment(self) -> bool:
-        """Save the comment field for the current person and task (Schritt 1 only)."""
+        """Save the comment field for the current person and task (Schritt 1 only).
+
+        Not re-entrant and with the same return contract as
+        `_save_current_correction_score` (`CommitGuard`).
+        """
+        return self._correction_comment_guard.run(self._save_current_correction_comment_once)
+
+    def _save_current_correction_comment_once(self) -> bool:
+        """One attempt of `_save_current_correction_comment` (``False`` only if rejected)."""
         if not self._correction_mode_active or self._controller is None or self._current_exam is None:
-            return False
+            return True
         if self._correction_in_results_step():
-            return False
+            return True
         student = self._current_correction_student()
         if student is None:
-            return False
+            return True
         task_code, _max_points = self._selected_correction_task()
         if task_code is None:
-            return False
+            return True
         updated = self._controller.set_task_comment_immediate(
             exam=self._current_exam,
             student_id=student.student_id,
@@ -108,23 +130,27 @@ class MainWindowCorrectionFormMixin:
         return True
 
     def _on_correction_points_focus_out(self, _event: object) -> None:
+        """Save the points field when it loses focus."""
         self._save_current_correction_score()
 
     def _on_correction_points_commit(self, _event: object) -> None:
-        self._save_current_correction_score()
-        self.root.focus_set()
+        """Enter/Escape in the points field: save, leave the field unless the value was rejected.
 
-    def _on_correction_points_escape(self, _event: object) -> None:
-        self._save_current_correction_score()
-        self.root.focus_set()
+        After a rejection the focus stays for correcting the value; leaving
+        would fire <FocusOut> and repeat the message (see `CommitGuard`).
+        """
+        if self._save_current_correction_score():
+            self.root.focus_set()
+
+    _on_correction_points_escape = _on_correction_points_commit
 
     def _on_correction_comment_focus_out(self, _event: object) -> None:
+        """Save the comment field when it loses focus."""
         self._save_current_correction_comment()
 
     def _on_correction_comment_commit(self, _event: object) -> None:
-        self._save_current_correction_comment()
-        self.root.focus_set()
+        """Enter/Escape in the comment field: save, leave the field unless the comment was rejected."""
+        if self._save_current_correction_comment():
+            self.root.focus_set()
 
-    def _on_correction_comment_escape(self, _event: object) -> None:
-        self._save_current_correction_comment()
-        self.root.focus_set()
+    _on_correction_comment_escape = _on_correction_comment_commit

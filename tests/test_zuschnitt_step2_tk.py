@@ -187,7 +187,7 @@ def test_invalid_task_input_reports_one_error_per_commit(step2_window, monkeypat
     entry.event_generate("<FocusOut>")  # leaving the field
     settle(window)
     assert len(errors) == 1
-    assert _editor(window) == "4a-" and window._reading_commit_running is False
+    assert _editor(window) == "4a-" and not window._reading_commit_guard.running
 
 
 def test_all_pages_switch_walks_superseiten_pages_and_shows_them_grey(step2_window):

@@ -182,3 +182,38 @@ def test_symbol_tooltips_name_the_shortcut(correction):
     window._set_correction_marker_tool("swap_v")
     assert "Umschalt+T" in window._correction_marker_info_var.get()
     assert SYMBOL_BY_KEY["swap_v"].shortcut == "T"
+
+
+@pytest.mark.parametrize("handler", ["_on_correction_points_commit", "_on_correction_points_escape"])
+def test_rejected_points_report_one_error_and_keep_the_field(correction, monkeypatch, handler):
+    """Too many points: one message, although the dialog steals the field's focus; Enter/Escape stay in the field.
+
+    The fake dialog fires the field's <FocusOut> like the real modal one (Tk
+    keeps serving events while it is open); before the fix that nested focus
+    loss saved again and stacked the message, and ``focus_set`` afterwards
+    repeated it once more.
+    """
+    from app.adapters.gui import dialog_services
+
+    window = correction
+    entry = window._correction_points_entry
+    errors: list[str] = []
+
+    def fake_showerror(title, text, **_):
+        errors.append(text)
+        entry.event_generate("<FocusOut>")
+        window.update()
+
+    monkeypatch.setattr(dialog_services.messagebox, "showerror", fake_showerror)
+    focus_calls: list[bool] = []
+    monkeypatch.setattr(window.root, "focus_set", lambda: focus_calls.append(True))
+    window._correction_points_var.set("5")  # task 1A allows at most 2 points
+
+    getattr(window, handler)(None)
+    window.update()
+    assert len(errors) == 1 and focus_calls == []
+
+    errors.clear()
+    entry.event_generate("<FocusOut>")  # leaving the field
+    window.update()
+    assert len(errors) == 1 and not window._correction_score_guard.running

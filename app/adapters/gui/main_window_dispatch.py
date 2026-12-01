@@ -79,26 +79,26 @@ class MainWindowDispatchMixin:
         self._return_to_overview()
 
     def _on_points_focus_out(self, _event: object) -> None:
+        """Commit the points form when the points field loses focus."""
         self._commit_points_if_possible()
 
     def _on_points_commit(self, _event: object) -> None:
-        self._commit_points_if_possible()
-        self.root.focus_set()
+        """Enter/Escape in the points form: commit, leave the field unless the input was rejected (see `CommitGuard`)."""
+        if self._commit_points_if_possible():
+            self.root.focus_set()
 
-    def _on_points_escape(self, _event: object) -> None:
-        self._commit_points_if_possible()
-        self.root.focus_set()
+    _on_points_escape = _on_points_commit
 
     def _on_reading_fields_focus_out(self, _event: object) -> None:
         """Commit the Aufgaben/Punkte editor when it loses focus."""
         self._commit_reading_fields_if_possible()
 
     def _on_reading_fields_commit(self, _event: object) -> None:
-        """Commit the Aufgaben/Punkte editor on <Return>; leave the field only if it was saved.
+        """Commit the Aufgaben/Punkte editor on <Return>; leave the field unless the input was rejected.
 
         After a rejection the focus stays in the field so the input can be
         corrected right away; leaving it here would trigger <FocusOut> and
-        thus a second commit with the same error message.
+        thus a second commit with the same error message (see `CommitGuard`).
         """
         if self._commit_reading_fields_if_possible():
             self.root.focus_set()
@@ -231,15 +231,25 @@ class MainWindowDispatchMixin:
         self._paste_correction_annotation()
         return EventResult.HANDLED
 
-    def _commit_points_if_possible(self) -> None:
+    def _commit_points_if_possible(self) -> bool:
+        """Save the points form (correction mode: points and comment of the current task).
+
+        Not re-entrant (`CommitGuard`, its return contract): ``False`` only if
+        an input was rejected with a message, ``True`` if saved or nothing
+        to save.
+        """
+        return self._points_commit_guard.run(self._commit_points_once)
+
+    def _commit_points_once(self) -> bool:
+        """One commit attempt of `_commit_points_if_possible` (same return contract, see there)."""
         if self._correction_mode_active:
-            self._save_current_correction_score()
-            self._save_current_correction_comment()
-            return
+            score_ok = self._save_current_correction_score()
+            comment_ok = self._save_current_correction_comment()
+            return score_ok and comment_ok
         if not self._controller or not self._current_exam or not self._current_exam.students:
-            return
+            return True
         student = self._current_exam.students[self._student_cursor]
-        self._controller.save_score_immediate(
+        return self._controller.save_score_immediate(
             exam=self._current_exam,
             student_id=student.student_id,
             task_code=self._task_code_var.get(),
