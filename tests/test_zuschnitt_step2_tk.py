@@ -190,6 +190,31 @@ def test_invalid_task_input_reports_one_error_per_commit(step2_window, monkeypat
     assert _editor(window) == "4a-" and not window._reading_commit_guard.running
 
 
+def test_checklist_follows_the_exam_after_undo_and_redo(step2_window, monkeypatch):
+    """The checklist offers exactly ``exam.tasks``, also after Strg+Z/Strg+Y (formerly stale: removed tasks stayed)."""
+    from app.adapters.gui import dialog_services
+
+    window = step2_window
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda *a, **k: True)
+    monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
+    window._select_region_by_id("r2")
+    window._quick_tasks_var.set("1A; 1B; 7a:2")
+    assert window._commit_reading_fields_if_possible()
+    window._toggle_zuschnitt_step()
+    settle(window, 150)
+
+    def offered_matches_exam() -> bool:
+        return list(window._task_check_vars) == [task.code for task in window._current_exam.tasks]
+
+    assert "7A" in window._task_check_vars and offered_matches_exam()
+    assert window._controller.undo()
+    settle(window)
+    assert "7A" not in window._task_check_vars and offered_matches_exam()
+    assert window._controller.redo()
+    settle(window)
+    assert "7A" in window._task_check_vars and offered_matches_exam()
+
+
 def test_all_pages_switch_walks_superseiten_pages_and_shows_them_grey(step2_window):
     window = step2_window
     window._toggle_zuschnitt_step()

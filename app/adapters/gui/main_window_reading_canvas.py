@@ -220,7 +220,7 @@ class MainWindowReadingCanvasMixin:
         self._active_region_var.set("Draft")
         self._quick_tasks_var.set("")
         self._form_tasks_text.delete("1.0", ui.END)
-        self._refresh_region_tree()
+        self._refresh_region_editor()
         self._select_region_by_id(draft_id)
 
         self._rerender_active_page()

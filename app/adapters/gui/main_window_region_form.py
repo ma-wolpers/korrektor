@@ -105,8 +105,7 @@ class MainWindowRegionFormMixin:
         if draft is not None:
             del self._draft_regions[draft.draft_id]
         self._current_exam = updated
-        self._refresh_region_tree()
-        self._refresh_task_checklist()
+        self._refresh_region_editor()
         if persisted_id:
             self._select_region_by_id(persisted_id)
         self._apply_detail_labels(updated)
@@ -129,8 +128,7 @@ class MainWindowRegionFormMixin:
         self._active_region_var.set("-")
         self._quick_tasks_var.set("")
         self._form_tasks_text.delete("1.0", ui.END)
-        self._refresh_region_tree()
-        self._refresh_task_checklist()
+        self._refresh_region_editor()
         self._rerender_active_page()
 
     def _on_delete_region_key(self, _event: object) -> None:

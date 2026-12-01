@@ -100,7 +100,7 @@ class MainWindowViewTransitionsMixin:
         self._active_region_var.set("-")
         self._quick_tasks_var.set("")
         self._form_tasks_text.delete("1.0", ui.END)
-        self._refresh_region_tree()
+        self._refresh_region_editor()
         self._show_view("overview")
         self._in_detail_mode = False
         self._status_var.set("Zur Übersicht zurückgekehrt")
@@ -143,7 +143,7 @@ class MainWindowViewTransitionsMixin:
             self._extra_toolbar.pack(fill=ui.X, pady=(6, 0), before=self._reading_split)
             self._save_region_button.pack_forget()
             self._save_region_button.pack(side=ui.LEFT, before=self._delete_region_button)
-            self._refresh_task_checklist()
+            self._refresh_region_editor()
             return
 
         self._reading_mode_title_var.set("Zuschnitt · Schritt 1: Superseiten")

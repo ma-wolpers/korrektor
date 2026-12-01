@@ -143,8 +143,7 @@ class MainWindowExtraPagesMixin:
         self._selected_region_kind = None
         self._active_region_var.set("-")
         self._show_task_specs_in_editor([])
-        self._refresh_region_tree()
-        self._refresh_task_checklist()
+        self._refresh_region_editor()
         self._render_current_extra_page()
 
     def _current_extra_target(self):

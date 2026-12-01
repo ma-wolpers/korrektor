@@ -156,7 +156,7 @@ class MainWindowOverviewMixin:
         self._selected_region_id = None
         self._selected_region_kind = None
         self._clear_pending_redraw()
-        self._refresh_region_tree()
+        self._refresh_region_editor()
         self._show_detail_mode()
 
     def on_exam_deleted(self, exam_id: str) -> None:
@@ -227,7 +227,7 @@ class MainWindowOverviewMixin:
 
         self._current_exam = self.deps.exam_repository.load_exam(exam_file)
         self._apply_detail_labels(self._current_exam)
-        self._refresh_region_tree()
+        self._refresh_region_editor()
         self._refresh_scan_workshop_after_reload()
         self._refresh_grading_scale_assignment_choices()
         # The evaluation window shows feedback-page status and scores: reload it too

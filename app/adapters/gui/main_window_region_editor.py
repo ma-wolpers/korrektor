@@ -145,8 +145,23 @@ class MainWindowRegionEditorMixin:
                 return student.pdf_filename, page_number
         return "", None
 
+    def _refresh_region_editor(self) -> None:
+        """Rebuild both views of the region editor from ``_current_exam``: the region list and the task checklist.
+
+        The only refresh entry point for them: both show the same exam
+        (regions and ``exam.tasks``), so refreshing only the list - as the
+        undo/redo reload and opening an exam once did - left the checklist
+        offering tasks that no longer exist ("vorhandene Aufgabe" without
+        any region). Callers never refresh one of the two alone.
+        """
+        self._refresh_region_tree()
+        self._refresh_task_checklist()
+
     def _refresh_region_tree(self) -> None:
-        """List Superseiten-Bereiche (Schritt 1) or the current Einzelseite's regions (Schritt 2), plus drafts."""
+        """List Superseiten-Bereiche (Schritt 1) or the current Einzelseite's regions (Schritt 2), plus drafts.
+
+        Part of `_refresh_region_editor`; not called on its own.
+        """
         self._region_tree_rows.clear()
         for item in self._regions_tree.get_children():
             self._regions_tree.delete(item)

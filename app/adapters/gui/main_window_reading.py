@@ -116,7 +116,7 @@ class MainWindowReadingMixin:
         self._selected_region_kind = None
         self._set_detail_submode("reading")
         self._show_view("reading")
-        self._refresh_region_tree()
+        self._refresh_region_editor()
         self._render_current_reading_page()
         self._status_var.set("Zuschnitt aktiv")
 

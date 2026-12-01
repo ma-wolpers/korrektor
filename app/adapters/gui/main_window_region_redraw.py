@@ -61,7 +61,7 @@ class MainWindowRegionRedrawMixin:
         if updated is None:
             return True
         self._current_exam = updated
-        self._refresh_region_tree()
+        self._refresh_region_editor()
         self._select_region_by_id(region.region_id)
         self._apply_detail_labels(updated)
         area_text = region.assigned_area_codes[0] if region.assigned_area_codes else region.region_id
