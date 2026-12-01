@@ -13,6 +13,8 @@ Grammar (binding, see ARCHITEKTUR "Aufgaben-Eingabe"):
 - No ``:`` means "no points" (``None``) - only allowed where the caller
   accepts references to existing tasks. ``4a:`` (empty value) is an error.
 - A code may occur only once per input.
+- A code never contains ``,`` or whitespace: ``3d,e`` or ``3d e`` is an error
+  (several tasks: ``3d:2; 3e:1`` or the run ``3d-e:2,1``), never one task.
 - **Bonus:** a ``?`` directly after a value marks a bonus task (its points do not
   count into the exam's maximum): ``2c:2?``, ``5a:1,5?``. A shared value applies
   with its marker to all codes (``4a-c:2?`` = three bonus tasks); in a list only
@@ -94,7 +96,36 @@ def _parse_entry(entry: str, require_points: bool) -> list[TaskSpec]:
 
 
 def _expand_codes(text: str, entry: str) -> list[str]:
-    """``4a-d`` -> ``[4A, 4B, 4C, 4D]``; a single code -> ``[CODE]``."""
+    """``4a-d`` -> ``[4A, 4B, 4C, 4D]``; a single code -> ``[CODE]``.
+
+    Every resulting code is checked by `_reject_list_separators`, so a list
+    attempt like ``3d,e`` fails instead of becoming one task ``3D,E``.
+    """
+    codes = _expand_code_run(text, entry)
+    for code in codes:
+        _reject_list_separators(code, entry)
+    return codes
+
+
+def _reject_list_separators(code: str, entry: str) -> None:
+    """Reject a code containing ``,`` or whitespace: such input means several tasks, never one.
+
+    Without this check ``3d,e:2,1`` became **one** task ``3D,E`` with 2.1
+    points (``,`` is the decimal comma for a single code), and later
+    references to ``3D`` failed as unknown. Only these two separators are
+    rejected (user decision 2026-12-01); spaces *around* the run's ``-``
+    (``4a - d``) are stripped before and stay allowed. GRENZE: other
+    characters (``)``, ``/`` …) remain allowed in codes.
+    """
+    if "," in code or any(char.isspace() for char in code):
+        raise _SpecError(
+            f"„{entry}“: „{code}“ ist kein einzelner Aufgaben-Code. Mehrere Aufgaben mit ; trennen "
+            "(z. B. 3d:2; 3e:1) oder als Bereich angeben (3d-e:2,1)."
+        )
+
+
+def _expand_code_run(text: str, entry: str) -> list[str]:
+    """Expand the codes part of an entry (one code or a run at the code's end), without the separator check."""
     if not text:
         raise _SpecError(f"„{entry}“: Aufgaben-Code fehlt.")
     if _BONUS in text:

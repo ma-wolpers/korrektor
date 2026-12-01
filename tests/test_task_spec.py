@@ -38,6 +38,7 @@ def test_example_of_the_user_expands_runs_with_individual_points():
         ("4a-4c:1", [("4A", 1), ("4B", 1), ("4C", 1)]),  # long form
         ("4A-d:1", [("4A", 1), ("4B", 1), ("4C", 1), ("4D", 1)]),  # case is canonicalised
         ("4a:1\n 4b : 2 \n\n", [("4A", 1), ("4B", 2)]),  # form mode, whitespace
+        ("4a - c:2", [("4A", 2), ("4B", 2), ("4C", 2)]),  # spaces around the run's hyphen
     ],
 )
 def test_valid_inputs(text, expected):
@@ -61,11 +62,22 @@ def test_valid_inputs(text, expected):
         ("4a:1:2", "Doppelpunkte"),
         (":2", "Code fehlt"),
         ("5a:1,5,2", "mehrere Punktwerte"),
+        # list attempts: formerly ONE task "3D,E" (with 2.1 points for "3D,E:2,1")
+        ("3D,E:2,1", "„3D,E“ ist kein einzelner Aufgaben-Code"),
+        ("3d,e:2", "kein einzelner Aufgaben-Code"),
+        ("3d e:2", "„3D E“ ist kein einzelner"),
+        ("3 d-e:1", "„3 D“ ist kein einzelner"),
     ],
 )
 def test_invalid_inputs_name_the_problem(text, message):
     result = parse_task_specs(text)
     assert result.items == () and message in result.error
+
+
+def test_a_list_attempt_without_points_is_rejected_too():
+    """``3d,e`` as a reference (Einzelseiten) fails with the hint instead of naming an unknown task ``3D,E``."""
+    result = parse_task_specs("3d,e", require_points=False)
+    assert result.items == () and "mit ; trennen" in result.error and "3d-e" in result.error
 
 
 def test_codes_without_points_only_where_allowed():
