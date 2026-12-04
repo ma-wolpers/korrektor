@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Menü „Datei“ endet mit „Einstellungen“ und „Beenden“.** Bisher stand „Einstellungen“ unter „Beenden“. „Beenden“ kommt jetzt aus bw-gui und schließt das Programm auf demselben Weg wie das Kreuz oben rechts, also mit derselben Rückfrage, falls es eine gibt.
 - **Behoben: Einzelseiten boten gelöschte Aufgaben weiter zum Anhaken an.** Nach Rückgängig/Wiederholen (Strg+Z/Strg+Y) zeigte die Liste „Vorhandene Aufgaben anhaken“ noch den alten Stand, also auch Aufgaben, die in keinem Bereich mehr vorkommen. Die Liste folgt jetzt immer der Klausur.
 - **Behoben: „3d,e“ wurde still zu einer einzigen Aufgabe.** Im Aufgabenfeld des Zuschnitts legte „3d,e:2,1“ bisher eine Aufgabe namens „3D,E“ mit 2,1 Punkten an, und in den Einzelseiten hieß es dann, „3D“ sei noch nicht festgelegt. Jetzt kommt eine Meldung: mehrere Aufgaben mit ; trennen („3d:2; 3e:1“) oder als Bereich schreiben („3d-e:2,1“). Ein Leerzeichen innerhalb eines Codes („3d e“) wird genauso abgelehnt. Eine schon angelegte Aufgabe „3D,E“ verschwindet, sobald du den Bereich neu eingibst.
 - **Behoben: Falsche Eingaben wurden mehrfach gemeldet.** Eine ungültige Angabe im Aufgabenfeld eines Bereichs (z. B. „4a-“ oder eine unbekannte Aufgabe ohne Punkte) und zu viele oder ungültige Punkte in der Korrektur zeigen ihre Fehlermeldung jetzt nur noch einmal statt mehrmals hintereinander. Nach Enter oder Escape bleibst du nach einer Fehlermeldung im Feld, damit du die Eingabe gleich korrigieren kannst.

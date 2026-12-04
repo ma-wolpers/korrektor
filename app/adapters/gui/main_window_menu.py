@@ -85,8 +85,7 @@ class MainWindowMenuMixin:
                 label="PDF importieren & aufteilen...",
                 command=lambda: self.open_import_split_wizard(),
             ),
-            SharedMenuItem(type="separator"),
-            SharedMenuItem(type="command", label="Beenden", command=self.destroy),
+            # "Einstellungen" und "Beenden" hängt BwBaseWindow an.
         )
 
     def _menu_items_edit(self):
