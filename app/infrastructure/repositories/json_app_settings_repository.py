@@ -18,6 +18,20 @@ class AppRuntimeSettings:
     scan_rotation_step_deg: float = 2.0
     # Scan-Werkstatt: Strg+Shift+Pfeile step in cm (product decision: default 0.5, allowed 0.1-5).
     scan_shift_step_cm: float = 0.5
+    # Font of all text fields as raw values (None = not set). Choice, default and limits
+    # live only in bw-gui (bw_gui.dialogs.text_font_settings); the GUI layer normalizes.
+    text_font_family: str | None = None
+    text_font_size: int | None = None
+
+
+def raw_text_font_family(value: object) -> str | None:
+    """Stored text font family: a non-empty string, otherwise ``None`` (type check only, no defaults)."""
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def raw_text_font_size(value: object) -> int | None:
+    """Stored text font size: an int (not a bool), otherwise ``None`` (type check only, no limits)."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 SCAN_ROTATION_STEP_RANGE = (0.1, 45.0)
@@ -102,10 +116,12 @@ class JsonAppSettingsRepository:
             default_annotation_pdf_font_size=default_size,
             scan_rotation_step_deg=clamp_scan_rotation_step(raw.get("scan_rotation_step_deg", 2.0)),
             scan_shift_step_cm=clamp_scan_shift_step(raw.get("scan_shift_step_cm", 0.5)),
+            text_font_family=raw_text_font_family(raw.get("text_font_family")),
+            text_font_size=raw_text_font_size(raw.get("text_font_size")),
         )
 
     def save(self, settings: AppRuntimeSettings) -> AppRuntimeSettings:
-        """Write all runtime settings atomically (including the Scan-Werkstatt rotation and shift steps)."""
+        """Write all runtime settings atomically (Scan-Werkstatt steps and the raw text font included)."""
         normalized = settings.exam_index_dir.resolve()
         normalized.mkdir(parents=True, exist_ok=True)
         color = settings.default_annotation_color.strip()
@@ -118,6 +134,8 @@ class JsonAppSettingsRepository:
             "default_annotation_pdf_font_size": size,
             "scan_rotation_step_deg": clamp_scan_rotation_step(settings.scan_rotation_step_deg),
             "scan_shift_step_cm": clamp_scan_shift_step(settings.scan_shift_step_cm),
+            "text_font_family": raw_text_font_family(settings.text_font_family),
+            "text_font_size": raw_text_font_size(settings.text_font_size),
         }
         atomic_write_json(self._settings_file, payload)
         return AppRuntimeSettings(
@@ -126,6 +144,8 @@ class JsonAppSettingsRepository:
             default_annotation_pdf_font_size=size,
             scan_rotation_step_deg=clamp_scan_rotation_step(settings.scan_rotation_step_deg),
             scan_shift_step_cm=clamp_scan_shift_step(settings.scan_shift_step_cm),
+            text_font_family=payload["text_font_family"],
+            text_font_size=payload["text_font_size"],
         )
 
     def save_exam_index_dir(self, exam_index_dir: Path) -> AppRuntimeSettings:
@@ -138,5 +158,7 @@ class JsonAppSettingsRepository:
                 default_annotation_pdf_font_size=current.default_annotation_pdf_font_size,
                 scan_rotation_step_deg=current.scan_rotation_step_deg,
                 scan_shift_step_cm=current.scan_shift_step_cm,
+                text_font_family=current.text_font_family,
+                text_font_size=current.text_font_size,
             )
         )

@@ -144,6 +144,8 @@ class MainWindowBase(BwBaseWindow):
         self._default_annotation_font_size = self._normalize_marker_font_size(settings.default_annotation_pdf_font_size)
         self._scan_rotation_step_deg = settings.scan_rotation_step_deg
         self._scan_shift_step_cm = settings.scan_shift_step_cm
+        self._text_font_family = settings.text_font_family  # raw; normalized by bw-gui on apply
+        self._text_font_size = settings.text_font_size
         self._correction_selected_annotation_id: str | None = None
         self._correction_drag_annotation_id: str | None = None
         self._correction_drag_offset_pdf: tuple[float, float] | None = None
@@ -273,6 +275,7 @@ class MainWindowBase(BwBaseWindow):
         self._shortcut_runtime_debug_context_var = ui.StringVar(value="")
         self._shortcut_runtime_debug_summary_var = ui.StringVar(value="")
         self._build_styles()
+        self._apply_stored_text_font()  # before the text fields are built
         self._build_layout(frame)
         self.after_idle(self._initial_load)
 

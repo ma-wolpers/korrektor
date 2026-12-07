@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Schrift der Textfelder einstellbar.** Unter Einstellungen → Anzeige wählst du „Schrift der Textfelder“ (Consolas, Cascadia Mono, Segoe UI, Calibri, Arial, Courier New) und „Schriftgröße der Textfelder (pt)“ (8-20, Standard 10), z. B. für die Schwellen des Notenschlüssels und das Aufgabenfeld des Zuschnitts. Die Wahl wirkt sofort beim Umschalten und bleibt auch nach „Abbrechen“ erhalten. Ohne Einstellung zeigen diese Felder Consolas statt bisher Courier New.
 - **Menü „Datei“ endet mit „Einstellungen“ und „Beenden“.** Bisher stand „Einstellungen“ unter „Beenden“. „Beenden“ kommt jetzt aus bw-gui und schließt das Programm auf demselben Weg wie das Kreuz oben rechts, also mit derselben Rückfrage, falls es eine gibt.
 - **Behoben: Einzelseiten boten gelöschte Aufgaben weiter zum Anhaken an.** Nach Rückgängig/Wiederholen (Strg+Z/Strg+Y) zeigte die Liste „Vorhandene Aufgaben anhaken“ noch den alten Stand, also auch Aufgaben, die in keinem Bereich mehr vorkommen. Die Liste folgt jetzt immer der Klausur.
 - **Behoben: „3d,e“ wurde still zu einer einzigen Aufgabe.** Im Aufgabenfeld des Zuschnitts legte „3d,e:2,1“ bisher eine Aufgabe namens „3D,E“ mit 2,1 Punkten an, und in den Einzelseiten hieß es dann, „3D“ sei noch nicht festgelegt. Jetzt kommt eine Meldung: mehrere Aufgaben mit ; trennen („3d:2; 3e:1“) oder als Bereich schreiben („3d-e:2,1“). Ein Leerzeichen innerhalb eines Codes („3d e“) wird genauso abgelehnt. Eine schon angelegte Aufgabe „3D,E“ verschwindet, sobald du den Bereich neu eingibst.

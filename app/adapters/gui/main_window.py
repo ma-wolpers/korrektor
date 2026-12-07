@@ -80,6 +80,7 @@ from app.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
 from app.adapters.gui.main_window_shortcut_table import MainWindowShortcutTableMixin
 from app.adapters.gui.main_window_exam_details import MainWindowExamDetailsMixin
 from app.adapters.gui.main_window_menu import MainWindowMenuMixin
+from app.adapters.gui.main_window_text_font import MainWindowTextFontMixin
 from app.adapters.gui.main_window_overview import MainWindowOverviewMixin
 from app.adapters.gui.main_window_view_state import MainWindowViewStateMixin
 from app.adapters.gui.main_window_view_transitions import MainWindowViewTransitionsMixin
@@ -142,6 +143,7 @@ class MainWindow(
     MainWindowShortcutTableMixin,
     MainWindowShortcutsMixin,
     MainWindowMenuMixin,
+    MainWindowTextFontMixin,
     MainWindowExamDetailsMixin,
     MainWindowOverviewMixin,
     MainWindowViewStateMixin,

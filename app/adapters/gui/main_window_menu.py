@@ -206,6 +206,7 @@ class MainWindowMenuMixin:
                         ),
                     ),
                 ),
+                self._text_font_settings_section(),
                 SharedSettingsSectionSpec(
                     key="debug",
                     label="Debug",
@@ -232,6 +233,7 @@ class MainWindowMenuMixin:
             "scan_rotation_step_deg": f"{self._scan_rotation_step_deg:g}",
             "scan_shift_step_cm": f"{self._scan_shift_step_cm:g}",
             "runtime_offline": bool(self._shortcut_debug_offline_var.get()),
+            **self._text_font_dialog_values(),
         }
 
     def _apply_settings_dialog_payload(self, payload: dict[str, object]) -> None:
@@ -268,6 +270,7 @@ class MainWindowMenuMixin:
             payload.get("scan_rotation_step_deg", self._scan_rotation_step_deg)
         )
         self._scan_shift_step_cm = clamp_scan_shift_step(payload.get("scan_shift_step_cm", self._scan_shift_step_cm))
+        self._take_text_font_from_payload(payload)
 
         try:
             current_index_dir = Path(self._exam_index_dir_value).resolve()
@@ -278,6 +281,8 @@ class MainWindowMenuMixin:
                     default_annotation_pdf_font_size=self._default_annotation_font_size,
                     scan_rotation_step_deg=self._scan_rotation_step_deg,
                     scan_shift_step_cm=self._scan_shift_step_cm,
+                    text_font_family=self._text_font_family,
+                    text_font_size=self._text_font_size,
                 )
             )
             self._default_annotation_color_hex = self._normalize_marker_color_hex(
@@ -296,7 +301,11 @@ class MainWindowMenuMixin:
         self.set_status("Einstellungen aktualisiert")
 
     def _open_settings_dialog(self) -> None:
-        """Open shared tabbed settings dialog for runtime UI options."""
+        """Open shared tabbed settings dialog for runtime UI options.
+
+        The text font fields are ``live_apply``: ``on_live_apply`` applies them while
+        the user picks, ``on_commit`` (also sent by Cancel after a live change) stores them.
+        """
 
         spec = self._build_settings_dialog_spec()
 
@@ -306,5 +315,6 @@ class MainWindowMenuMixin:
             theme_key=self._tooltip_theme_key,
             spec=spec,
             initial_values=self._settings_dialog_values(),
+            on_live_apply=self._apply_text_font_live,
             on_commit=self._apply_settings_dialog_payload,
         )
