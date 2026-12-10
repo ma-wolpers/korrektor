@@ -315,13 +315,11 @@ def _check_ui_contract_bridge_decommission(errors: list[str]) -> None:
 
     required_imports = {
         "bw_libs/ui_contract/keybinding.py": "from bw_gui.contracts.keybinding import",
-        "bw_libs/ui_contract/popup.py": "from bw_gui.contracts.popup import",
         "bw_libs/ui_contract/hsm.py": "from bw_gui.contracts.hsm import",
         "bw_libs/ui_contract/laufkern.py": "from bw_gui.laufkern import",
     }
     forbidden_local_markers = {
         "bw_libs/ui_contract/keybinding.py": ("class KeyBindingDefinition", "class KeybindingRegistry"),
-        "bw_libs/ui_contract/popup.py": ("class PopupPolicy", "class PopupPolicyRegistry"),
         "bw_libs/ui_contract/hsm.py": ("class HsmContract", "def build_ui_hsm_contract"),
         "bw_libs/ui_contract/laufkern.py": ("class LaufKernManifest", "def aggregate_completion("),
     }

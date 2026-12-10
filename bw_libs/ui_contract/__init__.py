@@ -20,13 +20,6 @@ from .keybinding import (
     KeybindingRegistry,
     KeybindingRuntimeContext,
 )
-from .popup import (
-    POPUP_KIND_MODAL,
-    POPUP_KIND_NON_MODAL,
-    PopupPolicy,
-    PopupPolicyRegistry,
-    PopupSession,
-)
 from .laufkern import (
     CompletionSummary,
     LaufKernManifest,
@@ -59,11 +52,6 @@ __all__ = [
     "KeyBindingDefinition",
     "KeybindingRegistry",
     "KeybindingRuntimeContext",
-    "POPUP_KIND_MODAL",
-    "POPUP_KIND_NON_MODAL",
-    "PopupPolicy",
-    "PopupPolicyRegistry",
-    "PopupSession",
     "CompletionSummary",
     "LaufKernManifest",
     "LaufKernRoute",

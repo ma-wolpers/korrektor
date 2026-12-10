@@ -23,7 +23,7 @@ Verbindliche Regeln:
 
 4. Zentrale UI-Steuerung
 - KeyBindings werden zentral in `bw_libs/ui_contract/keybinding.py` verwaltet.
-- Pop-up-Verhalten wird zentral in `bw_libs/ui_contract/popup.py` verwaltet.
+- Pop-up-Regeln kommen aus bw-gui (`bw_gui.contracts.popup`, Overlay-Stack); `bw_libs` reicht sie nicht weiter.
 - Neue Shortcuts und neue Pop-ups werden zuerst in den Zentralmodulen definiert.
 
 5. Strict bw-gui-only-Policy
