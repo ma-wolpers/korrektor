@@ -39,6 +39,7 @@ from app.adapters.gui.main_window_correction_form import MainWindowCorrectionFor
 from app.adapters.gui.main_window_correction_keys import MainWindowCorrectionKeysMixin
 from app.adapters.gui.main_window_naming import MainWindowNamingMixin
 from app.adapters.gui.main_window_scan_workshop import MainWindowScanWorkshopMixin
+from app.adapters.gui.main_window_scan_workshop_auto import MainWindowScanWorkshopAutoMixin
 from app.adapters.gui.main_window_scan_workshop_view import MainWindowScanWorkshopViewMixin
 from app.adapters.gui.main_window_scan_workshop_zoom import MainWindowScanWorkshopZoomMixin
 from app.adapters.gui.main_window_naming_capture import MainWindowNamingCaptureMixin
@@ -103,6 +104,7 @@ class MainWindow(
     MainWindowCorrectionKeysMixin,
     MainWindowNamingMixin,
     MainWindowScanWorkshopMixin,
+    MainWindowScanWorkshopAutoMixin,
     MainWindowScanWorkshopViewMixin,
     MainWindowScanWorkshopZoomMixin,
     MainWindowNamingCaptureMixin,

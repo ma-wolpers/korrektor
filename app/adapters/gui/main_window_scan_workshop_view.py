@@ -4,6 +4,7 @@ from pathlib import Path
 
 import fitz
 
+from app.adapters.gui.scan_workshop_texts import POINTS_PER_CM, format_cm, page_row
 from app.infrastructure.pdf.page_editing import render_edited_page, source_transform
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
@@ -16,9 +17,6 @@ _CROSSHAIR_COLOR = "#e11d48"
 _LOCKED_HINT = "gesperrt: Auswertungsseite zuerst entfernen (Auswertung → von der PDF entfernen)"
 
 
-POINTS_PER_CM = 72.0 / 2.54
-
-
 def parse_rotation_input(text: str) -> float | None:
     """Degree/shift field input -> number: accepts "3,5", "3.5", "-2°", "0,5 cm", " 1 "; empty = 0; ``None`` if invalid."""
     cleaned = text.strip().replace("°", "").replace("cm", "").replace(",", ".").strip()
@@ -28,11 +26,6 @@ def parse_rotation_input(text: str) -> float | None:
         return float(cleaned)
     except ValueError:
         return None
-
-
-def _format_cm(points: float) -> str:
-    """Shift in points -> field text in cm with decimal comma ("0,5", "12,25", "0")."""
-    return f"{round(points / POINTS_PER_CM, 2) + 0.0:g}".replace(".", ",")
 
 
 class MainWindowScanWorkshopViewMixin:
@@ -121,6 +114,8 @@ class MainWindowScanWorkshopViewMixin:
             info += " · wird gelöscht"
         if session.is_current_locked():
             info += f" · {_LOCKED_HINT}"
+        if session.review_count():
+            info += f" · Auto-Korrektur: {session.review_count()} Seite(n) prüfen"
         view.info_var.set(info)
         changed = session.changed_pdfs()
         view.pending_var.set(f"Offene Änderungen: {len(changed)} Person(en)" if changed else "Keine offenen Änderungen")
@@ -128,18 +123,16 @@ class MainWindowScanWorkshopViewMixin:
         view.suppress_degree = True
         try:
             view.degree_var.set(f"{edit.rotation_deg:g}")
-            view.shift_x_var.set(_format_cm(edit.offset_x_pt))
-            view.shift_y_var.set(_format_cm(edit.offset_y_pt))
+            view.shift_x_var.set(format_cm(edit.offset_x_pt))
+            view.shift_y_var.set(format_cm(edit.offset_y_pt))
         finally:
             view.suppress_degree = False
         view.degree_hint_var.set("")
         tree = view.page_tree
         tree.delete(*tree.get_children())
+        pdf, slots = session.current_pdf, session.slot_of.get(session.current_pdf, {})
         for position, original in enumerate(state.order, start=1):
-            page_edit = state.edit_for(original)
-            status = "gelöscht" if page_edit.deleted else ("geändert" if page_edit.rotation_deg or page_edit.is_shifted else "")
-            shift = f"{page_edit.offset_x_pt / POINTS_PER_CM:+.1f}/{page_edit.offset_y_pt / POINTS_PER_CM:+.1f}" if page_edit.is_shifted else ""
-            iid = tree.insert("", ui.END, values=(position, original, f"{page_edit.rotation_deg:g}°", shift, status))
+            iid = tree.insert("", ui.END, values=page_row(position, original, state.edit_for(original), slots.get(original), session.note_for(pdf, original)))
             if position == session.position:
                 treeview_selection.set(tree, [iid], notify=True)
                 tree.see(iid)
@@ -147,8 +140,8 @@ class MainWindowScanWorkshopViewMixin:
     # --- actions (buttons, keys) -----------------------------------------------------
 
     def _scan_active(self) -> bool:
-        """True while the Scan-Werkstatt view is shown with a session (guards key handlers shared with other views)."""
-        return self._active_view == "scan_workshop" and self._scan_session is not None
+        """True while the Scan-Werkstatt view is shown with a session and no Auto-Korrektur runs (guards every edit and key)."""
+        return self._active_view == "scan_workshop" and self._scan_session is not None and not self._scan_auto_running()
 
     def _scan_after(self, changed: bool, locked_message: bool = False) -> None:
         """Re-render after a successful session change; on a refused edit of a locked person explain why in the status line."""

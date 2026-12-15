@@ -284,7 +284,7 @@ class MainWindowOverviewMixin:
         self._close_batch_export_popup()
         self._end_naming_window()
         self._close_extra_popup()
-        self._scan_session = None
+        self._end_scan_session()
 
     def invalidate_doc_cache(self, pdf_filenames: Iterable[str]) -> None:
         """Close and evict cached PDF documents for the given filenames.

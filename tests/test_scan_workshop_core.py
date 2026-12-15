@@ -6,8 +6,10 @@ import fitz
 import pytest
 
 from app.adapters.gui.scan_workshop_session import PdfEditState, ScanWorkshopSession
+from app.adapters.gui.scan_workshop_texts import page_row
 from app.core.domain.models import StudentExam
 from app.core.domain.page_geometry import PageTransform, normalize_rotation, quarter_turns
+from app.infrastructure.imaging.scan_autocorrect import AutoPagePlan
 from app.infrastructure.pdf.page_editing import PageEdit, render_edited_page, source_transform, write_edited_pdf
 
 
@@ -264,3 +266,41 @@ def test_shift_step_setting_is_clamped():
 
     assert clamp_scan_shift_step("0,5") == 0.5 and clamp_scan_shift_step(9) == 5.0 and clamp_scan_shift_step(0) == 0.1
     assert clamp_scan_shift_step("abc") == 0.5
+
+
+# --- Auto-Korrektur in the session ------------------------------------------------------
+
+def _plan(order, edits=None, notes=None, slots=None, missing=None) -> AutoPagePlan:
+    return AutoPagePlan(order=order, edits=edits or {}, slot_of=slots or {}, notes=notes or {}, missing_slots=missing or [])
+
+
+def test_auto_plan_replaces_pending_edits_and_keeps_its_hints_until_discard():
+    session = ScanWorkshopSession([_student("a.pdf", 3), _student("b.pdf", 2)])
+    session.rotate_by(5.0)  # manual edit, replaced by the suggestion
+    changed = session.apply_auto_plan({
+        "a.pdf": _plan([2, 1, 3], {3: PageEdit(deleted=True), 1: PageEdit(rotation_deg=1.5)}, {3: "leer", 1: "unsicher"}, {2: 1, 1: 2}),
+        "b.pdf": _plan([1, 2]),
+    })
+    state = session.states["a.pdf"]
+    assert changed == ["a.pdf", "b.pdf"] and state.order == [2, 1, 3]
+    assert state.edit_for(1).rotation_deg == 1.5 and state.edit_for(2) == PageEdit() and state.edit_for(3).deleted
+    assert session.note_for("a.pdf", 1) == "unsicher" and session.slot_of["a.pdf"] == {2: 1, 1: 2}
+    assert session.review_count() == 1  # the white page is shown as deleted, no extra check
+    assert session.go_first_review() and (session.student_index, session.position) == (0, 2)
+    session.discard()
+    assert not session.changed_pdfs() and session.review_count() == 0 and session.note_for("a.pdf", 1) == ""
+
+
+def test_auto_plan_skips_locked_persons_and_refuses_plans_that_lose_a_page():
+    session = ScanWorkshopSession([_student("a.pdf", 2), _student("b.pdf", 2, stats=True)])
+    assert session.apply_auto_plan({"a.pdf": _plan([2, 1]), "b.pdf": _plan([2, 1])}) == ["a.pdf"]
+    assert session.states["b.pdf"].order == [1, 2]
+    with pytest.raises(ValueError):
+        session.apply_auto_plan({"a.pdf": _plan([1, 1])})
+    assert session.states["a.pdf"].order == [2, 1]  # nothing changed by the refused plan
+
+
+def test_page_row_shows_grundseite_state_and_hint():
+    assert page_row(1, 3, PageEdit(rotation_deg=1.5), 2, "unsicher") == (1, 3, 2, "1.5°", "", "geändert · unsicher")
+    assert page_row(4, 4, PageEdit(deleted=True), None, "leer")[5] == "gelöscht"
+    assert page_row(2, 2, PageEdit(), None, "vermutlich leer")[2:] == ("", "0°", "", "vermutlich leer")

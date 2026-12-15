@@ -64,7 +64,7 @@ class MainWindowViewTransitionsMixin:
         self._extra_mode_active = False
         self._pending_student_names.clear()
         self._end_naming_window()
-        self._scan_session = None
+        self._end_scan_session()
         self._correction_mode_active = False
         self._superpage_var.set(False)
         self._selected_region_id = None

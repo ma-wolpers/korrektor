@@ -6,7 +6,7 @@ from typing import Any
 from app.adapters.gui.dialog_services import choicedialog, messagebox
 from app.adapters.gui.local_keys import ENTER, bind_widget_keys
 from app.adapters.gui.scan_workshop_session import ScanWorkshopSession
-from app.adapters.gui.scan_workshop_texts import scan_key_help_text
+from app.adapters.gui.scan_workshop_texts import PAGE_LIST_COLUMNS, scan_key_help_text
 from bw_gui.dialogs import ChoiceOption
 from bw_gui.theming import theme_canvas
 
@@ -66,6 +66,7 @@ class MainWindowScanWorkshopMixin:
         actions = widgets.Frame(root, style="Surface.TFrame")
         actions.pack(side=ui.BOTTOM, fill=ui.X, pady=(6, 0))
         widgets.Button(actions, text="Zurück zur Klausur", style="SecondaryAction.TButton", command=self._leave_scan_workshop).pack(side=ui.LEFT)
+        widgets.Button(actions, text="Auto-Korrektur…", style="SecondaryAction.TButton", command=self._start_scan_autocorrect).pack(side=ui.LEFT, padx=(8, 0))
         widgets.Button(actions, text="Änderungen übernehmen", style="PrimaryAction.TButton", command=self._apply_scan_workshop).pack(side=ui.RIGHT)
         widgets.Button(actions, text="Verwerfen", style="SecondaryAction.TButton", command=self._discard_scan_workshop).pack(side=ui.RIGHT, padx=(0, 8))
         widgets.Label(actions, textvariable=pending_var, style="Status.TLabel", anchor=ui.W).pack(side=ui.LEFT, fill=ui.X, expand=True, padx=12)
@@ -112,11 +113,11 @@ class MainWindowScanWorkshopMixin:
 
         middle = widgets.Frame(root, style="Surface.TFrame")
         middle.pack(side=ui.TOP, fill=ui.BOTH, expand=True, pady=(8, 0))
-        list_panel = widgets.Frame(middle, width=320)
+        list_panel = widgets.Frame(middle, width=sum(width for _, _, width in PAGE_LIST_COLUMNS) + 24)
         list_panel.pack(side=ui.RIGHT, fill=ui.Y, padx=(8, 0))
         list_panel.pack_propagate(False)
-        page_tree = widgets.Treeview(list_panel, columns=("pos", "orig", "rot", "shift", "status"), show="headings", takefocus=False)
-        for column, title, width in (("pos", "Pos.", 40), ("orig", "Original", 60), ("rot", "Drehung", 60), ("shift", "Versch. cm", 70), ("status", "Status", 80)):
+        page_tree = widgets.Treeview(list_panel, columns=[column for column, _, _ in PAGE_LIST_COLUMNS], show="headings", takefocus=False)
+        for column, title, width in PAGE_LIST_COLUMNS:
             page_tree.heading(column, text=title)
             page_tree.column(column, width=width, anchor=ui.CENTER, stretch=column == "status")
         page_tree.pack(fill=ui.BOTH, expand=True)
@@ -165,11 +166,16 @@ class MainWindowScanWorkshopMixin:
     def _leave_scan_workshop(self) -> None:
         """Back to the exam; with pending edits ask once: übernehmen / verwerfen / abbrechen.
 
+        A running Auto-Korrektur is only cancelled (Esc lands here too); the
+        view stays open.
+
         The question already lists what "übernehmen" changes (same text as the
         button's confirmation), so choosing it applies directly - never a
         second question after the first (user rule). If planning fails, the
         error is shown and only "Verwerfen" stays available.
         """
+        if self._cancel_scan_autocorrect():
+            return
         session = self._scan_session
         if session is not None and session.changed_pdfs():
             planned = self._plan_scan_workshop_apply()
@@ -184,14 +190,19 @@ class MainWindowScanWorkshopMixin:
             )
             if choice is None or (choice == "apply" and not self._run_scan_workshop_apply(planned[0], planned[1])):
                 return
-        self._scan_session = None
+        self._end_scan_session()
         self._show_detail_mode()
         self._status_var.set("Scan-Werkstatt verlassen")
+
+    def _end_scan_session(self) -> None:
+        """The one way to drop the Werkstatt session (leave, close exam, release files): a running Auto-Korrektur stops first."""
+        self._cancel_scan_autocorrect()
+        self._scan_session = None
 
     def _discard_scan_workshop(self) -> None:
         """"Verwerfen": drop all pending edits after a confirmation; files are never touched."""
         session = self._scan_session
-        if session is None or not session.changed_pdfs():
+        if session is None or self._scan_auto_running() or not session.changed_pdfs():
             return
         if messagebox.askyesno("Verwerfen", f"Alle offenen Änderungen ({len(session.changed_pdfs())} Person(en)) verwerfen?"):
             session.discard()
@@ -226,6 +237,8 @@ class MainWindowScanWorkshopMixin:
     def _apply_scan_workshop(self) -> bool:
         """"Änderungen übernehmen": confirm (with what gets dropped), then run the controller transaction."""
         session = self._scan_session
+        if self._scan_auto_running():
+            return False
         if session is None or self._controller is None or not session.changed_pdfs():
             return True
         planned = self._plan_scan_workshop_apply()
