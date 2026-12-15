@@ -87,3 +87,18 @@ def fit_to_shape(raster: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     rows, cols = min(height, raster.shape[0]), min(width, raster.shape[1])
     result[:rows, :cols] = raster[:rows, :cols]
     return result
+
+
+def box_blur(image: np.ndarray, radius: int) -> np.ndarray:
+    """Separable box blur with edge padding (``radius`` pixels each side), via cumulative sums (no Python loop).
+
+    Shared by the matching signatures (`registration`) and the local paper
+    level of the content measures (`page_content`).
+    """
+    size = 2 * radius + 1
+    result = np.pad(image.astype(np.float64), radius, mode="edge")
+    for axis in (0, 1):
+        sums = np.cumsum(result, axis=axis)
+        sums = np.concatenate([np.zeros_like(np.take(sums, [0], axis=axis)), sums], axis=axis)
+        result = (np.take(sums, range(size, sums.shape[axis]), axis=axis) - np.take(sums, range(0, sums.shape[axis] - size), axis=axis)) / size
+    return result.astype(np.float32)

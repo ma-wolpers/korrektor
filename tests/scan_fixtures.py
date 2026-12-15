@@ -50,9 +50,12 @@ def _template_page(document: fitz.Document, index: int, count: int) -> None:
         for line_y in range(int(y), 770, 24):
             page.draw_line((60, line_y), (535, line_y), width=0.5)
     elif index % 3 == 2:
+        dots = page.new_shape()  # one shape for all dots: drawing them one by one costs seconds
         for dot_y in range(int(y), 770, 14):
             for dot_x in range(60, 536, 14):
-                page.draw_circle((dot_x, dot_y), 0.8, fill=(0, 0, 0), width=0)
+                dots.draw_circle((dot_x, dot_y), 0.8)
+        dots.finish(fill=(0, 0, 0), width=0)
+        dots.commit()
     else:
         page.draw_rect(fitz.Rect(60, y, 535, y + 120), width=1.2)
 

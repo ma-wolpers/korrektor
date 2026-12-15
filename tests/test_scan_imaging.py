@@ -5,11 +5,16 @@ from pathlib import Path
 import fitz
 import numpy as np
 import pytest
+from PIL import Image, ImageDraw
 
 from app.core.domain.page_geometry import PageTransform
+from app.infrastructure.imaging import tuning
+from app.infrastructure.imaging.page_content import is_blank, is_empty_grid
 from app.infrastructure.imaging.page_raster import dark_wins, fit_to_shape, pixmap_to_array, rasterize_page, transform_raster
+from app.infrastructure.imaging.registration import align_shift, signature, similarity
+from app.infrastructure.imaging.skew import estimate_skew
 from app.infrastructure.pdf.page_editing import PageEdit, render_edited_page, source_transform
-from tests.scan_fixtures import template_pdf
+from tests.scan_fixtures import blank_image, grid_image, image_pdf, render_gray, scan_image, scribble, template_pdf
 
 
 def _ink_centroid(raster: np.ndarray) -> tuple[float, float]:
@@ -55,3 +60,81 @@ def test_dark_wins_takes_the_darkest_pixel_and_rejects_mixed_sizes():
 def test_fit_to_shape_pads_white_and_crops_top_left():
     raster = np.zeros((2, 3), dtype=np.uint8)
     assert fit_to_shape(raster, (3, 2)).tolist() == [[0, 0], [0, 0], [255, 255]]
+
+
+# --- analysis: deskew, matching, alignment, content -----------------------------------
+
+_SCALE = tuning.ANALYSIS_DPI / 72.0
+_MM = 25.4 / 72.0
+
+
+def _analysis_rasters(tmp_path: Path, images: list) -> list[np.ndarray]:
+    document = fitz.open(image_pdf(tmp_path / "scan.pdf", images))
+    try:
+        return [rasterize_page(document, number, _SCALE) for number in range(1, document.page_count + 1)]
+    finally:
+        document.close()
+
+
+def _straightened(raster: np.ndarray, degrees: float) -> np.ndarray:
+    height, width = raster.shape
+    return transform_raster(raster, PageTransform(width / _SCALE, height / _SCALE, degrees), _SCALE)
+
+
+@pytest.mark.parametrize("tilt", [0.0, 1.3, -2.7, 3.9])
+def test_deskew_finds_the_tilt_of_a_written_exam_page(tmp_path: Path, tilt: float):
+    template = fitz.open(template_pdf(tmp_path / "t.pdf", pages=3))
+    image = scan_image(scribble(render_gray(template, 2), seed=1), tilt_deg=tilt)
+    template.close()
+    assert estimate_skew(_analysis_rasters(tmp_path, [image])[0]) == pytest.approx(tilt, abs=0.1)
+
+
+def test_deskew_straightens_squared_paper(tmp_path: Path):
+    assert estimate_skew(_analysis_rasters(tmp_path, [grid_image(written=True, tilt_deg=-1.5)])[0]) == pytest.approx(-1.5, abs=0.1)
+
+
+def test_matching_names_the_right_grundseite_and_the_upside_down_scan(tmp_path: Path):
+    """Pages share header and footer; the body decides. Upside down only matches after the 180° turn."""
+    template = fitz.open(template_pdf(tmp_path / "t.pdf", pages=4))
+    references = [signature(rasterize_page(template, number, _SCALE)) for number in range(1, 5)]
+    image = scan_image(scribble(render_gray(template, 3), seed=2), tilt_deg=0.8, shift_mm=(3, -2), upside_down=True)
+    template.close()
+    raster = _analysis_rasters(tmp_path, [image])[0]
+    skew = estimate_skew(raster)
+    upright = [similarity(reference, signature(fit_to_shape(_straightened(raster, skew + 180.0), raster.shape))) for reference in references]
+    as_is = [similarity(reference, signature(fit_to_shape(_straightened(raster, skew), raster.shape))) for reference in references]
+    assert int(np.argmax(upright)) == 2 and max(upright) > tuning.MATCH_CONFIDENT_SCORE
+    assert max(upright) - sorted(upright)[-2] > tuning.MATCH_CONFIDENT_MARGIN
+    assert max(upright) > max(as_is)
+
+
+def test_alignment_measures_the_shift_to_a_tenth_of_a_millimetre(tmp_path: Path):
+    template = fitz.open(template_pdf(tmp_path / "t.pdf", pages=2))
+    reference = rasterize_page(template, 2, _SCALE)
+    image = scan_image(scribble(render_gray(template, 2), seed=3), shift_mm=(4.0, -3.0))
+    template.close()
+    dx, dy = align_shift(reference, fit_to_shape(_analysis_rasters(tmp_path, [image])[0], reference.shape))
+    assert dx / _SCALE * _MM == pytest.approx(4.0, abs=0.25) and dy / _SCALE * _MM == pytest.approx(-3.0, abs=0.25)
+
+
+def _ruled(written: bool, faint: bool = False) -> Image.Image:
+    image = Image.new("L", (827, 1170), 248)
+    draw = ImageDraw.Draw(image)
+    for y in range(120, 1110, 33):
+        draw.line((60, y, 767, y), fill=215 if faint else 150, width=1)
+    return scribble(image, seed=2) if written else image
+
+
+def test_white_pages_are_blank_but_faint_grids_are_not(tmp_path: Path):
+    """A faint ruled sheet has no ink pixels, yet it must never be deleted as white."""
+    blank, faint_ruled, ruled = _analysis_rasters(tmp_path, [blank_image(), _ruled(False, faint=True), _ruled(False)])
+    assert is_blank(blank)
+    assert not is_blank(faint_ruled) and not is_blank(ruled)
+
+
+def test_only_unwritten_grids_count_as_empty(tmp_path: Path):
+    template = fitz.open(template_pdf(tmp_path / "t.pdf", pages=1))
+    exam_page = render_gray(template, 1)
+    template.close()
+    rasters = _analysis_rasters(tmp_path, [grid_image(written=False), grid_image(written=True), _ruled(False), _ruled(True), exam_page, blank_image()])
+    assert [is_empty_grid(raster) for raster in rasters] == [True, False, True, False, False, False]
