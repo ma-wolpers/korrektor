@@ -6,6 +6,7 @@ from typing import Sequence
 import fitz
 
 from app.core.domain.models import StudentExam
+from app.infrastructure.imaging.page_raster import array_to_pixmap, dark_wins, pixmap_to_array
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
@@ -29,6 +30,10 @@ class MainWindowPageRenderMixin:
         target_width: float = 520.0,
     ) -> tuple[fitz.Pixmap, fitz.Rect, int] | None:
         """Composite one whole page across many students' PDFs into a dark-wins grayscale pixmap.
+
+        The composite itself is `page_raster.dark_wins` (numpy), the one
+        Superseite rule shared with the Scan-Werkstatt overlay; pages whose
+        size differs from the first rendered one are left out, as before.
 
         The shared technical mechanism behind every Superseite use (Einlesemodus,
         Namenmodus region alignment, Supersymbol's filtered view, the Superseite
@@ -89,24 +94,7 @@ class MainWindowPageRenderMixin:
         if not pixmaps or reference_rect is None:
             return None
 
-        first = pixmaps[0]
-        merged = bytearray(first.width * first.height)
-        for y in range(first.height):
-            source_start = y * first.stride
-            target_start = y * first.width
-            merged[target_start : target_start + first.width] = first.samples[source_start : source_start + first.width]
-
-        for pix in pixmaps[1:]:
-            for y in range(pix.height):
-                source_start = y * pix.stride
-                target_start = y * pix.width
-                row = pix.samples[source_start : source_start + pix.width]
-                for x, value in enumerate(row):
-                    index = target_start + x
-                    if value < merged[index]:
-                        merged[index] = value
-
-        merged_pixmap = fitz.Pixmap(fitz.csGRAY, first.width, first.height, bytes(merged), False)
+        merged_pixmap = array_to_pixmap(dark_wins([pixmap_to_array(pix) for pix in pixmaps]))
         # Keep the PPM/PhotoImage encoding local to callers (each targets a
         # different Tkinter Canvas) - return the raw merged pixmap, the
         # reference page rect callers need for their own scale-factor math,

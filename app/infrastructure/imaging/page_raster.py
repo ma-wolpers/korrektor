@@ -1,0 +1,89 @@
+"""Grayscale rasters of PDF pages, their edit transformation and the dark-wins composite.
+
+A raster is a 2-D ``numpy.uint8`` array (0 = black, 255 = white) of the
+*visible* page (PyMuPDF renders ``/Rotate`` in), at ``scale`` pixels per PDF
+point. Pixel edges lie on integer coordinates, so a point ``(x, y)`` in PDF
+points sits at pixel coordinate ``(x·scale, y·scale)`` - the same convention
+in `rasterize_page` and `transform_raster`.
+
+`transform_raster` applies a `PageTransform` through its one affine formula
+(`PageTransform.affine`), so the Auto-Korrektur analysis and the Superseite
+overlay of the Scan-Werkstatt place content exactly where
+`render_edited_page`/`write_edited_pdf` and the mark re-mapping put it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+import fitz
+import numpy as np
+from PIL import Image
+
+from app.core.domain.page_geometry import PageTransform
+
+WHITE = 255
+
+
+def pixmap_to_array(pixmap: fitz.Pixmap) -> np.ndarray:
+    """Copy a one-channel (grayscale, no alpha) pixmap into a ``(height, width)`` uint8 array (row stride removed)."""
+    if pixmap.n != 1:
+        raise ValueError(f"Graustufen-Pixmap erwartet, nicht {pixmap.n} Kanäle")
+    rows = np.frombuffer(pixmap.samples, dtype=np.uint8).reshape(pixmap.height, pixmap.stride)
+    return rows[:, : pixmap.width].copy()
+
+
+def array_to_pixmap(raster: np.ndarray) -> fitz.Pixmap:
+    """Grayscale array -> PyMuPDF pixmap (for callers that encode PPM/PhotoImage from pixmaps)."""
+    height, width = raster.shape
+    return fitz.Pixmap(fitz.csGRAY, width, height, np.ascontiguousarray(raster, dtype=np.uint8).tobytes(), False)
+
+
+def rasterize_page(document: fitz.Document, page_number: int, scale: float) -> np.ndarray:
+    """Grayscale raster of 1-based page ``page_number`` as it is seen (``/Rotate`` applied), ``scale`` px per point."""
+    page = document.load_page(page_number - 1)
+    pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False)
+    return pixmap_to_array(pixmap)
+
+
+def transform_raster(raster: np.ndarray, transform: PageTransform, scale: float) -> np.ndarray:
+    """Raster of the *edited* page: ``raster`` (source page at ``scale``) moved by ``transform``, bilinear, uncovered = white.
+
+    The output has the edited page size (`PageTransform.target_size` at the
+    same ``scale``). Pillow's affine transform pulls every output pixel from
+    the input, so it needs the inverse map; it is derived here from
+    `PageTransform.affine` (the one formula), with the offset scaled to pixels.
+    """
+    a, b, c, d, e, f = transform.affine()
+    determinant = a * e - b * d
+    inv_a, inv_b, inv_d, inv_e = e / determinant, -b / determinant, -d / determinant, a / determinant
+    c_px, f_px = c * scale, f * scale
+    coefficients = (inv_a, inv_b, -(inv_a * c_px + inv_b * f_px), inv_d, inv_e, -(inv_d * c_px + inv_e * f_px))
+    target_width, target_height = transform.target_size
+    size = (max(1, round(target_width * scale)), max(1, round(target_height * scale)))
+    image = Image.fromarray(np.ascontiguousarray(raster, dtype=np.uint8), mode="L")
+    moved = image.transform(size, Image.Transform.AFFINE, coefficients, resample=Image.Resampling.BILINEAR, fillcolor=WHITE)
+    return np.asarray(moved, dtype=np.uint8)
+
+
+def dark_wins(rasters: Sequence[np.ndarray]) -> np.ndarray:
+    """Composite of equally sized rasters: every pixel takes the darkest value (ink of every page stays visible).
+
+    The one Superseite rule - the Zuschnitt/Korrektur composite
+    (`_build_superposed_pixmap`) and the Scan-Werkstatt overlay both use it.
+    """
+    if not rasters:
+        raise ValueError("dark_wins braucht mindestens ein Raster")
+    shape = rasters[0].shape
+    if any(raster.shape != shape for raster in rasters):
+        raise ValueError("dark_wins: Raster unterschiedlicher Größe")
+    return np.minimum.reduce([np.asarray(raster, dtype=np.uint8) for raster in rasters])
+
+
+def fit_to_shape(raster: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    """Crop/pad ``raster`` (top-left anchored, white padding) to ``shape`` - pages of slightly different size can then be overlaid."""
+    height, width = shape
+    result = np.full((height, width), WHITE, dtype=np.uint8)
+    rows, cols = min(height, raster.shape[0]), min(width, raster.shape[1])
+    result[:rows, :cols] = raster[:rows, :cols]
+    return result

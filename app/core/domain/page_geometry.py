@@ -53,15 +53,33 @@ class PageTransform:
             return self.source_height, self.source_width
         return self.source_width, self.source_height
 
-    def map_point(self, x: float, y: float) -> tuple[float, float]:
-        """Map a point of the source page to the edited page (center rotation clockwise positive, then the shift)."""
+    def affine(self) -> tuple[float, float, float, float, float, float]:
+        """Coefficients ``(a, b, c, d, e, f)`` of the source -> edited page map: ``x' = a·x + b·y + c``, ``y' = d·x + e·y + f``.
+
+        The one formula of the edit geometry: `map_point` (marks, boxes) and
+        the raster transformation of the Scan-Werkstatt analysis and
+        Superseite overlay (`infrastructure/imaging/page_raster.py`) all use
+        it, so they can never disagree. Rotation clockwise positive around
+        the source center, the center lands on the target center, then the
+        shift (points, right/down positive) is added.
+        """
         rad = math.radians(self.rotation_deg)
-        dx, dy = x - self.source_width / 2, y - self.source_height / 2
+        cos, sin = math.cos(rad), math.sin(rad)
+        center_x, center_y = self.source_width / 2, self.source_height / 2
         target_width, target_height = self.target_size
         return (
-            target_width / 2 + dx * math.cos(rad) - dy * math.sin(rad) + self.offset_x,
-            target_height / 2 + dx * math.sin(rad) + dy * math.cos(rad) + self.offset_y,
+            cos,
+            -sin,
+            target_width / 2 - center_x * cos + center_y * sin + self.offset_x,
+            sin,
+            cos,
+            target_height / 2 - center_x * sin - center_y * cos + self.offset_y,
         )
+
+    def map_point(self, x: float, y: float) -> tuple[float, float]:
+        """Map a point of the source page to the edited page (center rotation clockwise positive, then the shift)."""
+        a, b, c, d, e, f = self.affine()
+        return a * x + b * y + c, d * x + e * y + f
 
     def bounding_box_of_rotated_source(self) -> tuple[float, float, float, float]:
         """Rectangle (on the edited page) the rotated source page occupies - centered, then shifted; used for drawing."""
