@@ -235,7 +235,11 @@ class MainWindowOverviewMixin:
         self._refresh_evaluation_if_open()
 
         if self._correction_mode_active:
-            self._refresh_correction_expectations()  # a re-read or removed Blattwerk exam changes the horizon
+            # Reload points, comment and horizon from disk: an undone/redone score must show
+            # its restored value, or the next commit would silently re-save the stale field
+            # and undo the undo. Safe for typed input: the menu undo/redo commits the form
+            # first (`_menu_undo`), and Strg+Z/Strg+Y are blocked inside text fields.
+            self._refresh_correction_task_meta(load_saved_points=True)
             self._refresh_correction_nav_dropdowns()
             self._render_correction_preview()
             self._refresh_correction_completion_controls()

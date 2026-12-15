@@ -185,3 +185,39 @@ def test_leaving_an_untouched_task_does_not_score_it_as_zero(correction):
     window._cycle_correction_task(1)
     window._cycle_correction_task(-1)
     assert window._controller.load_scores_for_exam(exam=window._current_exam).get("anna", {}) == {}
+
+
+def test_undo_of_a_score_reloads_the_points_field_so_the_next_switch_keeps_the_undo(correction):
+    """Regression: after Strg+Z the field kept the undone value, and the next switch saved it again."""
+    window = correction
+    window._correction_points_var.set("1,5")
+    assert window._commit_points_if_possible()
+    window._correction_points_var.set("2")
+    assert window._commit_points_if_possible()
+    assert _saved(window, "anna", "1A")[0] == "2.00"
+
+    assert window._controller.undo()
+    settle(window)
+    assert window._correction_points_var.get() == "1.50"
+
+    _pick(window._correction_task_dropdown, "1B")
+    assert _saved(window, "anna", "1A")[0] == "1.50"
+    window._controller.redo()  # nothing re-saved by the switch, so the redo is still there
+    assert _saved(window, "anna", "1A")[0] == "2.00"
+
+
+def test_menu_undo_commits_typed_points_first_and_undoes_exactly_them(correction):
+    """The menu keeps the focus in the field: unsaved input becomes its own step, the one undone."""
+    window = correction
+    window._correction_points_var.set("1")
+    assert window._commit_points_if_possible()
+    window._correction_points_var.set("2")  # typed, not yet saved
+
+    window._menu_undo()
+    settle(window)
+    assert _saved(window, "anna", "1A")[0] == "1.00"
+    assert window._correction_points_var.get() == "1.00"
+    window._menu_redo()
+    settle(window)
+    assert _saved(window, "anna", "1A")[0] == "2.00"
+    assert window._correction_points_var.get() == "2.00"

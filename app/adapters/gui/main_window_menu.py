@@ -68,11 +68,21 @@ class MainWindowMenuMixin:
             self._controller.export_scores_for_exam(exam=exam)
 
     def _menu_undo(self) -> None:
-        if self._controller is not None:
+        """Menu "Rückgängig": commit the points form first, then undo the newest action.
+
+        Unlike Strg+Z (blocked while a text field has focus), a menu click
+        leaves the focus in the points/comment field, so typed but unsaved
+        input would otherwise be overwritten by the reload after the undo
+        (`refresh_exam_content_in_place`). Committing first makes that input
+        its own undo step - the one this click then undoes. A rejected input
+        (message shown) cancels the undo.
+        """
+        if self._controller is not None and self._commit_points_if_possible():
             self._controller.undo()
 
     def _menu_redo(self) -> None:
-        if self._controller is not None:
+        """Menu "Wiederholen": commit the points form first (see `_menu_undo`), then redo."""
+        if self._controller is not None and self._commit_points_if_possible():
             self._controller.redo()
 
     def _menu_items_file(self):
