@@ -100,6 +100,8 @@ class MainWindowShortcutTableMixin:
         ):
             b(_k(notation), lambda _e, steps=steps: self._scan_shift_key(*steps), binding_id=binding_id,
               intent=intent, modes=(UI_MODE_PREVIEW,))
+        b(_k("Ctrl+U"), self._toggle_scan_superpage, binding_id="scan.superpage_toggle",
+          intent=UiIntent.SCAN_SUPERPAGE_TOGGLE, modes=(UI_MODE_PREVIEW,))
         # Entf was a raw, ungated bind_all; GLOBAL keeps it active in every mode and
         # dialog (the handler itself checks text input and the active view).
         b(_k("Delete (tolerate: Shift)"), self._on_delete_region_key, binding_id="detail.delete",

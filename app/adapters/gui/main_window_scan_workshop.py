@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import OrderedDict
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.adapters.gui.dialog_services import choicedialog, messagebox
@@ -34,6 +35,7 @@ class ScanWorkshopView:
     canvas: Any
     page_tree: Any
     delete_button: Any
+    superpage_button: Any
     photo: Any = None
     image_box: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)
     scroll_size: tuple[float, float] = (1.0, 1.0)
@@ -42,6 +44,8 @@ class ScanWorkshopView:
     degree_flush: str | None = None
     shift_flush: str | None = None
     suppress_degree: bool = False
+    super_cache: OrderedDict = field(default_factory=OrderedDict)
+    """Superseite rasters ``(pdf, page, scale) -> (raster, w, h)``; cleared whenever the files may have changed."""
 
 
 class MainWindowScanWorkshopMixin:
@@ -73,6 +77,8 @@ class MainWindowScanWorkshopMixin:
 
         tools = widgets.Frame(root, style="Surface.TFrame")
         tools.pack(side=ui.BOTTOM, fill=ui.X, pady=(6, 0))
+        superpage_button = widgets.Button(tools, text="Superseite", style="SecondaryAction.TButton", command=self._toggle_scan_superpage, takefocus=False)
+        superpage_button.pack(side=ui.LEFT, padx=(0, 12))
         for text, command in (
             ("◀ Person", lambda: self._scan_go_student(-1)), ("Person ▶", lambda: self._scan_go_student(1)),
             ("▲ Seite", lambda: self._scan_go_page(-1)), ("Seite ▼", lambda: self._scan_go_page(1)),
@@ -133,6 +139,7 @@ class MainWindowScanWorkshopMixin:
         self._scan_view = ScanWorkshopView(
             info_var=info_var, pending_var=pending_var, key_help_var=key_help_var, degree_var=degree_var, degree_hint_var=degree_hint_var,
             degree_entry=degree_entry, shift_x_var=shift_x_var, shift_y_var=shift_y_var, shift_entries=shift_entries, canvas=canvas, page_tree=page_tree, delete_button=delete_button,
+            superpage_button=superpage_button,
         )
 
     def _start_scan_workshop(self) -> None:
@@ -143,18 +150,26 @@ class MainWindowScanWorkshopMixin:
         self._stop_correction_mode(silent=True)
         self._scan_view.key_help_var.set(scan_key_help_text(self._runtime_shortcuts.shortcut_for_intent))
         self._scan_session = ScanWorkshopSession(self._current_exam.students)
+        self._scan_view.super_cache.clear()
+        self._scan_view.superpage_button.configure(text="Superseite")
         self._show_view("scan_workshop")
         self._render_scan_workshop()
         self._status_var.set("Scan-Werkstatt aktiv")
 
     def _new_scan_session_keeping_view(self) -> None:
-        """Fresh session after apply/undo/redo, keeping crosshair, person and page position."""
+        """Fresh session after apply/undo/redo, keeping crosshair, person, page position and the Superseiten-Modus.
+
+        The files changed, so the Superseite raster cache is dropped.
+        """
         old = self._scan_session
         session = ScanWorkshopSession(self._current_exam.students)
         if old is not None:
             session.crosshair = old.crosshair
             session.student_index = min(old.student_index, len(session.pdfs) - 1)
-            session.position = min(old.position, len(session.current_state.order))
+            session.position = old.position
+            session.set_superpage(old.superpage)
+            session.position = max(1, min(old.position, session.page_count_shown()))
+        self._scan_view.super_cache.clear()
         self._scan_session = session
 
     def _refresh_scan_workshop_after_reload(self) -> None:
@@ -198,6 +213,8 @@ class MainWindowScanWorkshopMixin:
         """The one way to drop the Werkstatt session (leave, close exam, release files): a running Auto-Korrektur stops first."""
         self._cancel_scan_autocorrect()
         self._scan_session = None
+        if self._scan_view is not None:
+            self._scan_view.super_cache.clear()
 
     def _discard_scan_workshop(self) -> None:
         """"Verwerfen": drop all pending edits after a confirmation; files are never touched."""

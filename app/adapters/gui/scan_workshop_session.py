@@ -63,6 +63,13 @@ class ScanWorkshopSession:
     ``slot_of`` (Grundseite number per page), both keyed by pdf and
     original page. They are hints for checking, never PDF edits, and go
     away with `discard`.
+
+    Superseiten-Modus (``superpage``): the view overlays every person's page
+    at the current position, and every edit applies to all of them. There
+    is only one set of edit methods - each works on `_targets()`, which is
+    the current page alone, or in the Superseite every unlocked person who
+    has that position. Keys/buttons rotate and shift *relative* (each page
+    keeps its own fine correction); the fields set an absolute value for all.
     """
 
     def __init__(self, students: Sequence[StudentExam]) -> None:
@@ -75,6 +82,7 @@ class ScanWorkshopSession:
         self.crosshair = (0.5, 0.5)
         self.notes: dict[str, dict[int, str]] = {}
         self.slot_of: dict[str, dict[int, int]] = {}
+        self.superpage = False
 
     @property
     def current_pdf(self) -> str:
@@ -97,36 +105,78 @@ class ScanWorkshopSession:
         return self.current_pdf in self.locked
 
     def go_student(self, delta: int) -> bool:
-        """Previous/next student (no wrap-around); the position is kept where possible."""
+        """Previous/next student (no wrap-around); the position is kept where possible. No function in the Superseite."""
         index = self.student_index + delta
-        if not 0 <= index < len(self.pdfs):
+        if self.superpage or not 0 <= index < len(self.pdfs):
             return False
         self.student_index = index
         self.position = min(self.position, len(self.current_state.order))
         return True
 
+    def page_count_shown(self) -> int:
+        """Positions the view can show: the current PDF's pages, in the Superseite the longest unlocked PDF."""
+        if self.superpage:
+            return max((len(self.states[pdf].order) for pdf in self.pdfs if pdf not in self.locked), default=0)
+        return len(self.current_state.order)
+
     def go_page(self, delta: int) -> bool:
-        """Previous/next position within the current PDF (no wrap-around)."""
+        """Previous/next position (no wrap-around)."""
         position = self.position + delta
-        if not 1 <= position <= len(self.current_state.order):
+        if not 1 <= position <= self.page_count_shown():
             return False
         self.position = position
         return True
 
-    def move_page(self, delta: int) -> bool:
-        """Strg+↑/↓: move the current page by ``delta`` places (take out, insert); the view follows the page."""
-        state = self.current_state
-        target = self.position + delta
-        if self.is_current_locked() or not 1 <= target <= len(state.order):
+    def set_superpage(self, on: bool) -> bool:
+        """Switch the Superseiten-Modus; False (nothing changed) if no unlocked person exists.
+
+        Leaving it puts the position back into the current person's range.
+        """
+        if on and not any(pdf not in self.locked for pdf in self.pdfs):
             return False
-        page = state.order.pop(self.position - 1)
-        state.order.insert(target - 1, page)
+        self.superpage = on
+        self.position = max(1, min(self.position, self.page_count_shown()))
+        return True
+
+    def superpage_pdfs(self) -> list[str]:
+        """Persons in the Superseite at the current position: unlocked and having that position, in exam order."""
+        return [pdf for pdf in self.pdfs if pdf not in self.locked and len(self.states[pdf].order) >= self.position]
+
+    def _targets(self) -> list[str]:
+        """PDFs whose page at the current position an edit changes (see the class docstring)."""
+        if self.superpage:
+            return self.superpage_pdfs()
+        return [] if self.is_current_locked() else [self.current_pdf]
+
+    def target_edits(self) -> list[PageEdit]:
+        """Edits of the pages an edit would change now (one, or all of the Superseite)."""
+        return [self.states[pdf].edit_for(self.states[pdf].order[self.position - 1]) for pdf in self._targets()]
+
+    def target_common(self, value) -> float | None:
+        """``value(edit)`` if it is the same for every target page (fields show it), else ``None`` ("verschieden" or no target)."""
+        values = {round(value(edit), 6) for edit in self.target_edits()}
+        return values.pop() if len(values) == 1 else None
+
+    def move_page(self, delta: int) -> bool:
+        """Strg+↑/↓: move the page by ``delta`` places (take out, insert); the view follows the page.
+
+        In the Superseite every person's page moves; refused (nothing
+        changes) as soon as one of them does not have the target position.
+        """
+        targets = self._targets()
+        target = self.position + delta
+        if not targets or any(not 1 <= target <= len(self.states[pdf].order) for pdf in targets):
+            return False
+        for pdf in targets:
+            order = self.states[pdf].order
+            order.insert(target - 1, order.pop(self.position - 1))
         self.position = target
         return True
 
     def toggle_delete(self) -> bool:
-        """Entf: mark/unmark the current page as deleted (it stays visible, greyed out, until applied)."""
-        return self._update_edit(lambda edit: replace(edit, deleted=not edit.deleted))
+        """Entf: mark/unmark as deleted (stays visible, greyed out, until applied); Superseite: all deleted -> restore all, else delete all."""
+        delete = not all(edit.deleted for edit in self.target_edits())
+        return self._update_edit(lambda edit: replace(edit, deleted=delete))
 
     def rotate_by(self, degrees: float) -> bool:
         """Strg+←/→ (fine step) or the ±buttons: add a clockwise rotation."""
@@ -168,7 +218,7 @@ class ScanWorkshopSession:
             self.states[pdf] = PdfEditState.fresh(state.page_count)
         self.notes.clear()
         self.slot_of.clear()
-        self.position = min(self.position, len(self.current_state.order))
+        self.position = max(1, min(self.position, self.page_count_shown()))
 
     def apply_auto_plan(self, plans: Mapping[str, AutoPagePlan]) -> list[str]:
         """Replace the pending edits of the analysed persons by the Auto-Korrektur's suggestion; returns those changed.
@@ -191,7 +241,7 @@ class ScanWorkshopSession:
             self.notes[pdf] = dict(plan.notes)
             self.slot_of[pdf] = dict(plan.slot_of)
             changed.append(pdf)
-        self.position = min(self.position, len(self.current_state.order))
+        self.position = max(1, min(self.position, self.page_count_shown()))
         return changed
 
     def note_for(self, pdf: str, original_page: int) -> str:
@@ -225,13 +275,14 @@ class ScanWorkshopSession:
         return True
 
     def _update_edit(self, change) -> bool:
-        if self.is_current_locked():
-            return False
-        state = self.current_state
-        page = self.current_original_page
-        new_edit = change(state.edit_for(page))
-        if new_edit == PageEdit():
-            state.edits.pop(page, None)
-        else:
-            state.edits[page] = new_edit
-        return True
+        """Apply ``change`` (old `PageEdit` -> new) to the page at the current position of every target; False if none."""
+        targets = self._targets()
+        for pdf in targets:
+            state = self.states[pdf]
+            page = state.order[self.position - 1]
+            new_edit = change(state.edit_for(page))
+            if new_edit == PageEdit():
+                state.edits.pop(page, None)
+            else:
+                state.edits[page] = new_edit
+        return bool(targets)

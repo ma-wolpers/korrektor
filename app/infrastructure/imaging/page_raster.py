@@ -23,6 +23,8 @@ from PIL import Image
 from app.core.domain.page_geometry import PageTransform
 
 WHITE = 255
+_PREFILTER_RATIO = 1.25
+"""Shrinking by more than this is box-filtered first (`transform_raster`)."""
 
 
 def pixmap_to_array(pixmap: fitz.Pixmap) -> np.ndarray:
@@ -46,22 +48,39 @@ def rasterize_page(document: fitz.Document, page_number: int, scale: float) -> n
     return pixmap_to_array(pixmap)
 
 
-def transform_raster(raster: np.ndarray, transform: PageTransform, scale: float) -> np.ndarray:
+def transform_raster(raster: np.ndarray, transform: PageTransform, scale: float, target_scale: float | None = None) -> np.ndarray:
     """Raster of the *edited* page: ``raster`` (source page at ``scale``) moved by ``transform``, bilinear, uncovered = white.
 
-    The output has the edited page size (`PageTransform.target_size` at the
-    same ``scale``). Pillow's affine transform pulls every output pixel from
-    the input, so it needs the inverse map; it is derived here from
-    `PageTransform.affine` (the one formula), with the offset scaled to pixels.
+    The output has the edited page size (`PageTransform.target_size`) at
+    ``target_scale`` (default: ``scale``) - the Superseite overlay keeps its
+    rasters at one cached resolution and draws them at the canvas scale.
+    Pillow's affine transform pulls every output pixel from the input, so it
+    needs the inverse map; it is derived here from `PageTransform.affine`
+    (the one formula): output px / target_scale -> page points -> inverse
+    affine -> source points × scale. Shrinking by more than
+    `_PREFILTER_RATIO` box-filters first, else thin lines would vanish.
     """
+    out_scale = scale if target_scale is None else target_scale
+    image = Image.fromarray(np.ascontiguousarray(raster, dtype=np.uint8), mode="L")
+    scale_x = scale_y = scale
+    if scale / out_scale > _PREFILTER_RATIO:
+        # The affine sampling has no anti-aliasing: shrinking much would drop thin lines at random.
+        reduced = (max(1, round(image.width * out_scale / scale)), max(1, round(image.height * out_scale / scale)))
+        scale_x, scale_y = scale * reduced[0] / image.width, scale * reduced[1] / image.height
+        image = image.resize(reduced, Image.Resampling.BOX)
     a, b, c, d, e, f = transform.affine()
     determinant = a * e - b * d
     inv_a, inv_b, inv_d, inv_e = e / determinant, -b / determinant, -d / determinant, a / determinant
-    c_px, f_px = c * scale, f * scale
-    coefficients = (inv_a, inv_b, -(inv_a * c_px + inv_b * f_px), inv_d, inv_e, -(inv_d * c_px + inv_e * f_px))
+    coefficients = (
+        inv_a * scale_x / out_scale,
+        inv_b * scale_x / out_scale,
+        -(inv_a * c + inv_b * f) * scale_x,
+        inv_d * scale_y / out_scale,
+        inv_e * scale_y / out_scale,
+        -(inv_d * c + inv_e * f) * scale_y,
+    )
     target_width, target_height = transform.target_size
-    size = (max(1, round(target_width * scale)), max(1, round(target_height * scale)))
-    image = Image.fromarray(np.ascontiguousarray(raster, dtype=np.uint8), mode="L")
+    size = (max(1, round(target_width * out_scale)), max(1, round(target_height * out_scale)))
     moved = image.transform(size, Image.Transform.AFFINE, coefficients, resample=Image.Resampling.BILINEAR, fillcolor=WHITE)
     return np.asarray(moved, dtype=np.uint8)
 

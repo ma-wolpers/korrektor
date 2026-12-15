@@ -24,6 +24,7 @@ SCAN_KEY_GROUPS: tuple[tuple[tuple[str, ...], str], ...] = (
     ((UiIntent.SCAN_ROTATE_CCW, UiIntent.SCAN_ROTATE_CW), "drehen"),
     ((UiIntent.SCAN_ROTATE_90_CCW, UiIntent.SCAN_ROTATE_90_CW), "90°"),
     ((UiIntent.SCAN_SHIFT_LEFT, UiIntent.SCAN_SHIFT_RIGHT, UiIntent.SCAN_SHIFT_UP, UiIntent.SCAN_SHIFT_DOWN), "verschieben"),
+    ((UiIntent.SCAN_SUPERPAGE_TOGGLE,), "Superseite"),
     ((UiIntent.CORRECTION_ZOOM_IN, UiIntent.CORRECTION_ZOOM_OUT, UiIntent.CORRECTION_ZOOM_RESET), "Zoom"),
 )
 """Which intents' keys the line shows, in order, with their action word."""
@@ -75,3 +76,37 @@ def page_row(position: int, original: int, edit: PageEdit, slot: int | None, not
     shift = f"{edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f}" if edit.is_shifted else ""
     status = " · ".join(part for part in (state, hint) if part)
     return (position, original, "" if slot is None else slot, f"{edit.rotation_deg:g}°", shift, status)
+
+
+def _common(values: list, fmt) -> str:
+    """Formatted value if all are equal, "versch." if not, "" for none."""
+    distinct = set(values)
+    if not distinct:
+        return ""
+    return fmt(distinct.pop()) if len(distinct) == 1 else "versch."
+
+
+def superpage_row(position: int, edits: list[PageEdit], slots: list[int | None], notes: list[str]) -> tuple[object, ...]:
+    """Values of one Superseite page-list row (one row per position), in `PAGE_LIST_COLUMNS` order.
+
+    "Orig." shows how many persons have this position; GS/Drehung/Versch.
+    show the common value or "versch."; Status counts deleted/changed pages
+    and the review hints, e.g. "2 gelöscht · 1 unsicher".
+    """
+    deleted = sum(edit.deleted for edit in edits)
+    changed = sum(not edit.deleted and bool(edit.rotation_deg or edit.is_shifted) for edit in edits)
+    hints: dict[str, int] = {}
+    for note, edit in zip(notes, edits):
+        if note and not (edit.deleted and note == NOTE_BLANK):
+            hints[note] = hints.get(note, 0) + 1
+    parts = [f"{deleted} gelöscht" if deleted else "", f"{changed} geändert" if changed else ""]
+    parts += [f"{count} {note}" for note, count in hints.items()]
+    shifts = [(round(edit.offset_x_pt / POINTS_PER_CM, 1), round(edit.offset_y_pt / POINTS_PER_CM, 1)) for edit in edits]
+    return (
+        position,
+        f"{len(edits)}×",
+        _common([slot for slot in slots if slot is not None], str) if any(slot is not None for slot in slots) else "",
+        _common([round(edit.rotation_deg, 1) for edit in edits], lambda value: f"{value:g}°"),
+        _common(shifts, lambda value: f"{value[0]:+.1f}/{value[1]:+.1f}" if value != (0.0, 0.0) else ""),
+        " · ".join(part for part in parts if part),
+    )

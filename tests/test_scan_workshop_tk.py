@@ -204,3 +204,49 @@ def test_leaving_with_apply_asks_only_once_and_lists_the_changes(scan_window, mo
     assert len(asked) == 1 and "Geändert werden die PDFs von: Anna" in asked[0]
     assert pdf_texts(folder / "a.pdf") == ["A 1", "A 3"]
     assert window._scan_session is None
+
+
+def _wait_for_image(window, seconds: float = 10.0) -> None:
+    """The Superseite loads its rasters in slices; wait until the overlay image is on the canvas."""
+    import time
+
+    canvas = window._scan_view.canvas
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        settle(window, 30)
+        if any(canvas.type(item) == "image" for item in canvas.find_all()) and window._scan_view.pending_render is None:
+            return
+    raise AssertionError("Superseite wurde nicht geladen")
+
+
+def test_superpage_overlays_everyone_and_edits_all(scan_window):
+    window, _folder = scan_window
+    session, view = window._scan_session, window._scan_view
+    window._scan_rotate_key(1)  # Anna's own correction first
+    window._toggle_scan_superpage()
+    _wait_for_image(window)
+    assert session.superpage and view.superpage_button.cget("text") == "Einzelseite"
+    assert view.info_var.get().startswith("Superseite · Seite 1/3 · 2 Person(en)")
+    assert len(view.page_tree.get_children()) == 3 and view.page_tree.item(view.page_tree.get_children()[0])["values"][1] == "2×"
+
+    window._scan_rotate_key(1)
+    settle(window, 200)
+    step = window._scan_rotation_step_deg
+    assert session.states["a.pdf"].edit_for(1).rotation_deg == pytest.approx(2 * step)
+    assert session.states["b.pdf"].edit_for(1).rotation_deg == pytest.approx(step)
+    assert view.degree_var.get() == "" and "verschieden" in view.degree_hint_var.get()
+
+    window._flush_scan_degree()  # field left empty while values differ: nothing changes
+    assert session.states["a.pdf"].edit_for(1).rotation_deg == pytest.approx(2 * step)
+    view.degree_var.set("1")
+    window._flush_scan_degree()
+    settle(window, 200)
+    assert session.target_common(lambda edit: edit.rotation_deg) == 1.0 and view.degree_var.get() == "1"
+
+    window._scan_go_page(1)
+    window._scan_move_page(1)  # Ben has no page 3
+    assert "nicht jede Person" in window._status_var.get() and session.states["a.pdf"].order == [1, 2, 3]
+
+    window._toggle_scan_superpage()
+    settle(window, 150)
+    assert not session.superpage and view.info_var.get().startswith("Anna")

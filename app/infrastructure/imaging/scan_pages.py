@@ -4,8 +4,8 @@ A `ScannedPage` keeps the analysis raster of one original page together
 with what was measured on it (white? deskew angle) and, once decided, the
 quarter turn that puts it upright relative to its Grundseite. Every
 oriented view of a page goes through `oriented_raster` - i.e. through
-`PageTransform`, the same geometry the written PDF and the moved marks
-use - so what the analysis compares is exactly what the edit will produce.
+`edit_transform` / `PageTransform`, the same geometry the written PDF and
+the moved marks use - so what the analysis compares is exactly what the edit will produce.
 """
 
 from __future__ import annotations
@@ -15,12 +15,13 @@ from dataclasses import dataclass, field
 import fitz
 import numpy as np
 
-from app.core.domain.page_geometry import PageTransform, normalize_rotation
+from app.core.domain.page_geometry import normalize_rotation
 from app.infrastructure.imaging import tuning
 from app.infrastructure.imaging.page_content import is_blank, is_empty_grid
 from app.infrastructure.imaging.page_raster import fit_to_shape, rasterize_page, transform_raster
 from app.infrastructure.imaging.registration import Signature, align_shift, signature, similarity
 from app.infrastructure.imaging.skew import estimate_skew
+from app.infrastructure.pdf.page_editing import PageEdit, edit_transform
 
 SCALE = tuning.ANALYSIS_DPI / 72.0
 """Analysis raster pixels per PDF point."""
@@ -70,7 +71,8 @@ def oriented_raster(scanned: ScannedPage, quarter: float, offset_pt: tuple[float
     key = (quarter, round(offset_pt[0], 3), round(offset_pt[1], 3))
     view = scanned._views.get(key)
     if view is None:
-        transform = PageTransform(scanned.width, scanned.height, normalize_rotation(scanned.skew + quarter), *offset_pt)
+        edit = PageEdit(rotation_deg=scanned.skew + quarter, offset_x_pt=offset_pt[0], offset_y_pt=offset_pt[1])
+        transform = edit_transform(scanned.width, scanned.height, edit)
         view = transform_raster(scanned.raster, transform, SCALE)
         scanned._views[key] = view
     return view

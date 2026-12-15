@@ -49,6 +49,25 @@ def test_transform_raster_matches_the_written_page(tmp_path: Path, edit: PageEdi
     assert abs(moved_x - exact_x) < 0.75 and abs(moved_y - exact_y) < 0.75  # < 0.3 mm at this scale
 
 
+@pytest.mark.parametrize("source_scale", [0.6, 0.8, 1.5, 2.0])
+def test_transform_raster_draws_a_cached_raster_at_another_scale(source_scale: float):
+    """Overlay: rasters cached at one resolution, drawn at the canvas scale; a square lands where `map_point` says.
+
+    A synthetic square instead of a rendered PDF: MuPDF draws thin lines
+    with a minimum pixel width, so ink weights differ between resolutions.
+    """
+    width, height, target_scale = 200.0, 300.0, 0.6
+    raster = np.full((round(height * source_scale), round(width * source_scale)), 255, dtype=np.uint8)
+    x0, y0, side = 60.0, 90.0, 20.0
+    raster[round(y0 * source_scale) : round((y0 + side) * source_scale), round(x0 * source_scale) : round((x0 + side) * source_scale)] = 0
+    transform = PageTransform(width, height, 7.0, 15.0, -10.0)
+    moved = transform_raster(raster, transform, source_scale, target_scale=target_scale)
+    expected_x, expected_y = transform.map_point(x0 + side / 2, y0 + side / 2)
+    centre_x, centre_y = _ink_centroid(moved)
+    assert moved.shape == (round(height * target_scale), round(width * target_scale))
+    assert abs((centre_x + 0.5) - expected_x * target_scale) < 0.3 and abs((centre_y + 0.5) - expected_y * target_scale) < 0.3
+
+
 def test_dark_wins_takes_the_darkest_pixel_and_rejects_mixed_sizes():
     first = np.array([[255, 10], [100, 200]], dtype=np.uint8)
     second = np.array([[0, 50], [150, 199]], dtype=np.uint8)

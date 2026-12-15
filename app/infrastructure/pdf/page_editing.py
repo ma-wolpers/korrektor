@@ -41,10 +41,15 @@ class PageEdit:
         return abs(self.offset_x_pt) > 1e-9 or abs(self.offset_y_pt) > 1e-9
 
 
+def edit_transform(width: float, height: float, edit: PageEdit) -> PageTransform:
+    """`PageTransform` of a visible source page of ``width``×``height`` points under ``edit`` (the one place this is built)."""
+    return PageTransform(float(width), float(height), normalize_rotation(edit.rotation_deg), edit.offset_x_pt, edit.offset_y_pt)
+
+
 def source_transform(source: fitz.Document, page_number: int, edit: PageEdit) -> PageTransform:
     """`PageTransform` of original page ``page_number`` (1-based) under ``edit``."""
     rect = source.load_page(page_number - 1).rect
-    return PageTransform(float(rect.width), float(rect.height), normalize_rotation(edit.rotation_deg), edit.offset_x_pt, edit.offset_y_pt)
+    return edit_transform(rect.width, rect.height, edit)
 
 
 def _append_edited_page(target: fitz.Document, source: fitz.Document, page_number: int, edit: PageEdit) -> None:

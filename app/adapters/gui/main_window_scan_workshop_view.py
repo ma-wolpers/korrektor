@@ -56,8 +56,19 @@ class MainWindowScanWorkshopViewMixin:
             view.canvas.after_cancel(view.pending_render)
         view.pending_render = view.canvas.after(120, self._render_scan_workshop)
 
+    def _scan_canvas_inner(self) -> tuple[int, int]:
+        """Usable canvas size (Tk scrolls the interior only, so highlight and border are subtracted)."""
+        canvas = self._scan_view.canvas
+        inset = 2 * (int(canvas.cget("highlightthickness")) + int(canvas.cget("borderwidth")))
+        return max(int(canvas.winfo_width()) - inset, 200), max(int(canvas.winfo_height()) - inset, 200)
+
+    def _scan_display_scale(self, width: float, height: float) -> float:
+        """Pixels per point for a page of ``width``×``height`` points: fitted into the canvas × the view's zoom."""
+        canvas_width, canvas_height = self._scan_canvas_inner()
+        return max(0.05, min((canvas_width - 16) / width, (canvas_height - 16) / height)) * self._scan_view.zoom_percent / 100
+
     def _render_scan_workshop(self) -> None:
-        """Render the current page exactly as it will be written (same transform), plus crosshair and deleted overlay.
+        """Render the current page exactly as it will be written (same transform), or the Superseite overlay; crosshair, labels.
 
         Scale = page fitted into the canvas × the view's zoom level; a page
         bigger than the canvas sets the scroll region (canvas coordinates,
@@ -66,21 +77,30 @@ class MainWindowScanWorkshopViewMixin:
         session, view = self._scan_session, self._scan_view
         if session is None or view is None or self._current_exam is None:
             return
+        if view.pending_render is not None:
+            view.canvas.after_cancel(view.pending_render)
         view.pending_render = None
+        view.canvas.delete("all")
+        if session.superpage:
+            shown = self._scan_super_image(self._scan_display_scale)
+            if shown is not None:
+                self._show_scan_pixmap(*shown)
+            self._refresh_scan_labels()
+            return
         pdf, page, edit = session.current_pdf, session.current_original_page, session.current_edit
-        canvas = view.canvas
-        canvas.delete("all")
         try:
             document = self._scan_document(pdf)
-            width, height = source_transform(document, page, edit).target_size
-            inset = 2 * (int(canvas.cget("highlightthickness")) + int(canvas.cget("borderwidth")))  # Tk scrolls the interior only
-            canvas_width = max(int(canvas.winfo_width()) - inset, 200)
-            canvas_height = max(int(canvas.winfo_height()) - inset, 200)
-            fit = max(0.05, min((canvas_width - 16) / width, (canvas_height - 16) / height))
-            pix = render_edited_page(document, page, edit, fit * view.zoom_percent / 100)
+            pix = render_edited_page(document, page, edit, self._scan_display_scale(*source_transform(document, page, edit).target_size))
         except Exception as exc:
             view.info_var.set(f"{session.display_names[pdf]}: Seite kann nicht dargestellt werden ({exc})")
             return
+        self._show_scan_pixmap(pix, edit.deleted)
+        self._refresh_scan_labels()
+
+    def _show_scan_pixmap(self, pix: fitz.Pixmap, deleted: bool) -> None:
+        """Place a page image on the canvas (centred, scroll region, greyed when deleted) and draw the crosshair over it."""
+        view, canvas = self._scan_view, self._scan_view.canvas
+        canvas_width, _ = self._scan_canvas_inner()
         view.photo = ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
         left = max(8.0, (canvas_width - pix.width) / 2)
         top = 8.0
@@ -88,17 +108,51 @@ class MainWindowScanWorkshopViewMixin:
         view.scroll_size = (left + pix.width + 8, top + pix.height + 8)  # smaller than the canvas = nothing to scroll
         canvas.configure(scrollregion=(0, 0, *view.scroll_size))
         canvas.create_image(left, top, anchor=ui.NW, image=view.photo)
-        if edit.deleted:
+        if deleted:
             canvas.create_rectangle(left, top, left + pix.width, top + pix.height, fill="#808080", stipple="gray50", outline="")
             canvas.create_text(left + pix.width / 2, top + pix.height / 2, text="wird gelöscht", fill="#b91c1c", font=("TkDefaultFont", 20, "bold"))
-        fraction_x, fraction_y = session.crosshair
+        fraction_x, fraction_y = self._scan_session.crosshair
         x, y = left + fraction_x * pix.width, top + fraction_y * pix.height
         canvas.create_line(left, y, left + pix.width, y, fill=_CROSSHAIR_COLOR, width=1)
         canvas.create_line(x, top, x, top + pix.height, fill=_CROSSHAIR_COLOR, width=1)
-        self._refresh_scan_labels()
+
+    def _scan_field_values(self) -> tuple[float | None, float | None, float | None]:
+        """Rotation, x and y shift (points) the fields show: the current page's, in the Superseite the common value or ``None``."""
+        session = self._scan_session
+        if not session.superpage:
+            edit = session.current_edit
+            return edit.rotation_deg, edit.offset_x_pt, edit.offset_y_pt
+        return (
+            session.target_common(lambda edit: edit.rotation_deg),
+            session.target_common(lambda edit: edit.offset_x_pt),
+            session.target_common(lambda edit: edit.offset_y_pt),
+        )
 
     def _refresh_scan_labels(self) -> None:
-        """Update info line, pending counter, delete-button text, degree field (without re-triggering its flush) and the page list."""
+        """Update info line, pending counter, delete-button text, fields (without re-triggering their flush) and the page list."""
+        session, view = self._scan_session, self._scan_view
+        rotation, shift_x, shift_y = self._scan_field_values()
+        edits = session.target_edits()
+        view.delete_button.configure(text="Wiederherstellen" if edits and all(edit.deleted for edit in edits) else "Seite löschen")
+        view.suppress_degree = True
+        try:
+            view.degree_var.set("" if rotation is None else f"{rotation:g}")
+            view.shift_x_var.set("" if shift_x is None else format_cm(shift_x))
+            view.shift_y_var.set("" if shift_y is None else format_cm(shift_y))
+        finally:
+            view.suppress_degree = False
+        view.degree_hint_var.set("verschieden - Eingabe gilt für alle" if session.superpage and None in (rotation, shift_x, shift_y) else "")
+        changed = session.changed_pdfs()
+        view.pending_var.set(f"Offene Änderungen: {len(changed)} Person(en)" if changed else "Keine offenen Änderungen")
+        info = self._refresh_superpage_labels() if session.superpage else self._refresh_single_page_labels()
+        if view.zoom_percent != 100:
+            info += f" · Zoom {view.zoom_percent} %"
+        if session.review_count():
+            info += f" · Auto-Korrektur: {session.review_count()} Seite(n) prüfen"
+        view.info_var.set(info)
+
+    def _refresh_single_page_labels(self) -> str:
+        """Page list of the current person; returns the info text of the single-page view."""
         session, view = self._scan_session, self._scan_view
         state, edit = session.current_state, session.current_edit
         info = (
@@ -106,28 +160,12 @@ class MainWindowScanWorkshopViewMixin:
             f"Seite {session.position}/{len(state.order)} (Original {session.current_original_page}) · "
             f"Drehung {edit.rotation_deg:+.1f}°"
         )
-        if view.zoom_percent != 100:
-            info += f" · Zoom {view.zoom_percent} %"
         if edit.is_shifted:
             info += f" · Verschiebung {edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f} cm"
         if edit.deleted:
             info += " · wird gelöscht"
         if session.is_current_locked():
             info += f" · {_LOCKED_HINT}"
-        if session.review_count():
-            info += f" · Auto-Korrektur: {session.review_count()} Seite(n) prüfen"
-        view.info_var.set(info)
-        changed = session.changed_pdfs()
-        view.pending_var.set(f"Offene Änderungen: {len(changed)} Person(en)" if changed else "Keine offenen Änderungen")
-        view.delete_button.configure(text="Wiederherstellen" if edit.deleted else "Seite löschen")
-        view.suppress_degree = True
-        try:
-            view.degree_var.set(f"{edit.rotation_deg:g}")
-            view.shift_x_var.set(format_cm(edit.offset_x_pt))
-            view.shift_y_var.set(format_cm(edit.offset_y_pt))
-        finally:
-            view.suppress_degree = False
-        view.degree_hint_var.set("")
         tree = view.page_tree
         tree.delete(*tree.get_children())
         pdf, slots = session.current_pdf, session.slot_of.get(session.current_pdf, {})
@@ -136,6 +174,7 @@ class MainWindowScanWorkshopViewMixin:
             if position == session.position:
                 treeview_selection.set(tree, [iid], notify=True)
                 tree.see(iid)
+        return info
 
     # --- actions (buttons, keys) -----------------------------------------------------
 
@@ -144,10 +183,10 @@ class MainWindowScanWorkshopViewMixin:
         return self._active_view == "scan_workshop" and self._scan_session is not None and not self._scan_auto_running()
 
     def _scan_after(self, changed: bool, locked_message: bool = False) -> None:
-        """Re-render after a successful session change; on a refused edit of a locked person explain why in the status line."""
+        """Re-render after a successful session change (Superseite: debounced, many pages); explain a refused edit of a locked person."""
         if changed:
-            self._render_scan_workshop()
-        elif locked_message and self._scan_session.is_current_locked():
+            (self._schedule_scan_render if self._scan_session.superpage else self._render_scan_workshop)()
+        elif locked_message and not self._scan_session.superpage and self._scan_session.is_current_locked():
             self._status_var.set(f"Scan-Werkstatt: {_LOCKED_HINT}")
 
     def _scan_go_student(self, delta: int) -> None:
@@ -162,8 +201,12 @@ class MainWindowScanWorkshopViewMixin:
 
     def _scan_move_page(self, delta: int) -> None:
         """Strg+↑/↓ and buttons: move the current page one position up/down (pop/insert, it stays selected)."""
-        if self._scan_active():
-            self._scan_after(self._scan_session.move_page(delta), locked_message=True)
+        if not self._scan_active():
+            return
+        moved = self._scan_session.move_page(delta)
+        self._scan_after(moved, locked_message=True)
+        if not moved and self._scan_session.superpage:
+            self._status_var.set("Superseite: nicht verschoben - nicht jede Person hat die Zielposition")
 
     def _scan_toggle_delete(self) -> None:
         """Entf and button: mark the current page as deleted, or restore it."""
@@ -208,14 +251,20 @@ class MainWindowScanWorkshopViewMixin:
         if view.shift_flush is not None:
             view.canvas.after_cancel(view.shift_flush)
             view.shift_flush = None
-        x_cm, y_cm = parse_rotation_input(view.shift_x_var.get()), parse_rotation_input(view.shift_y_var.get())
-        if x_cm is None or y_cm is None:
-            view.degree_hint_var.set("Ungültige Verschiebung (cm)")
-            return
-        edit = session.current_edit
-        x_pt, y_pt = x_cm * POINTS_PER_CM, y_cm * POINTS_PER_CM
-        if abs(x_pt - edit.offset_x_pt) > 1e-6 or abs(y_pt - edit.offset_y_pt) > 1e-6:
-            self._scan_after(session.set_offset(x_pt, y_pt), locked_message=True)
+        _rotation, shown_x, shown_y = self._scan_field_values()
+        typed = []
+        for text, shown in ((view.shift_x_var.get(), shown_x), (view.shift_y_var.get(), shown_y)):
+            if not text.strip() and shown is None:  # Superseite "verschieden", left empty: keep everyone's value
+                typed.append(None)
+                continue
+            value = parse_rotation_input(text)
+            if value is None:
+                view.degree_hint_var.set("Ungültige Verschiebung (cm)")
+                return
+            point = value * POINTS_PER_CM
+            typed.append(point if shown is None or abs(point - shown) > 1e-6 else None)
+        if typed != [None, None]:
+            self._scan_after(session.set_offset(*typed), locked_message=True)
 
     def _scan_rotate_quarter_key(self, direction: int):
         """Shift+←/→ and the 90° buttons: quarter turn; ``HANDLED`` only when handled."""
@@ -265,9 +314,12 @@ class MainWindowScanWorkshopViewMixin:
         if view.degree_flush is not None:
             view.degree_entry.after_cancel(view.degree_flush)
             view.degree_flush = None
+        shown = self._scan_field_values()[0]
+        if not view.degree_var.get().strip() and shown is None:  # Superseite "verschieden", left empty: keep everyone's value
+            return
         value = parse_rotation_input(view.degree_var.get())
         if value is None:
             view.degree_hint_var.set("Ungültige Gradzahl")
             return
-        if abs(value - session.current_edit.rotation_deg) > 1e-9:
+        if shown is None or abs(value - shown) > 1e-9:
             self._scan_after(session.set_rotation(value), locked_message=True)

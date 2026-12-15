@@ -304,3 +304,50 @@ def test_page_row_shows_grundseite_state_and_hint():
     assert page_row(1, 3, PageEdit(rotation_deg=1.5), 2, "unsicher") == (1, 3, 2, "1.5°", "", "geändert · unsicher")
     assert page_row(4, 4, PageEdit(deleted=True), None, "leer")[5] == "gelöscht"
     assert page_row(2, 2, PageEdit(), None, "vermutlich leer")[2:] == ("", "0°", "", "vermutlich leer")
+
+
+# --- Superseiten-Modus ------------------------------------------------------------------
+
+
+def _three_persons() -> ScanWorkshopSession:
+    return ScanWorkshopSession([_student("a.pdf", 3), _student("b.pdf", 2), _student("c.pdf", 3, stats=True)])
+
+
+def test_superpage_edits_every_unlocked_person_at_the_position_relative_or_absolute():
+    session = _three_persons()
+    session.rotate_by(1.0)  # a's own fine correction before switching
+    assert session.set_superpage(True) and session.superpage_pdfs() == ["a.pdf", "b.pdf"]  # c is locked
+    assert not session.go_student(1) and session.page_count_shown() == 3
+
+    session.rotate_by(2.0)  # relative: each keeps its own correction
+    assert [session.states[pdf].edit_for(1).rotation_deg for pdf in ("a.pdf", "b.pdf", "c.pdf")] == [3.0, 2.0, 0.0]
+    assert session.target_common(lambda edit: edit.rotation_deg) is None
+    session.set_rotation(-1.5)  # the field: absolute for all
+    assert session.target_common(lambda edit: edit.rotation_deg) == -1.5
+    session.shift_by(10.0, 0.0)
+    assert session.target_common(lambda edit: edit.offset_x_pt) == 10.0 and session.states["c.pdf"].edit_for(1) == PageEdit()
+
+
+def test_superpage_delete_toggles_all_together_and_moving_needs_the_target_everywhere():
+    session = _three_persons()
+    session.set_superpage(True)
+    session.toggle_delete()
+    assert all(edit.deleted for edit in session.target_edits())
+    session.states["a.pdf"].edits.pop(1)  # mixed state: one restored by hand
+    session.toggle_delete()  # not all deleted -> delete all
+    assert all(edit.deleted for edit in session.target_edits())
+    session.toggle_delete()
+    assert not any(edit.deleted for edit in session.target_edits())
+
+    assert session.move_page(1) and session.position == 2
+    assert session.states["a.pdf"].order == [2, 1, 3] and session.states["b.pdf"].order == [2, 1]
+    assert not session.move_page(1)  # b has no position 3: nothing moves
+    assert session.states["a.pdf"].order == [2, 1, 3] and session.position == 2
+
+    assert session.go_page(1) and session.superpage_pdfs() == ["a.pdf"]  # only a has position 3
+    assert session.set_superpage(False) is True and session.position == 3  # current person a has 3 pages
+
+
+def test_superpage_needs_an_unlocked_person():
+    session = ScanWorkshopSession([_student("c.pdf", 2, stats=True)])
+    assert not session.set_superpage(True) and not session.superpage
