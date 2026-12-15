@@ -235,6 +235,7 @@ class MainWindowOverviewMixin:
         self._refresh_evaluation_if_open()
 
         if self._correction_mode_active:
+            self._refresh_correction_expectations()  # a re-read or removed Blattwerk exam changes the horizon
             self._refresh_correction_nav_dropdowns()
             self._render_correction_preview()
             self._refresh_correction_completion_controls()

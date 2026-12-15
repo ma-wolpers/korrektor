@@ -32,15 +32,17 @@ class MainWindowCorrectionFormMixin:
              *self._points_entry_hotkey_rows()),
         )
 
+        self._build_correction_expectations(correction_form)  # row 1: directly below the points field
+
         widgets.Label(correction_form, text="Kommentar", style="Muted.TLabel").grid(
-            row=1,
+            row=2,
             column=0,
             sticky=ui.W,
             padx=(0, 6),
             pady=4,
         )
         self._correction_comment_entry = widgets.Entry(correction_form, textvariable=self._correction_comment_var)
-        self._correction_comment_entry.grid(row=1, column=1, sticky=ui.EW, pady=4)
+        self._correction_comment_entry.grid(row=2, column=1, sticky=ui.EW, pady=4)
         on_focus_change(self._correction_comment_entry, on_lost=self._on_correction_comment_focus_out)
         bind_widget_keys(
             self._correction_comment_entry,
@@ -54,7 +56,7 @@ class MainWindowCorrectionFormMixin:
             style="SecondaryAction.TButton",
             command=self._insert_current_comment_into_preview_center,
         )
-        insert_comment_button.grid(row=1, column=2, padx=(8, 0), sticky=ui.E)
+        insert_comment_button.grid(row=2, column=2, padx=(8, 0), sticky=ui.E)
         self._attach_hover_help(insert_comment_button, label="Kommentar in der Vorschau-Mitte einfügen")
 
         self._correction_form_frame = correction_form

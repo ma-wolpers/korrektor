@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from decimal import Decimal
 
 from app.core.domain.blattwerk_sync import CatalogChanges
 from app.core.domain.catalog_tasks import CatalogDeviation
@@ -14,8 +15,9 @@ UNCHANGED_TEXT = "Die Blattwerk-Klausur ist unverändert."
 _LIST_LIMIT = 8
 
 
-def _points(value: float) -> str:
-    return f"{value:g}".replace(".", ",")
+def points_text(value: float | Decimal) -> str:
+    """Points as the sheet writes them: decimal comma, real minus sign ("0,5", "−0,5", "2")."""
+    return f"{float(value):g}".replace(".", ",").replace("-", "−")
 
 
 def _listing(lines: list[str]) -> str:
@@ -30,13 +32,13 @@ def catalog_changes_text(changes: CatalogChanges, display_names: Mapping[str, st
     if changes.changed:
         lines = []
         for change in changes.changed:
-            line = f"{change.code}: {_points(change.old_points)} → {_points(change.new_points)} P"
+            line = f"{change.code}: {points_text(change.old_points)} → {points_text(change.new_points)} P"
             if change.old_bonus != change.new_bonus:
                 line += ", jetzt Bonusaufgabe" if change.new_bonus else ", keine Bonusaufgabe mehr"
             lines.append(line)
         parts.append("In Blattwerk andere Punkte als in dieser Klausur:\n" + _listing(lines))
     if changes.over_max:
-        lines = [f"{display_names.get(student, student)}, {code}: {_points(points)} von jetzt {_points(maximum)} P" for student, code, points, maximum in changes.over_max]
+        lines = [f"{display_names.get(student, student)}, {code}: {points_text(points)} von jetzt {points_text(maximum)} P" for student, code, points, maximum in changes.over_max]
         parts.append("Bewertungen über dem neuen Höchstwert (bitte nachkorrigieren, sie bleiben stehen):\n" + _listing(lines))
     if changes.retick:
         parts.append(
@@ -57,8 +59,8 @@ def deviations_text(deviations: list[CatalogDeviation]) -> str:
         return ""
     parts = []
     for item in deviations:
-        own = f"{_points(item.points)} P{' Bonus' if item.bonus else ''}"
-        kbw = f"{_points(float(item.catalog_points))} P{' Bonus' if item.catalog_bonus else ''}"
+        own = f"{points_text(item.points)} P{' Bonus' if item.bonus else ''}"
+        kbw = f"{points_text(float(item.catalog_points))} P{' Bonus' if item.catalog_bonus else ''}"
         parts.append(f"{item.code} {own} (kbw {kbw})")
     return "Anders als in Blattwerk: " + ", ".join(parts)
 
