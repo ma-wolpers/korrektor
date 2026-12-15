@@ -8,6 +8,7 @@ from form_dialog_fake import FakeForm
 
 from app.adapters.bootstrap.wiring import build_gui_dependencies
 from app.adapters.gui import dialog_services
+from app.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
 from app.adapters.gui.exam_details_form import FOLDER_EXISTS_TEXT, ask_exam_details_with_folder, folder_name_problem
 from app.adapters.gui.ui_intent_controller import UiIntentController
 from app.core.domain.exam_details import ExamDetails
@@ -134,8 +135,8 @@ def test_edit_form_asks_everything_at_once_and_rejects_a_taken_folder(tmp_path, 
     form.answers = [[{"name": "Mathe 10a", "folder": " Mathe 10a "}]]
     monkeypatch.setattr(dialog_services.formdialog, "askform", _askform)
 
-    details, folder_name = ask_exam_details_with_folder("Klausurdaten bearbeiten", ExamDetails("Mathe"), folder)
+    details, folder_name = ask_exam_details_with_folder("Klausurdaten bearbeiten", ExamDetails("Mathe"), folder, BlattwerkLinkReader())
 
-    assert seen["keys"] == ["name", "school_class", "subject", "folder"]
+    assert seen["keys"] == ["name", "school_class", "subject", "blattwerk", "folder"]
     assert seen["taken"] == ("folder", FOLDER_EXISTS_TEXT) and seen["case_only"] is None
     assert details == ExamDetails("Mathe 10a") and folder_name == "Mathe 10a"

@@ -1,10 +1,15 @@
-"""One form for an exam's name, Klasse and Fach - asked together, never as a chain of single prompts.
+"""One form for an exam's name, Klasse, Fach and Blattwerk-Klausur - asked together, never as a chain of single prompts.
 
 User rule: dialogs that ask one thing each must not follow one another; they
 are combined into one window. This module is the single source of the exam
 detail fields (labels, keys, the name check), used by "Neue Klausur" (one
 exam), the PDF import (one section per exam, all in one window) and
 "Klausurdaten bearbeiten" (plus the folder field there).
+
+The optional "Blattwerk-Klausur" field (path with "Durchsuchen…") is checked
+by a `BlattwerkLinkReader` (one per form): an unusable `.kbw` is reported
+below the field and the form stays open; after OK the caller takes the
+link that was read from the same reader (`reader.link_for(details.blattwerk_source)`).
 """
 
 from __future__ import annotations
@@ -12,15 +17,18 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from app.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
 from app.adapters.gui.dialog_services import formdialog
 from app.adapters.gui.import_split_texts import group_name_problem_text
 from app.core.domain.exam_details import ExamDetails
 from app.core.domain.folder_names import folder_name_for
 from app.infrastructure.repositories.file_utils import same_directory
-from bw_gui.dialogs import FormField, FormSection
+from bw_gui.dialogs import FileBrowse, FormField, FormSection
 
 NAME_REQUIRED_TEXT = "Bitte einen Namen für die Klausur eingeben."
-_NAME, _CLASS, _SUBJECT = "name", "school_class", "subject"
+_NAME, _CLASS, _SUBJECT, _BLATTWERK = "name", "school_class", "subject", "blattwerk"
+BLATTWERK_FIELD_LABEL = "Blattwerk-Klausur (optional)"
+_KBW_BROWSE = FileBrowse((("Blattwerk-Klausur", "*.kbw"),), "Blattwerk-Klausur wählen")
 
 
 def _require_name(text: str) -> str | None:
@@ -28,34 +36,39 @@ def _require_name(text: str) -> str | None:
     return None if text.strip() else NAME_REQUIRED_TEXT
 
 
-def exam_detail_fields(details: ExamDetails, *, key_prefix: str = "") -> list[FormField]:
-    """Name (required), Klasse and Fach (optional) as form fields, prefilled from ``details``.
+def exam_detail_fields(details: ExamDetails, reader: BlattwerkLinkReader, *, key_prefix: str = "") -> list[FormField]:
+    """Name (required), Klasse, Fach and Blattwerk-Klausur (optional) as form fields, prefilled from ``details``.
 
     ``key_prefix`` keeps the keys unique when several exams share one form
     (e.g. ``"0."`` / ``"1."``); read the answers back with `details_from_values`.
+    ``reader`` checks and reads the Blattwerk path (see module docstring).
     """
     return [
         FormField(f"{key_prefix}{_NAME}", "Name", details.name, validate=_require_name),
         FormField(f"{key_prefix}{_CLASS}", "Klasse (optional)", details.school_class),
         FormField(f"{key_prefix}{_SUBJECT}", "Fach (optional)", details.subject),
+        FormField(f"{key_prefix}{_BLATTWERK}", BLATTWERK_FIELD_LABEL, details.blattwerk_source, validate=reader.problem, browse=_KBW_BROWSE),
     ]
 
 
 def details_from_values(values: Mapping[str, str], *, key_prefix: str = "") -> ExamDetails:
     """The stripped `ExamDetails` of a form answer built with `exam_detail_fields`."""
     return ExamDetails(
-        values[f"{key_prefix}{_NAME}"], values[f"{key_prefix}{_CLASS}"], values[f"{key_prefix}{_SUBJECT}"]
+        values[f"{key_prefix}{_NAME}"], values[f"{key_prefix}{_CLASS}"], values[f"{key_prefix}{_SUBJECT}"],
+        values[f"{key_prefix}{_BLATTWERK}"],
     ).stripped()
 
 
-def ask_exam_details(title: str, details: ExamDetails, *, parent: object | None = None) -> ExamDetails | None:
-    """Ask name, Klasse and Fach of one exam in one window; ``None`` when cancelled."""
-    values = formdialog.askform(title, [FormSection(None, exam_detail_fields(details))], parent=parent)
+def ask_exam_details(
+    title: str, details: ExamDetails, reader: BlattwerkLinkReader, *, parent: object | None = None
+) -> ExamDetails | None:
+    """Ask name, Klasse, Fach and Blattwerk-Klausur of one exam in one window; ``None`` when cancelled."""
+    values = formdialog.askform(title, [FormSection(None, exam_detail_fields(details, reader))], parent=parent)
     return None if values is None else details_from_values(values)
 
 
 def ask_many_exam_details(
-    title: str, exams: Sequence[tuple[str, ExamDetails]], *, parent: object | None = None
+    title: str, exams: Sequence[tuple[str, ExamDetails]], reader: BlattwerkLinkReader, *, parent: object | None = None
 ) -> list[ExamDetails] | None:
     """Ask the details of several exams in one window (one section per exam); ``None`` when cancelled.
 
@@ -64,7 +77,7 @@ def ask_many_exam_details(
     """
     prefixes = [f"{index}." for index in range(len(exams))]
     sections = [
-        FormSection(heading if len(exams) > 1 else None, exam_detail_fields(details, key_prefix=prefix))
+        FormSection(heading if len(exams) > 1 else None, exam_detail_fields(details, reader, key_prefix=prefix))
         for prefix, (heading, details) in zip(prefixes, exams)
     ]
     values = formdialog.askform(title, sections, parent=parent)
@@ -88,9 +101,9 @@ def folder_name_problem(text: str) -> str | None:
 
 
 def ask_exam_details_with_folder(
-    title: str, details: ExamDetails, folder: Path, *, parent: object | None = None
+    title: str, details: ExamDetails, folder: Path, reader: BlattwerkLinkReader, *, parent: object | None = None
 ) -> tuple[ExamDetails, str] | None:
-    """"Klausurdaten bearbeiten": name, Klasse, Fach and the folder name in one window; ``None`` when cancelled.
+    """"Klausurdaten bearbeiten": name, Klasse, Fach, Blattwerk-Klausur and the folder name in one window; ``None`` when cancelled.
 
     Returns the stripped details and the stripped folder name (unchanged =
     the current name). A name that another folder next to it already has is
@@ -103,7 +116,7 @@ def ask_exam_details_with_folder(
             return _FOLDER, FOLDER_EXISTS_TEXT
         return None
 
-    fields = [*exam_detail_fields(details), FormField(_FOLDER, "Ordnername", folder.name, validate=folder_name_problem)]
+    fields = [*exam_detail_fields(details, reader), FormField(_FOLDER, "Ordnername", folder.name, validate=folder_name_problem)]
     values = formdialog.askform(title, [FormSection(None, fields)], validate=_target_taken, parent=parent)
     if values is None:
         return None

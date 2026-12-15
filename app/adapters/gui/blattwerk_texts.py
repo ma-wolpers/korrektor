@@ -1,0 +1,53 @@
+"""Texts of the Blattwerk addon (one place, German with umlauts)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from app.core.domain.blattwerk_sync import CatalogChanges
+
+RELOAD_TITLE = "Aus Blattwerk neu einlesen"
+LINK_TITLE = "Blattwerk-Klausur hinterlegen"
+NO_LINK_TEXT = "Für diese Klausur ist keine Blattwerk-Klausur hinterlegt (Klausur → Klausurdaten bearbeiten…)."
+UNCHANGED_TEXT = "Die Blattwerk-Klausur ist unverändert."
+_LIST_LIMIT = 8
+
+
+def _points(value: float) -> str:
+    return f"{value:g}".replace(".", ",")
+
+
+def _listing(lines: list[str]) -> str:
+    shown = lines[:_LIST_LIMIT]
+    more = [f"… und {len(lines) - _LIST_LIMIT} weitere"] if len(lines) > _LIST_LIMIT else []
+    return "\n".join(f"• {line}" for line in [*shown, *more])
+
+
+def catalog_changes_text(changes: CatalogChanges, display_names: Mapping[str, str]) -> str:
+    """What a new catalog changes or affects, grouped; ``display_names`` maps student_id -> name."""
+    parts = []
+    if changes.changed:
+        lines = []
+        for change in changes.changed:
+            line = f"{change.code}: {_points(change.old_points)} → {_points(change.new_points)} P"
+            if change.old_bonus != change.new_bonus:
+                line += ", jetzt Bonusaufgabe" if change.new_bonus else ", keine Bonusaufgabe mehr"
+            lines.append(line)
+        parts.append("In Blattwerk andere Punkte als in dieser Klausur:\n" + _listing(lines))
+    if changes.over_max:
+        lines = [f"{display_names.get(student, student)}, {code}: {_points(points)} von jetzt {_points(maximum)} P" for student, code, points, maximum in changes.over_max]
+        parts.append("Bewertungen über dem neuen Höchstwert (bitte nachkorrigieren, sie bleiben stehen):\n" + _listing(lines))
+    if changes.retick:
+        parts.append(
+            "Geänderte Erwartungen, die Häkchen dort entfallen (die Punkte bleiben): " + ", ".join(changes.retick)
+        )
+    if changes.missing:
+        parts.append("Nicht in der Blattwerk-Klausur (bleiben normale Aufgaben): " + ", ".join(changes.missing))
+    return "\n\n".join(parts)
+
+
+def unlink_text(tick_count: int) -> str:
+    return (
+        f"Ohne Blattwerk-Klausur entfallen die Häkchen von {tick_count} Bewertung(en) der Abhakeliste. "
+        "Die Punkte bleiben. Trotzdem entfernen?"
+    )

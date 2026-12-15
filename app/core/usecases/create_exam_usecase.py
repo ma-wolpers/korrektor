@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
+from app.core.domain.blattwerk_catalog import BlattwerkLink
 from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
 from app.core.ports.repositories import ExamRepository, PdfScanRepository
 from app.infrastructure.repositories.file_utils import slugify
@@ -29,6 +30,7 @@ class CreateExamUseCase:
         school_class: str = "",
         subject: str = "",
         display_name_by_filename: Mapping[str, str] | None = None,
+        blattwerk: BlattwerkLink | None = None,
     ) -> CreateExamResult:
         """Create and save a new exam from a folder with one PDF per student.
 
@@ -44,6 +46,8 @@ class CreateExamUseCase:
                 an entry keep the previous rule: display name = file stem.
                 ``student_id`` is always derived from the file stem, so the
                 folder flow behaves exactly as before.
+            blattwerk: Optional linked Blattwerk exam (already read and checked,
+                `BlattwerkLinkReader`); a new exam has no tasks, so nothing needs comparing.
 
         Raises:
             ValueError: The folder already holds exam data
@@ -95,6 +99,7 @@ class CreateExamUseCase:
             is_reading_complete=False,
             school_class=school_class.strip(),
             subject=subject.strip(),
+            blattwerk=blattwerk,
         )
         exam_file = self._exam_repo.save_exam(exam)
         return CreateExamResult(exam=exam, exam_file=exam_file)

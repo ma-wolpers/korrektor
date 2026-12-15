@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from app.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
 from app.adapters.gui.dialog_services import messagebox
 from app.adapters.gui.exam_details_form import ask_exam_details_with_folder
 from app.core.domain.exam_details import ExamDetails
@@ -27,8 +28,18 @@ class MainWindowExamDetailsMixin:
             messagebox.showerror("Fehler", f"Klausur konnte nicht geladen werden: {exc}")
             return None
 
+    def _menu_reload_blattwerk(self) -> None:
+        """Menü "Klausur" → "Aus Blattwerk neu einlesen": re-read the linked `.kbw`, confirm the changes, save (undoable)."""
+        if self._controller is None:
+            return
+        exam = self._exam_for_menu_action()
+        if exam is None:
+            return
+        if self._controller.reload_blattwerk_immediate(exam=exam) is not None:
+            self.refresh_exam_content_in_place()
+
     def _menu_edit_exam_details(self) -> None:
-        """Ask name, Klasse, Fach and folder name together, then save (and rename the folder) as one undo step.
+        """Ask name, Klasse, Fach, Blattwerk-Klausur and folder name together, then save (and rename the folder) as one undo step.
 
         Refused while the Scan-Werkstatt has pending edits: a folder rename
         reopens the exam and would drop them.
@@ -45,9 +56,11 @@ class MainWindowExamDetailsMixin:
         exam = self._exam_for_menu_action()
         if exam is None:
             return
-        answer = ask_exam_details_with_folder("Klausurdaten bearbeiten", ExamDetails.of(exam), Path(exam.folder_path))
+        reader = BlattwerkLinkReader(keep=exam.blattwerk)
+        answer = ask_exam_details_with_folder("Klausurdaten bearbeiten", ExamDetails.of(exam), Path(exam.folder_path), reader)
         if answer is None:
             return
         details, folder_name = answer
-        if self._controller.edit_exam_details_immediate(exam=exam, details=details, folder_name=folder_name) is not None:
+        link = reader.link_for(details.blattwerk_source)
+        if self._controller.edit_exam_details_immediate(exam=exam, details=details, folder_name=folder_name, blattwerk=link) is not None:
             self.refresh_exam_content_in_place()

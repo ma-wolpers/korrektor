@@ -4,7 +4,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from app.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
+from app.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
 from app.adapters.gui.exam_details_form import ask_exam_details, ask_many_exam_details
+from app.core.domain.blattwerk_catalog import BlattwerkLink
 from app.adapters.gui.import_split_session import SplitExamFolder
 from app.core.domain.exam_details import ExamDetails
 from app.adapters.gui.view_models import ExamOverviewRow
@@ -108,14 +110,17 @@ class UiIntentControllerOverviewMixin:
         """
         created = []
         missing: list[Path] = []
+        reader = BlattwerkLinkReader()
         answers = ask_many_exam_details(
-            "Neue Klausur", [(item.folder.name, ExamDetails(item.folder.name)) for item in folders]
+            "Neue Klausur", [(item.folder.name, ExamDetails(item.folder.name)) for item in folders], reader
         )
         for position, item in enumerate(folders):
             result = None
             if answers is not None:
+                details = answers[position]
                 result = self._create_exam_with_history(
-                    item.folder, answers[position], display_name_by_filename=item.display_name_by_filename
+                    item.folder, details, display_name_by_filename=item.display_name_by_filename,
+                    blattwerk=reader.link_for(details.blattwerk_source),
                 )
             if result is None:
                 missing.append(item.folder)
@@ -146,10 +151,13 @@ class UiIntentControllerOverviewMixin:
         analysis = self._deps.adopt_exam_usecase.analyze(folder)
         if analysis is not None:
             return self._adopt_existing_exam(analysis)
-        details = ask_exam_details("Neue Klausur", ExamDetails(folder.name))
+        reader = BlattwerkLinkReader()
+        details = ask_exam_details("Neue Klausur", ExamDetails(folder.name), reader)
         if details is None:
             return False
-        result = self._create_exam_with_history(folder, details, display_name_by_filename=display_name_by_filename)
+        result = self._create_exam_with_history(
+            folder, details, display_name_by_filename=display_name_by_filename, blattwerk=reader.link_for(details.blattwerk_source)
+        )
         if result is None:
             return False
         self._open_created_exam(result)
@@ -162,7 +170,12 @@ class UiIntentControllerOverviewMixin:
         self._app.start_reading_mode_for_current_exam()
 
     def _create_exam_with_history(
-        self, folder: Path, details: ExamDetails, *, display_name_by_filename: Mapping[str, str] | None = None
+        self,
+        folder: Path,
+        details: ExamDetails,
+        *,
+        display_name_by_filename: Mapping[str, str] | None = None,
+        blattwerk: BlattwerkLink | None = None,
     ):
         """Create the exam for ``folder`` from already asked ``details`` (with undo entry), without opening it.
 
@@ -178,6 +191,7 @@ class UiIntentControllerOverviewMixin:
                 school_class=details.school_class,
                 subject=details.subject,
                 display_name_by_filename=display_name_by_filename,
+                blattwerk=blattwerk,
             )
         except Exception as exc:  # pragma: no cover - UI messaging
             messagebox.showerror("Fehler", str(exc))

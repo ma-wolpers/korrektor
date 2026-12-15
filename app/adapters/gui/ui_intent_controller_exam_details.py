@@ -1,11 +1,13 @@
-"""'Klausurdaten bearbeiten': name, Klasse, Fach and the exam folder stay changeable - every change undoable."""
+"""'Klausurdaten bearbeiten': name, Klasse, Fach, Blattwerk-Klausur and the exam folder stay changeable - every change undoable."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
 
+from app.adapters.gui import blattwerk_texts
 from app.adapters.gui.dialog_services import messagebox
+from app.core.domain.blattwerk_catalog import BlattwerkLink
 from app.core.domain.exam_details import ExamDetails
 from app.core.domain.models import ExamProject
 
@@ -25,13 +27,18 @@ class UiIntentControllerExamDetailsMixin:
     """
 
     def edit_exam_details_immediate(
-        self, *, exam: ExamProject, details: ExamDetails, folder_name: str
+        self, *, exam: ExamProject, details: ExamDetails, folder_name: str, blattwerk: BlattwerkLink | None = None
     ) -> ExamProject | None:
         """Save new details and, if ``folder_name`` differs, rename the exam folder; ``None`` = failed or unchanged.
 
         ``folder_name`` must already be a valid folder name (the form checks it
         with `folder_name_problem`); an existing other folder of that name is
         refused here again (`move_exam_folder`).
+
+        Blattwerk-Klausur: if ``details.blattwerk_source`` differs from the
+        linked one, ``blattwerk`` is the newly read link (``None`` = removed);
+        the changes are shown and decided in `_exam_with_blattwerk` (cancel =
+        nothing is saved) and saved in the same undo step as the other details.
         """
         details = details.stripped()
         old_folder = Path(exam.folder_path)
@@ -42,6 +49,10 @@ class UiIntentControllerExamDetailsMixin:
             return None
         before_payload = exam.to_dict()
         changed = replace(exam, exam_name=details.name, school_class=details.school_class, subject=details.subject)
+        if details.blattwerk_source != ExamDetails.of(exam).blattwerk_source:
+            changed = self._exam_with_blattwerk(changed, blattwerk, title=blattwerk_texts.LINK_TITLE)
+            if changed is None:
+                return None
         if moves:
             return self._move_exam_folder_with_details(changed, old_folder, new_folder, before_payload)
         exam_file = self._save_exam_guarded(changed)

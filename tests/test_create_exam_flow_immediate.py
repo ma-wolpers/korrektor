@@ -106,7 +106,7 @@ def test_split_choice_opens_wizard_and_callback_creates_exam_with_typed_names(tm
     assert exam.exam_name == "Mathe 10a" and app.reading_started == 1
     assert (exam.school_class, exam.subject) == ("10a", "Mathe")
     title, sections = dialogs["form"].calls[0]
-    assert title == "Neue Klausur" and [f.initial for f in sections[0].fields] == ["split", "", ""]
+    assert title == "Neue Klausur" and [f.initial for f in sections[0].fields] == ["split", "", "", ""]
 
 
 def test_split_callback_cancelled_name_dialog_reports_folder(tmp_path, dialogs):
