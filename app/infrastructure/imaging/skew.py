@@ -20,7 +20,7 @@ import math
 import numpy as np
 
 from app.infrastructure.imaging import tuning
-from app.infrastructure.imaging.page_content import ink_mask
+from app.infrastructure.imaging.page_content import local_contrast
 
 
 def _profile_sharpness(x: np.ndarray, y: np.ndarray, degrees: float) -> float:
@@ -56,15 +56,21 @@ def estimate_skew(raster: np.ndarray) -> float:
 
     Coarse search over ±`SKEW_MAX_DEG`, fine search around the best coarse
     angle, then a parabola through the best fine angle and its neighbours.
-    At most `SKEW_MAX_POINTS` ink pixels are used (evenly sampled).
+    At most `SKEW_MAX_POINTS` points are used (evenly sampled).
+
+    Points are pixels darker than their *local* paper by `SKEW_CONTRAST`
+    (`local_contrast`), not `ink_mask`: on a pale ruled sheet the lines stay
+    above the global ink threshold and the page would not be straightened
+    (real scan 2026-12-15); dark scan borders do not count either.
     """
-    ys, xs = np.nonzero(ink_mask(raster))
+    contrast = local_contrast(raster)
+    ys, xs = np.nonzero(contrast > tuning.SKEW_CONTRAST)
     if xs.size < 50:
         return 0.0
     if xs.size > tuning.SKEW_MAX_POINTS:
         keep = np.linspace(0, xs.size - 1, tuning.SKEW_MAX_POINTS).astype(np.int64)
         xs, ys = xs[keep], ys[keep]
-    height, width = raster.shape
+    height, width = contrast.shape
     x = xs.astype(np.float64) - width / 2
     y = ys.astype(np.float64) - height / 2
     coarse = np.arange(-tuning.SKEW_MAX_DEG, tuning.SKEW_MAX_DEG + 1e-9, tuning.SKEW_COARSE_STEP_DEG)

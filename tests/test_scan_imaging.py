@@ -112,6 +112,13 @@ def test_deskew_straightens_squared_paper(tmp_path: Path):
     assert estimate_skew(_analysis_rasters(tmp_path, [grid_image(written=True, tilt_deg=-1.5)])[0]) == pytest.approx(-1.5, abs=0.1)
 
 
+@pytest.mark.parametrize("tilt", [2.0, -1.2])
+def test_deskew_straightens_a_pale_ruled_sheet(tmp_path: Path, tilt: float):
+    """Pale lines stay above the global ink threshold; the deskew points use the local paper level (real scan, 2026-12-15)."""
+    image = _ruled(False, faint=True).rotate(tilt, resample=Image.Resampling.BILINEAR, fillcolor=248)
+    assert estimate_skew(_analysis_rasters(tmp_path, [image])[0]) == pytest.approx(tilt, abs=0.1)
+
+
 def test_matching_names_the_right_grundseite_and_the_upside_down_scan(tmp_path: Path):
     """Pages share header and footer; the body decides. Upside down only matches after the 180° turn."""
     template = fitz.open(template_pdf(tmp_path / "t.pdf", pages=4))
@@ -136,11 +143,13 @@ def test_alignment_measures_the_shift_to_a_tenth_of_a_millimetre(tmp_path: Path)
     assert dx / _SCALE * _MM == pytest.approx(4.0, abs=0.25) and dy / _SCALE * _MM == pytest.approx(-3.0, abs=0.25)
 
 
-def _ruled(written: bool, faint: bool = False) -> Image.Image:
+def _ruled(written: bool, faint: bool = False, margin_line: bool = False) -> Image.Image:
     image = Image.new("L", (827, 1170), 248)
     draw = ImageDraw.Draw(image)
     for y in range(120, 1110, 33):
         draw.line((60, y, 767, y), fill=215 if faint else 150, width=1)
+    if margin_line:
+        draw.line((140, 60, 140, 1110), fill=150, width=2)
     return scribble(image, seed=2) if written else image
 
 
@@ -155,5 +164,6 @@ def test_only_unwritten_grids_count_as_empty(tmp_path: Path):
     template = fitz.open(template_pdf(tmp_path / "t.pdf", pages=1))
     exam_page = render_gray(template, 1)
     template.close()
-    rasters = _analysis_rasters(tmp_path, [grid_image(written=False), grid_image(written=True), _ruled(False), _ruled(True), exam_page, blank_image()])
-    assert [is_empty_grid(raster) for raster in rasters] == [True, False, True, False, False, False]
+    pages = [grid_image(written=False), grid_image(written=True), _ruled(False), _ruled(True), _ruled(False, margin_line=True), _ruled(False, faint=True), exam_page, blank_image()]
+    rasters = _analysis_rasters(tmp_path, pages)
+    assert [is_empty_grid(raster) for raster in rasters] == [True, False, True, False, True, True, False, False]

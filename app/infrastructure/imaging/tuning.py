@@ -28,7 +28,10 @@ SKEW_MAX_DEG = 10.0
 SKEW_COARSE_STEP_DEG = 0.25
 SKEW_FINE_STEP_DEG = 0.02
 SKEW_MAX_POINTS = 60000
-"""Deskew search range/steps and the ink-point sample size of the projection profile."""
+"""Deskew search range/steps and the point sample size of the projection profile."""
+
+SKEW_CONTRAST = 8
+"""Deskew points: pixels this many gray levels darker than their local paper (pale ruled lines: ~10-18, paper noise: ~2)."""
 
 MATCH_MIN_SCORE = 0.35
 """Normalised correlation a page needs with a Grundseite to be assigned to it at all."""
@@ -46,9 +49,15 @@ PAPER_BLUR_RADIUS = 8
 BLANK_DETAIL_STD = 2.0
 """A white page also needs less structure than this (std of the local ink): faint grids stay above it."""
 
-GRID_PEAK_BINS_FRACTION = 0.002
-GRID_PERIODIC_SHARE = 0.85
-"""A sheet is an unwritten grid if its strongest 0.2 % of frequencies carry at least this share of its structure energy."""
+GRID_LINE_SPREAD_PX = 1
+"""A full-length line may wander by this many pixels and still be removed before the writing test."""
+
+GRID_WRITING_CONTRAST = 20
+GRID_WRITING_FRACTION = 0.0015
+"""A sheet is an unwritten grid if less than 0.15 % of it is darker than its paper by 20 levels once full-length lines are removed.
+
+Real scans (2026-12-15): empty ruled sheets <= 0.05 %, one handwritten word ~0.3 %.
+"""
 
 MIN_ROTATION_DEG = 0.05
 MIN_SHIFT_MM = 0.3

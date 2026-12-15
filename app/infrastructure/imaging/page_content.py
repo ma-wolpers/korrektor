@@ -40,17 +40,24 @@ def ink_fraction(raster: np.ndarray) -> float:
     return float(inner.mean()) if inner.size else 0.0
 
 
-def _detail(raster: np.ndarray) -> np.ndarray:
-    """Ink of the inner page against the *local* paper level (zero mean), so shadows and gradients do not count.
+def local_contrast(raster: np.ndarray) -> np.ndarray:
+    """How much darker each pixel of the inner page is than the paper *around* it (gray levels, >= 0).
 
-    Continuous, no threshold: faint grids that `ink_mask` misses still show
-    up here, which keeps them from being taken for white pages.
+    The local paper level is a box blur, so shadows, gradients and grey
+    scans do not count, while faint lines that `ink_mask` misses (a pale
+    ruled sheet stays above its global threshold) still stand out. Basis of
+    the white-page test, the deskew points and the writing test.
     """
     height, width = raster.shape
     margin_y, margin_x = int(height * tuning.MARGIN_FRACTION), int(width * tuning.MARGIN_FRACTION)
     inner = raster[margin_y : height - margin_y, margin_x : width - margin_x].astype(np.float32)
-    detail = np.clip(box_blur(inner, tuning.PAPER_BLUR_RADIUS) - inner, 0.0, None)
-    return detail - detail.mean()
+    return np.clip(box_blur(inner, tuning.PAPER_BLUR_RADIUS) - inner, 0.0, None)
+
+
+def _detail(raster: np.ndarray) -> np.ndarray:
+    """`local_contrast` with zero mean: its spread says whether there is any structure at all."""
+    contrast = local_contrast(raster)
+    return contrast - contrast.mean() if contrast.size else contrast
 
 
 def is_blank(raster: np.ndarray) -> bool:
@@ -66,30 +73,41 @@ def is_blank(raster: np.ndarray) -> bool:
     return not detail.size or float(detail.std()) < tuning.BLANK_DETAIL_STD
 
 
-def periodic_share(raster: np.ndarray) -> float:
-    """Share of the page's structure energy in its strongest frequencies (0..1).
+def _without_lines(contrast: np.ndarray) -> np.ndarray:
+    """`local_contrast` minus everything that runs through whole rows or columns (ruled and squared lines).
 
-    A printed grid (lines, squares, dots) is periodic: nearly all its energy
-    sits in a few spectral peaks. Writing and printed text are broadband and
-    pull the share down. Measured on `_detail`, so it works for faint grids.
+    The median of a row is the line where a line crosses the whole row and
+    paper elsewhere; it is widened by ±`GRID_LINE_SPREAD_PX` rows so a line
+    that wanders by a pixel (residual skew, scanner) is removed too. Same for
+    columns (margin lines, squares). Writing, text and boxes stay.
     """
-    detail = _detail(raster)
-    if not detail.size:
+    spread = tuning.GRID_LINE_SPREAD_PX
+    for axis in (1, 0):
+        profile = np.median(contrast, axis=axis)
+        profile = np.max(np.stack([np.roll(profile, shift) for shift in range(-spread, spread + 1)]), axis=0)
+        contrast = np.clip(contrast - (profile[:, None] if axis == 1 else profile[None, :]), 0.0, None)
+    return contrast
+
+
+def writing_fraction(raster: np.ndarray) -> float:
+    """Share of the inner page that is clearly darker than its paper *and* not part of a full-length line (0..1).
+
+    Calibrated on real scans (2026-12-15): empty ruled sheets 0.00002-0.0005,
+    a single handwritten word on them ~0.003, exam pages ~0.06. A spectral
+    "is it periodic?" test failed there - handwriting on ruled paper follows
+    the lines and is periodic itself.
+    """
+    contrast = local_contrast(raster)
+    if not contrast.size:
         return 0.0
-    power = np.abs(np.fft.rfft2(detail)) ** 2
-    power[0, 0] = 0.0
-    total = float(power.sum())
-    if total <= 0.0:
-        return 0.0
-    count = max(1, int(power.size * tuning.GRID_PEAK_BINS_FRACTION))
-    strongest = np.partition(power.ravel(), power.size - count)[power.size - count :]
-    return float(strongest.sum()) / total
+    return float((_without_lines(contrast) > tuning.GRID_WRITING_CONTRAST).mean())
 
 
 def is_empty_grid(raster: np.ndarray) -> bool:
-    """True for a ruled, squared or dotted sheet without writing ("vermutlich leer"); expects a deskewed raster.
+    """True for a ruled or squared sheet without writing ("vermutlich leer"); expects a deskewed raster.
 
     Only a marker for the review - such pages are never deleted automatically
     (user decision 2026-12-15): faint pencil writing could be on them.
+    GRENZE: dotted sheets keep their dots in `_without_lines` and are not marked.
     """
-    return not is_blank(raster) and periodic_share(raster) >= tuning.GRID_PERIODIC_SHARE
+    return not is_blank(raster) and writing_fraction(raster) < tuning.GRID_WRITING_FRACTION
