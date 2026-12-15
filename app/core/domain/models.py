@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from app.core.domain.blattwerk_catalog import BlattwerkLink
 from app.core.domain.grading_scale import GradingScaleSnapshot
 from app.core.domain.model_regions import (  # noqa: F401 - re-exported, stable import path
     RegionAssignment,
@@ -21,6 +22,29 @@ SCHEMA_VERSION = 2
 
 
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
+
+SCORING_POINTS = "points"
+SCORING_CHECKLIST = "checklist"
+"""`ExamProject.scoring_mode`: points field (default) or Abhakeliste (only meaningful with a Blattwerk catalog)."""
+
+
+def _normalized_ticks(raw: Any) -> dict[str, dict[str, list[int]]]:
+    """Ticks as ``{student_id: {CODE: sorted unique indices}}``; foreign values are dropped, an empty list is kept (= 0 points)."""
+    result: dict[str, dict[str, list[int]]] = {}
+    if not isinstance(raw, dict):
+        return result
+    for raw_student, raw_codes in raw.items():
+        student = str(raw_student).strip()
+        if not student or not isinstance(raw_codes, dict):
+            continue
+        codes = {
+            str(code).strip().upper(): sorted({int(index) for index in indices if isinstance(index, int) and index >= 0})
+            for code, indices in raw_codes.items()
+            if str(code).strip() and isinstance(indices, list)
+        }
+        if codes:
+            result[student] = codes
+    return result
 
 
 def utc_now_iso() -> str:
@@ -65,6 +89,13 @@ class ExamProject:
     # {Klasse}/{Fach}) - bei der Anlage eingetragen, jederzeit über "Klausurdaten bearbeiten" änderbar, leer erlaubt.
     school_class: str = ""
     subject: str = ""
+    # Hinterlegte Blattwerk-Klausur (.kbw) mit Manifest-Schnappschuss; None = ohne Blattwerk.
+    blattwerk: BlattwerkLink | None = None
+    # Abhakeliste: student_id -> task_code -> abgehakte Erwartungs-Indizes (sortiert). Fehlt der
+    # Eintrag, ist die Teilaufgabe per Abhakeliste unbewertet; eine leere Liste = bewusst 0 Punkte.
+    expectation_ticks: dict[str, dict[str, list[int]]] = field(default_factory=dict)
+    # Punkteeingabe der Korrektur: SCORING_POINTS (Punktefeld) oder SCORING_CHECKLIST (Abhakeliste).
+    scoring_mode: str = SCORING_POINTS
 
     def to_dict(self) -> dict[str, Any]:
         normalized_task_comments: dict[str, dict[str, str]] = {}
@@ -105,6 +136,9 @@ class ExamProject:
             "unscored_pages": [page.to_dict() for page in self.unscored_pages],
             "school_class": self.school_class,
             "subject": self.subject,
+            "blattwerk": self.blattwerk.to_dict() if self.blattwerk is not None else None,
+            "expectation_ticks": _normalized_ticks(self.expectation_ticks),
+            "scoring_mode": self.scoring_mode,
         }
 
     @classmethod
@@ -175,6 +209,9 @@ class ExamProject:
             task_category_assignments=task_category_assignments,
             school_class=str(raw.get("school_class", "")).strip(),
             subject=str(raw.get("subject", "")).strip(),
+            blattwerk=BlattwerkLink.from_dict(raw.get("blattwerk")),
+            expectation_ticks=_normalized_ticks(raw.get("expectation_ticks")),
+            scoring_mode=SCORING_CHECKLIST if raw.get("scoring_mode") == SCORING_CHECKLIST else SCORING_POINTS,
         )
 
     @property
