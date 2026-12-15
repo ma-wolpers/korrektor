@@ -19,7 +19,7 @@ from tests.blattwerk_fixtures import KBW, manifest
 def test_catalog_keeps_codes_points_paths_options_and_runs():
     catalog = catalog_from_manifest(manifest())
     assert [task.code for task in catalog.tasks] == ["1A", "1B", "2"]
-    assert catalog.task("1b").points == Decimal("3") and catalog.task("1B").name == "Schleifen"
+    assert catalog.task("1b").points == Decimal("3") and catalog.task("1B").task_title == "Schleifen"
     assert catalog.codes_of_task("1") == ["1A", "1B"] and catalog.codes_of_task("2") == ["2"]
     ways = catalog.task("1B").expectations
     assert [(e.points, e.path, e.deduction) for e in ways] == [

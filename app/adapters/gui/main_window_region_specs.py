@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.adapters.gui.dialog_services import messagebox
+from app.core.domain.catalog_tasks import reference_codes
 from app.core.domain.task_spec import TaskSpec, TaskSpecParseResult, expand_main_task_references, format_task_specs, parse_task_specs
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
@@ -78,12 +79,16 @@ class MainWindowRegionSpecsMixin:
         checklist, `MainWindowTaskChecklistMixin`), so both see the same codes:
         ``2`` becomes ``2A; 2B`` when the exam has these subtasks but no task
         ``2`` (`expand_main_task_references`); ``1-4`` is first a run of four
-        references, each replaced the same way.
+        references, each replaced the same way. With a linked Blattwerk exam
+        the catalog's codes count as existing too (`reference_codes`), so
+        ``2`` expands to its catalog subtasks before any of them is a task;
+        their points are filled only when saving (`with_catalog_points` in
+        `upsert_region_immediate`), never here - the text keeps ``2A``.
         """
         result = parse_task_specs(raw, require_points=False)
         if result.error is not None or self._current_exam is None:
             return result
-        existing = [task.code for task in self._current_exam.tasks]
+        existing = reference_codes(self._current_exam)
         return TaskSpecParseResult(items=tuple(expand_main_task_references(result.items, existing)))
 
     def _show_task_specs_in_editor(self, task_specs: list) -> None:

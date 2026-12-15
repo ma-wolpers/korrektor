@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from app.adapters.gui import blattwerk_texts
 from app.adapters.gui.dialog_services import messagebox
+from app.core.domain.catalog_tasks import catalog_deviations, with_catalog_points
 from app.core.domain.models import ExamProject, RegionBox
 from app.core.domain.page_coverage import pages_missing_markings
 from app.core.domain.region_edit import RegionEditResult, apply_region_delete, apply_region_upsert, region_placement_error
@@ -14,7 +16,9 @@ _MAX_LISTED = 12
 class UiIntentControllerRegionsMixin:
     """Regions (Superseiten and Einzelseiten) with their tasks - every edit is one undoable `_immediate` action.
 
-    Order of checks in `upsert_region_immediate` (binding): placement (rule
+    Order of checks in `upsert_region_immediate` (binding): references
+    without points to codes only the linked Blattwerk exam knows get their
+    catalog points (`catalog_tasks.with_catalog_points`) -> placement (rule
     A4) -> unknown codes -> point change of a scored task (rejected) -> code
     re-created with old CSV scores of a different maximum (rejected, A5) ->
     pure edit on a copy (`region_edit`) -> **one** confirmation listing point
@@ -109,8 +113,12 @@ class UiIntentControllerRegionsMixin:
         """Create or change a region (``student_pdf == ""`` = Superseiten, else Einzelseiten); see the class docstring.
 
         ``task_specs`` are `TaskSpec`s or ``(code, points | None[, bonus])`` tuples;
-        ``points=None`` references an existing task. ``area_codes[0]`` is the
-        preferred display label of a new region (the draft's label).
+        ``points=None`` references an existing task or, with a linked
+        Blattwerk exam, a catalog code (it gets the catalog's points and bonus
+        here, the only place that fills them). Explicit points that differ
+        from the `.kbw` are kept and named in the status line.
+        ``area_codes[0]`` is the preferred display label of a new region (the
+        draft's label).
         """
         specs = [
             spec if isinstance(spec, TaskSpec) else TaskSpec(str(spec[0]).strip().upper(), spec[1], bool(spec[2]) if len(spec) > 2 else False)
@@ -120,6 +128,7 @@ class UiIntentControllerRegionsMixin:
         if not specs:
             messagebox.showerror("Ungültige Eingabe", "Bitte mindestens eine Aufgabe angeben, z. B. 4a:2 oder 4a-c:1,2,1 (Bonus: 2c:2?).")
             return None
+        specs = with_catalog_points(exam, specs)
         problem = region_placement_error(exam, student_pdf, page_number)
         if problem:
             messagebox.showerror("Bereich nicht möglich", problem)
@@ -137,6 +146,7 @@ class UiIntentControllerRegionsMixin:
         note = self._check_recreated_tasks(exam=exam, plan=plan)
         if note is None:
             return None
+        note = "; ".join(filter(None, [note, blattwerk_texts.deviations_text(catalog_deviations(exam, specs))]))
         task_text = self._task_change_text(exam=exam, plan=plan)
         try:
             result = apply_region_upsert(

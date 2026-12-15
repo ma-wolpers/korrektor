@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from app.core.domain.blattwerk_sync import CatalogChanges
+from app.core.domain.catalog_tasks import CatalogDeviation
 
 RELOAD_TITLE = "Aus Blattwerk neu einlesen"
 LINK_TITLE = "Blattwerk-Klausur hinterlegen"
@@ -44,6 +45,22 @@ def catalog_changes_text(changes: CatalogChanges, display_names: Mapping[str, st
     if changes.missing:
         parts.append("Nicht in der Blattwerk-Klausur (bleiben normale Aufgaben): " + ", ".join(changes.missing))
     return "\n\n".join(parts)
+
+
+def deviations_text(deviations: list[CatalogDeviation]) -> str:
+    """One line naming explicit points that differ from the `.kbw` (``""`` if none): "Anders als in Blattwerk: 2A 3 P (kbw 2 P)".
+
+    Shown below the Zuschnitt checklist while typing and in the status line
+    after saving; the deviating value is allowed and kept (user decision).
+    """
+    if not deviations:
+        return ""
+    parts = []
+    for item in deviations:
+        own = f"{_points(item.points)} P{' Bonus' if item.bonus else ''}"
+        kbw = f"{_points(float(item.catalog_points))} P{' Bonus' if item.catalog_bonus else ''}"
+        parts.append(f"{item.code} {own} (kbw {kbw})")
+    return "Anders als in Blattwerk: " + ", ".join(parts)
 
 
 def unlink_text(tick_count: int) -> str:

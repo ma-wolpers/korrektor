@@ -82,11 +82,6 @@ class CatalogTask:
     expectations: tuple[Expectation, ...]
     expectations_max: Decimal | None
 
-    @property
-    def name(self) -> str:
-        """Name for a new `TaskDefinition`: the task title (Blattwerk titles the task, not the subtask)."""
-        return self.task_title
-
 
 @dataclass(frozen=True, slots=True)
 class BlattwerkCatalog:

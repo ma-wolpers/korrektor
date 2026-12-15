@@ -1,0 +1,141 @@
+"""Zuschnitt with a linked Blattwerk exam: references resolve from the catalog (pure, no GUI).
+
+The catalog (`ExamProject.blattwerk`) never creates tasks by itself - a task
+still comes into being when a region names it (tasks without a region are
+pruned, `task_regions.prune_orphan_tasks`). It only fills what the user leaves
+out:
+
+- **Whole tasks:** `reference_codes` adds the catalog's codes to the exam's, so
+  `task_spec.expand_main_task_references` turns ``2`` into ``2A; 2B`` even
+  before any of them exists.
+- **Points:** `with_catalog_points` gives a reference without points to a code
+  that is not yet a task of the exam the catalog's points and bonus marker.
+  It runs once, in the single region write path
+  (`UiIntentControllerRegionsMixin.upsert_region_immediate`), never while the
+  text is edited - so the editor keeps showing ``2A``, not ``2A:2``.
+- **Deviations:** explicit points are allowed even if the `.kbw` says
+  otherwise; `catalog_deviations` names them so the GUI can show the kbw value
+  (hint below the checklist and in the status line).
+
+Existing tasks keep their own points here; differences between them and a
+re-read catalog are handled by "Aus Blattwerk neu einlesen" (`blattwerk_sync`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from decimal import Decimal
+
+from app.core.domain.models import ExamProject
+from app.core.domain.task_spec import TaskSpec, task_sort_key
+
+_EPSILON = 1e-9
+
+
+@dataclass(frozen=True, slots=True)
+class ChecklistEntry:
+    """One tickable code: points and bonus as saving would produce them (``points=None``: the catalog has none)."""
+
+    code: str
+    points: float | None
+    bonus: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ChecklistGroup:
+    """Codes of one catalog task (``task`` = its number, ``title`` from the `.kbw`), or ``task=None`` for the exam's own tasks."""
+
+    task: str | None
+    title: str
+    entries: tuple[ChecklistEntry, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogDeviation:
+    """An explicit entry whose points or bonus marker differ from the `.kbw`."""
+
+    code: str
+    points: float
+    bonus: bool
+    catalog_points: Decimal
+    catalog_bonus: bool
+
+
+def reference_codes(exam: ExamProject) -> list[str]:
+    """Codes a reference without points may name: the exam's tasks, then catalog codes not among them.
+
+    Used as ``existing_codes`` of `expand_main_task_references`, so a whole
+    task (``2``) expands to its catalog subtasks as well as to existing ones.
+    """
+    codes = [task.code for task in exam.tasks]
+    if exam.blattwerk is None:
+        return codes
+    known = set(codes)
+    return codes + [item.code for item in exam.blattwerk.catalog.tasks if item.code not in known]
+
+
+def with_catalog_points(exam: ExamProject, specs: Iterable[TaskSpec]) -> list[TaskSpec]:
+    """Fill points and bonus of references to codes that only the catalog knows (order kept).
+
+    A spec keeps its own values if it has points, names an existing task of
+    the exam (which keeps its points), or the catalog has no points for it;
+    the last two stay "unknown" for `plan_task_changes` exactly as without a
+    catalog.
+    """
+    specs = list(specs)
+    if exam.blattwerk is None:
+        return specs
+    existing = {task.code for task in exam.tasks}
+    catalog = exam.blattwerk.catalog
+    result = []
+    for spec in specs:
+        entry = catalog.task(spec.code) if spec.points is None and spec.code not in existing else None
+        if entry is not None and entry.points is not None:
+            spec = TaskSpec(spec.code, float(entry.points), entry.bonus)
+        result.append(spec)
+    return result
+
+
+def catalog_deviations(exam: ExamProject, specs: Iterable[TaskSpec]) -> list[CatalogDeviation]:
+    """Entries with explicit points that differ from the catalog in points or bonus marker (input order)."""
+    if exam.blattwerk is None:
+        return []
+    catalog = exam.blattwerk.catalog
+    found = []
+    for spec in specs:
+        entry = catalog.task(spec.code) if spec.points is not None else None
+        if entry is None or entry.points is None:
+            continue
+        if abs(float(entry.points) - spec.points) > _EPSILON or entry.bonus != spec.bonus:
+            found.append(CatalogDeviation(spec.code, spec.points, spec.bonus, entry.points, entry.bonus))
+    return found
+
+
+def checklist_groups(exam: ExamProject) -> list[ChecklistGroup]:
+    """What the Zuschnitt checklist offers: one group per catalog task in sheet order, then the other exam tasks.
+
+    An entry shows the points saving would use: the existing task's points if
+    the exam already has the code, otherwise the catalog's. Without a catalog
+    there is a single group of the exam's tasks (the checklist as before).
+    """
+    own = {task.code: task for task in exam.tasks}
+    groups: list[ChecklistGroup] = []
+    listed: set[str] = set()
+    if exam.blattwerk is not None:
+        for item in exam.blattwerk.catalog.tasks:
+            if groups and groups[-1].task == item.task:
+                group = groups.pop()
+            else:
+                group = ChecklistGroup(item.task, item.task_title, ())
+            task = own.get(item.code)
+            if task is not None:
+                entry = ChecklistEntry(item.code, task.max_points, task.is_bonus)
+            else:
+                entry = ChecklistEntry(item.code, None if item.points is None else float(item.points), item.bonus)
+            groups.append(ChecklistGroup(group.task, group.title, (*group.entries, entry)))
+            listed.add(item.code)
+    rest = sorted((task for task in exam.tasks if task.code not in listed), key=lambda task: task_sort_key(task.code))
+    if rest:
+        groups.append(ChecklistGroup(None, "", tuple(ChecklistEntry(task.code, task.max_points, task.is_bonus) for task in rest)))
+    return groups

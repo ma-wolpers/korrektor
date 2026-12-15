@@ -101,8 +101,8 @@ class MainWindowRegionEditorMixin:
 
         self._region_actions = widgets.Frame(self._regions_editor, style="Surface.TFrame")
         self._region_actions.pack(fill=ui.X, pady=(6, 0))
-        # Shown in Schritt 2 (Einzelseiten), where ticking tasks needs an explicit
-        # commit; Enter/leaving the field commits in both steps.
+        # Shown together with the task checklist (`_place_task_checklist`), since a
+        # tick needs an explicit commit; Enter/leaving the field commits in both steps.
         self._save_region_button = widgets.Button(
             self._region_actions,
             text="Speichern",

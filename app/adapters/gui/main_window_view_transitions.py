@@ -119,9 +119,11 @@ class MainWindowViewTransitionsMixin:
         """Switch the Klausur-Detail view between correction / Zuschnitt Schritt 2 ("extra") / Schritt 1 ("reading").
 
         Both Zuschnitt steps use the same task editor; Schritt 2 additionally
-        shows its toolbar, the task checklist and the "Speichern" button
+        shows its toolbar. The task checklist and the "Speichern" button
         (ticking tasks needs an explicit commit; Enter/leaving the field
-        commits in both steps, see `_commit_reading_fields_if_possible`).
+        commits in both steps, see `_commit_reading_fields_if_possible`) are
+        placed by `_place_task_checklist`: always in Schritt 2, in Schritt 1
+        with a linked Blattwerk exam.
         """
         self._detail_submode = mode
 
@@ -139,10 +141,7 @@ class MainWindowViewTransitionsMixin:
             self._mode_row.pack(fill=ui.X, pady=(8, 0), before=self._reading_split)
             self._regions_editor.pack(fill=ui.BOTH, pady=(10, 0))
             self._task_input_container.pack(fill=ui.X)
-            self._task_checklist_frame.pack(fill=ui.X, pady=(6, 0), before=self._region_actions)
             self._extra_toolbar.pack(fill=ui.X, pady=(6, 0), before=self._reading_split)
-            self._save_region_button.pack_forget()
-            self._save_region_button.pack(side=ui.LEFT, before=self._delete_region_button)
             self._refresh_region_editor()
             return
 
@@ -155,6 +154,5 @@ class MainWindowViewTransitionsMixin:
         self._superpage_toggle.pack(side=ui.RIGHT)
         self._mode_row.pack(fill=ui.X, pady=(8, 0), before=self._reading_split)
         self._regions_editor.pack(fill=ui.BOTH, pady=(10, 0))
-        self._task_checklist_frame.pack_forget()
         self._task_input_container.pack(fill=ui.X)
-        self._save_region_button.pack_forget()
+        self._refresh_task_checklist()
