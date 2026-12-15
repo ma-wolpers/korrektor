@@ -107,6 +107,15 @@ class BlattwerkCatalog:
         return self.task_notes.get(entry.task, ()) if entry is not None else ()
 
 
+def points_text(value: Decimal | float) -> str:
+    """Points as the sheet writes them: decimal comma, real minus sign ("0,5", "−0,5", "2").
+
+    The one points notation of the Blattwerk addon (dialogs, hints, horizon,
+    reasons of the Abhakeliste).
+    """
+    return f"{float(value):g}".replace(".", ",").replace("-", "−")
+
+
 def catalog_from_manifest(manifest: Any) -> BlattwerkCatalog:
     """Check the manifest contract and build the catalog.
 

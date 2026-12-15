@@ -24,6 +24,12 @@ class UiIntentControllerScoringMixin:
         and if none is stored nothing happens - it is never saved as 0 (rule "unscored is
         never a silent 0"; this runs on every task/person switch of the correction).
         Otherwise the points must lie between 0 and the task's maximum (`points_error`).
+
+        Points typed by hand win over the Abhakeliste (user decision): if the
+        value really changed and the person has ticks for this task, the
+        ticks are dropped in the **same** undo step (`_record_score_action`),
+        so ticks and points never disagree. An unchanged value (e.g. the
+        commit on every switch) keeps them.
         """
         if not task_code.strip():
             messagebox.showinfo("Hinweis", "Bitte zuerst einen Aufgaben-Code eintragen, z. B. A1.")
@@ -45,28 +51,77 @@ class UiIntentControllerScoringMixin:
                 messagebox.showerror("Punkte nicht gespeichert", problem)
                 return False
 
-        score_file = Path(exam.folder_path) / "korrektor_scores.csv"
-        before_csv = self._read_text_or_none(score_file)
-
-        self._deps.save_score_usecase.execute(
-            exam=exam,
-            student_id=student_id,
-            task_code=task_code.strip(),
-            points=points,
-            max_points=max_points,
+        score_file, before_csv, after_csv = self._write_score_csv(
+            exam=exam, student_id=student_id, task_code=task_code.strip(), points=points, max_points=max_points
         )
-        after_csv = self._read_text_or_none(score_file)
+        dropped = False
         if before_csv != after_csv:
-            self._record_history_action(
+            code = task_code.strip().upper()
+            payloads = None
+            if code in exam.expectation_ticks.get(student_id, {}):
+                before_payload = exam.to_dict()
+                del exam.expectation_ticks[student_id][code]
+                if not exam.expectation_ticks[student_id]:
+                    del exam.expectation_ticks[student_id]
+                exam_file = self._save_exam_guarded(exam)
+                if exam_file is None:
+                    exam.expectation_ticks = ExamProject.from_dict(before_payload).expectation_ticks
+                    self._restore_text(score_file, before_csv)
+                    return False
+                payloads, dropped = (exam_file, before_payload, exam.to_dict()), True
+            self._record_score_action(
                 description=f"Punkte {'gesetzt' if points is not None else 'entfernt'}: {task_code.strip()}",
-                undo=lambda: self._restore_text(score_file, before_csv),
-                redo=lambda: self._restore_text(score_file, after_csv),
+                score_file=score_file,
+                csv_texts=(before_csv, after_csv),
+                exam_payloads=payloads,
             )
-        if points is not None:
+        if dropped:
+            self._app.set_status(f"Punkte von Hand gespeichert – die Häkchen der Abhakeliste für {task_code.strip().upper()} sind verworfen")
+        elif points is not None:
             self._app.set_status("Punkte sofort gespeichert")
         elif before_csv != after_csv:
             self._app.set_status(f"Punkte entfernt: {task_code.strip()} ist wieder unbewertet")
         return True
+
+    def _write_score_csv(
+        self, *, exam: ExamProject, student_id: str, task_code: str, points: float | None, max_points: float
+    ) -> tuple[Path, str | None, str | None]:
+        """Write one value (``None`` = unscored) through the use case; returns the file and its text before/after."""
+        score_file = Path(exam.folder_path) / "korrektor_scores.csv"
+        before_csv = self._read_text_or_none(score_file)
+        self._deps.save_score_usecase.execute(
+            exam=exam, student_id=student_id, task_code=task_code, points=points, max_points=max_points
+        )
+        return score_file, before_csv, self._read_text_or_none(score_file)
+
+    def _record_score_action(
+        self,
+        *,
+        description: str,
+        score_file: Path,
+        csv_texts: tuple[str | None, str | None],
+        exam_payloads: tuple[Path, dict, dict] | None = None,
+    ) -> None:
+        """One undo step for a score change and, optionally, the exam snapshot changed with it (Abhakeliste ticks).
+
+        ``csv_texts`` = the score file before/after, ``exam_payloads`` =
+        ``(exam_file, before, after)``. Undo and redo always restore both
+        together, so a tick and the points computed from it (or points typed
+        by hand and the ticks they dropped) can never be undone separately.
+        """
+        before_csv, after_csv = csv_texts
+
+        def _undo() -> None:
+            self._restore_text(score_file, before_csv)
+            if exam_payloads is not None:
+                self._write_exam_payload(exam_payloads[0], exam_payloads[1])
+
+        def _redo() -> None:
+            self._restore_text(score_file, after_csv)
+            if exam_payloads is not None:
+                self._write_exam_payload(exam_payloads[0], exam_payloads[2])
+
+        self._record_history_action(description=description, undo=_undo, redo=_redo)
 
     def load_saved_points(self, *, exam: ExamProject, student_id: str, task_code: str) -> str | None:
         score_file = Path(exam.folder_path) / "korrektor_scores.csv"

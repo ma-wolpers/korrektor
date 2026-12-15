@@ -83,6 +83,8 @@ class MainWindowCorrectionFormMixin:
             return True
         if self._is_current_person_area_finished():
             return True
+        if self._checklist_active():
+            return True  # the Abhakeliste writes the points itself; the read-only field is no source
         student = self._current_correction_student()
         if student is None:
             return True

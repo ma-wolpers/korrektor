@@ -6,8 +6,7 @@ from decimal import Decimal
 
 from blattwerk_fixtures import manifest
 
-from app.adapters.gui import blattwerk_texts
-from app.core.domain.blattwerk_catalog import Expectation, catalog_from_manifest
+from app.core.domain.blattwerk_catalog import Expectation, catalog_from_manifest, points_text
 from app.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, SHARED, horizon_sections, numbered, role_of
 
 
@@ -45,4 +44,4 @@ def test_notes_without_points_get_no_number_and_numbers_stay_dense():
 
 
 def test_points_text_writes_points_like_the_sheet():
-    assert [blattwerk_texts.points_text(value) for value in (Decimal("0.5"), Decimal("-0.5"), 2.0, Decimal("2.0"))] == ["0,5", "−0,5", "2", "2"]
+    assert [points_text(value) for value in (Decimal("0.5"), Decimal("-0.5"), 2.0, Decimal("2.0"))] == ["0,5", "−0,5", "2", "2"]

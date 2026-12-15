@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from decimal import Decimal
 
+from app.core.domain.blattwerk_catalog import points_text
 from app.core.domain.blattwerk_sync import CatalogChanges
 from app.core.domain.catalog_tasks import CatalogDeviation
 
@@ -13,11 +13,6 @@ LINK_TITLE = "Blattwerk-Klausur hinterlegen"
 NO_LINK_TEXT = "Für diese Klausur ist keine Blattwerk-Klausur hinterlegt (Klausur → Klausurdaten bearbeiten…)."
 UNCHANGED_TEXT = "Die Blattwerk-Klausur ist unverändert."
 _LIST_LIMIT = 8
-
-
-def points_text(value: float | Decimal) -> str:
-    """Points as the sheet writes them: decimal comma, real minus sign ("0,5", "−0,5", "2")."""
-    return f"{float(value):g}".replace(".", ",").replace("-", "−")
 
 
 def _listing(lines: list[str]) -> str:

@@ -17,7 +17,9 @@ Where each key works (the bindings themselves are declared centrally in
   as shortcuts instead of being typed; digits are typed there as usual.
 * A **digit** typed elsewhere jumps into the points field and starts a new value
   with that digit (the field's old content is replaced, like typing into the
-  pre-selected field after navigation).
+  pre-selected field after navigation). While the Abhakeliste scores the task
+  (Blattwerk addon, `_checklist_active`) the same keys toggle expectation 1-9,
+  ``0`` = 10 instead (`_on_checklist_digit`) - no binding of its own.
 * **Arrow keys** move the text cursor in the comment field and never navigate from
   there; every other field of the correction keeps navigating (``_arrow_keys_stay_in_field``).
 """
@@ -91,6 +93,8 @@ class MainWindowCorrectionKeysMixin:
         """Digit outside a text field: jump into the points field and start the value with ``digit``."""
         if not self._correction_keys_active():
             return None
+        if self._checklist_active():
+            return self._on_checklist_digit(digit)
         entry = self._correction_points_entry
         if str(entry.cget("state")) == "disabled":
             self._status_var.set("Fertig korrigiert – Punkte sind gesperrt (Leertaste hebt das auf).")

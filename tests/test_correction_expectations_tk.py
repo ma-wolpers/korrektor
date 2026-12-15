@@ -8,7 +8,9 @@ from test_correction_segments_tk import _exam
 from tk_test_support import build_pdf, settle
 
 from app.adapters.gui import dialog_services
+from app.adapters.gui.main_window_correction_checklist import CHECKLIST_KEYS_HINT
 from app.core.domain.blattwerk_catalog import BlattwerkLink
+from bw_gui.testing.keys import press_key
 
 
 @pytest.fixture
@@ -64,3 +66,36 @@ def test_horizon_follows_the_task_and_hides_for_codes_outside_the_kbw(linked_cor
     settle(window)
     assert window._selected_correction_task()[0] == "2A"
     assert frame.winfo_manager() == ""
+
+
+def test_abhakeliste_digit_keys_tick_and_points_follow(linked_correction):
+    """1A (2 P) matches the kbw: switches 1 and 2, digit 2 ticks, points read-only; 1B (1 P here, 3 P in the kbw) stays on the points field."""
+    window = linked_correction
+    assert window._expectation_hint_var.get().startswith("Tasten 1–9, 0: Punkte")
+    window._scoring_mode_switch.invoke()
+    settle(window)
+    assert window._current_exam.scoring_mode == "checklist"
+    assert sorted(window._expectation_switches) == [1, 2]
+    assert str(window._correction_points_entry.cget("state")) == "disabled"
+    assert window._expectation_hint_var.get() == CHECKLIST_KEYS_HINT
+
+    assert press_key(window._correction_canvas, "2", char="2")
+    settle(window)
+    assert window._current_exam.expectation_ticks == {"anna": {"1A": [1]}}
+    assert window._correction_points_var.get() == "1.00"
+    assert window._expectation_switches[2].cget("text") == "2"
+
+    window._cycle_correction_task(1)
+    settle(window)
+    assert window._selected_correction_task()[0] == "1B"
+    assert not window._expectation_switches
+    assert str(window._correction_points_entry.cget("state")) == "normal"
+    assert window._expectation_hint_var.get().startswith("Abhakeliste hier nicht möglich: 1B hat in dieser Klausur 1 P, in Blattwerk 3 P.")
+
+    window._cycle_correction_task(-1)
+    settle(window)
+    assert window._controller.undo()  # the tick and its points go back together
+    settle(window)
+    assert window._current_exam.expectation_ticks == {}
+    assert window._correction_points_var.get() == ""
+    assert window._scoring_mode_var.get() is True

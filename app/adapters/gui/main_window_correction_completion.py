@@ -176,7 +176,10 @@ class MainWindowCorrectionCompletionMixin:
         else:
             self._correction_finished_hint_var.set("Fertig wird aktiv, sobald alle Aufgaben bewertet sind")
 
-        self._correction_points_entry.configure(state="disabled" if is_finished else "normal")
+        # The one place setting the points field's state: locked when finished, read-only
+        # (showing the computed value) while the Abhakeliste scores the task.
+        locked = is_finished or (self._correction_mode_active and self._checklist_active())
+        self._correction_points_entry.configure(state="disabled" if locked else "normal")
         if self._save_correction_button is not None:
             self._save_correction_button.configure(state="disabled" if is_finished else "normal")
 

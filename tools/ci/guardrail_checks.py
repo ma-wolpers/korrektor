@@ -144,11 +144,17 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     # go through `_remove_annotations_immediate` (ui_intent_controller_annotations.py),
     # itself tracked here (``_immediate`` + `exam`) and calling
     # `_save_annotation_mutation_immediate`.
+    # Scores: `save_score_immediate` and `toggle_expectation_immediate`
+    # (Abhakeliste) record through `_record_score_action`
+    # (ui_intent_controller_scoring.py), itself tracked here and calling
+    # `_record_history_action` directly - one undo step for the score CSV
+    # together with the exam snapshot of the ticks.
     baseline_mutators = {
         "create_exam",
         "_create_exam_from_folder",
         "_create_exam_with_history",
         "_save_region_edit",
+        "_record_score_action",
         "delete_selected_exam",
         "update_exam_index_dir",
         "finish_reading_mode",
@@ -162,6 +168,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_create_exam_with_history",
         "_save_region_edit",
         "_remove_annotations_immediate",
+        "_record_score_action",
     }
 
     for rel_path in controller_files:

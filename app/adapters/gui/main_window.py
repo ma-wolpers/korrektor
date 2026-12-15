@@ -35,6 +35,7 @@ from app.adapters.gui.main_window_correction_marker_palette import MainWindowCor
 from app.adapters.gui.main_window_correction_sync import MainWindowCorrectionSyncMixin
 from app.adapters.gui.main_window_correction_zoom import MainWindowCorrectionZoomMixin
 from app.adapters.gui.main_window_correction_completion import MainWindowCorrectionCompletionMixin
+from app.adapters.gui.main_window_correction_checklist import MainWindowCorrectionChecklistMixin
 from app.adapters.gui.main_window_correction_expectations import MainWindowCorrectionExpectationsMixin
 from app.adapters.gui.main_window_correction_form import MainWindowCorrectionFormMixin
 from app.adapters.gui.main_window_correction_keys import MainWindowCorrectionKeysMixin
@@ -104,6 +105,7 @@ class MainWindow(
     MainWindowCorrectionCompletionMixin,
     MainWindowCorrectionFormMixin,
     MainWindowCorrectionExpectationsMixin,
+    MainWindowCorrectionChecklistMixin,
     MainWindowCorrectionKeysMixin,
     MainWindowNamingMixin,
     MainWindowScanWorkshopMixin,

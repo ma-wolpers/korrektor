@@ -15,6 +15,7 @@ from app.adapters.gui.ui_intent_controller_annotations import UiIntentController
 from app.adapters.gui.ui_intent_controller_base import UiIntentControllerBase
 from app.adapters.gui.ui_intent_controller_batch_export import UiIntentControllerBatchExportMixin
 from app.adapters.gui.ui_intent_controller_blattwerk import UiIntentControllerBlattwerkMixin
+from app.adapters.gui.ui_intent_controller_checklist import UiIntentControllerChecklistMixin
 from app.adapters.gui.ui_intent_controller_completion import UiIntentControllerCompletionMixin
 from app.adapters.gui.ui_intent_controller_exam_details import UiIntentControllerExamDetailsMixin
 from app.adapters.gui.ui_intent_controller_exam_evaluation import UiIntentControllerExamEvaluationMixin
@@ -39,6 +40,7 @@ class UiIntentController(
     UiIntentControllerAnnotationsMixin,
     UiIntentControllerBatchExportMixin,
     UiIntentControllerBlattwerkMixin,
+    UiIntentControllerChecklistMixin,
     UiIntentControllerGradingScaleMixin,
     UiIntentControllerGradingScaleTransferMixin,
     UiIntentControllerSuperpositionMixin,
