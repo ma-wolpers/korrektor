@@ -4,8 +4,8 @@ Both work on "ink images" (255 - gray, so paper is 0 and ink is positive)
 of equal shape (`page_raster.fit_to_shape`, top-left anchored like the
 Zuschnitt boxes):
 
-- `signature` + `similarity`: reduced, blurred, zero-mean, unit-norm images;
-  the circular cross-correlation peak is then the normalised correlation at
+- `signature` + `similarity`: reduced, blurred, zero-mean, unit-norm images
+  (kept as spectra); the circular cross-correlation peak is then the normalised correlation at
   the best shift (≈ -1..1). Blurring turns text lines into blocks, so the
   layout decides, not the letters - handwriting lowers the score a little
   but rarely changes the winner.
@@ -18,6 +18,8 @@ the reference, in pixels, right/down positive; the correcting
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -32,13 +34,26 @@ def _reduce(raster: np.ndarray, factor: int) -> np.ndarray:
     return blocks.mean(axis=(1, 3))
 
 
-def signature(raster: np.ndarray) -> np.ndarray:
-    """Matching signature of an analysis raster: reduced, inverted, blurred, zero mean, unit norm."""
+@dataclass(frozen=True)
+class Signature:
+    """Matching signature of a page: shape and spectrum (real FFT) of its reduced, blurred, unit-norm ink image.
+
+    The spectrum is computed once per page view and Grundseite, so a
+    comparison costs one inverse FFT instead of three FFTs.
+    """
+
+    shape: tuple[int, int]
+    spectrum: np.ndarray
+
+
+def signature(raster: np.ndarray) -> Signature:
+    """Signature of an analysis raster: reduced, inverted, blurred, zero mean, unit norm - kept as its spectrum."""
     ink = 255.0 - _reduce(raster, tuning.SIGNATURE_FACTOR)
     blurred = box_blur(box_blur(ink, 1), 1)
     centred = blurred - blurred.mean()
     norm = float(np.linalg.norm(centred))
-    return centred / norm if norm > 0 else centred
+    unit = centred / norm if norm > 0 else centred
+    return Signature(unit.shape, np.fft.rfft2(unit))
 
 
 def _peak(surface: np.ndarray, max_shift: tuple[int, int]) -> tuple[float, float, float]:
@@ -69,11 +84,11 @@ def _max_shift(shape: tuple[int, int]) -> tuple[int, int]:
     return int(shape[1] * tuning.MAX_SHIFT_FRACTION), int(shape[0] * tuning.MAX_SHIFT_FRACTION)
 
 
-def similarity(reference: np.ndarray, moving: np.ndarray) -> float:
+def similarity(reference: Signature, moving: Signature) -> float:
     """Normalised correlation of two signatures of equal shape at their best shift (≈ -1..1, 1 = identical)."""
     if reference.shape != moving.shape:
         raise ValueError("similarity: Signaturen unterschiedlicher Größe")
-    surface = np.fft.ifft2(np.fft.fft2(moving) * np.conj(np.fft.fft2(reference))).real
+    surface = np.fft.irfft2(moving.spectrum * np.conj(reference.spectrum), s=reference.shape)
     return _peak(surface, _max_shift(reference.shape))[2]
 
 
@@ -84,7 +99,7 @@ def align_shift(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float
     window = np.outer(np.hanning(reference.shape[0]), np.hanning(reference.shape[1])).astype(np.float32)
     reference_ink = (255.0 - reference.astype(np.float32)) * window
     moving_ink = (255.0 - moving.astype(np.float32)) * window
-    cross = np.fft.fft2(moving_ink) * np.conj(np.fft.fft2(reference_ink))
-    surface = np.fft.ifft2(cross / (np.abs(cross) + 1e-6)).real
+    cross = np.fft.rfft2(moving_ink) * np.conj(np.fft.rfft2(reference_ink))
+    surface = np.fft.irfft2(cross / (np.abs(cross) + 1e-6), s=reference.shape)
     dx, dy, _ = _peak(surface, _max_shift(reference.shape))
     return dx, dy

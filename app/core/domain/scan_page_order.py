@@ -11,7 +11,7 @@ without images, so the rules are easy to read and to test:
    Grundseite used at most once; weak or ambiguous winners are "unsicher",
    a page whose Grundseite is already taken is "doppelt?".
 2. `consensus_slot_order`: the order of the Grundseiten - the template order,
-   or without template the median original position over all persons.
+   or without template a pairwise majority vote over all persons.
 3. `plan_page_order`: Grundseiten in that order, then pages without
    Grundseite in their original order, white pages last (deleted).
 
@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from statistics import median
+from statistics import mean
 
 NOTE_BLANK = "leer"
 NOTE_GRID = "vermutlich leer"
@@ -117,21 +117,33 @@ def assign_slots(findings: Sequence[PageFinding], thresholds: MatchThresholds) -
 
 
 def consensus_slot_order(assignments: Sequence[Mapping[int, int]], slot_count: int, *, template_order: bool) -> list[int]:
-    """Order of the Grundseiten: as printed (template), or by the median original page over all persons.
+    """Order of the Grundseiten: as printed (template), or by pairwise majority over all persons (Copeland).
 
-    ``assignments`` are the ``slot_of`` maps of all persons. Without template
-    a Grundseite nobody has keeps its place by index behind the others; ties
-    keep the index order.
+    ``assignments`` are the ``slot_of`` maps of all persons. For every pair
+    of Grundseiten only persons having both vote (which comes first in their
+    PDF), so a missing or extra page never drags others along - a median of
+    page numbers did: without page 2, page 3 of a person sits at place 2.
+    A Grundseite ranks by won minus lost pairs; ties by mean relative place,
+    then by index. Grundseiten nobody has follow by index.
     """
     if template_order:
         return list(range(slot_count))
-    positions: dict[int, list[int]] = {slot: [] for slot in range(slot_count)}
+    places: dict[int, list[float]] = {slot: [] for slot in range(slot_count)}
+    before = [[0] * slot_count for _ in range(slot_count)]
     for slot_of in assignments:
-        for page, slot in slot_of.items():
-            positions[slot].append(page)
-    seen = sorted((median(pages), slot) for slot, pages in positions.items() if pages)
-    unseen = [slot for slot in range(slot_count) if not positions[slot]]
-    return [slot for _, slot in seen] + unseen
+        ranked = [slot for _, slot in sorted(slot_of.items())]
+        for place, slot in enumerate(ranked):
+            places[slot].append(place / max(len(ranked) - 1, 1))
+            for later in ranked[place + 1 :]:
+                before[slot][later] += 1
+    seen = [slot for slot in range(slot_count) if places[slot]]
+
+    def copeland(slot: int) -> int:
+        return sum((before[slot][other] > before[other][slot]) - (before[slot][other] < before[other][slot]) for other in seen if other != slot)
+
+    # sorted() on the original list: list.sort() empties `seen` while it runs, and copeland() reads it
+    ranked_slots = sorted(seen, key=lambda slot: (-copeland(slot), mean(places[slot]), slot))
+    return ranked_slots + [slot for slot in range(slot_count) if not places[slot]]
 
 
 def plan_page_order(

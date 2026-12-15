@@ -56,8 +56,8 @@ def test_greedy_prefers_the_globally_best_pair():
     assert assign_slots(findings, _T).slot_of == {2: 0, 1: 1}
 
 
-def test_without_template_the_grundseiten_follow_the_median_original_position():
-    """Reference person had her pages shuffled (slot 0 = their page 3); most persons have it first."""
+def test_without_template_the_grundseiten_follow_the_pairwise_majority():
+    """Reference person had their pages shuffled (slot 0 = their page 3); most persons have it first."""
     assignments = [{1: 0, 2: 1, 3: 2}, {1: 0, 2: 1, 3: 2}, {3: 0, 1: 1, 2: 2}]
     assert consensus_slot_order(assignments, 3, template_order=False) == [0, 1, 2]
     assert consensus_slot_order([{1: 2, 2: 0, 3: 1}], 3, template_order=False) == [2, 0, 1]
@@ -71,3 +71,9 @@ def test_missing_grundseite_is_reported_only_if_most_others_have_it():
     plan = plan_page_order(findings, assignment, [0, 1, 2], expected_slots=expected_slots(others, 3))
     assert plan.missing_slots == [1]
     assert expected_slots(others, 3) == [0, 1, 2] and expected_slots([{1: 0}, {1: 0}, {1: 1}], 3) == [0]
+
+
+def test_a_missing_page_does_not_drag_the_others_in_the_consensus():
+    """Person 3 lacks slot 1: their slot 2 sits at place 2 but casts no vote about slot 1 (a median would mix it up)."""
+    assignments = [{1: 3, 2: 0, 3: 2, 4: 1}, {1: 0, 2: 1, 3: 2, 4: 3}, {1: 0, 2: 2, 3: 3}, {1: 0, 2: 1, 3: 2, 4: 3}]
+    assert consensus_slot_order(assignments, 4, template_order=False) == [0, 1, 2, 3]

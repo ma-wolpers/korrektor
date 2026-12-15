@@ -49,3 +49,7 @@ BLANK_DETAIL_STD = 2.0
 GRID_PEAK_BINS_FRACTION = 0.002
 GRID_PERIODIC_SHARE = 0.85
 """A sheet is an unwritten grid if its strongest 0.2 % of frequencies carry at least this share of its structure energy."""
+
+MIN_ROTATION_DEG = 0.05
+MIN_SHIFT_MM = 0.3
+"""Smaller corrections are dropped: the page then stays an untouched 1:1 copy instead of being rebuilt."""
