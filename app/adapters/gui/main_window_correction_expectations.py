@@ -3,7 +3,9 @@
 In the Abhakeliste (`MainWindowCorrectionChecklistMixin`) each numbered
 expectation is drawn with an embedded bw-gui `Checkbox` labelled with its
 number instead of the plain number - a tick on the content, not a mode (bw-gui
-toggle contract R8); the title row carries the mode switch "Abhakeliste" (a
+toggle contract R8). A deduction per mistake (`expectation_scoring.is_counted`)
+gets a bw-gui `CountBox` instead: the box shows how often it applies, up to
+`max_count`. The title row carries the mode switch "Abhakeliste" (a
 mode, so a `Switch`) and a hint line names the digit keys of the mode.
 
 GRENZE: expectations on task level of a task with subtasks (``target=task``,
@@ -24,23 +26,30 @@ from typing import NamedTuple
 
 from app.core.domain.blattwerk_catalog import CatalogTask, Expectation, points_text
 from app.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, HorizonItem, HorizonSection, horizon_sections
+from app.core.domain.expectation_scoring import is_counted, max_count
 from app.core.domain.models import SCORING_CHECKLIST
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
-from bw_gui.widgets import Checkbox, Switch, TextRun, ZoomableDocText, insert_runs
+from bw_gui.widgets import Checkbox, CountBox, Switch, TextRun, ZoomableDocText, insert_runs
 
 _NOTES_TITLE = "Zur ganzen Aufgabe"
 
 
 class ExpectationBox(NamedTuple):
-    """One embedded tick box: manifest index (what is stored), the widget and its variable (keyed by the shown number)."""
+    """One embedded box, keyed by the shown number: manifest index (what is stored), the widget and its variable.
+
+    ``counted``: a deduction per mistake - the widget is a `CountBox` with an
+    ``IntVar`` (how often), otherwise a `Checkbox` with a ``BooleanVar``.
+    Both take ``invoke()`` (+1 / tick), ``state([...])`` and ``instate([...])``.
+    """
 
     index: int
-    box: Checkbox
-    variable: ui.BooleanVar
+    box: Checkbox | CountBox
+    variable: ui.BooleanVar | ui.IntVar
+    counted: bool
 
 
 def section_title(section: HorizonSection) -> str | None:
@@ -112,7 +121,7 @@ class MainWindowCorrectionExpectationsMixin:
         self._scoring_mode_var.set(self._current_exam.scoring_mode == SCORING_CHECKLIST)
         self._expectation_hint_var.set(self._checklist_hint())
         checklist = self._checklist_active()
-        ticks = self._current_ticks(task) if checklist else set()
+        ticks = self._current_ticks(task) if checklist else []
         if checklist:
             self._show_saved_points()
         text = self._expectation_view.text
@@ -125,7 +134,7 @@ class MainWindowCorrectionExpectationsMixin:
                 self._insert_expectation_line([TextRun(title, bold=True)], block_tag="body")
             for item in section.items:
                 if checklist and item.number is not None:
-                    self._embed_expectation_box(item, ticked=item.expectation.index in ticks)
+                    self._embed_expectation_box(item, count=ticks.count(item.expectation.index))
                     self._insert_expectation_line([TextRun(" "), *expectation_runs(item.expectation)])
                     continue
                 lead = f"{item.number}  " if item.number is not None else "•  "
@@ -146,27 +155,42 @@ class MainWindowCorrectionExpectationsMixin:
             item.box.destroy()
         self._expectation_boxes.clear()
 
-    def _embed_expectation_box(self, item: HorizonItem, *, ticked: bool) -> None:
-        """Put a numbered `Checkbox` for ``item`` at the end of the view (the digit keys find it by number).
+    def _embed_expectation_box(self, item: HorizonItem, *, count: int) -> None:
+        """Put a numbered box for ``item`` at the end of the view (the digit keys find it by number).
 
-        A `Checkbox`, not a `Switch`: ticking an expectation marks the content and
-        changes no mode of the program, even though it saves at once (bw-gui toggle
-        contract R8, no submit action in the correction panel). Ctrl+click is the
-        group action "bei allen Abgaben" (bw-gui R9, `_on_expectation_ticked_all`);
-        lock and Supercheck come from `_sync_expectation_boxes`.
+        * A `Checkbox`, not a `Switch`: ticking an expectation marks the content
+          and changes no mode of the program, even though it saves at once (bw-gui
+          toggle contract R8, no submit action in the correction panel).
+          Ctrl+click is the group action "bei allen Abgaben" (bw-gui R9,
+          `_on_expectation_ticked_all`).
+        * A `CountBox` for a deduction per mistake (`is_counted`): click +1 up to
+          `max_count` (the deduction alone uses up the task), then 0; Shift+click
+          -1 (`_on_expectation_counted`). No group action (user decision).
+        Lock and Supercheck come from `_sync_expectation_boxes`; ``count`` is how
+        often the index is stored (0/1 for a tick). The maximum uses the exam's
+        task points - the same source the controller checks against.
         """
         text = self._expectation_view.text
-        variable = ui.BooleanVar(value=ticked)
-        box = Checkbox(
-            text,
-            text=str(item.number),
-            variable=variable,
-            on_select=lambda requested, index=item.expectation.index: self._on_expectation_ticked(index, requested),
-            on_select_all=lambda number=item.number: self._on_expectation_ticked_all(number),
-            takefocus=False,
-        )
+        index = item.expectation.index
+        if is_counted(item.expectation):
+            _code, max_points = self._selected_correction_task()
+            variable = ui.IntVar(value=count)
+            box = CountBox(
+                text, text=str(item.number), variable=variable, maximum=max_count(item.expectation, max_points),
+                on_change=lambda requested: self._on_expectation_counted(index, requested),
+            )
+        else:
+            variable = ui.BooleanVar(value=bool(count))
+            box = Checkbox(
+                text,
+                text=str(item.number),
+                variable=variable,
+                on_select=lambda requested: self._on_expectation_ticked(index, requested),
+                on_select_all=lambda number=item.number: self._on_expectation_ticked_all(number),
+                takefocus=False,
+            )
         text.window_create(ui.END, window=box)
-        self._expectation_boxes[item.number] = ExpectationBox(item.expectation.index, box, variable)
+        self._expectation_boxes[item.number] = ExpectationBox(index, box, variable, is_counted(item.expectation))
 
     def _insert_expectation_line(self, runs: list[TextRun], *, block_tag: str = "list_item") -> None:
         """One line of the horizon (``list_item`` = hanging indent for wrapped text)."""

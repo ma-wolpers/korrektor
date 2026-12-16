@@ -11,7 +11,7 @@ from app.adapters.gui import dialog_services
 from app.adapters.gui.main_window_correction_checklist import CHECKLIST_KEYS_HINT
 from app.core.domain.blattwerk_catalog import BlattwerkLink
 from bw_gui.testing.keys import press_key
-from bw_gui.widgets import Checkbox, Switch
+from bw_gui.widgets import Checkbox, CountBox, Switch
 
 
 def _open_linked(window, tmp_path, catalog: dict) -> None:
@@ -187,15 +187,70 @@ def test_finished_people_are_greyed_out_and_left_out_of_the_group_action(linked_
     monkeypatch.setattr(window, "_all_tasks_scored_for_current_area", lambda: True)
     window._on_correction_finished_toggled(True)  # Ben finished
     settle(window)
-    assert all(str(item.box.cget("state")) == "disabled" for item in window._expectation_boxes.values())
+    assert all(item.box.instate(["disabled"]) for item in window._expectation_boxes.values())
     assert press_key(window._correction_canvas, "1", char="1")
     assert window._status_var.get().startswith("Fertig korrigiert – Häkchen sind gesperrt")
 
     window._change_correction_student(-1)  # Anna: changeable, the group is only Anna
     settle(window)
-    assert all(str(item.box.cget("state")) == "normal" for item in window._expectation_boxes.values())
+    assert all(item.box.instate(["!disabled"]) for item in window._expectation_boxes.values())
     window._on_expectation_ticked_all(1)
     settle(window)
     assert window._current_exam.expectation_ticks == {"anna": {"1A": [0]}}
     assert window._status_var.get() == "Erwartung 1 bei 1 Abgabe abgehakt – 1 Abgabe fertig korrigiert, unverändert."
     assert _supercheck(window, 1)
+
+
+def _with_deductions(catalog: dict) -> dict:
+    """1A (2 P) gets "je Fehler" (−0,5 P, counts up to 4) and a Lernhilfe (−1 P, one-off) as numbers 3 and 4."""
+    first = catalog["tasks"][0]
+    template = first["expectations"][1]
+    for index, plain, points, kind in ((2, "Je Fehler", "-0.5", None), (3, "Lernhilfe genutzt", "-1", "lernhilfe")):
+        first["expectations"].append({
+            **template, "index": index, "plain": plain, "points": points, "deduction": True, "kind": kind,
+            "runs": [{"kind": "text", "text": plain, "bold": False, "italic": False}],
+        })
+    return catalog
+
+
+def _count_click(window, number: int, state: int = 0) -> None:
+    """A real click on the count box of expectation ``number`` (``state`` = modifier bits)."""
+    part = window._expectation_boxes[number].box._number
+    part.event_generate("<Enter>", x=2, y=2)
+    part.event_generate("<ButtonPress-1>", x=2, y=2, state=state)
+    part.event_generate("<ButtonRelease-1>", x=2, y=2, state=state | 0x100)
+    settle(window)
+
+
+def test_a_deduction_per_mistake_counts_up_to_the_whole_task_and_wraps(korrektor_window, tmp_path, monkeypatch):
+    """Digit 3 counts the deduction (+1 each, Ctrl too), wraps after 4; Shift+click counts back; the Lernhilfe stays a tick."""
+    monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
+    window = korrektor_window
+    _open_linked(window, tmp_path, _with_deductions(manifest()))
+    try:
+        window._scoring_mode_switch.invoke()
+        settle(window)
+        counter, lernhilfe = window._expectation_boxes[3], window._expectation_boxes[4]
+        assert isinstance(counter.box, CountBox) and counter.counted and counter.box.maximum == 4
+        assert isinstance(lernhilfe.box, Checkbox) and not lernhilfe.counted
+        for key in "1233":
+            assert press_key(window._correction_canvas, key, char=key)
+            settle(window)
+        assert window._current_exam.expectation_ticks == {"anna": {"1A": [0, 1, 2, 2]}}
+        assert window._correction_points_var.get() == "1.00" and counter.variable.get() == 2
+        assert press_key(window._correction_canvas, "3", state=0x4)  # Ctrl: no group action, just +1
+        settle(window)
+        assert window._current_exam.expectation_ticks == {"anna": {"1A": [0, 1, 2, 2, 2]}}
+        assert "ben" not in window._current_exam.expectation_ticks
+        _count_click(window, 3)                                       # 4 = the whole task
+        assert window._correction_points_var.get() == "0.00"
+        _count_click(window, 3)                                       # wraps to 0
+        assert window._current_exam.expectation_ticks == {"anna": {"1A": [0, 1]}}
+        _count_click(window, 3, state=0x1)                            # Shift: back from 0 to 4
+        assert counter.variable.get() == 4 and str(counter.box._number.cget("text")) == "4"
+        assert window._controller.undo()                              # one undo step per count
+        settle(window)
+        redrawn = window._expectation_boxes[3]                        # undo redraws the horizon
+        assert window._current_exam.expectation_ticks == {"anna": {"1A": [0, 1]}} and redrawn.variable.get() == 0
+    finally:
+        _close(window)
