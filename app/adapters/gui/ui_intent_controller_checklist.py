@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Sequence
+
 from app.adapters.gui.dialog_services import messagebox
-from app.core.domain.blattwerk_catalog import points_text
+from app.core.domain.blattwerk_catalog import CatalogTask, points_text
 from app.core.domain.expectation_scoring import awarded, checklist_problem
-from app.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, ExamProject
+from app.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, ExamProject, TaskDefinition
+
+
+@dataclass(frozen=True)
+class BulkTickResult:
+    """What `set_expectation_for_persons_immediate` did: people changed, people skipped for points typed by hand."""
+
+    changed: int
+    skipped_hand_points: int
 
 
 class UiIntentControllerChecklistMixin:
@@ -51,12 +62,79 @@ class UiIntentControllerChecklistMixin:
         score CSV (an emptied list stays as a deliberate 0 - "unscored" is
         only a person without any tick entry). Refused with a message if the
         Abhakeliste cannot score this task (`checklist_problem`) or the input
-        is unknown. Returns the reloaded exam or ``None``.
+        is unknown. Returns the reloaded exam or ``None``. Shares checking and
+        saving with `set_expectation_for_persons_immediate`.
+        """
+        target = self._checklist_target(exam=exam, task_code=task_code, index=index, student_ids=[student_id])
+        if target is None:
+            return None
+        task, entry = target
+        ticks = set(exam.expectation_ticks.get(student_id, {}).get(task.code, []))
+        ticked = index not in ticks
+        ticks.symmetric_difference_update({index})
+        updated = self._save_ticks(
+            exam=exam, task=task, entry=entry, new_ticks={student_id: ticks},
+            description=f"{'Erwartung abgehakt' if ticked else 'Häkchen entfernt'}: {task.code}",
+        )
+        if updated is not None:
+            points = awarded(entry.expectations, ticks, task.max_points)
+            self._app.set_status(f"{task.code}: {points_text(points)} P aus der Abhakeliste")
+        return updated
+
+    def set_expectation_for_persons_immediate(
+        self, *, exam: ExamProject, student_ids: Sequence[str], task_code: str, index: int, ticked: bool
+    ) -> tuple[ExamProject | None, BulkTickResult]:
+        """Tick (``ticked=True``) or untick expectation ``index`` for several people at once; one undo step.
+
+        The caller passes only people it may change (the GUI leaves out
+        finished ones). Skipped, and counted in the result:
+
+        * people whose tick does not change (already ticked / not ticked);
+        * when ticking: people with **points typed by hand** for this task
+          (a stored value but no tick list) - their points are never silently
+          replaced by a value computed from one tick.
+
+        All-or-nothing checks as in `toggle_expectation_immediate` (an unknown
+        person refuses the whole call). Nothing to change -> the unchanged exam
+        and no undo step. Returns ``(reloaded exam or None, result)``; the
+        caller writes the status line (it knows the finished ones it left out).
+        """
+        target = self._checklist_target(exam=exam, task_code=task_code, index=index, student_ids=student_ids)
+        if target is None:
+            return None, BulkTickResult(changed=0, skipped_hand_points=0)
+        task, entry = target
+        scores = self._deps.score_repository.load_scores(exam=exam) if ticked else {}
+        new_ticks: dict[str, set[int]] = {}
+        hand = 0
+        for student_id in dict.fromkeys(student_ids):
+            stored = exam.expectation_ticks.get(student_id, {})
+            ticks = set(stored.get(task.code, []))
+            if (index in ticks) == ticked:
+                continue
+            if ticked and task.code not in stored and task.code in scores.get(student_id, {}):
+                hand += 1
+                continue
+            new_ticks[student_id] = ticks | {index} if ticked else ticks - {index}
+        result = BulkTickResult(changed=len(new_ticks), skipped_hand_points=hand)
+        if not new_ticks:
+            return exam, result
+        verb = "abgehakt" if ticked else "entfernt"
+        description = f"Erwartung {task.code} bei {len(new_ticks)} Personen {verb}"
+        return self._save_ticks(exam=exam, task=task, entry=entry, new_ticks=new_ticks, description=description), result
+
+    def _checklist_target(
+        self, *, exam: ExamProject, task_code: str, index: int, student_ids: Sequence[str]
+    ) -> tuple[TaskDefinition, CatalogTask] | None:
+        """Check a tick request once for every caller; ``(task, catalog entry)`` or ``None`` (message shown).
+
+        Refuses an unknown task or person, a task the Abhakeliste cannot score
+        (`checklist_problem`) and an index without points.
         """
         code = task_code.strip().upper()
         task = next((item for item in exam.tasks if item.code == code), None)
         entry = exam.blattwerk.catalog.task(code) if exam.blattwerk is not None else None
-        if task is None or entry is None or student_id not in {student.student_id for student in exam.students}:
+        known = {student.student_id for student in exam.students}
+        if task is None or entry is None or not student_ids or any(student_id not in known for student_id in student_ids):
             messagebox.showerror("Abhakeliste", f"{code} lässt sich hier nicht abhaken (Aufgabe oder Person unbekannt).")
             return None
         problem = checklist_problem(entry, task.max_points)
@@ -66,26 +144,35 @@ class UiIntentControllerChecklistMixin:
         if index not in {item.index for item in entry.expectations if item.points is not None}:
             messagebox.showerror("Abhakeliste", f"{code} hat keine abhakbare Erwartung mit der Nummer {index}.")
             return None
+        return task, entry
 
-        ticks = set(exam.expectation_ticks.get(student_id, {}).get(code, []))
-        ticked = index not in ticks
-        ticks.symmetric_difference_update({index})
-        points = awarded(entry.expectations, ticks, task.max_points)
+    def _save_ticks(
+        self, *, exam: ExamProject, task: TaskDefinition, entry: CatalogTask, new_ticks: dict[str, set[int]], description: str
+    ) -> ExamProject | None:
+        """Store the new tick sets and the points computed from them as one undo step; the reloaded exam or ``None``.
+
+        Exam first (rolled back in memory if saving fails), then every
+        person's points through `_write_scores_csv` - always recomputed from
+        all ticks (`awarded`), never adjusted - and one `_record_score_action`
+        covering the CSV and the exam snapshot.
+        """
         before_payload = exam.to_dict()
-        exam.expectation_ticks.setdefault(student_id, {})[code] = sorted(ticks)
+        for student_id, ticks in new_ticks.items():
+            exam.expectation_ticks.setdefault(student_id, {})[task.code] = sorted(ticks)
         exam_file = self._save_exam_guarded(exam)
         if exam_file is None:
             exam.expectation_ticks = ExamProject.from_dict(before_payload).expectation_ticks
             return None
-        score_file, before_csv, after_csv = self._write_score_csv(
-            exam=exam, student_id=student_id, task_code=code, points=float(points), max_points=task.max_points
-        )
+        entries = [
+            (student_id, task.code, float(awarded(entry.expectations, ticks, task.max_points)), task.max_points)
+            for student_id, ticks in new_ticks.items()
+        ]
+        score_file, before_csv, after_csv = self._write_scores_csv(exam=exam, entries=entries)
         updated = self._deps.exam_repository.load_exam(exam_file)
         self._record_score_action(
-            description=f"{'Erwartung abgehakt' if ticked else 'Häkchen entfernt'}: {code}",
+            description=description,
             score_file=score_file,
             csv_texts=(before_csv, after_csv),
             exam_payloads=(exam_file, before_payload, updated.to_dict()),
         )
-        self._app.set_status(f"{code}: {points_text(points)} P aus der Abhakeliste")
         return updated

@@ -9,9 +9,10 @@ from blattwerk_fixtures import manifest
 from test_upsert_region_immediate import _reload, _setup, dialogs  # noqa: F401 - fixture
 
 from app.adapters.gui import ui_intent_controller_checklist as checklist_module
+from app.adapters.gui.ui_intent_controller_checklist import BulkTickResult
 from app.core.domain.blattwerk_catalog import BlattwerkLink, catalog_from_manifest
 from app.core.domain.expectation_scoring import awarded, checklist_problem
-from app.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, TaskDefinition
+from app.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, StudentExam, TaskDefinition
 
 
 def _task(code):
@@ -89,6 +90,51 @@ def test_points_by_hand_drop_the_ticks_in_the_same_undo_step(linked):
     assert controller.undo()
     exam = _reload(controller)
     assert exam.expectation_ticks == {"alice": {"1B": [1]}} and _points(controller, exam) == "2.00"
+
+
+def test_one_expectation_for_several_people_is_one_undo_step_and_skips_points_by_hand(linked):
+    controller, exam = linked
+    exam.students.append(StudentExam(student_id="cleo", display_name="Cleo", pdf_filename="Cleo.pdf", page_count=1))
+    controller._deps.exam_repository.save_exam(exam)
+    exam = controller.toggle_expectation_immediate(exam=_reload(controller), student_id="alice", task_code="1B", index=1)
+    assert controller.save_score_immediate(exam=exam, student_id="cleo", task_code="1B", points_text="1,5", max_points_text="3")
+
+    exam, result = controller.set_expectation_for_persons_immediate(
+        exam=_reload(controller), student_ids=["alice", "bob", "cleo"], task_code="1B", index=1, ticked=True
+    )
+    assert result == BulkTickResult(changed=1, skipped_hand_points=1)  # alice had it, cleo typed by hand
+    assert exam.expectation_ticks == {"alice": {"1B": [1]}, "bob": {"1B": [1]}}
+    assert _points(controller, exam) == "2.00" and controller.load_saved_points(exam=exam, student_id="cleo", task_code="1B") == "1.50"
+    assert controller.load_saved_points(exam=exam, student_id="bob", task_code="1B") == "2.00"
+    assert controller.undo_label() == "Erwartung 1B bei 1 Personen abgehakt"
+
+    exam, result = controller.set_expectation_for_persons_immediate(
+        exam=exam, student_ids=["alice", "bob", "cleo"], task_code="1B", index=1, ticked=False
+    )
+    assert result == BulkTickResult(changed=2, skipped_hand_points=0)
+    assert exam.expectation_ticks == {"alice": {"1B": []}, "bob": {"1B": []}}
+    assert controller.load_saved_points(exam=exam, student_id="bob", task_code="1B") == "0.00"
+
+    assert controller.undo() and controller.undo()  # both bulk steps
+    exam = _reload(controller)
+    assert exam.expectation_ticks == {"alice": {"1B": [1]}}
+    assert controller.load_saved_points(exam=exam, student_id="bob", task_code="1B") is None  # unscored again
+    label = controller.undo_label()
+
+    unchanged, result = controller.set_expectation_for_persons_immediate(
+        exam=exam, student_ids=["alice"], task_code="1B", index=1, ticked=True
+    )
+    assert unchanged is exam and result.changed == 0 and controller.undo_label() == label  # no undo step
+
+
+def test_several_people_with_an_unknown_person_change_nothing(linked, monkeypatch):
+    controller, exam = linked
+    shown = []
+    monkeypatch.setattr(checklist_module.messagebox, "showerror", lambda title, text, **_: shown.append(text))
+    updated, result = controller.set_expectation_for_persons_immediate(
+        exam=exam, student_ids=["alice", "nobody"], task_code="1B", index=1, ticked=True
+    )
+    assert updated is None and result.changed == 0 and shown and _reload(controller).expectation_ticks == {}
 
 
 def test_mode_is_stored_per_exam_and_refusals_change_nothing(linked, monkeypatch):

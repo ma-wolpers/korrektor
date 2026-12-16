@@ -87,11 +87,25 @@ class UiIntentControllerScoringMixin:
         self, *, exam: ExamProject, student_id: str, task_code: str, points: float | None, max_points: float
     ) -> tuple[Path, str | None, str | None]:
         """Write one value (``None`` = unscored) through the use case; returns the file and its text before/after."""
+        return self._write_scores_csv(exam=exam, entries=[(student_id, task_code, points, max_points)])
+
+    def _write_scores_csv(
+        self, *, exam: ExamProject, entries: list[tuple[str, str, float | None, float]]
+    ) -> tuple[Path, str | None, str | None]:
+        """Write several values ``(student_id, task_code, points, max_points)`` through the use case.
+
+        The one write path for the score CSV (`_write_score_csv` is the
+        one-value case). Returns the file and its text before the first and
+        after the last value, so a caller records all of them as **one** undo
+        step (`_record_score_action`) - e.g. one expectation ticked for many
+        people at once.
+        """
         score_file = Path(exam.folder_path) / "korrektor_scores.csv"
         before_csv = self._read_text_or_none(score_file)
-        self._deps.save_score_usecase.execute(
-            exam=exam, student_id=student_id, task_code=task_code, points=points, max_points=max_points
-        )
+        for student_id, task_code, points, max_points in entries:
+            self._deps.save_score_usecase.execute(
+                exam=exam, student_id=student_id, task_code=task_code, points=points, max_points=max_points
+            )
         return score_file, before_csv, self._read_text_or_none(score_file)
 
     def _record_score_action(
