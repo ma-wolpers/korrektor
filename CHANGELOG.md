@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Zuschnitt: Aufgabenliste zum Anhaken in voller Länge.** Die Liste „Aufgaben anhaken“ war ein kleines Fenster mit eigener Bildlaufleiste und sprang bei jedem neuen Bereich und jeder neuen Seite wieder nach oben. Jetzt zeigt sie alle Aufgaben untereinander; reicht der Platz nicht, rollt die ganze rechte Spalte, und sie bleibt beim Wechsel von Bereich oder Seite, wo sie ist.
 - **Zuschnitt (Superseiten und Einzelseiten): ←/→ wechseln die Abgabe.** Wie in der Korrektur und der Scan-Werkstatt springen ← und → jetzt zur vorherigen bzw. nächsten Abgabe und bleiben auf derselben Seite; hat die Abgabe diese Seite nicht, kommt ihre nächstniedrigere Seite. Auch die Auswahl im Dropdown „Abgabe“ hält die Seite so.
   - **Strg+←/→** überspringt Abgaben ohne genau diese Seite (rundum). Hat sonst niemand die Seite, sagt die Statuszeile das.
   - **Geändert:** Die Seite wechselst du jetzt mit **↑/↓** (vorher ←/→), in den Einzelseiten Blatt für Blatt durch alle Abgaben. Die Knöpfe heißen „▲ Seite“/„Seite ▼“; neben dem Dropdown „Abgabe“ stehen „◀“ und „▶“ (ersetzen „◀ Schüler:in“/„Schüler:in ▶“).

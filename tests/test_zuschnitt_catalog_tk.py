@@ -81,6 +81,24 @@ def test_deviating_points_are_kept_and_named_below_the_checklist(catalog_window)
     assert [(task.code, task.max_points) for task in window._current_exam.tasks] == [("1B", 4.0)]
 
 
+def test_checklist_shows_all_tasks_and_survives_region_and_page_changes(catalog_window):
+    """User complaint: the list was a fixed 200 px box and jumped back to the top on every Zuschnitt."""
+    window = catalog_window
+    body = window._task_checklist_body
+    assert body.winfo_height() == body.winfo_reqheight()  # full height, no own viewport
+    assert window._task_check_boxes["2"].winfo_ismapped()  # last task visible without scrolling the list
+    boxes = dict(window._task_check_boxes)
+
+    _draw_region(window)
+    window._change_reading_page(1)
+    settle(window)
+    assert window._task_check_boxes == boxes  # same widgets: nothing rebuilt, nothing jumps
+
+    window._current_exam.blattwerk = None  # offered tasks change (no catalog, no saved tasks) -> rebuilt
+    window._refresh_task_checklist()
+    assert window._task_check_boxes == {}
+
+
 def test_step1_without_catalog_keeps_its_plain_layout(catalog_window):
     window = catalog_window
     exam = window._current_exam

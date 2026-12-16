@@ -9,12 +9,10 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import on_key, ui, widgets
-from bw_gui.widgets import Checkbox, ScrollableFrame
+from bw_gui.widgets import Checkbox
 
 
 _COLUMNS = 4
-_HEIGHT = 120
-_CATALOG_HEIGHT = 200
 _OWN_TEXT = "Vorhandene Aufgaben anhaken:"
 _CATALOG_TEXT = "Aufgaben anhaken (Punkte aus der Blattwerk-Klausur):"
 _OTHER_GROUP_TEXT = "Weitere Aufgaben"
@@ -47,6 +45,12 @@ class MainWindowTaskChecklistMixin:
     writes only the code - the catalog points are filled when saving. Since
     a tick needs an explicit commit, the checklist and "Speichern" are always
     shown together (`_place_task_checklist`).
+
+    The list has its full height and no scrolling of its own: it sits in the
+    editor column, which already scrolls as a whole (`_reading_editor_panel`)
+    - same as the Erwartungshorizont in the Korrektur. Its checkboxes are
+    rebuilt only when the offered tasks change (`_task_checklist_shape`), so
+    switching region or page keeps the column where it is.
     """
 
     def _build_task_checklist(self, parent) -> None:
@@ -54,9 +58,9 @@ class MainWindowTaskChecklistMixin:
         self._task_checklist_frame = widgets.Frame(parent, style="Surface.TFrame")
         self._task_checklist_title_var = ui.StringVar(value=_OWN_TEXT)
         widgets.Label(self._task_checklist_frame, textvariable=self._task_checklist_title_var, style="Muted.TLabel").pack(anchor=ui.W)
-        self._task_checklist_scroll = ScrollableFrame(self._task_checklist_frame)
-        self._task_checklist_scroll.canvas.configure(height=_HEIGHT)
-        self._task_checklist_scroll.pack(fill=ui.X, pady=(2, 0))
+        self._task_checklist_body = widgets.Frame(self._task_checklist_frame, style="Surface.TFrame")
+        self._task_checklist_body.pack(fill=ui.X, pady=(2, 0))
+        self._task_checklist_shape: tuple | None = None
         self._task_checklist_hint_var = ui.StringVar(value="")
         widgets.Label(self._task_checklist_frame, textvariable=self._task_checklist_hint_var, style="Status.TLabel", anchor=ui.W).pack(fill=ui.X)
         self._task_check_vars: dict[str, ui.BooleanVar] = {}
@@ -91,20 +95,30 @@ class MainWindowTaskChecklistMixin:
         Without a catalog this is one ungrouped list of the exam's tasks (as
         before); with one, each catalog task gets a heading row (``2 · Titel``)
         and its codes below, four per row, then "Weitere Aufgaben".
+
+        The checkboxes are rebuilt only when the offered tasks (codes, points,
+        grouping) differ from the shown ones; otherwise only the ticks follow the
+        editor text. A rebuild empties the column for a moment, which made the
+        scrolled editor column jump back to the top on every region/page change.
         """
         self._place_task_checklist()
+        exam = self._current_exam
+        linked = exam is not None and exam.blattwerk is not None
+        groups = tuple(checklist_groups(exam)) if exam is not None else ()
+        shape = (linked, groups)
+        if shape == self._task_checklist_shape:
+            self._sync_task_checklist_from_editor()
+            return
+        self._task_checklist_shape = shape
         for row in self._task_check_rows:
             row.destroy()
         self._task_check_rows.clear()
         self._task_check_vars.clear()
         self._task_check_boxes.clear()
-        exam = self._current_exam
         if exam is None:
             return
-        linked = exam.blattwerk is not None
         self._task_checklist_title_var.set(_CATALOG_TEXT if linked else _OWN_TEXT)
-        self._task_checklist_scroll.canvas.configure(height=_CATALOG_HEIGHT if linked else _HEIGHT)
-        for group in checklist_groups(exam):
+        for group in groups:
             self._add_checklist_group(group, grouped=linked)
         if not self._task_check_vars:
             self._task_checklist_hint_var.set("Noch keine Aufgaben – in Schritt 1 festlegen oder hier mit Punkten eintippen (z. B. 4a:2).")
@@ -112,7 +126,7 @@ class MainWindowTaskChecklistMixin:
 
     def _add_checklist_group(self, group: ChecklistGroup, *, grouped: bool) -> None:
         """One group: an optional heading row, then its checkboxes (``_COLUMNS`` per row when ``grouped``, else one per row)."""
-        parent = self._task_checklist_scroll.content
+        parent = self._task_checklist_body
         if grouped:
             heading = f"{group.task} · {group.title}".rstrip(" ·") if group.task is not None else _OTHER_GROUP_TEXT
             label = widgets.Label(parent, text=heading, style="Muted.TLabel", anchor=ui.W)
