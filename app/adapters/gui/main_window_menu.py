@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from app.adapters.gui.dialog_services import messagebox
 from app.adapters.gui.main_window_constants import CORRECTION_DEFAULT_COLOR_NAME, CORRECTION_MARKER_COLORS
 from app.adapters.gui.ui_intents import UiIntent
 from app.app_info import APP_INFO
-from app.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, clamp_scan_rotation_step, clamp_scan_shift_step
+from app.infrastructure.repositories.json_app_settings_repository import clamp_scan_rotation_step, clamp_scan_shift_step
 from bw_gui.dialogs import SettingsDialogSpec as SharedSettingsDialogSpec
 from bw_gui.dialogs import SettingsFieldSpec as SharedSettingsFieldSpec
 from bw_gui.dialogs import SettingsSectionSpec as SharedSettingsSectionSpec
@@ -30,6 +32,7 @@ class MainWindowMenuMixin:
         label: str,
         intent: str | None = None,
         shortcut: ShortcutHint = None,
+        detail: Callable[[], str] | None = None,
     ) -> None:
         """Attach hover help; shortcut details are shown here, not in button labels.
 
@@ -37,12 +40,20 @@ class MainWindowMenuMixin:
         runtime registry each time it appears (shortcuts are registered in
         ``set_controller``, after the layout); otherwise *shortcut* is the ``KeySpec`` of
         the local binding itself (``local_keys.ENTER``, wizard key constants).
+        *detail* adds a changing second line, read each time the tooltip appears
+        (e.g. why a switch is still disabled) - instead of a permanent hint label.
         """
+        def base() -> str:
+            if intent is not None:
+                return compose_hover_text_for_intent(label, intent=intent, shortcuts=self._runtime_shortcuts)
+            return compose_hover_text(label, shortcut)
+
         provider = None
-        if intent is not None:
+        if intent is not None or detail is not None:
 
             def provider() -> str:
-                return compose_hover_text_for_intent(label, intent=intent, shortcuts=self._runtime_shortcuts)
+                extra = detail() if detail is not None else ""
+                return f"{base()}\n{extra}" if extra else base()
 
         text = compose_hover_text(label, shortcut)
         tooltip = SharedHoverTooltip(widget, text, theme_key=self._tooltip_theme_key, text_provider=provider)
@@ -285,8 +296,11 @@ class MainWindowMenuMixin:
 
         try:
             current_index_dir = Path(self._exam_index_dir_value).resolve()
+            # replace() on the stored settings: values this dialog does not own (e.g. the
+            # correction panel arrangement) are kept instead of being reset to defaults.
             persisted_settings = self.deps.settings_repository.save(
-                AppRuntimeSettings(
+                replace(
+                    self.deps.settings_repository.load(),
                     exam_index_dir=current_index_dir,
                     default_annotation_color=self._default_annotation_color_hex,
                     default_annotation_pdf_font_size=self._default_annotation_font_size,

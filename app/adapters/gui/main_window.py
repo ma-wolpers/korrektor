@@ -37,6 +37,7 @@ from app.adapters.gui.main_window_correction_zoom import MainWindowCorrectionZoo
 from app.adapters.gui.main_window_correction_completion import MainWindowCorrectionCompletionMixin
 from app.adapters.gui.main_window_correction_checklist import MainWindowCorrectionChecklistMixin
 from app.adapters.gui.main_window_correction_expectations import MainWindowCorrectionExpectationsMixin
+from app.adapters.gui.main_window_correction_panel import MainWindowCorrectionPanelMixin
 from app.adapters.gui.main_window_correction_form import MainWindowCorrectionFormMixin
 from app.adapters.gui.main_window_correction_keys import MainWindowCorrectionKeysMixin
 from app.adapters.gui.main_window_naming import MainWindowNamingMixin
@@ -105,6 +106,7 @@ class MainWindow(
     MainWindowCorrectionCompletionMixin,
     MainWindowCorrectionFormMixin,
     MainWindowCorrectionExpectationsMixin,
+    MainWindowCorrectionPanelMixin,
     MainWindowCorrectionChecklistMixin,
     MainWindowCorrectionKeysMixin,
     MainWindowNamingMixin,

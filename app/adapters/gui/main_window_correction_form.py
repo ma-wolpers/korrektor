@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.adapters.gui.local_keys import ENTER, ESCAPE, bind_widget_keys
+from app.adapters.gui.main_window_correction_panel import MODULE_GRADE
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
@@ -9,8 +10,9 @@ from bw_gui.runtime import on_focus_change, ui, widgets
 
 class MainWindowCorrectionFormMixin:
     def _build_correction_view_form_points_comment(self) -> None:
-        correction_form = widgets.Frame(self._correction_form_panel.content, style="Surface.TFrame")
-        correction_form.pack(fill=ui.X, pady=(8, 0))
+        """Module "Bewerten": points with their maximum, the expectation horizon, the comment (the Fertig row follows)."""
+        correction_form = widgets.Frame(self._correction_module(MODULE_GRADE), style="Surface.TFrame")
+        correction_form.pack(fill=ui.X)
         correction_form.columnconfigure(1, weight=1)
         correction_form.columnconfigure(2, weight=0)
 
@@ -21,9 +23,14 @@ class MainWindowCorrectionFormMixin:
             padx=(0, 6),
             pady=4,
         )
+        points_row = widgets.Frame(correction_form, style="Surface.TFrame")
+        points_row.grid(row=0, column=1, columnspan=2, sticky=ui.W, pady=4)
         self._correction_points_var = ui.StringVar(value="")
-        self._correction_points_entry = widgets.Entry(correction_form, textvariable=self._correction_points_var)
-        self._correction_points_entry.grid(row=0, column=1, sticky=ui.EW, pady=4)
+        self._correction_points_entry = widgets.Entry(points_row, textvariable=self._correction_points_var, width=8)
+        self._correction_points_entry.pack(side=ui.LEFT)
+        # "von 4 P (Bonus)" right of the field (it was "Max: 4" in the header row).
+        self._correction_max_points_var = ui.StringVar(value="")
+        widgets.Label(points_row, textvariable=self._correction_max_points_var, style="Muted.TLabel").pack(side=ui.LEFT, padx=(6, 0))
         on_focus_change(self._correction_points_entry, on_lost=self._on_correction_points_focus_out)
         bind_widget_keys(
             self._correction_points_entry,

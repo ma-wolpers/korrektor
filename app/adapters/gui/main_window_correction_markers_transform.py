@@ -4,6 +4,7 @@ from collections.abc import Callable
 from uuid import uuid4
 
 from app.adapters.gui.dialog_services import messagebox
+from app.adapters.gui.main_window_correction_panel import MODULE_SELECTION
 from app.core.domain.annotation_move import clamp_into_box
 from app.core.domain.annotation_sync import MARK_ROTATION_STEP_DEG
 from app.core.domain.mark_transform import Orientation, flipped_horizontally, flipped_vertically, rotated
@@ -14,6 +15,7 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
+from bw_gui.widgets import FlowFrame
 
 
 class MainWindowCorrectionMarkersTransformMixin:
@@ -28,88 +30,42 @@ class MainWindowCorrectionMarkersTransformMixin:
     """
 
     def _build_correction_view_form_markers_transform(self) -> None:
-        marker_controls = self._correction_marker_controls_frame
-        transform_row = widgets.Frame(marker_controls, style="Surface.TFrame")
-        transform_row.pack(fill=ui.X, pady=(6, 0))
-        self._marker_transform_row = transform_row
+        """Module "Auswahl": size, rotation, mirroring, Durchdrücken/Entkoppeln and the Sync state of the selected mark.
 
-        shrink_button = widgets.Button(
-            transform_row,
-            text="A-",
-            style="SecondaryAction.TButton",
-            width=4,
-            command=lambda: self._resize_selected_correction_annotation(-2.0),
-        )
-        shrink_button.pack(side=ui.LEFT, padx=(0, 4))
-        self._attach_hover_help(shrink_button, label="Ausgewählte Markierung verkleinern")
-
-        grow_button = widgets.Button(
-            transform_row,
-            text="A+",
-            style="SecondaryAction.TButton",
-            width=4,
-            command=lambda: self._resize_selected_correction_annotation(2.0),
-        )
-        grow_button.pack(side=ui.LEFT, padx=(0, 4))
-        self._attach_hover_help(grow_button, label="Ausgewählte Markierung vergrößern")
-
+        Its buttons only act on a selected mark, so they are disabled without one
+        (`_refresh_selection_module`); the one info line says what is selected.
+        """
+        marker_controls = self._correction_module(MODULE_SELECTION)
+        row = FlowFrame(marker_controls, gap_x=4, gap_y=4, style="Surface.TFrame")
+        row.pack(fill=ui.X)
         step = MARK_ROTATION_STEP_DEG
-        for text, label, change, mirrors, padx in (
-            ("↺", f"Ausgewählte Markierung um {step:g}° nach links drehen", lambda o: rotated(o, step), False, (8, 4)),
-            ("↻", f"Ausgewählte Markierung um {step:g}° nach rechts drehen", lambda o: rotated(o, -step), False, (0, 4)),
-            ("↔", "Ausgewähltes Symbol horizontal spiegeln (links/rechts tauschen)", flipped_horizontally, True, (8, 4)),
-            ("↕", "Ausgewähltes Symbol vertikal spiegeln (oben/unten tauschen)", flipped_vertically, True, (0, 4)),
-        ):
-            button = widgets.Button(
-                transform_row,
-                text=text,
-                style="SecondaryAction.TButton",
-                width=4,
-                command=lambda change=change, mirrors=mirrors: self._reorient_selected_correction_annotation(
-                    change, mirrors=mirrors
-                ),
-            )
-            button.pack(side=ui.LEFT, padx=padx)
+        specs = (
+            ("A-", "Ausgewählte Markierung verkleinern", lambda: self._resize_selected_correction_annotation(-2.0)),
+            ("A+", "Ausgewählte Markierung vergrößern", lambda: self._resize_selected_correction_annotation(2.0)),
+            ("↺", f"Ausgewählte Markierung um {step:g}° nach links drehen", lambda: self._reorient_selected_correction_annotation(lambda o: rotated(o, step), mirrors=False)),
+            ("↻", f"Ausgewählte Markierung um {step:g}° nach rechts drehen", lambda: self._reorient_selected_correction_annotation(lambda o: rotated(o, -step), mirrors=False)),
+            ("↔", "Ausgewähltes Symbol horizontal spiegeln (links/rechts tauschen)", lambda: self._reorient_selected_correction_annotation(flipped_horizontally, mirrors=True)),
+            ("↕", "Ausgewähltes Symbol vertikal spiegeln (oben/unten tauschen)", lambda: self._reorient_selected_correction_annotation(flipped_vertically, mirrors=True)),
+            ("Durchdrücken", "Auswahl auf alle Personen spiegeln oder wieder lokal machen", self._toggle_selected_annotation_sync),
+            ("Entkoppeln", "Nur dieses Symbol aus der Sync-Gruppe lösen - bei allen anderen Personen bleibt es gesynct", self._detach_selected_annotation_from_sync),
+        )
+        self._selection_buttons: list[widgets.Button] = []
+        for text, label, command in specs:
+            button = row.add(widgets.Button(
+                row, text=text, style="SecondaryAction.TButton", width=4 if len(text) <= 2 else None, command=command, takefocus=False
+            ))
             self._attach_hover_help(button, label=label)
+            self._selection_buttons.append(button)
+        info = widgets.Label(marker_controls, textvariable=self._correction_sync_info_var, style="Muted.TLabel")
+        info.pack(anchor=ui.W, pady=(4, 0))
+        self._attach_hover_help(info, label="Zwischenablage: Strg+C kopieren, Strg+X ausschneiden, Strg+V einfügen")
+        self._refresh_selection_module()
 
-        sync_row = widgets.Frame(marker_controls, style="Surface.TFrame")
-        sync_row.pack(fill=ui.X, pady=(4, 0))
-        sync_button = widgets.Button(
-            sync_row,
-            text="Durchdrücken",
-            style="SecondaryAction.TButton",
-            command=self._toggle_selected_annotation_sync,
-        )
-        sync_button.pack(side=ui.LEFT)
-        self._attach_hover_help(sync_button, label="Auswahl auf alle Personen spiegeln oder wieder lokal machen")
-
-        detach_button = widgets.Button(
-            sync_row,
-            text="Entkoppeln",
-            style="SecondaryAction.TButton",
-            command=self._detach_selected_annotation_from_sync,
-        )
-        detach_button.pack(side=ui.LEFT, padx=(8, 0))
-        self._attach_hover_help(
-            detach_button,
-            label="Nur dieses Symbol aus der Sync-Gruppe lösen - bei allen anderen Personen bleibt es gesynct",
-        )
-
-        widgets.Label(
-            marker_controls,
-            textvariable=self._correction_marker_info_var,
-            style="Muted.TLabel",
-        ).pack(anchor=ui.W, pady=(4, 0))
-        widgets.Label(
-            marker_controls,
-            textvariable=self._correction_sync_info_var,
-            style="Muted.TLabel",
-        ).pack(anchor=ui.W, pady=(2, 0))
-        widgets.Label(
-            marker_controls,
-            text="Zwischenablage: Strg+C kopieren, Strg+X ausschneiden, Strg+V einfügen",
-            style="Muted.TLabel",
-        ).pack(anchor=ui.W, pady=(2, 0))
+    def _refresh_selection_module(self) -> None:
+        """Enable the "Auswahl" buttons only while a mark is selected (called with every Sync-info refresh)."""
+        state = "normal" if self._selected_correction_annotation() is not None else "disabled"
+        for button in self._selection_buttons:
+            button.configure(state=state)
 
     def _delete_selected_correction_annotation(self) -> bool:
         if self._current_exam is None or self._controller is None:

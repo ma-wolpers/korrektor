@@ -11,44 +11,43 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
-from bw_gui.widgets import Switch
+from bw_gui.widgets import FlowFrame, Switch
 
 
 class MainWindowCorrectionCompletionMixin:
     def _build_correction_view_form_finished_checkboxes(self) -> None:
-        correction_form = self._correction_form_frame
-        self._correction_finished_check = Switch(
-            correction_form,
+        """One row below the comment: "Fertig korrigiert", "Alle fertig" and "3/28 fertig".
+
+        A ``FlowFrame`` wraps the row in a narrow column (side-by-side layout). Why
+        "Fertig" is still disabled is no longer a permanent line but the second line
+        of its tooltip (``_correction_finished_hint_var``, read when it appears).
+        """
+        row = FlowFrame(self._correction_form_frame, gap_x=12, style="Surface.TFrame")
+        row.grid(row=3, column=0, columnspan=3, sticky=ui.EW, pady=(6, 0))
+        self._correction_finished_check = row.add(Switch(
+            row,
             text="Fertig korrigiert",
             variable=self._correction_finished_var,
             on_change=self._on_correction_finished_toggled,
             state="disabled",
+        ))
+        self._attach_hover_help(
+            self._correction_finished_check, label="Diese Person für die Aufgabe als fertig markieren", shortcut=SPACE,
+            detail=self._correction_finished_hint_var.get,
         )
-        self._correction_finished_check.grid(row=3, column=0, columnspan=3, sticky=ui.W, pady=(4, 0))
-        self._attach_hover_help(self._correction_finished_check, label="Diese Person für die Aufgabe als fertig markieren", shortcut=SPACE)
-        widgets.Label(
-            correction_form,
-            textvariable=self._correction_finished_hint_var,
-            style="Muted.TLabel",
-        ).grid(row=4, column=0, columnspan=3, sticky=ui.W, pady=(2, 0))
 
         # Mixed while some (not all) people are finished; a click from mixed or
         # "all" requests a reset (False), a click from "none" requests True.
-        self._correction_finished_all_check = Switch(
-            correction_form,
-            text="Aufgabe: alle als fertig markieren",
+        self._correction_finished_all_check = row.add(Switch(
+            row,
+            text="Alle fertig",
             variable=self._correction_finished_all_var,
             on_change=self._on_correction_finished_all_toggled,
             mixed_click_target=False,
             state="disabled",
-        )
-        self._correction_finished_all_check.grid(row=5, column=0, columnspan=3, sticky=ui.W, pady=(8, 0))
+        ))
         self._attach_hover_help(self._correction_finished_all_check, label="Alle Personen für die Aufgabe als fertig markieren", shortcut=CTRL_SPACE)
-        widgets.Label(
-            correction_form,
-            textvariable=self._correction_finished_all_hint_var,
-            style="Muted.TLabel",
-        ).grid(row=6, column=0, columnspan=3, sticky=ui.W, pady=(2, 0))
+        row.add(widgets.Label(row, textvariable=self._correction_finished_all_hint_var, style="Muted.TLabel"))
 
     @staticmethod
     def _are_all_tasks_scored(
@@ -214,7 +213,7 @@ class MainWindowCorrectionCompletionMixin:
         self._correction_finished_all_var.set(all_finished)
         self._correction_finished_all_check.set_mixed(0 < finished_count < total)
         self._correction_finished_all_check.configure(state="normal" if enabled else "disabled")
-        self._correction_finished_all_hint_var.set(f"{finished_count}/{total} Personen fertig")
+        self._correction_finished_all_hint_var.set(f"{finished_count}/{total} fertig")
 
     def _on_correction_finished_toggled(self, requested: bool) -> None:
         """Persist the requested finished state for the current student/region (Switch).

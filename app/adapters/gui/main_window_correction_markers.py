@@ -14,7 +14,6 @@ ensure_bw_gui_on_path()
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import bind_drag, bind_wheel, ui, widgets
-from bw_gui.widgets import ScrollableFrame
 
 
 class MainWindowCorrectionMarkersMixin:
@@ -23,17 +22,12 @@ class MainWindowCorrectionMarkersMixin:
         correction_split.pack(fill=ui.BOTH, expand=True)
 
         correction_canvas_panel = widgets.Frame(correction_split, style="Surface.TFrame", padding=(0, 0, 8, 0))
-        # ScrollableFrame (bw-gui scroll SSOT, see bw-gui/docs/SCROLLABILITY_CONTRACT.md):
-        # this pane has grown to six stacked blocks (Punkte/Kommentar, Fertig-
-        # Checkboxen, Markierungswerkzeuge, Transform/Sync, Supersymbol or
-        # Ergebnisse (Schritt 2), Speichern/Navigation) - at a small window height the
-        # lower blocks became unreachable without manually resizing the
-        # window. It is a real ttk.Frame, so `correction_split.add(...)`
-        # below works exactly as it did for the plain Frame it replaces;
-        # every builder method below now targets `.content` instead.
-        self._correction_form_panel = ScrollableFrame(correction_split, style="Surface.TFrame", padding=(8, 0, 0, 0))
+        # The right column is a bw-gui ModulePanel (`main_window_correction_panel.py`):
+        # modules the user arranges below each other, side by side or as tabs; the
+        # whole column scrolls (one ScrollableFrame inside), modules never on their own.
+        # Every form builder targets its module's content (`_correction_module`).
         correction_split.add(correction_canvas_panel, weight=3)
-        correction_split.add(self._correction_form_panel, weight=2)
+        correction_split.add(self._build_correction_panel(correction_split), weight=2)
 
         correction_canvas_bg, correction_canvas_border = self._canvas_theme_tokens()
         self._correction_canvas = ui.Canvas(

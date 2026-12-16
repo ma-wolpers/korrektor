@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from bw_libs.app_paths import AppPaths
@@ -22,6 +22,23 @@ class AppRuntimeSettings:
     # live only in bw-gui (bw_gui.dialogs.text_font_settings); the GUI layer normalizes.
     text_font_family: str | None = None
     text_font_size: int | None = None
+    # Arrangement of the correction panel (bw-gui ModulePanel) as raw values; None = never
+    # stored (the GUI then uses its defaults). Meaning and fallbacks live in the GUI layer.
+    correction_panel_layout: str | None = None
+    correction_panel_collapsed: tuple[str, ...] | None = None
+    correction_panel_tab: str | None = None
+
+
+def raw_panel_key(value: object) -> str | None:
+    """A stored layout/tab key: a non-empty string, otherwise ``None`` (type check only)."""
+    return value if isinstance(value, str) and value else None
+
+
+def raw_panel_keys(value: object) -> tuple[str, ...] | None:
+    """Stored collapsed module keys: a list of strings, otherwise ``None`` (type check only)."""
+    if not isinstance(value, list):
+        return None
+    return tuple(item for item in value if isinstance(item, str) and item)
 
 
 def raw_text_font_family(value: object) -> str | None:
@@ -118,10 +135,17 @@ class JsonAppSettingsRepository:
             scan_shift_step_cm=clamp_scan_shift_step(raw.get("scan_shift_step_cm", 0.5)),
             text_font_family=raw_text_font_family(raw.get("text_font_family")),
             text_font_size=raw_text_font_size(raw.get("text_font_size")),
+            correction_panel_layout=raw_panel_key(raw.get("correction_panel_layout")),
+            correction_panel_collapsed=raw_panel_keys(raw.get("correction_panel_collapsed")),
+            correction_panel_tab=raw_panel_key(raw.get("correction_panel_tab")),
         )
 
     def save(self, settings: AppRuntimeSettings) -> AppRuntimeSettings:
-        """Write all runtime settings atomically (Scan-Werkstatt steps and the raw text font included)."""
+        """Write all runtime settings atomically (Scan-Werkstatt steps, raw text font and correction panel included).
+
+        Callers that change only some values pass ``dataclasses.replace(load(), ...)``
+        (see `save_exam_index_dir`), so a value they do not know is never dropped.
+        """
         normalized = settings.exam_index_dir.resolve()
         normalized.mkdir(parents=True, exist_ok=True)
         color = settings.default_annotation_color.strip()
@@ -136,9 +160,15 @@ class JsonAppSettingsRepository:
             "scan_shift_step_cm": clamp_scan_shift_step(settings.scan_shift_step_cm),
             "text_font_family": raw_text_font_family(settings.text_font_family),
             "text_font_size": raw_text_font_size(settings.text_font_size),
+            "correction_panel_layout": raw_panel_key(settings.correction_panel_layout),
+            "correction_panel_collapsed": (
+                list(settings.correction_panel_collapsed) if settings.correction_panel_collapsed is not None else None
+            ),
+            "correction_panel_tab": raw_panel_key(settings.correction_panel_tab),
         }
         atomic_write_json(self._settings_file, payload)
-        return AppRuntimeSettings(
+        return replace(
+            settings,
             exam_index_dir=normalized,
             default_annotation_color=color,
             default_annotation_pdf_font_size=size,
@@ -150,15 +180,12 @@ class JsonAppSettingsRepository:
 
     def save_exam_index_dir(self, exam_index_dir: Path) -> AppRuntimeSettings:
         """Change only the exam index folder, keeping every other stored setting."""
-        current = self.load()
+        return self.save(replace(self.load(), exam_index_dir=exam_index_dir))
+
+    def save_correction_panel(
+        self, *, layout: str, collapsed: tuple[str, ...], tab: str | None
+    ) -> AppRuntimeSettings:
+        """Store how the user arranged the correction panel, keeping every other stored setting."""
         return self.save(
-            AppRuntimeSettings(
-                exam_index_dir=exam_index_dir,
-                default_annotation_color=current.default_annotation_color,
-                default_annotation_pdf_font_size=current.default_annotation_pdf_font_size,
-                scan_rotation_step_deg=current.scan_rotation_step_deg,
-                scan_shift_step_cm=current.scan_shift_step_cm,
-                text_font_family=current.text_font_family,
-                text_font_size=current.text_font_size,
-            )
+            replace(self.load(), correction_panel_layout=layout, correction_panel_collapsed=tuple(collapsed), correction_panel_tab=tab)
         )

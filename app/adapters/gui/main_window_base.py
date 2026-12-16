@@ -263,7 +263,7 @@ class MainWindowBase(BwBaseWindow):
             value=self._marker_color_name_for_hex(self._default_annotation_color_hex)
         )
         self._correction_marker_info_var = ui.StringVar(value="Markierung: Richtig")
-        self._correction_sync_info_var = ui.StringVar(value="Sync: keine Auswahl")
+        self._correction_sync_info_var = ui.StringVar(value="Keine Markierung ausgewählt")
         self._correction_finished_var = ui.BooleanVar(value=False)
         self._correction_finished_hint_var = ui.StringVar(value="Fertigstatus nicht aktiv")
         self._correction_finished_all_var = ui.BooleanVar(value=False)

@@ -39,9 +39,6 @@ class MainWindowCorrectionCoreMixin:
 
         self._build_correction_nav_dropdowns(correction_actions)
 
-        self._correction_max_points_var = ui.StringVar(value="Max: -")
-        widgets.Label(correction_actions, textvariable=self._correction_max_points_var, style="Status.TLabel").pack(side=ui.LEFT, padx=(12, 0))
-
         correction_zoom_actions = widgets.Frame(correction_actions, style="Surface.TFrame")
         correction_zoom_actions.pack(side=ui.RIGHT)
         widgets.Label(correction_zoom_actions, textvariable=self._correction_zoom_info_var, style="Muted.TLabel").pack(side=ui.RIGHT, padx=(8, 0))
@@ -74,37 +71,15 @@ class MainWindowCorrectionCoreMixin:
         zoom_out_correction_button.pack(side=ui.RIGHT, padx=(8, 0))
         self._attach_hover_help(zoom_out_correction_button, label="Korrektur-Zoom verkleinern", intent=UiIntent.CORRECTION_ZOOM_OUT)
         self._build_correction_step_button(correction_actions)
-
-    def _build_correction_view_form_save_nav(self) -> None:
-        correction_buttons = widgets.Frame(self._correction_form_panel.content, style="Surface.TFrame")
-        correction_buttons.pack(fill=ui.X, pady=(10, 0))
-
+        # Formerly at the bottom of the right column (footer removed with the module panel).
         save_comments_button = widgets.Button(
-            correction_buttons,
+            correction_actions,
             text="Alle PDFs überschreiben",
             style="SecondaryAction.TButton",
             command=self._save_correction_annotations_to_pdfs,
         )
-        save_comments_button.pack(side=ui.LEFT)
+        save_comments_button.pack(side=ui.RIGHT, padx=(0, 12))
         self._attach_hover_help(save_comments_button, label="Alle Original-PDFs dieser Klausur mit ihren Markierungen überschreiben")
-
-        prev_correction_student_button = widgets.Button(
-            correction_buttons,
-            text="◀ Person",
-            style="SecondaryAction.TButton",
-            command=lambda: self._change_correction_student(-1),
-        )
-        prev_correction_student_button.pack(side=ui.RIGHT)
-        self._attach_hover_help(prev_correction_student_button, label="Vorherige Person in Korrektur", intent=UiIntent.DETAIL_NAVIGATE_LEFT)
-
-        next_correction_student_button = widgets.Button(
-            correction_buttons,
-            text="Person ▶",
-            style="SecondaryAction.TButton",
-            command=lambda: self._change_correction_student(1),
-        )
-        next_correction_student_button.pack(side=ui.RIGHT, padx=(0, 8))
-        self._attach_hover_help(next_correction_student_button, label="Nächste Person in Korrektur", intent=UiIntent.DETAIL_NAVIGATE_RIGHT)
 
     def _start_correction_mode(self) -> None:
         """Enter the task-centric correction: one (sub)task at a time, all its regions stacked."""
@@ -200,14 +175,14 @@ class MainWindowCorrectionCoreMixin:
         self._refresh_correction_expectations()
         task_code, max_points = self._selected_correction_task()
         if task_code is None:
-            self._correction_max_points_var.set("Max: -")
+            self._correction_max_points_var.set("")
             if load_saved_points:
                 self._correction_points_var.set("")
                 self._correction_comment_var.set("")
             self._refresh_correction_completion_controls()
             return
 
-        self._correction_max_points_var.set(f"Max: {max_points:g}" + (" (Bonus)" if self._correction_task_is_bonus(task_code) else ""))
+        self._correction_max_points_var.set(f"von {max_points:g} P" + (" (Bonus)" if self._correction_task_is_bonus(task_code) else ""))
         if not load_saved_points or self._controller is None or self._current_exam is None:
             return
         student = self._current_correction_student()

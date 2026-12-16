@@ -14,6 +14,7 @@ import base64
 import io
 
 from app.adapters.gui.main_window_constants import CORRECTION_MARKER_COLORS
+from app.adapters.gui.main_window_correction_panel import MODULE_MARKS
 from app.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_KEY
 from app.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
 
@@ -21,8 +22,13 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import on_combobox_select, ui, widgets
+from bw_gui.widgets import FlowFrame
 
-PALETTE_COLUMNS = 6
+PALETTE_STYLE = "SecondaryAction.TButton"
+PALETTE_ACTIVE_STYLE = "SegmentedActive.TButton"
+# Fixed inner padding of every symbol button: overrides the (different) style
+# paddings, so highlighting a button never changes its size.
+PALETTE_BUTTON_PADDING = (4, 3)
 ICON_BOX_PX = (30, 22)
 ICON_FONT_PT = 14.0
 
@@ -47,13 +53,19 @@ class MainWindowCorrectionMarkerPaletteMixin:
     """Colour combobox, symbol buttons and the current-tool state."""
 
     def _build_correction_view_form_markers(self) -> None:
-        """"Markierungen" block: colour choice and the symbol grid."""
-        marker_controls = widgets.Frame(self._correction_form_panel.content, style="Surface.TFrame")
-        marker_controls.pack(fill=ui.X, pady=(10, 0))
-        widgets.Label(marker_controls, text="Markierungen", style="Muted.TLabel").pack(anchor=ui.W)
+        """Module "Markierungen": colour choice and the symbol grid.
+
+        The grid is a ``FlowFrame``: as many symbols per row as the column is wide
+        (narrow in the side-by-side layout, wide below each other). The chosen
+        symbol is highlighted (``SegmentedActive.TButton``) instead of being named
+        in a permanent text line; every button has the same fixed inner padding,
+        so the highlight never changes its size and the grid never re-flows.
+        """
+        marker_controls = widgets.Frame(self._correction_module(MODULE_MARKS), style="Surface.TFrame")
+        marker_controls.pack(fill=ui.X)
 
         color_row = widgets.Frame(marker_controls, style="Surface.TFrame")
-        color_row.pack(fill=ui.X, pady=(4, 0))
+        color_row.pack(fill=ui.X)
         widgets.Label(color_row, text="Farbe", style="Muted.TLabel").pack(side=ui.LEFT)
         color_combo = widgets.Combobox(
             color_row,
@@ -65,22 +77,36 @@ class MainWindowCorrectionMarkerPaletteMixin:
         color_combo.pack(side=ui.LEFT, padx=(8, 0))
         on_combobox_select(color_combo, self._on_correction_marker_color_changed)
 
-        grid = widgets.Frame(marker_controls, style="Surface.TFrame")
-        grid.pack(anchor=ui.W, pady=(6, 0))
+        grid = FlowFrame(marker_controls, gap_x=4, gap_y=4, style="Surface.TFrame")
+        grid.pack(fill=ui.X, pady=(6, 0))
         self._marker_palette_grid = grid  # hidden in Korrektur-Schritt 2 (a click inserts a value there)
+        self._marker_color_row = color_row
         self._marker_palette_buttons: dict[str, widgets.Button] = {}
         self._marker_palette_photos: list[ui.PhotoImage] = []
-        for position, symbol in enumerate(MARK_SYMBOLS):
-            button = widgets.Button(
+        for symbol in MARK_SYMBOLS:
+            button = grid.add(widgets.Button(
                 grid,
-                style="SecondaryAction.TButton",
+                style=PALETTE_STYLE,
+                padding=PALETTE_BUTTON_PADDING,
+                takefocus=False,
                 command=lambda value=symbol.key: self._set_correction_marker_tool(value),
-            )
-            button.grid(row=position // PALETTE_COLUMNS, column=position % PALETTE_COLUMNS, padx=(0, 4), pady=(0, 4))
+            ))
             self._attach_hover_help(button, label=f"Markierung: {symbol.label}", shortcut=shortcut_display(symbol.shortcut))
             self._marker_palette_buttons[symbol.key] = button
         self._refresh_marker_palette_icons()
-        self._correction_marker_controls_frame = marker_controls
+        self._refresh_marker_palette_selection()
+
+    def _refresh_marker_palette_selection(self) -> None:
+        """Highlight the button of the current symbol (the one a canvas click places)."""
+        for key, button in self._marker_palette_buttons.items():
+            button.configure(style=PALETTE_ACTIVE_STYLE if key == self._correction_marker_tool_key else PALETTE_STYLE)
+
+    def _show_marker_palette(self, shown: bool) -> None:
+        """Show the symbol grid (Schritt 1) or hide it (Schritt 2: a click inserts a value there)."""
+        if not shown:
+            self._marker_palette_grid.pack_forget()
+        elif not self._marker_palette_grid.winfo_manager():
+            self._marker_palette_grid.pack(fill=ui.X, pady=(6, 0), after=self._marker_color_row)
 
     def _refresh_marker_palette_icons(self) -> None:
         """(Re-)draw every palette icon in the current marker colour."""
@@ -104,4 +130,6 @@ class MainWindowCorrectionMarkerPaletteMixin:
         if symbol is None:
             return
         self._correction_marker_tool_key = tool_key
+        # Status text for the symbol key (`_on_marker_tool_key`); the palette shows the highlight.
         self._correction_marker_info_var.set(f"Markierung: {symbol.label} ({shortcut_display(symbol.shortcut)})")
+        self._refresh_marker_palette_selection()

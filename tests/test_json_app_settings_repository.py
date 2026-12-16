@@ -79,3 +79,24 @@ def test_save_exam_index_dir_keeps_annotation_defaults(tmp_path: Path) -> None:
 def test_every_test_runs_with_an_isolated_appdata(tmp_path: Path) -> None:
     """Guard for the conftest fixture: no test may read the real settings or register exams in the real Klausurliste."""
     assert Path(os.environ["APPDATA"]).is_relative_to(tmp_path)
+
+
+def test_correction_panel_arrangement_round_trips_and_survives_other_saves(tmp_path: Path) -> None:
+    """The panel values are kept by every partial save (index folder), and garbage loads as "never stored"."""
+    base_dir = tmp_path / "repo"
+    base_dir.mkdir(parents=True)
+    repository = JsonAppSettingsRepository(app_name="korrektor-test", base_dir=base_dir, default_exam_index_dir=base_dir / ".idx")
+    repository.save(AppRuntimeSettings(exam_index_dir=tmp_path / "index-a", default_annotation_color="#ff4fa3"))
+
+    repository.save_correction_panel(layout="tabs", collapsed=("marks", "supersymbol"), tab="selection")
+    repository.save_exam_index_dir(tmp_path / "index-b")
+    settings = repository.load()
+    assert (settings.correction_panel_layout, settings.correction_panel_collapsed, settings.correction_panel_tab) == (
+        "tabs", ("marks", "supersymbol"), "selection",
+    )
+    assert settings.default_annotation_color == "#ff4fa3"
+
+    fresh = JsonAppSettingsRepository(app_name="korrektor-test2", base_dir=base_dir, default_exam_index_dir=base_dir / ".idx")
+    fresh.save(AppRuntimeSettings(exam_index_dir=tmp_path / "index-c"))
+    loaded = fresh.load()
+    assert (loaded.correction_panel_layout, loaded.correction_panel_collapsed, loaded.correction_panel_tab) == (None, None, None)

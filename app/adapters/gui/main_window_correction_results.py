@@ -13,6 +13,7 @@ itself lives in `main_window_correction_results_view.py`; the step switch in
 from __future__ import annotations
 
 from app.adapters.gui.dialog_services import messagebox
+from app.adapters.gui.main_window_correction_panel import MODULE_RESULTS
 from app.adapters.gui.main_window_constants import RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
 from app.core.domain.annotation_move import clamp_into_box
 from app.core.domain.model_students import LIVE_GRADE, LIVE_POINTS, LiveValue
@@ -35,13 +36,13 @@ class MainWindowCorrectionResultsMixin:
     """Controls of Korrektur-Schritt 2 and the click that inserts a value."""
 
     def _build_correction_view_form_results(self) -> None:
-        """Build the "Ergebnisse" block (not packed: `_show_correction_step` shows it in Schritt 2 only)."""
-        frame = widgets.Frame(self._correction_form_panel.content, style="Surface.TFrame")
+        """Module "Ergebnisse eintragen" (hidden in Schritt 1, `_show_correction_step`)."""
+        frame = widgets.Frame(self._correction_module(MODULE_RESULTS), style="Surface.TFrame")
+        frame.pack(fill=ui.X)
         self._results_controls_frame = frame
-        widgets.Label(frame, text="Ergebnisse eintragen", style="Muted.TLabel").pack(anchor=ui.W)
 
         kind_row = widgets.Frame(frame, style="Surface.TFrame")
-        kind_row.pack(fill=ui.X, pady=(4, 0))
+        kind_row.pack(fill=ui.X)
         widgets.Label(kind_row, text="Wert", style="Muted.TLabel").pack(side=ui.LEFT)
         kind_combo = widgets.Combobox(
             kind_row, textvariable=self._results_kind_var, state="readonly", width=10, values=tuple(RESULTS_KIND_BY_LABEL)

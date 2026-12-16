@@ -15,6 +15,7 @@ user's move: save the entries of Schritt 1, switch, render.
 from __future__ import annotations
 
 from app.adapters.gui.main_window_constants import CORRECTION_STEP_RESULTS, CORRECTION_STEP_TASKS
+from app.adapters.gui.main_window_correction_panel import MODULE_GRADE, MODULE_RESULTS, MODULE_SUPERSYMBOL
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
@@ -72,27 +73,25 @@ class MainWindowCorrectionStepsMixin:
     def _show_correction_step(self, step: str) -> None:
         """Arrange title, header dropdowns and form blocks for ``step`` (no rendering, no saving).
 
-        Schritt 1 shows "Aufgabe", the points/comment form, the symbol grid
-        and the Supersymbol; Schritt 2 shows "Seite" and the Ergebnisse block
-        instead. Colour, size/rotation and "Durchdrücken" stay in both steps.
+        Schritt 1 shows "Aufgabe" and the modules "Bewerten" (points/comment),
+        "Markierungen" with the symbol grid and "Supersymbol"; Schritt 2 shows
+        "Seite" and the module "Ergebnisse eintragen" instead. Colour and the
+        module "Auswahl" stay in both steps. Only module visibility changes
+        (`set_module_hidden`), never the user's arrangement.
         """
         self._correction_step = step
         self._correction_title_var.set(_TITLES[step])
         self._correction_step_button.configure(text=_BUTTON_TEXTS[step])
         results = step == CORRECTION_STEP_RESULTS
-        markers = self._correction_marker_controls_frame
         if results:
             self._correction_task_nav_frame.pack_forget()
             self._results_page_nav_frame.pack(side=ui.LEFT, before=self._correction_student_nav_frame)
             self._correction_max_points_var.set("")
-            self._correction_form_frame.pack_forget()
-            self._supersymbol_controls_frame.pack_forget()
-            self._marker_palette_grid.pack_forget()
-            self._results_controls_frame.pack(fill=ui.X, pady=(8, 0), before=markers)
-            return
-        self._results_page_nav_frame.pack_forget()
-        self._correction_task_nav_frame.pack(side=ui.LEFT, before=self._correction_student_nav_frame)
-        self._results_controls_frame.pack_forget()
-        self._correction_form_frame.pack(fill=ui.X, pady=(8, 0), before=markers)
-        self._marker_palette_grid.pack(anchor=ui.W, pady=(6, 0), before=self._marker_transform_row)
-        self._supersymbol_controls_frame.pack(fill=ui.X, pady=(10, 0), after=markers)
+        else:
+            self._results_page_nav_frame.pack_forget()
+            self._correction_task_nav_frame.pack(side=ui.LEFT, before=self._correction_student_nav_frame)
+        panel = self._correction_panel
+        panel.set_module_hidden(MODULE_GRADE, results)
+        panel.set_module_hidden(MODULE_SUPERSYMBOL, results)
+        panel.set_module_hidden(MODULE_RESULTS, not results)
+        self._show_marker_palette(not results)

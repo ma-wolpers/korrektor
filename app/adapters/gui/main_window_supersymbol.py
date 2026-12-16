@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Sequence
 
 from app.adapters.gui.dialog_services import messagebox
+from app.adapters.gui.main_window_correction_panel import MODULE_SUPERSYMBOL
 from app.adapters.gui.main_window_constants import (
     SUPERSYMBOL_OPERATOR_BY_LABEL,
     SUPERSYMBOL_OPERATOR_LABELS,
@@ -24,13 +25,13 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin):
     """
 
     def _build_correction_view_form_supersymbol(self) -> None:
-        supersymbol_controls = widgets.Frame(self._correction_form_panel.content, style="Surface.TFrame")
-        supersymbol_controls.pack(fill=ui.X, pady=(10, 0))
+        """Module "Supersymbol (Filter)" (its title is the module's; collapsed by default)."""
+        supersymbol_controls = widgets.Frame(self._correction_module(MODULE_SUPERSYMBOL), style="Surface.TFrame")
+        supersymbol_controls.pack(fill=ui.X)
         self._supersymbol_controls_frame = supersymbol_controls
-        widgets.Label(supersymbol_controls, text="Supersymbol (Filter)", style="Muted.TLabel").pack(anchor=ui.W)
 
         supersymbol_row1 = widgets.Frame(supersymbol_controls, style="Surface.TFrame")
-        supersymbol_row1.pack(fill=ui.X, pady=(4, 0))
+        supersymbol_row1.pack(fill=ui.X)
         widgets.Label(supersymbol_row1, text="Aufgabe(n)", style="Muted.TLabel").pack(side=ui.LEFT)
         self._supersymbol_scope_var = ui.StringVar(value="")
         self._supersymbol_scope_combo = widgets.Combobox(

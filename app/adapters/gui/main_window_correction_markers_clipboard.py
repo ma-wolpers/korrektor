@@ -227,4 +227,5 @@ class MainWindowCorrectionMarkersClipboardMixin:
                         tags=("correction_annotation",),
                     )
                     self._correction_canvas.tag_raise(item_id)
-                self._refresh_correction_sync_info()
+        # Always (not only with a selection): the module "Auswahl" must also follow a deselection.
+        self._refresh_correction_sync_info()

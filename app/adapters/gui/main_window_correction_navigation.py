@@ -3,7 +3,7 @@
 The current task is ``self._correction_task_code`` (a task code, ``None`` before the
 correction starts) and the current person is ``self._correction_cursor`` (position in
 ``self._correction_student_indices``). Both dropdowns only *show* this state
-(``NavDropdown``); every move - dropdown pick, ↑/↓, Strg+↑/↓, ←/→, "◀ Person"/"Person ▶" -
+(``NavDropdown``); every move - dropdown pick, ↑/↓, Strg+↑/↓, ←/→, ◀/▶ beside the person dropdown -
 runs through ``_go_to_correction_task`` or ``_go_to_correction_cursor``, which save the
 points and comment of the *current* task/person first and only then switch. Moved out of
 ``main_window_correction_core.py`` (file-size rule) when the person dropdown was added.
@@ -15,6 +15,7 @@ from collections.abc import Hashable
 
 from app.adapters.gui.evaluation_format import task_label
 from app.adapters.gui.nav_dropdown import NavDropdown
+from app.adapters.gui.ui_intents import UiIntent
 from app.core.domain.models import StudentExam
 from app.core.domain.task_spec import main_task_of
 
@@ -49,8 +50,20 @@ class MainWindowCorrectionNavigationMixin:
         self._correction_student_nav_frame = widgets.Frame(parent, style="Surface.TFrame")
         self._correction_student_nav_frame.pack(side=ui.LEFT)
         widgets.Label(self._correction_student_nav_frame, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
+        # ◀ dropdown ▶ (the arrows were "◀ Person"/"Person ▶" below the right column).
+        self._student_step_button("◀", -1, "Vorherige Person", UiIntent.DETAIL_NAVIGATE_LEFT).pack(side=ui.LEFT, padx=(0, 4))
         self._correction_student_dropdown = NavDropdown(self._correction_student_nav_frame, width=22, on_pick=self._on_correction_student_picked)
         self._correction_student_dropdown.widget.pack(side=ui.LEFT)
+        self._student_step_button("▶", 1, "Nächste Person", UiIntent.DETAIL_NAVIGATE_RIGHT).pack(side=ui.LEFT, padx=(4, 0))
+
+    def _student_step_button(self, text: str, delta: int, label: str, intent: str) -> widgets.Button:
+        """A small ◀/▶ button beside the person dropdown: same move as ←/→ (saves first, `_change_correction_student`)."""
+        button = widgets.Button(
+            self._correction_student_nav_frame, text=text, width=3, style="SecondaryAction.TButton",
+            command=lambda: self._change_correction_student(delta), takefocus=False,
+        )
+        self._attach_hover_help(button, label=label, intent=intent)
+        return button
 
     def _refresh_correction_nav_dropdowns(self) -> None:
         """Show the current task and person in the dropdowns (entries rebuilt only when changed).

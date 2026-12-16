@@ -171,9 +171,9 @@ def test_bonus_task_is_marked_in_the_dropdown_and_the_max_label(correction):
         labels = tuple(window._correction_task_dropdown.widget.cget("values"))
         assert labels == ("1A (2 P.)", "1B (1 P.)", "2A (3 P., Bonus)")
         window._go_to_correction_task("2A")
-        assert window._correction_max_points_var.get() == "Max: 3 (Bonus)"
+        assert window._correction_max_points_var.get() == "von 3 P (Bonus)"
         window._go_to_correction_task("1A")
-        assert window._correction_max_points_var.get() == "Max: 2"
+        assert window._correction_max_points_var.get() == "von 2 P"
     finally:
         window._current_exam.tasks[2].is_bonus = False
 
