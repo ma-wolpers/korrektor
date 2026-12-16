@@ -1,103 +1,51 @@
 from __future__ import annotations
 
-from pathlib import Path
-
-import fitz
-
 from app.adapters.gui.dialog_services import messagebox
-from app.core.domain.mark_bounds import mark_is_inside
 from app.core.domain.mark_labels import mark_label, mark_location_line
 from app.core.domain.models import PdfAnnotation
-from app.infrastructure.pdf.mark_stamps import add_mark_stamp, remove_marker_stamps
-from app.infrastructure.pdf.pdf_document_writer import rewrite_pdf_atomically
 
 
 class MainWindowCorrectionMarkersExportMixin:
-    """"Alle PDFs überschreiben": burn every mark into its student's PDF as an image stamp.
+    """"PDFs jetzt schreiben": bring every working PDF's burnt-in marks up to date now, then report.
 
-    The stamps are the same images the correction preview shows
-    (``app/infrastructure/pdf/mark_stamps.py``); earlier Korrektor marks on a page
-    are removed first, so re-running replaces instead of duplicating. Marks outside
-    their bounds (`mark_bounds`: the region box, the whole page for a Seitenmarke of
-    Korrektur-Schritt 2, or a page the PDF no longer has) are not burnt in;
-    afterwards one question names each of them
-    (person, page, sub-task, symbol - `mark_labels.mark_location_line`) and offers to
+    Writing itself (which PDFs are pending, the one write path, the recorded
+    state) lives in `MainWindowPdfMarkSyncMixin` (`main_window_pdf_mark_sync.py`);
+    only PDFs whose marks changed since their last write are rewritten. The
+    stamps are the preview's images (``mark_stamps``); marks outside their
+    bounds are not burnt in - afterwards one question names each of them (person,
+    page, sub-task, symbol - `mark_labels.mark_location_line`, taken from the
+    recorded state, so also those of PDFs that needed no rewrite) and offers to
     delete them in one undo step.
 
     Punkte-/Prozent-/Noten-Superpositionen are brought to the current points
-    first (`refresh_live_contents`, after saving the points field
-    still being typed in); one whose value is missing now keeps its last
-    text and is named afterwards (`_report_stale_live_marks`).
+    first (`refresh_live_contents`, after saving the points field still being
+    typed in); one whose value is missing now keeps its last text and is named
+    afterwards (`_report_stale_live_marks`).
     """
 
     _OUTSIDE_PREVIEW_LINES = 12
 
     def _save_correction_annotations_to_pdfs(self) -> None:
+        """Write all pending PDFs now; show failures, missing values and marks left out."""
         if self._current_exam is None or self._controller is None:
             return
-
         self._save_current_correction_score()
         self._save_current_correction_comment()
-        self._current_exam, stale_live_marks = self._controller.refresh_live_contents(exam=self._current_exam)
-
-        grouped: dict[str, list[PdfAnnotation]] = {}
-        for annotation in self._current_exam.pdf_annotations:
-            grouped.setdefault(annotation.student_pdf, []).append(annotation)
-
-        templates = self._build_correction_templates(self._current_exam)
-
-        if not grouped:
-            messagebox.showinfo("Hinweis", "Keine Markierungen zum Speichern vorhanden.")
+        result = self._write_pending_pdfs()
+        if result.failures:
+            messagebox.showerror("PDF-Speichern fehlgeschlagen", "\n".join(result.failures))
             return
-
-        failures: list[str] = []
-        skipped_annotations: list[PdfAnnotation] = []
-        for student_pdf, annotations in grouped.items():
-            pdf_path = Path(self._current_exam.folder_path) / student_pdf
-            if not pdf_path.exists():
-                failures.append(f"Datei fehlt: {student_pdf}")
-                continue
-
-            cached_document = self._doc_cache.pop(student_pdf, None)
-            if cached_document is not None:
-                try:
-                    cached_document.close()
-                except Exception:
-                    pass
-
-            outside: list[PdfAnnotation] = []
-
-            def _mutate(document: fitz.Document, annotations=annotations, outside=outside) -> None:
-                outside.clear()
-                for page_index in range(document.page_count):
-                    remove_marker_stamps(document.load_page(page_index))
-                for annotation in annotations:
-                    if not 1 <= annotation.page_number <= document.page_count:
-                        outside.append(annotation)
-                        continue
-                    page = document.load_page(annotation.page_number - 1)
-                    if not mark_is_inside(annotation, templates, tuple(page.rect)):
-                        outside.append(annotation)
-                        continue
-                    add_mark_stamp(page, annotation)
-
-            try:
-                rewrite_pdf_atomically(pdf_path, _mutate)
-            except Exception as exc:
-                failures.append(f"{student_pdf}: {exc}")
-            skipped_annotations.extend(outside)
-
-        if failures:
-            messagebox.showerror("PDF-Speichern fehlgeschlagen", "\n".join(failures))
-            return
-
         self._apply_detail_labels(self._current_exam)
         self._render_correction_preview()
-        self._status_var.set("Original-PDF mit Markierungen überschrieben")
-        if stale_live_marks:
-            self._report_stale_live_marks(stale_live_marks)
-        if skipped_annotations:
-            self._offer_to_delete_outside_marks(skipped_annotations)
+        count = len(result.written)
+        self._status_var.set(
+            f"{count} PDF{'s' if count != 1 else ''} mit den aktuellen Markierungen geschrieben" if count else "Alle PDFs sind aktuell"
+        )
+        if result.stale_live_marks:
+            self._report_stale_live_marks(result.stale_live_marks)
+        left_out = self._marks_left_out_of_pdfs()
+        if left_out:
+            self._offer_to_delete_outside_marks(left_out)
 
     def _report_stale_live_marks(self, stale: list[tuple[PdfAnnotation, str]]) -> None:
         """Name every Superposition mark that kept its last text because its value is missing now, and why."""

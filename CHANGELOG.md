@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **„Alle PDFs überschreiben“ schreibt nur noch, was sich geändert hat.** PDFs, deren Markierungen seit dem letzten Schreiben gleich geblieben sind, werden nicht mehr angefasst (schneller, weniger Cloud-Uploads); ohne Änderung meldet der Knopf „Alle PDFs sind aktuell“. Wurde eine PDF außerhalb geändert (z. B. in der Scan-Werkstatt), wird sie neu geschrieben. Der Stand liegt in `korrektor_pdf_marks.json` im Klausurordner.
 - **Korrekturspalte neu geordnet.** Die rechte Spalte der Korrektur besteht jetzt aus Bereichen, die du einzeln auf- und zuklappen kannst: „Bewerten“ (Punkte, Erwartungshorizont, Kommentar, Fertig), „Markierungen“, „Auswahl“ und „Supersymbol (Filter)“ (anfangs zugeklappt). Mit den drei kleinen Knöpfen oben rechts ordnest du sie untereinander, nebeneinander (Bewerten links, Werkzeuge rechts) oder als Tabs an (Bewerten bleibt oben, die Werkzeuge teilen sich die Tabs darunter). Anordnung und zugeklappte Bereiche merkt sich der Korrektor. Außerdem:
   - Das gewählte Symbol ist im Symbolraster hervorgehoben, das Raster nutzt die Breite der Spalte.
   - „Auswahl“ ist ausgegraut, solange keine Markierung ausgewählt ist; der Sync-Stand steht nur bei einer Auswahl da.

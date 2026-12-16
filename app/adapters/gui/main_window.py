@@ -28,6 +28,7 @@ from app.adapters.gui.main_window_layout import MainWindowLayoutMixin
 from app.adapters.gui.main_window_dispatch import MainWindowDispatchMixin
 from app.adapters.gui.main_window_supersymbol import MainWindowSupersymbolMixin
 from app.adapters.gui.main_window_correction_markers_export import MainWindowCorrectionMarkersExportMixin
+from app.adapters.gui.main_window_pdf_mark_sync import MainWindowPdfMarkSyncMixin
 from app.adapters.gui.main_window_correction_markers_clipboard import MainWindowCorrectionMarkersClipboardMixin
 from app.adapters.gui.main_window_correction_markers_transform import MainWindowCorrectionMarkersTransformMixin
 from app.adapters.gui.main_window_correction_markers import MainWindowCorrectionMarkersMixin
@@ -97,6 +98,7 @@ class MainWindow(
     MainWindowDispatchMixin,
     MainWindowSupersymbolMixin,
     MainWindowCorrectionMarkersExportMixin,
+    MainWindowPdfMarkSyncMixin,
     MainWindowCorrectionMarkersClipboardMixin,
     MainWindowCorrectionMarkersTransformMixin,
     MainWindowCorrectionMarkersMixin,

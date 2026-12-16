@@ -19,6 +19,7 @@ one test function against one shared setup.
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import fitz
@@ -118,8 +119,18 @@ def _run_checks(window, pdf_path: Path) -> None:
         document.close()
     assert any(subject == "KORREKTOR_MARKER:anno-1" for subject in subjects)
 
-    # --- 2. Re-running replaces the marker annotation instead of duplicating it. ---
+    # --- 2a. Nothing changed: re-running leaves the file untouched (fingerprint + mtime match). ---
+    written_at = pdf_path.stat().st_mtime_ns
     window._save_correction_annotations_to_pdfs()
+    assert pdf_path.stat().st_mtime_ns == written_at
+    assert window._status_var.get() == "Alle PDFs sind aktuell"
+
+    # --- 2b. A moved mark: the rewrite replaces the marker annotation instead of duplicating it. ---
+    window._current_exam = replace(
+        window._current_exam, pdf_annotations=[replace(item, x=20.0) for item in window._current_exam.pdf_annotations]
+    )
+    window._save_correction_annotations_to_pdfs()
+    assert pdf_path.stat().st_mtime_ns != written_at
 
     document = fitz.open(pdf_path)
     try:
@@ -195,6 +206,7 @@ def test_page_marks_are_burnt_in_anywhere_on_their_page(tmp_path: Path, korrekto
     used to be skipped silently because it was bound to the region.
     """
     from app.adapters.gui import main_window_correction_markers_export as export_module
+    from app.infrastructure.pdf import mark_writeback as writeback_module
     from app.core.domain.models import LiveValue
 
     exam_folder = tmp_path / "exam"
@@ -221,7 +233,7 @@ def test_page_marks_are_burnt_in_anywhere_on_their_page(tmp_path: Path, korrekto
     window.deps.exam_repository.save_exam(exam)
     window.deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=7.5, max_points=10.0)
     stamped: list[tuple[int, str]] = []
-    monkeypatch.setattr(export_module, "add_mark_stamp", lambda page, annotation: stamped.append((page.number, annotation.content)))
+    monkeypatch.setattr(writeback_module, "add_mark_stamp", lambda page, annotation: stamped.append((page.number, annotation.content)))
     monkeypatch.setattr(export_module.messagebox, "askyesno", lambda *a, **k: pytest.fail("no mark may count as outside"))
     window._current_exam = exam
     try:
@@ -236,6 +248,7 @@ def test_page_marks_are_burnt_in_anywhere_on_their_page(tmp_path: Path, korrekto
 def test_overwriting_pdfs_burns_in_the_current_points_of_a_superposition(tmp_path: Path, korrektor_window, monkeypatch) -> None:
     """Points changed after "Punkte einfügen": the PDF gets the new value; a value missing now keeps the last one, with a hint."""
     from app.adapters.gui import main_window_correction_markers_export as export_module
+    from app.infrastructure.pdf import mark_writeback as writeback_module
     from app.core.domain.models import LiveValue
 
     exam_folder = tmp_path / "exam"
@@ -261,7 +274,7 @@ def test_overwriting_pdfs_burns_in_the_current_points_of_a_superposition(tmp_pat
     deps.exam_repository.save_exam(exam)
     stamped: list[str] = []
     warnings: list[str] = []
-    monkeypatch.setattr(export_module, "add_mark_stamp", lambda page, annotation: stamped.append(annotation.content))
+    monkeypatch.setattr(writeback_module, "add_mark_stamp", lambda page, annotation: stamped.append(annotation.content))
     monkeypatch.setattr(export_module.messagebox, "showwarning", lambda title, text: warnings.append(text))
     window._current_exam = exam
     try:
@@ -271,7 +284,10 @@ def test_overwriting_pdfs_burns_in_the_current_points_of_a_superposition(tmp_pat
 
         deps.score_repository.delete_score(exam=exam, student_id="alice", task_code="1A")
         window._save_correction_annotations_to_pdfs()
-        assert stamped == ["6/10", "6/10"]  # last known value, not the one from placing ("8")
+        # The mark keeps its last known value ("6/10", not "8" from placing): its fingerprint is
+        # unchanged, so the PDF already carries it and is not rewritten - the hint still comes.
+        assert stamped == ["6/10"]
+        assert [item.content for item in window._current_exam.pdf_annotations] == ["6/10"]
         assert len(warnings) == 1 and "Alice, S. 1" in warnings[0] and "es fehlt die Bewertung von Aufgabe 1A" in warnings[0]
     finally:
         window._current_exam = None

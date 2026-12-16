@@ -21,6 +21,7 @@ from app.infrastructure.repositories.csv_score_repository import CsvScoreReposit
 from app.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, JsonAppSettingsRepository
 from app.infrastructure.repositories.json_exam_repository import JsonExamRepository
 from app.infrastructure.repositories.json_grading_scale_repository import JsonGradingScaleRepository
+from app.infrastructure.repositories.pdf_mark_state_repository import PdfMarkStateRepository
 from app.infrastructure.repositories.pymupdf_scan_repository import PyMuPdfScanRepository
 from app.infrastructure.rendering.symbol_legend_renderer import MatplotlibSymbolLegendExportRepository
 from app.infrastructure.rendering.matplotlib_student_result_export_repository import (
@@ -41,6 +42,7 @@ class GuiDependencies:
     set_reading_complete_usecase: SetReadingCompleteUseCase
     exam_repository: JsonExamRepository
     score_repository: CsvScoreRepository
+    pdf_mark_state_repository: PdfMarkStateRepository
     grading_scale_repository: JsonGradingScaleRepository
     settings_repository: JsonAppSettingsRepository
     runtime_settings: AppRuntimeSettings
@@ -86,6 +88,7 @@ def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
         set_reading_complete_usecase=SetReadingCompleteUseCase(exam_repo=exam_repo),
         exam_repository=exam_repo,
         score_repository=score_repo,
+        pdf_mark_state_repository=PdfMarkStateRepository(),
         grading_scale_repository=grading_scale_repo,
         settings_repository=settings_repository,
         runtime_settings=runtime_settings,
