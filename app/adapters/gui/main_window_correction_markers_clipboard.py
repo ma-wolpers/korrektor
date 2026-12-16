@@ -170,7 +170,7 @@ class MainWindowCorrectionMarkersClipboardMixin:
 
         Only reads the points file when a shown mark has a `LiveValue`; a mark
         whose value is missing now keeps its stored (last known) text, exactly
-        like "Alle PDFs überschreiben". Nothing is changed or saved here.
+        like the PDF write-back. Nothing is changed or saved here.
         """
         if self._controller is None or self._current_exam is None or not any(item.live_value for item in annotations):
             return {}

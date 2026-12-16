@@ -7,7 +7,7 @@ from the rendered image, so a rotated or mirrored mark needs no position fix-ups
 Stamps carry the Print flag (PyMuPDF default for new annotations), so they print.
 
 Each stamp carries ``subject = "KORREKTOR_MARKER:<annotation_id>"``; re-exporting
-first removes every annotation with that prefix, so "Alle PDFs überschreiben" replaces
+first removes every annotation with that prefix, so the PDF write-back replaces
 the marks instead of piling them up (also the FreeText marks of older versions).
 
 Pages with a ``/Rotate`` entry: the mark's anchor is in coordinates of the *visible*

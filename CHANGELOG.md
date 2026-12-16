@@ -1,7 +1,10 @@
 # Changelog
 
 ## Unreleased
-- **„Alle PDFs überschreiben“ schreibt nur noch, was sich geändert hat.** PDFs, deren Markierungen seit dem letzten Schreiben gleich geblieben sind, werden nicht mehr angefasst (schneller, weniger Cloud-Uploads); ohne Änderung meldet der Knopf „Alle PDFs sind aktuell“. Wurde eine PDF außerhalb geändert (z. B. in der Scan-Werkstatt), wird sie neu geschrieben. Der Stand liegt in `korrektor_pdf_marks.json` im Klausurordner.
+- **PDFs aktualisieren sich von selbst.** In der Korrektur werden die Markierungen nach 3 Sekunden Ruhe (keine Änderung, keine Eingabe) im Hintergrund in die Original-PDFs geschrieben, eine PDF nach der anderen und nur die, deren Markierungen sich geändert haben. Spätestens beim Verlassen der Korrektur, beim Wechsel der Klausur, beim Beenden und vor dem Sammelexport werden alle noch offenen PDFs geschrieben; der Sammelexport bricht ab, wenn das nicht gelingt.
+  - Die Kopfzeile zeigt den Stand: „PDFs aktuell“, „PDFs: 2 ausstehend“, „1 nicht schreibbar“ (z. B. in einem anderen Programm geöffnet) und wie viele Markierungen außerhalb ihres Bereichs liegen und deshalb nicht in der PDF stehen.
+  - Der Knopf heißt jetzt „PDFs jetzt schreiben“: Er schreibt sofort, nennt fehlende Werte und bietet an, Markierungen außerhalb zu löschen. Ohne Änderung meldet er „Alle PDFs sind aktuell“ und fasst keine Datei an.
+  - Eine PDF, die außerhalb geändert wurde (z. B. in der Scan-Werkstatt), bekommt ihre Markierungen neu. Den Stand merkt sich die Datei `korrektor_pdf_marks.json` im Klausurordner.
 - **Korrekturspalte neu geordnet.** Die rechte Spalte der Korrektur besteht jetzt aus Bereichen, die du einzeln auf- und zuklappen kannst: „Bewerten“ (Punkte, Erwartungshorizont, Kommentar, Fertig), „Markierungen“, „Auswahl“ und „Supersymbol (Filter)“ (anfangs zugeklappt). Mit den drei kleinen Knöpfen oben rechts ordnest du sie untereinander, nebeneinander (Bewerten links, Werkzeuge rechts) oder als Tabs an (Bewerten bleibt oben, die Werkzeuge teilen sich die Tabs darunter). Anordnung und zugeklappte Bereiche merkt sich der Korrektor. Außerdem:
   - Das gewählte Symbol ist im Symbolraster hervorgehoben, das Raster nutzt die Breite der Spalte.
   - „Auswahl“ ist ausgegraut, solange keine Markierung ausgewählt ist; der Sync-Stand steht nur bei einer Auswahl da.

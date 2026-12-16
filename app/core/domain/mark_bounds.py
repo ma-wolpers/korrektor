@@ -1,7 +1,7 @@
 """Where a correction mark may lie: its region's box, or the whole page for a Seitenmarke (pure, no GUI).
 
 One answer for every caller that has to decide whether a mark is "inside":
-"Alle PDFs überschreiben" burns only marks inside their bounds, and copying a
+the PDF write-back burns only marks inside their bounds, and copying a
 mark stores its position relative to them. Before Seitenmarken existed this
 lived in the GUI (`_resolve_annotation_clip_box`) and knew only regions - a
 grade placed outside its region was silently never exported.

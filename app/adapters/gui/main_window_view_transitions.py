@@ -56,7 +56,11 @@ class MainWindowViewTransitionsMixin:
         self._show_detail_mode()
 
     def _return_to_overview(self) -> None:
-        """Close the current exam and all its active mode state, showing the overview."""
+        """Close the current exam and all its active mode state, showing the overview.
+
+        Pending PDFs of the exam are written first (`_flush_pending_pdfs`, "spätestens").
+        """
+        self._flush_pending_pdfs()
         self._close_all_cached_documents()
         self._current_exam = None
         self._detail_exam_file = None

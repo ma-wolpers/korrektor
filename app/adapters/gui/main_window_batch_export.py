@@ -174,6 +174,10 @@ class MainWindowBatchExportMixin:
         target_dir = filedialog.askdirectory(title="Zielordner für den Sammelexport wählen")
         if not target_dir:
             return
+        # The export copies the working PDFs: they must carry the current marks first.
+        if not self._write_pdfs_now():
+            self._status_var.set("Sammelexport abgebrochen: PDFs nicht aktuell")
+            return
 
         result = self._controller.export_students_batch(
             exam=self._current_exam,

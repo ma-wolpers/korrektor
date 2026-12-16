@@ -2,7 +2,7 @@
 
 Before Korrektur-Schritt 2 ("Ergebnisse eintragen") existed, a Superposition
 value was placed from inside a region: it carried that region's ``region_id``
-(and so lived and died with the region), and "Alle PDFs überschreiben" burnt
+(and so lived and died with the region), and the PDF write-back burnt
 it in only while it lay inside that region's box on the region's page - a
 grade placed on another page or beside the region never reached the PDF.
 

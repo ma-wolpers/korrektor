@@ -1,7 +1,7 @@
 """Current text of a Punkte-/Prozent-/Noten-Superposition mark (pure, no GUI).
 
 One computation for placing (`UiIntentControllerSuperpositionMixin`), the
-correction preview and "Alle PDFs überschreiben", so a mark always shows the
+correction preview and the PDF write-back, so a mark always shows the
 value of the points recorded *now*, never the one from the moment it was
 placed. Sums follow the Auswertung's one sum rule (`student_result._summarize`
 via `compute_student_result`): bonus tasks add to the achieved points but not
@@ -10,12 +10,12 @@ to the maximum, and any unscored task makes the value unavailable.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Sequence
 
 from app.core.domain.grading_scale import GradingScaleSnapshot
 from app.core.domain.model_students import LIVE_GRADE, LIVE_POINTS, LIVE_PERCENT, LiveValue
-from app.core.domain.models import ExamProject, TaskDefinition
+from app.core.domain.models import ExamProject, PdfAnnotation, TaskDefinition
 from app.core.domain.student_result import compute_student_result
 
 
@@ -103,3 +103,29 @@ def current_live_texts(exam: ExamProject, scores: dict[str, dict[str, float]]) -
             grading_scale_snapshot=exam.grading_scale_snapshot,
         )
     return texts
+
+
+def with_current_live_texts(
+    exam: ExamProject, scores: dict[str, dict[str, float]]
+) -> tuple[list[PdfAnnotation], list[tuple[PdfAnnotation, str]]]:
+    """The marks of ``exam`` as they belong in the PDF now, and the ones whose value is missing.
+
+    Returns ``(annotations, problems)``: ``annotations`` is a new list in exam
+    order; a mark whose current text differs is a copy with that text, every
+    other mark is the *same* object (``is`` tells whether anything changed).
+    A mark whose value cannot be computed now keeps its last text and is
+    listed in ``problems`` as ``(mark, why)``. ``exam`` itself is not touched:
+    "PDFs jetzt schreiben" saves the result (`refresh_live_contents`), the
+    background writer only stamps it.
+    """
+    texts = current_live_texts(exam, scores)
+    annotations: list[PdfAnnotation] = []
+    problems: list[tuple[PdfAnnotation, str]] = []
+    for annotation in exam.pdf_annotations:
+        result = texts.get(annotation.annotation_id)
+        if result is not None and result.text is None:
+            problems.append((annotation, result.problem))
+        elif result is not None and result.text != annotation.content:
+            annotation = replace(annotation, content=result.text)
+        annotations.append(annotation)
+    return annotations, problems

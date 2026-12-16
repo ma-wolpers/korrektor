@@ -81,6 +81,9 @@ def korrektor_window(tmp_path_factory):
         main_window = MainWindow(deps=deps)
     assert str(deps.exam_repository.index_root).startswith(str(base))
     main_window.set_controller(UiIntentController(app=main_window, deps=deps))
+    # The background PDF writer would write into test folders whenever 3 s pass between two steps;
+    # its tests drive `_pdf_sync_step` directly with their own clock.
+    main_window._pdf_sync_auto = False
     main_window.update()
     yield main_window
     main_window.destroy()

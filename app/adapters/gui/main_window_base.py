@@ -236,6 +236,7 @@ class MainWindowBase(BwBaseWindow):
             theme_key=self._tooltip_theme_key,
             min_width=_min_width,
             min_height=_min_height,
+            on_close=self._on_main_window_close,
         )
 
     def build_menu(self) -> list:
@@ -276,6 +277,7 @@ class MainWindowBase(BwBaseWindow):
         self._shortcut_debug_offline_var = ui.BooleanVar(value=False)
         self._shortcut_runtime_debug_context_var = ui.StringVar(value="")
         self._shortcut_runtime_debug_summary_var = ui.StringVar(value="")
+        self._init_pdf_mark_background()  # before the layout: the correction header shows its status
         self._build_styles()
         self._apply_stored_text_font()  # before the text fields are built
         self._build_layout(frame)

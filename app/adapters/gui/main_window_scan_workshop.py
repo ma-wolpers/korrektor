@@ -245,8 +245,8 @@ class MainWindowScanWorkshopMixin:
         if dropped:
             text += "\n\nAuf gelöschten Seiten entfällt:\n" + "\n".join(f"• {item}" for item in dropped)
         text += (
-            "\n\nSymbole wandern mit ihrer Seite (auch beim Drehen). Wurden Markierungen schon mit "
-            "„Alle PDFs überschreiben“ in die PDFs geschrieben, dies danach erneut ausführen.\n\n"
+            "\n\nSymbole wandern mit ihrer Seite (auch beim Drehen). Markierungen, die schon in den PDFs stehen, "
+            "kommen danach von selbst neu hinein (spätestens vor dem Sammelexport).\n\n"
             "Rückgängig ist mit Strg+Z möglich."
         )
         return states, remap, text

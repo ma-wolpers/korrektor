@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from app.adapters.gui.dialog_services import messagebox
 from app.core.domain.annotation_sync import build_scored_annotation_clones
-from app.core.domain.live_text import current_live_texts, live_text
+from app.core.domain.live_text import live_text, with_current_live_texts
 from app.core.domain.model_students import LIVE_GRADE, LIVE_PERCENT, LIVE_POINTS, LiveValue
 from app.core.domain.models import ExamProject, PdfAnnotation
 
@@ -108,7 +108,7 @@ class UiIntentControllerSuperpositionMixin:
         )
 
     def refresh_live_contents(self, *, exam: ExamProject) -> tuple[ExamProject, list[tuple[PdfAnnotation, str]]]:
-        """Bring every inserted value to the current points before "Alle PDFs überschreiben".
+        """Bring every inserted value to the current points before the PDF write-back.
 
         Returns the exam to export and ``(mark, problem)`` for marks whose
         value cannot be computed now - those keep their last text (the
@@ -118,20 +118,10 @@ class UiIntentControllerSuperpositionMixin:
         older text is harmless. A failing save keeps the in-memory texts
         (the PDF is still written with the current values).
         """
-        texts = current_live_texts(exam, self._deps.score_repository.load_scores(exam=exam))
-        problems: list[tuple[PdfAnnotation, str]] = []
-        changed = False
-        for annotation in exam.pdf_annotations:
-            result = texts.get(annotation.annotation_id)
-            if result is None:
-                continue
-            if result.text is None:
-                problems.append((annotation, result.problem))
-            elif result.text != annotation.content:
-                annotation.content = result.text
-                changed = True
-        if not changed:
+        annotations, problems = with_current_live_texts(exam, self._deps.score_repository.load_scores(exam=exam))
+        if all(new is old for new, old in zip(annotations, exam.pdf_annotations)):
             return exam, problems
+        exam.pdf_annotations = annotations
         try:
             exam = self._deps.exam_repository.load_exam(self._deps.exam_repository.save_exam(exam))
         except Exception:

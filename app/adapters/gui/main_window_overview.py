@@ -126,7 +126,14 @@ class MainWindowOverviewMixin:
         return self._rows_by_tree_id.get(first)
 
     def open_exam_detail(self, exam: ExamProject, exam_file: Path) -> None:
-        """Show the Klausur-Detail view for `exam`, resetting all mode state (and the PDF cache, see below)."""
+        """Show the Klausur-Detail view for `exam`, resetting all mode state (and the PDF cache, see below).
+
+        Switching to another exam first writes the previous one's pending PDFs
+        (`_flush_pending_pdfs`); reopening the same exam does not - it is
+        reloaded because the file changed, so the copy in memory is outdated.
+        """
+        if self._current_exam is not None and self._current_exam.exam_id != exam.exam_id:
+            self._flush_pending_pdfs()
         self._close_all_cached_documents()
         self._detail_exam_file = exam_file
         self._current_exam = exam

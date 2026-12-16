@@ -5,7 +5,7 @@
 written. Page numbers in the API are 1-based within the PDF; PyMuPDF's
 0-based indices appear only in `_append_edited_page`. Only page content
 and order are guaranteed (no links, form fields or annotations - also not
-Korrektor's own markers, which "Alle PDFs überschreiben" writes again).
+Korrektor's own markers, which the PDF write-back writes again).
 """
 
 from __future__ import annotations

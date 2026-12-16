@@ -74,12 +74,17 @@ class MainWindowCorrectionCoreMixin:
         # Formerly at the bottom of the right column (footer removed with the module panel).
         save_comments_button = widgets.Button(
             correction_actions,
-            text="Alle PDFs überschreiben",
+            text="PDFs jetzt schreiben",
             style="SecondaryAction.TButton",
             command=self._save_correction_annotations_to_pdfs,
         )
         save_comments_button.pack(side=ui.RIGHT, padx=(0, 12))
-        self._attach_hover_help(save_comments_button, label="Alle Original-PDFs dieser Klausur mit ihren Markierungen überschreiben")
+        self._attach_hover_help(
+            save_comments_button,
+            label="Geänderte Original-PDFs sofort mit ihren Markierungen überschreiben und Markierungen außerhalb nennen "
+            "(geschieht sonst von selbst nach 3 s Ruhe)",
+        )
+        widgets.Label(correction_actions, textvariable=self._pdf_status_var, style="Muted.TLabel").pack(side=ui.RIGHT, padx=(0, 8))
 
     def _start_correction_mode(self) -> None:
         """Enter the task-centric correction: one (sub)task at a time, all its regions stacked."""
@@ -126,6 +131,8 @@ class MainWindowCorrectionCoreMixin:
     def _stop_correction_mode(self, *, silent: bool = False) -> None:
         """Leave the correction view, clearing templates, segments and any Supersymbol state (back to Schritt 1)."""
         self._commit_points_if_possible()
+        if self._correction_mode_active:
+            self._flush_pending_pdfs()  # "spätestens": leaving the correction
         self._correction_mode_active = False
         self._correction_templates = {}
         self._correction_task_items = []

@@ -277,7 +277,7 @@ def test_percent_of_a_task_and_of_the_whole_exam(tmp_path: Path) -> None:
 
 
 def test_refresh_brings_every_live_text_to_the_current_points_and_keeps_the_rest(tmp_path: Path) -> None:
-    """Points changed after placing: "Alle PDFs überschreiben" must write the new value, a missing one keeps the old."""
+    """Points changed after placing: the PDF write-back must write the new value, a missing one keeps the old."""
     controller, exam = _setup(tmp_path)
     _assign_scale(controller, exam)
     exam = _reload(controller)
