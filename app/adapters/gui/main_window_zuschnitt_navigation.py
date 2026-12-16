@@ -9,6 +9,11 @@ keys are stable identities - ``student_id``, the 1-based page number, and in Sch
 cursor through the same functions as the buttons and arrow keys, then hands the
 keyboard focus back to the window (a focused combobox counts as an input field and
 would swallow ←/→).
+
+Schritt 2 moves like the Korrektur and the Scan-Werkstatt: ←/→ and the "Abgabe"
+pick change the Abgabe and keep the page (`cursor_for_student`), Strg+←/→ skips
+Abgaben without exactly this page (`cursor_for_student_step`), ↑/↓ walk all pages
+one after another (`_change_extra_page`).
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ import bisect
 from collections.abc import Hashable
 
 from app.adapters.gui.nav_dropdown import NavDropdown
+from app.adapters.gui.ui_intents import UiIntent
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
@@ -42,6 +48,45 @@ def cursor_after_resequence(sequence: list[tuple[int, int]], target: tuple[int, 
     return position if position < len(sequence) else 0
 
 
+def cursor_for_student(sequence: list[tuple[int, int]], student_index: int, page: int) -> int | None:
+    """Cursor of ``student_index``'s walk entry that best matches ``page``.
+
+    Rule (←/→ and the "Abgabe" dropdown in Schritt 2): the same page if the person has
+    it in the walk, otherwise their highest page below it, otherwise their first page.
+    ``None`` if the person has no entry in the walk at all.
+
+    Example: Anna's walk pages ``[1, 2]``, page 3 -> Anna's page 2; pages ``[4, 5]``,
+    page 3 -> page 4.
+    """
+    entries = [(cursor, entry_page) for cursor, (index, entry_page) in enumerate(sequence) if index == student_index]
+    if not entries:
+        return None
+    below = [cursor for cursor, entry_page in entries if entry_page <= page]
+    return below[-1] if below else entries[0][0]
+
+
+def cursor_for_student_step(sequence: list[tuple[int, int]], cursor: int, delta: int, *, exact: bool) -> int | None:
+    """Cursor after a person step from walk entry ``cursor`` (``delta`` = -1 previous, +1 next).
+
+    Persons are taken in walk order (= exam order, as in the dropdown) and the step
+    wraps around. ``exact=False`` (←/→): the neighbouring person, page chosen by
+    `cursor_for_student`. ``exact=True`` (Strg+←/→): persons without exactly this page
+    in the walk are skipped. ``None`` if no other person qualifies (only the current
+    one has entries, or with ``exact`` only the current one has the page) - the caller
+    then stays put and, for ``exact``, says why.
+    """
+    student_index, page = sequence[cursor]
+    students = list(dict.fromkeys(index for index, _page in sequence))
+    position = students.index(student_index)
+    for step in range(1, len(students)):
+        candidate = students[(position + delta * step) % len(students)]
+        if not exact:
+            return cursor_for_student(sequence, candidate, page)
+        if (candidate, page) in sequence:
+            return sequence.index((candidate, page))
+    return None
+
+
 class MainWindowZuschnittNavigationMixin:
     """Dropdowns for submission and page in both Zuschnitt steps."""
 
@@ -55,13 +100,32 @@ class MainWindowZuschnittNavigationMixin:
         self._reading_page_dropdown.widget.pack(side=ui.LEFT)
 
     def _build_extra_nav_dropdowns(self, parent: widgets.Frame) -> None:
-        """Schritt 2: "Abgabe" and "Seite" dropdowns in the Einzelseiten toolbar."""
+        """Schritt 2: "Abgabe ◀ [dropdown] ▶" and the "Seite" dropdown in the Einzelseiten toolbar.
+
+        ◀/▶ are the same move as ←/→ (`_change_extra_student`), laid out like the
+        person arrows of the Korrektur.
+        """
         widgets.Label(parent, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
+        self._extra_student_step_button(parent, "◀", -1, "Vorherige Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_LEFT).pack(side=ui.LEFT, padx=(0, 4))
         self._extra_student_dropdown = NavDropdown(parent, width=20, on_pick=self._on_extra_student_picked)
         self._extra_student_dropdown.widget.pack(side=ui.LEFT)
+        self._extra_student_step_button(parent, "▶", 1, "Nächste Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_RIGHT).pack(side=ui.LEFT, padx=(4, 0))
         widgets.Label(parent, text="Seite", style="Muted.TLabel").pack(side=ui.LEFT, padx=(10, 4))
         self._extra_page_dropdown = NavDropdown(parent, width=9, on_pick=self._on_extra_page_picked)
         self._extra_page_dropdown.widget.pack(side=ui.LEFT)
+
+    def _extra_student_step_button(self, parent: widgets.Frame, text: str, delta: int, label: str, intent: str) -> widgets.Button:
+        """A small ◀/▶ button beside the Schritt-2 "Abgabe" dropdown: same move as ←/→.
+
+        ``takefocus=False`` keeps the keyboard focus on the window, so ←/→ keep
+        working after a click. The hover help shows the key bound to ``intent``.
+        """
+        button = widgets.Button(
+            parent, text=text, width=3, style="SecondaryAction.TButton",
+            command=lambda: self._change_extra_student(delta), takefocus=False,
+        )
+        self._attach_hover_help(button, label=label, intent=intent)
+        return button
 
     # -- Schritt 1 ------------------------------------------------------------------
 
@@ -128,12 +192,32 @@ class MainWindowZuschnittNavigationMixin:
         self._extra_cursor = cursor
         self._show_current_extra_page()
 
+    def _change_extra_student(self, delta: int, *, exact: bool = False) -> None:
+        """←/→, the ◀/▶ buttons (``exact=False``) and Strg+←/→ (``exact=True``): previous/next Abgabe.
+
+        Keeps the page as far as possible (`cursor_for_student_step`). When Strg finds
+        no other Abgabe with this page, the status line says so - otherwise the key
+        would seem to do nothing.
+        """
+        if not self._extra_mode_active or not self._extra_sequence:
+            return
+        cursor = cursor_for_student_step(self._extra_sequence, self._extra_cursor, delta, exact=exact)
+        if cursor is not None:
+            self._go_to_extra_cursor(cursor)
+        elif exact:
+            _student_index, page = self._extra_sequence[self._extra_cursor]
+            scope = "" if self._extra_all_pages_var.get() else " ohne Superseiten-Bereich"
+            self._status_var.set(f"Keine andere Abgabe hat eine Seite {page}{scope}")
+
     def _on_extra_student_picked(self, student_id: Hashable) -> None:
-        """Schritt-2 person pick: the person's first page in the walk."""
-        if self._current_exam is not None:
-            for cursor, (index, _page) in enumerate(self._extra_sequence):
-                if self._current_exam.students[index].student_id == student_id:
-                    self._go_to_extra_cursor(cursor)
+        """Schritt-2 person pick: same page as now if the person has it, else like ←/→ (`cursor_for_student`)."""
+        if self._current_exam is not None and self._extra_sequence:
+            _current, page = self._extra_sequence[self._extra_cursor]
+            for index, student in enumerate(self._current_exam.students):
+                if student.student_id == student_id:
+                    cursor = cursor_for_student(self._extra_sequence, index, page)
+                    if cursor is not None:
+                        self._go_to_extra_cursor(cursor)
                     break
         self.root.focus_set()
 

@@ -44,12 +44,12 @@ class MainWindowExtraPagesMixin:
         """Navigation, "Ohne Bewertung", "bei allen" and the all-pages switch."""
         self._extra_toolbar = widgets.Frame(self._reading_view, style="Surface.TFrame")
         self._extra_toolbar.pack(fill=ui.X, pady=(6, 0))
-        prev_button = widgets.Button(self._extra_toolbar, text="◀ Seite", style="SecondaryAction.TButton", command=lambda: self._change_extra_page(-1))
+        prev_button = widgets.Button(self._extra_toolbar, text="▲ Seite", style="SecondaryAction.TButton", command=lambda: self._change_extra_page(-1))
         prev_button.pack(side=ui.LEFT)
-        self._attach_hover_help(prev_button, label="Vorherige Einzelseite", intent=UiIntent.DETAIL_NAVIGATE_LEFT)
-        next_button = widgets.Button(self._extra_toolbar, text="Seite ▶", style="SecondaryAction.TButton", command=lambda: self._change_extra_page(1))
+        self._attach_hover_help(prev_button, label="Vorherige Einzelseite (alle nacheinander)", intent=UiIntent.DETAIL_NAVIGATE_UP)
+        next_button = widgets.Button(self._extra_toolbar, text="Seite ▼", style="SecondaryAction.TButton", command=lambda: self._change_extra_page(1))
         next_button.pack(side=ui.LEFT, padx=(8, 0))
-        self._attach_hover_help(next_button, label="Nächste Einzelseite", intent=UiIntent.DETAIL_NAVIGATE_RIGHT)
+        self._attach_hover_help(next_button, label="Nächste Einzelseite (alle nacheinander)", intent=UiIntent.DETAIL_NAVIGATE_DOWN)
         self._build_extra_nav_dropdowns(self._extra_toolbar)
 
         self._unscored_var = ui.BooleanVar(value=False)
@@ -131,7 +131,10 @@ class MainWindowExtraPagesMixin:
         self._show_current_extra_page()
 
     def _change_extra_page(self, delta: int) -> None:
-        """←/→ and the buttons: previous/next page of the walk (wraps around)."""
+        """↑/↓ and "▲ Seite"/"Seite ▼": previous/next page of the whole walk, across Abgaben (wraps around).
+
+        Changing the Abgabe while keeping the page is `_change_extra_student` (←/→).
+        """
         if not self._extra_mode_active or not self._extra_sequence:
             return
         self._extra_cursor = (self._extra_cursor + delta) % len(self._extra_sequence)

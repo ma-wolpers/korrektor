@@ -82,9 +82,11 @@ class MainWindowShortcutTableMixin:
           intent=UiIntent.GLOBAL_UNDO, modes=_ALL_EDITOR, allow_when_text_input=False)
         b(_k("Ctrl+Y"), lambda _e: self._controller.redo(), binding_id="global.redo",
           intent=UiIntent.GLOBAL_REDO, modes=_ALL_EDITOR, allow_when_text_input=False)
-        b(_k("Ctrl+Left"), lambda _e: self._scan_rotate_key(-1), binding_id="scan.rotate_ccw",
+        # Strg+←/→ = drehen in the Scan-Werkstatt; in Zuschnitt Schritt 2 the next Abgabe
+        # with exactly this page (see `_on_ctrl_arrow_key`).
+        b(_k("Ctrl+Left"), lambda _e: self._on_ctrl_arrow_key(-1), binding_id="scan.rotate_ccw",
           intent=UiIntent.SCAN_ROTATE_CCW, modes=(UI_MODE_PREVIEW,))
-        b(_k("Ctrl+Right"), lambda _e: self._scan_rotate_key(1), binding_id="scan.rotate_cw",
+        b(_k("Ctrl+Right"), lambda _e: self._on_ctrl_arrow_key(1), binding_id="scan.rotate_cw",
           intent=UiIntent.SCAN_ROTATE_CW, modes=(UI_MODE_PREVIEW,))
         # Shift+←/→ = 90° in the Scan-Werkstatt; in every other view they keep the
         # plain ←/→ behaviour (same modes as Left/Right, see `_on_shift_arrow_key`).

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Zuschnitt, Einzelseiten: ←/→ wechseln die Abgabe.** Wie in der Korrektur und der Scan-Werkstatt springen ← und → jetzt zur vorherigen bzw. nächsten Abgabe und bleiben auf derselben Seite; hat die Abgabe diese Seite nicht, kommt ihre nächstniedrigere Seite. Auch die Auswahl im Dropdown „Abgabe“ hält die Seite so.
+  - **Strg+←/→** überspringt Abgaben ohne genau diese Seite (rundum). Hat sonst niemand die Seite, sagt die Statuszeile das.
+  - **Geändert:** Blatt für Blatt durch alle Einzelseiten geht es jetzt mit **↑/↓** (vorher ←/→); die Knöpfe heißen „▲ Seite“/„Seite ▼“. Neben dem Dropdown „Abgabe“ stehen „◀“ und „▶“.
 - **PDFs aktualisieren sich von selbst.** In der Korrektur werden die Markierungen nach 3 Sekunden Ruhe (keine Änderung, keine Eingabe) im Hintergrund in die Original-PDFs geschrieben, eine PDF nach der anderen und nur die, deren Markierungen sich geändert haben. Spätestens beim Verlassen der Korrektur, beim Wechsel der Klausur, beim Beenden und vor dem Sammelexport werden alle noch offenen PDFs geschrieben; der Sammelexport bricht ab, wenn das nicht gelingt.
   - Die Kopfzeile zeigt den Stand: „PDFs aktuell“, „PDFs: 2 ausstehend“, „1 nicht schreibbar“ (z. B. in einem anderen Programm geöffnet) und wie viele Markierungen außerhalb ihres Bereichs liegen und deshalb nicht in der PDF stehen.
   - Der Knopf heißt jetzt „PDFs jetzt schreiben“: Er schreibt sofort, nennt fehlende Werte und bietet an, Markierungen außerhalb zu löschen. Ohne Änderung meldet er „Alle PDFs sind aktuell“ und fasst keine Datei an.

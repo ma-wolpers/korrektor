@@ -118,8 +118,8 @@ class MainWindowDispatchMixin:
         if self._active_view == "correction" and self._correction_mode_active:
             self._change_correction_student(-1)
             return
-        if self._active_view == "reading" and self._detail_submode == "extra" and self._extra_mode_active:
-            self._change_extra_page(-1)
+        if self._extra_step_active():
+            self._change_extra_student(-1)
             return
         if self._active_view == "reading" and self._detail_submode == "reading" and self._reading_active:
             self._change_reading_page(-1)
@@ -136,8 +136,8 @@ class MainWindowDispatchMixin:
         if self._active_view == "correction" and self._correction_mode_active:
             self._change_correction_student(1)
             return
-        if self._active_view == "reading" and self._detail_submode == "extra" and self._extra_mode_active:
-            self._change_extra_page(1)
+        if self._extra_step_active():
+            self._change_extra_student(1)
             return
         if self._active_view == "reading" and self._detail_submode == "reading" and self._reading_active:
             self._change_reading_page(1)
@@ -147,12 +147,30 @@ class MainWindowDispatchMixin:
             return
         self._move_student(1)
 
+    def _extra_step_active(self) -> bool:
+        """True while Zuschnitt Schritt 2 (Einzelseiten) is the shown view."""
+        return self._active_view == "reading" and self._detail_submode == "extra" and self._extra_mode_active
+
+    def _on_ctrl_arrow_key(self, direction: int):
+        """Strg+←/→: rotate in the Scan-Werkstatt; in Zuschnitt Schritt 2 the next Abgabe with exactly this page.
+
+        One binding per key (same PREVIEW mode, a second binding would collide), like
+        Shift+←/→ in `_on_shift_arrow_key`. ``None`` elsewhere and while typing, so a
+        text field keeps its own Strg+←/→ (word jump).
+        """
+        if self._scan_active():
+            return self._scan_rotate_key(direction)
+        if self._extra_step_active() and not self._arrow_keys_stay_in_field():
+            self._change_extra_student(direction, exact=True)
+            return EventResult.HANDLED
+        return None
+
     def _on_up_key(self, _event: object) -> None:
-        """Up: previous (sub)task in Korrektur-Schritt 1, previous page in Schritt 2 and the Scan-Werkstatt."""
+        """Up: previous (sub)task in Korrektur-Schritt 1, previous page in Zuschnitt/Korrektur-Schritt 2 and the Scan-Werkstatt."""
         self._step_up_down(-1)
 
     def _on_down_key(self, _event: object) -> None:
-        """Down: next (sub)task in Korrektur-Schritt 1, next page in Schritt 2 and the Scan-Werkstatt."""
+        """Down: next (sub)task in Korrektur-Schritt 1, next page in Zuschnitt/Korrektur-Schritt 2 and the Scan-Werkstatt."""
         self._step_up_down(1)
 
     def _step_up_down(self, delta: int) -> None:
@@ -165,6 +183,8 @@ class MainWindowDispatchMixin:
             self._cycle_correction_task(delta)
         elif self._active_view == "scan_workshop":
             self._scan_go_page(delta)
+        elif self._extra_step_active():
+            self._change_extra_page(delta)
 
     def _on_ctrl_up_key(self, _event: object) -> None:
         if self._arrow_keys_stay_in_field() or self._correction_in_results_step():
