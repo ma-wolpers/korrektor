@@ -102,10 +102,33 @@ def test_step2_keys_change_abgabe_and_up_down_walk_all_pages(zuschnitt):
     assert at() == (1, 3)
     window._on_left_key(None)  # Anna has no page 3 -> her page 2
     assert at() == (0, 2)
-    window._on_down_key(None)  # ↓ = next page of the whole walk
+    window._on_right_key(None)  # → Anton, page 2
     assert at() == (1, 2)
+    window._on_down_key(None)  # ↓ = next page of the whole walk: Anton's page 3, not Ben
+    assert at() == (1, 3)
+    window._on_down_key(None)
+    assert at() == (2, 2)
     window._on_up_key(None)
-    assert at() == (0, 2)
+    assert at() == (1, 3)
+
+
+def test_step2_real_key_events_reach_the_right_moves(zuschnitt):
+    """Through the binder (event_generate), not the handlers: ↓ walks pages, → changes the Abgabe."""
+    window = zuschnitt({"Anna": 3, "Ben": 3})  # walk: Anna 2, 3 · Ben 2, 3
+    window._toggle_zuschnitt_step()
+    settle(window)
+    window.root.focus_force()
+    settle(window)
+
+    def press(key: str) -> tuple[int, int]:
+        window.root.focus_get().event_generate(f"<{key}>")
+        settle(window)
+        return window._extra_sequence[window._extra_cursor]
+
+    assert press("Down") == (0, 3)
+    assert press("Right") == (1, 3)
+    assert press("Up") == (1, 2)
+    assert press("Left") == (0, 2)
 
 
 def test_step2_ctrl_arrow_without_other_abgabe_says_so(zuschnitt):
