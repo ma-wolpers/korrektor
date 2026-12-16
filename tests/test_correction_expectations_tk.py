@@ -13,25 +13,56 @@ from app.core.domain.blattwerk_catalog import BlattwerkLink
 from bw_gui.testing.keys import press_key
 
 
-@pytest.fixture
-def linked_correction(korrektor_window, tmp_path, monkeypatch):
-    """Tasks 1A, 1B, 2A; the catalog knows 1A and 1B (2A is not in the `.kbw`)."""
-    window = korrektor_window
-    monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
+def _open_linked(window, tmp_path, catalog: dict) -> None:
+    """Exam with tasks 1A, 1B, 2A linked to ``catalog``, opened in the correction view."""
     folder = tmp_path / "exam"
     folder.mkdir()
     build_pdf(folder / "Anna.pdf", 2, "Anna")
     build_pdf(folder / "Ben.pdf", 1, "Ben")
     exam = _exam(folder)
-    exam.blattwerk = BlattwerkLink("probe.kbw", "t", manifest())
+    exam.blattwerk = BlattwerkLink("probe.kbw", "t", catalog)
     exam_file = window.deps.exam_repository.save_exam(exam)
     window.open_exam_detail(window.deps.exam_repository.load_exam(exam_file), exam_file)
     window._start_correction_mode()
     settle(window, 150)
-    yield window
+
+
+def _close(window) -> None:
     window._stop_correction_mode(silent=True)
     window._return_to_overview()
     window.update()
+
+
+@pytest.fixture
+def linked_correction(korrektor_window, tmp_path, monkeypatch):
+    """Tasks 1A, 1B, 2A; the catalog knows 1A and 1B (2A is not in the `.kbw`)."""
+    monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
+    _open_linked(korrektor_window, tmp_path, manifest())
+    yield korrektor_window
+    _close(korrektor_window)
+
+
+def test_a_long_abhakeliste_is_shown_whole_without_its_own_scrolling(korrektor_window, tmp_path, monkeypatch):
+    """Regression: the view counted text lines, so taller switches were cut off and it scrolled."""
+    monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
+    catalog = manifest()
+    first = catalog["tasks"][0]
+    template = first["expectations"][1]
+    first["expectations"] = [
+        {**template, "index": i, "plain": f"Erwartung {i}: " + "ein recht langer Text, der umbricht " * 3, "points": "0.25",
+         "runs": [{"kind": "text", "text": f"Erwartung {i}: " + "ein recht langer Text, der umbricht " * 3, "bold": False, "italic": False}]}
+        for i in range(8)
+    ]
+    window = korrektor_window
+    _open_linked(window, tmp_path, catalog)
+    try:
+        window._scoring_mode_switch.invoke()
+        settle(window, 150)
+        assert sorted(window._expectation_switches) == list(range(1, 9))
+        assert window._expectation_view.text.yview() == (0.0, 1.0)
+        assert all(switch.winfo_ismapped() for switch in window._expectation_switches.values())
+    finally:
+        _close(window)
 
 
 def _shown(window) -> list[str]:
@@ -47,7 +78,7 @@ def test_horizon_follows_the_task_and_hides_for_codes_outside_the_kbw(linked_cor
     assert _shown(window) == ["1  Schleife: wiederhole fortlaufend  (1 P)", "2  Bedingung genannt  (1 P)"]
     text = window._expectation_view.text
     assert "italic" in text.tag_names("1.13")  # *wiederhole fortlaufend* stays italic
-    assert int(text.cget("height")) >= 2
+    assert text.yview() == (0.0, 1.0)  # both lines visible, the view never scrolls itself
 
     window._cycle_correction_task(1)
     settle(window)

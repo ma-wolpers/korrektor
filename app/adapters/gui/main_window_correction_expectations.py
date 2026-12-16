@@ -26,10 +26,9 @@ from app.core.domain.models import SCORING_CHECKLIST
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
-from bw_gui.runtime import on_resize, ui, widgets
+from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Switch, TextRun, ZoomableDocText, insert_runs
 
-_MAX_LINES = 14
 _NOTES_TITLE = "Zur ganzen Aufgabe"
 
 
@@ -73,10 +72,12 @@ class MainWindowCorrectionExpectationsMixin:
         self._expectation_hint_var = ui.StringVar(value="")
         widgets.Label(frame, textvariable=self._expectation_hint_var, style="Muted.TLabel", wraplength=360, justify=ui.LEFT).pack(anchor=ui.W)
         self._expectation_switches: dict[int, Switch] = {}
-        self._expectation_view = ZoomableDocText(frame)
-        self._expectation_view.text.configure(height=1, padx=4, pady=2)
+        # fit_content: always as tall as all expectations (switches included), never an
+        # own scroll area - the whole correction panel scrolls instead, and the wheel over
+        # the horizon reaches it (bw-gui ZoomableDocText, SCROLLABILITY_CONTRACT).
+        self._expectation_view = ZoomableDocText(frame, fit_content=True)
+        self._expectation_view.text.configure(padx=4, pady=2)
         self._expectation_view.pack(fill=ui.X)
-        on_resize(self._expectation_view.text, lambda _event: self._fit_expectation_height())
         frame.grid_remove()
         self._expectation_frame = frame
 
@@ -125,7 +126,7 @@ class MainWindowCorrectionExpectationsMixin:
         text.delete("end-2c", "end-1c")  # no empty last line
         text.configure(state="disabled")
         self._expectation_frame.grid()
-        self._fit_expectation_height()
+        self._expectation_view.fit_height()
 
     def _clear_expectation_switches(self) -> None:
         """Destroy the embedded switches of the last task (deleting the text alone would leave the widgets)."""
@@ -151,12 +152,3 @@ class MainWindowCorrectionExpectationsMixin:
         text = self._expectation_view.text
         insert_runs(text, runs, block_tag=block_tag)
         text.insert(ui.END, "\n")
-
-    def _fit_expectation_height(self) -> None:
-        """Make the view exactly as tall as its wrapped lines, at most ``_MAX_LINES`` (then it scrolls)."""
-        text = self._expectation_view.text
-        counted = text.count("1.0", "end-1c", "displaylines")
-        lines = (counted[0] if isinstance(counted, tuple) else counted or 0) + 1
-        wanted = max(1, min(_MAX_LINES, lines))
-        if int(text.cget("height")) != wanted:
-            text.configure(height=wanted)
