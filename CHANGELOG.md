@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Keine Tk-Grautöne und keine dunklen Kästen mehr.** Rahmen, Trennlinien, Auswahllisten, Bildlaufleisten und alle Zustände (gedrückt, ausgegraut, im Fokus) folgen jetzt dem gewählten Farbthema; Beschriftungen, Schalter und Kästchen auf hellen oder dunklen Feldern haben deren Hintergrund statt eines eigenen Kastens.
+- **Gezeichnete Symbole statt winziger Zeichen.** Drehen und Spiegeln unter „Auswahl“ sowie die Drehknöpfe der Scan-Werkstatt zeigen jetzt klare Symbole in der Farbe des Themas; die Knöpfe der Scan-Werkstatt nennen im Tooltip, was sie tun und welche Taste dasselbe macht. Die Pfeile auf Knöpfen wie „◄ Person“ sind jetzt normal groß.
 - **Abhakeliste: eine Erwartung bei allen Abgaben auf einmal.** **Strg+Klick** auf ein Kästchen oder **Strg+1–9** hakt die Erwartung bei allen Abgaben ab, die noch nicht „Fertig korrigiert“ sind, wie „Alle fertig“: Hat sie noch niemand, bekommen sie alle; hat sie schon jemand, verlieren sie alle. Die Statuszeile sagt, was passiert ist, Strg+Z macht es in einem Schritt rückgängig.
   - Abgaben mit **von Hand getippten Punkten** werden dabei übersprungen, ihre Punkte bleiben; die Statuszeile nennt, wie viele.
   - Haben die aktuelle Abgabe und alle änderbaren Abgaben den Haken, zeigt das Kästchen einen **Stapel** (zwei Kästchen hintereinander).

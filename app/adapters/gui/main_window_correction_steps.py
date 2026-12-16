@@ -26,7 +26,7 @@ _TITLES = {
     CORRECTION_STEP_TASKS: "Korrektur · Schritt 1: Aufgaben bewerten",
     CORRECTION_STEP_RESULTS: "Korrektur · Schritt 2: Ergebnisse eintragen",
 }
-_BUTTON_TEXTS = {CORRECTION_STEP_TASKS: "Schritt 2: Ergebnisse ▶", CORRECTION_STEP_RESULTS: "◀ Schritt 1: Aufgaben"}
+_BUTTON_TEXTS = {CORRECTION_STEP_TASKS: "Schritt 2: Ergebnisse ►", CORRECTION_STEP_RESULTS: "◄ Schritt 1: Aufgaben"}
 
 
 class MainWindowCorrectionStepsMixin:

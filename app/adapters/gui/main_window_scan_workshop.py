@@ -8,8 +8,9 @@ from app.adapters.gui.dialog_services import choicedialog, messagebox
 from app.adapters.gui.local_keys import ENTER, bind_widget_keys
 from app.adapters.gui.scan_workshop_session import ScanWorkshopSession
 from app.adapters.gui.scan_workshop_texts import PAGE_LIST_COLUMNS, scan_key_help_text
+from app.adapters.gui.ui_intents import UiIntent
 from bw_gui.dialogs import ChoiceOption
-from bw_gui.theming import theme_canvas
+from bw_gui.theming import set_button_icon, theme_canvas
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
@@ -80,15 +81,26 @@ class MainWindowScanWorkshopMixin:
         superpage_button = widgets.Button(tools, text="Superseite", style="SecondaryAction.TButton", command=self._toggle_scan_superpage, takefocus=False)
         superpage_button.pack(side=ui.LEFT, padx=(0, 12))
         for text, command in (
-            ("◀ Person", lambda: self._scan_go_student(-1)), ("Person ▶", lambda: self._scan_go_student(1)),
+            ("◄ Person", lambda: self._scan_go_student(-1)), ("Person ►", lambda: self._scan_go_student(1)),
             ("▲ Seite", lambda: self._scan_go_page(-1)), ("Seite ▼", lambda: self._scan_go_page(1)),
             ("Seite nach oben", lambda: self._scan_move_page(-1)), ("Seite nach unten", lambda: self._scan_move_page(1)),
         ):
             widgets.Button(tools, text=text, style="SecondaryAction.TButton", command=command, takefocus=False).pack(side=ui.LEFT, padx=(0, 6))
         delete_button = widgets.Button(tools, text="Seite löschen", style="SecondaryAction.TButton", command=self._scan_toggle_delete, takefocus=False)
         delete_button.pack(side=ui.LEFT, padx=(6, 6))
-        for text, command in (("↺", lambda: self._scan_rotate_key(-1)), ("↻", lambda: self._scan_rotate_key(1)), ("↺ 90°", lambda: self._scan_rotate_quarter_key(-1)), ("↻ 90°", lambda: self._scan_rotate_quarter_key(1))):
-            widgets.Button(tools, text=text, style="SecondaryAction.TButton", command=command, takefocus=False).pack(side=ui.LEFT, padx=(0, 4))
+        # Rotate buttons: drawn icons (↺ ↻ are missing from Segoe UI, bw-gui
+        # ICON_CONTRACT); the quarter turns keep "90°" next to the icon. The tooltip
+        # names the action and reads the key from the shortcut registry.
+        for icon, text, label, intent, command in (
+            ("rotate_left", "", "Seite nach links drehen", UiIntent.SCAN_ROTATE_CCW, lambda: self._scan_rotate_key(-1)),
+            ("rotate_right", "", "Seite nach rechts drehen", UiIntent.SCAN_ROTATE_CW, lambda: self._scan_rotate_key(1)),
+            ("rotate_left", "90°", "Seite um 90° nach links drehen", UiIntent.SCAN_ROTATE_90_CCW, lambda: self._scan_rotate_quarter_key(-1)),
+            ("rotate_right", "90°", "Seite um 90° nach rechts drehen", UiIntent.SCAN_ROTATE_90_CW, lambda: self._scan_rotate_quarter_key(1)),
+        ):
+            rotate_button = widgets.Button(tools, text=text, style="SecondaryAction.TButton", command=command, takefocus=False)
+            set_button_icon(rotate_button, icon, text_beside=bool(text))
+            rotate_button.pack(side=ui.LEFT, padx=(0, 4))
+            self._attach_hover_help(rotate_button, label=label, intent=intent)
         degree_var, degree_hint_var = ui.StringVar(value="0"), ui.StringVar(value="")
         degree_entry = widgets.Entry(tools, textvariable=degree_var, width=7)
         degree_entry.pack(side=ui.LEFT, padx=(8, 2))
@@ -128,8 +140,7 @@ class MainWindowScanWorkshopMixin:
             page_tree.column(column, width=width, anchor=ui.CENTER, stretch=column == "status")
         page_tree.pack(fill=ui.BOTH, expand=True)
         on_treeview_select(page_tree, self._on_scan_page_selected)
-        canvas_bg, canvas_border = self._canvas_theme_tokens()
-        canvas = ui.Canvas(middle, bg=canvas_bg, highlightthickness=1, highlightbackground=canvas_border, takefocus=0)
+        canvas = ui.Canvas(middle, takefocus=0)
         canvas.pack(side=ui.LEFT, fill=ui.BOTH, expand=True)
         theme_canvas(canvas, self._tooltip_theme_key)
         bind_click(canvas, self._on_scan_canvas_click)

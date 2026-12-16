@@ -42,7 +42,7 @@ class MainWindowReadingMixin:
 
         self._zuschnitt_step_button = widgets.Button(
             reading_nav,
-            text="Schritt 2: Einzelseiten ▶",
+            text="Schritt 2: Einzelseiten ►",
             style="SecondaryAction.TButton",
             command=self._toggle_zuschnitt_step,
         )

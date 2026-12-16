@@ -3,27 +3,21 @@ from __future__ import annotations
 from bw_gui.theming import apply_window_theme
 from bw_gui.theming import configure_ttk_theme
 from bw_gui.theming import theme_canvas
-from bw_gui.theming._theme_manager import get_theme
-
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
-from bw_gui.runtime import widgets
 
 
 class MainWindowThemeMixin:
     def _build_styles(self) -> None:
-        """Apply the bw_gui baseline and the single korrektor-specific App.TFrame style."""
+        """Apply the bw-gui theme to the window, all ttk styles and the app's canvases.
+
+        Korrektor defines no ttk styles and reads no theme colours of its own: every
+        style (plain ``TFrame`` for the window shell, ``Surface.TFrame`` for views)
+        and every canvas colour comes from bw-gui (``configure_ttk_theme``,
+        ``theme_canvas``), so a theme switch and the bw-gui theme audit cover the
+        whole window. Called at start-up and after every theme switch.
+        """
         apply_window_theme(self.root, self._tooltip_theme_key)
         configure_ttk_theme(self.root, self._tooltip_theme_key)
-        theme = get_theme(self._tooltip_theme_key)
-        widgets.Style(self.root).configure("App.TFrame", background=theme["bg_main"])
         self._apply_canvas_theme_tokens()
-
-    def _canvas_theme_tokens(self) -> tuple[str, str]:
-        """Return (bg_surface, border) for constructing canvas widgets in _build_layout."""
-        theme = get_theme(self._tooltip_theme_key)
-        return theme["bg_surface"], theme["border"]
 
     def _apply_canvas_theme_tokens(self) -> None:
         """Re-theme all canvas widgets to match the current theme."""

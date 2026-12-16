@@ -65,7 +65,7 @@ def test_extra_pages_popup_keeps_navigation_visible_and_scrolls(korrektor_window
 
 
 def test_left_and_right_turn_the_popup_pages(korrektor_window, tmp_path):
-    """The keys the ◀/▶ tooltips promise work in the popup, from the preview and from a button."""
+    """The keys the ◄/► tooltips promise work in the popup, from the preview and from a button."""
     window = korrektor_window
     try:
         _open_popup(window, tmp_path)

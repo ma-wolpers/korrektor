@@ -139,7 +139,7 @@ class MainWindowViewTransitionsMixin:
 
         if mode == "extra":
             self._reading_mode_title_var.set("Zuschnitt · Schritt 2: Einzelseiten")
-            self._zuschnitt_step_button.configure(text="◀ Schritt 1: Superseiten")
+            self._zuschnitt_step_button.configure(text="◄ Schritt 1: Superseiten")
             self._zuschnitt_step_button.pack(side=ui.RIGHT, padx=(0, 8))
             self._reading_toolbar.pack_forget()
             self._mode_row.pack(fill=ui.X, pady=(8, 0), before=self._reading_split)
@@ -150,7 +150,7 @@ class MainWindowViewTransitionsMixin:
             return
 
         self._reading_mode_title_var.set("Zuschnitt · Schritt 1: Superseiten")
-        self._zuschnitt_step_button.configure(text="Schritt 2: Einzelseiten ▶")
+        self._zuschnitt_step_button.configure(text="Schritt 2: Einzelseiten ►")
         self._zuschnitt_step_button.pack(side=ui.RIGHT, padx=(0, 8))
         self._extra_toolbar.pack_forget()
         self._reading_toolbar.pack(fill=ui.X, before=self._reading_split)

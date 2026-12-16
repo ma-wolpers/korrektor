@@ -2,7 +2,7 @@
 
 Default arrangement, the steps hiding what they do not use, a layout change
 stored in the (temporary) settings, the module "Auswahl" following the
-selection, the highlighted symbol and the ◀/▶ buttons beside the person
+selection, the highlighted symbol and the ◄/► buttons beside the person
 dropdown.
 """
 
@@ -83,7 +83,7 @@ def test_the_chosen_symbol_is_highlighted_and_the_header_arrows_move_the_person(
     assert {style for key, style in styles.items() if key != second} == {PALETTE_STYLE}
 
     buttons = [child for child in window._correction_student_nav_frame.winfo_children() if child.winfo_class() == "TButton"]
-    next_button = next(button for button in buttons if button.cget("text") == "▶")
+    next_button = next(button for button in buttons if button.cget("text") == "►")
     next_button.invoke()
     settle(window)
     assert window._current_correction_student().student_id == "ben"

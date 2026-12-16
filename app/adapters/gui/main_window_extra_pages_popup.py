@@ -76,7 +76,7 @@ class MainWindowExtraPagesPopupMixin:
             nav.pack(side=ui.BOTTOM, fill=ui.X)
             popup_prev_button = widgets.Button(
                 nav,
-                text="◀",
+                text="◄",
                 style="SecondaryAction.TButton",
                 command=lambda: self._change_extra_popup_page(-1),
             )
@@ -85,7 +85,7 @@ class MainWindowExtraPagesPopupMixin:
 
             popup_next_button = widgets.Button(
                 nav,
-                text="▶",
+                text="►",
                 style="SecondaryAction.TButton",
                 command=lambda: self._change_extra_popup_page(1),
             )
@@ -120,7 +120,7 @@ class MainWindowExtraPagesPopupMixin:
         self._render_extra_popup_page()
 
     def _bind_extra_popup_keys(self, popup: ui.Toplevel) -> None:
-        """Left/Right turn the popup's pages (same keys as the ◀/▶ hover help).
+        """Left/Right turn the popup's pages (same keys as the ◄/► hover help).
 
         The popup registers as a modal dialog, which blocks the main window's
         shortcuts (its Left/Right only act in PREVIEW/EDITOR and on the main view).

@@ -14,6 +14,7 @@ ensure_bw_gui_on_path()
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import bind_drag, bind_wheel, ui, widgets
+from bw_gui.theming import theme_canvas
 
 
 class MainWindowCorrectionMarkersMixin:
@@ -29,15 +30,8 @@ class MainWindowCorrectionMarkersMixin:
         correction_split.add(correction_canvas_panel, weight=3)
         correction_split.add(self._build_correction_panel(correction_split), weight=2)
 
-        correction_canvas_bg, correction_canvas_border = self._canvas_theme_tokens()
-        self._correction_canvas = ui.Canvas(
-            correction_canvas_panel,
-            width=520,
-            height=360,
-            bg=correction_canvas_bg,
-            highlightthickness=1,
-            highlightbackground=correction_canvas_border,
-        )
+        self._correction_canvas = ui.Canvas(correction_canvas_panel, width=520, height=360)
+        theme_canvas(self._correction_canvas, self._tooltip_theme_key)
         self._correction_canvas.pack(fill=ui.BOTH, expand=True)
         bind_wheel(self._correction_canvas, self._on_correction_mousewheel)
         # Press = select/place (threshold 0), move = live drag, release = commit. A drag

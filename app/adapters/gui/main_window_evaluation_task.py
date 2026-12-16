@@ -34,9 +34,9 @@ class MainWindowEvaluationTaskMixin:
         nav.pack(fill=ui.X)
         widgets.Button(nav, text="← Übersicht", style="SecondaryAction.TButton",
                        command=lambda: self._show_evaluation_view("overview")).pack(side=ui.LEFT)
-        widgets.Button(nav, text="◀ Aufgabe", style="SecondaryAction.TButton",
+        widgets.Button(nav, text="◄ Aufgabe", style="SecondaryAction.TButton",
                        command=lambda: self._on_evaluation_arrow(-1)).pack(side=ui.LEFT, padx=(12, 0))
-        widgets.Button(nav, text="Aufgabe ▶", style="SecondaryAction.TButton",
+        widgets.Button(nav, text="Aufgabe ►", style="SecondaryAction.TButton",
                        command=lambda: self._on_evaluation_arrow(1)).pack(side=ui.LEFT, padx=(8, 0))
         self._evaluation_task_name_var = ui.StringVar(value="-")
         widgets.Label(nav, textvariable=self._evaluation_task_name_var, style="Title.TLabel").pack(side=ui.LEFT, padx=(16, 0))

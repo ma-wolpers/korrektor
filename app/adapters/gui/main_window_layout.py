@@ -18,10 +18,10 @@ class MainWindowLayoutMixin:
     """
 
     def _build_layout(self, frame=None) -> None:
-        shell = widgets.Frame(frame if frame is not None else self, style="App.TFrame", padding=16)
+        shell = widgets.Frame(frame if frame is not None else self, padding=16)
         shell.pack(fill=ui.BOTH, expand=True)
 
-        self._view_stack = widgets.Frame(shell, style="App.TFrame")
+        self._view_stack = widgets.Frame(shell)
         self._view_stack.pack(fill=ui.BOTH, expand=True, pady=(0, 10))
 
         self._overview_view = widgets.Frame(self._view_stack, style="Surface.TFrame", padding=12)

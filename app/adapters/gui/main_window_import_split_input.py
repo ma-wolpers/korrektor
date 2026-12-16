@@ -68,7 +68,7 @@ class MainWindowImportSplitInputMixin:
         view.name_var.trace_add("write", self._on_import_split_name_typed)
 
     def _step_import_split_page(self, delta: int) -> None:
-        """◀/▶ and Left/Right: move one page (no wrap-around)."""
+        """◄/► and Left/Right: move one page (no wrap-around)."""
         session = self._import_split_session
         if session is None:
             return

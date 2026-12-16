@@ -74,12 +74,12 @@ class MainWindowImportSplitGroupsMixin:
         return rows
 
     def _build_import_split_group_bar(self, popup) -> ImportSplitGroupBar:
-        """Create the (not yet packed) Klausur bar: ◀ current ▶, rename, overview of all Klausuren."""
+        """Create the (not yet packed) Klausur bar: ◄ current ►, rename, overview of all Klausuren."""
         frame = widgets.Frame(popup, padding=(10, 2, 10, 2))
         caption = widgets.Label(frame, text="Klausur:", anchor=ui.W)
         caption.pack(side=ui.LEFT)
         prev_button = widgets.Button(
-            frame, text="◀", style="SecondaryAction.TButton", takefocus=False,
+            frame, text="◄", style="SecondaryAction.TButton", takefocus=False,
             command=lambda: self._step_import_split_group(-1),
         )
         prev_button.pack(side=ui.LEFT, padx=(8, 0))
@@ -90,7 +90,7 @@ class MainWindowImportSplitGroupsMixin:
         first, last = humanize_shortcut(GROUP_KEYS[0]), humanize_shortcut(GROUP_KEYS[-1])
         self._attach_hover_help(current, label=f"Ab dieser Abgabe direkt Klausur 1 bis {MAX_GROUPS} zuordnen: {first} … {last}")
         next_button = widgets.Button(
-            frame, text="▶", style="SecondaryAction.TButton", takefocus=False,
+            frame, text="►", style="SecondaryAction.TButton", takefocus=False,
             command=lambda: self._step_import_split_group(1),
         )
         next_button.pack(side=ui.LEFT)
@@ -140,7 +140,7 @@ class MainWindowImportSplitGroupsMixin:
         self._focus_import_split_name_field()
 
     def _step_import_split_group(self, delta: int) -> None:
-        """Ctrl+Up/Down and ◀/▶ of the bar: previous / next Klausur (past the last: a new one)."""
+        """Ctrl+Up/Down and ◄/► of the bar: previous / next Klausur (past the last: a new one)."""
         session = self._import_split_session
         if session is None:
             return

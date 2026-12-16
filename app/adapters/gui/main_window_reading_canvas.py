@@ -9,6 +9,7 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import bind_canvas_item, bind_drag, bind_wheel, ui, widgets
+from bw_gui.theming import theme_canvas
 from bw_gui.widgets import ScrollableFrame
 
 
@@ -33,19 +34,16 @@ class MainWindowReadingCanvasMixin:
         canvas_scroll_x = widgets.Scrollbar(canvas_container, orient=ui.HORIZONTAL)
         canvas_scroll_y = widgets.Scrollbar(canvas_container, orient=ui.VERTICAL)
 
-        canvas_bg, canvas_border = self._canvas_theme_tokens()
         self._reading_canvas = ui.Canvas(
             canvas_container,
             width=520,
             height=360,
-            bg=canvas_bg,
-            highlightthickness=1,
-            highlightbackground=canvas_border,
             xscrollcommand=canvas_scroll_x.set,
             yscrollcommand=canvas_scroll_y.set,
         )
         canvas_scroll_x.config(command=self._reading_canvas.xview)
         canvas_scroll_y.config(command=self._reading_canvas.yview)
+        theme_canvas(self._reading_canvas, self._tooltip_theme_key)
 
         canvas_scroll_x.pack(side=ui.BOTTOM, fill=ui.X)
         canvas_scroll_y.pack(side=ui.RIGHT, fill=ui.Y)

@@ -146,13 +146,13 @@ class MainWindowImportSplitViewMixin:
         nav = widgets.Frame(popup, padding=(10, 6, 10, 2))
         nav.pack(side=ui.BOTTOM, fill=ui.X)
         prev_button = widgets.Button(
-            nav, text="◀", style="SecondaryAction.TButton", takefocus=False,
+            nav, text="◄", style="SecondaryAction.TButton", takefocus=False,
             command=lambda: self._step_import_split_page(-1),
         )
         prev_button.pack(side=ui.LEFT)
         self._attach_hover_help(prev_button, label="Vorherige Seite", shortcut=PAGE_PREV_KEY)
         next_button = widgets.Button(
-            nav, text="▶", style="SecondaryAction.TButton", takefocus=False,
+            nav, text="►", style="SecondaryAction.TButton", takefocus=False,
             command=lambda: self._step_import_split_page(1),
         )
         next_button.pack(side=ui.LEFT, padx=(8, 0))

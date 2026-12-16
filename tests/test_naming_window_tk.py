@@ -42,7 +42,7 @@ def test_naming_window_sets_field_captures_names_and_renames(korrektor_window, t
         window.open_naming_window()
         view = window._naming_window_view
         settle(window, 200)
-        assert view.stage == "region" and view.stage_button.cget("text") == "Namen erfassen ▶"
+        assert view.stage == "region" and view.stage_button.cget("text") == "Namen erfassen ►"
 
         _drag(view, 10, 10, 300, 80)
         settle(window)

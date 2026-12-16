@@ -15,6 +15,7 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
+from bw_gui.theming import set_button_icon
 from bw_gui.widgets import FlowFrame
 
 
@@ -39,21 +40,26 @@ class MainWindowCorrectionMarkersTransformMixin:
         row = FlowFrame(marker_controls, gap_x=4, gap_y=4, style="Surface.TFrame")
         row.pack(fill=ui.X)
         step = MARK_ROTATION_STEP_DEG
+        # (text, icon, tooltip, command). The icon replaces the text on screen
+        # (bw-gui ICON_CONTRACT: ↺ ↻ ↕ are missing from Segoe UI); the text stays the
+        # button's name in code and tests, the tooltip names it for the user.
         specs = (
-            ("A-", "Ausgewählte Markierung verkleinern", lambda: self._resize_selected_correction_annotation(-2.0)),
-            ("A+", "Ausgewählte Markierung vergrößern", lambda: self._resize_selected_correction_annotation(2.0)),
-            ("↺", f"Ausgewählte Markierung um {step:g}° nach links drehen", lambda: self._reorient_selected_correction_annotation(lambda o: rotated(o, step), mirrors=False)),
-            ("↻", f"Ausgewählte Markierung um {step:g}° nach rechts drehen", lambda: self._reorient_selected_correction_annotation(lambda o: rotated(o, -step), mirrors=False)),
-            ("↔", "Ausgewähltes Symbol horizontal spiegeln (links/rechts tauschen)", lambda: self._reorient_selected_correction_annotation(flipped_horizontally, mirrors=True)),
-            ("↕", "Ausgewähltes Symbol vertikal spiegeln (oben/unten tauschen)", lambda: self._reorient_selected_correction_annotation(flipped_vertically, mirrors=True)),
-            ("Durchdrücken", "Auswahl auf alle Personen spiegeln oder wieder lokal machen", self._toggle_selected_annotation_sync),
-            ("Entkoppeln", "Nur dieses Symbol aus der Sync-Gruppe lösen - bei allen anderen Personen bleibt es gesynct", self._detach_selected_annotation_from_sync),
+            ("A-", None, "Ausgewählte Markierung verkleinern", lambda: self._resize_selected_correction_annotation(-2.0)),
+            ("A+", None, "Ausgewählte Markierung vergrößern", lambda: self._resize_selected_correction_annotation(2.0)),
+            ("↺", "rotate_left", f"Ausgewählte Markierung um {step:g}° nach links drehen", lambda: self._reorient_selected_correction_annotation(lambda o: rotated(o, step), mirrors=False)),
+            ("↻", "rotate_right", f"Ausgewählte Markierung um {step:g}° nach rechts drehen", lambda: self._reorient_selected_correction_annotation(lambda o: rotated(o, -step), mirrors=False)),
+            ("↔", "flip_horizontal", "Ausgewähltes Symbol horizontal spiegeln (links/rechts tauschen)", lambda: self._reorient_selected_correction_annotation(flipped_horizontally, mirrors=True)),
+            ("↕", "flip_vertical", "Ausgewähltes Symbol vertikal spiegeln (oben/unten tauschen)", lambda: self._reorient_selected_correction_annotation(flipped_vertically, mirrors=True)),
+            ("Durchdrücken", None, "Auswahl auf alle Personen spiegeln oder wieder lokal machen", self._toggle_selected_annotation_sync),
+            ("Entkoppeln", None, "Nur dieses Symbol aus der Sync-Gruppe lösen - bei allen anderen Personen bleibt es gesynct", self._detach_selected_annotation_from_sync),
         )
         self._selection_buttons: list[widgets.Button] = []
-        for text, label, command in specs:
+        for text, icon, label, command in specs:
             button = row.add(widgets.Button(
                 row, text=text, style="SecondaryAction.TButton", width=4 if len(text) <= 2 else None, command=command, takefocus=False
             ))
+            if icon is not None:
+                set_button_icon(button, icon)
             self._attach_hover_help(button, label=label)
             self._selection_buttons.append(button)
         info = widgets.Label(marker_controls, textvariable=self._correction_sync_info_var, style="Muted.TLabel")

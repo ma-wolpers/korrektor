@@ -10,7 +10,7 @@ cursor through the same functions as the buttons and arrow keys, then hands the
 keyboard focus back to the window (a focused combobox counts as an input field and
 would swallow ←/→).
 
-Both steps move like the Korrektur and the Scan-Werkstatt: ←/→, ◀/▶ and the
+Both steps move like the Korrektur and the Scan-Werkstatt: ←/→, ◄/► and the
 "Abgabe" pick change the Abgabe and keep the page (`cursor_for_student`), Strg+←/→
 skips Abgaben without exactly this page (`cursor_for_student_step`), ↑/↓ turn the
 pages (Schritt 2: all pages one after another). Schritt 1 is handed to the same
@@ -95,7 +95,7 @@ class MainWindowZuschnittNavigationMixin:
     # -- both steps -----------------------------------------------------------------
 
     def _build_zuschnitt_nav(self, parent: widgets.Frame, on_student_pick, on_page_pick) -> tuple[NavDropdown, NavDropdown]:
-        """One toolbar layout for both steps: "▲ Seite  Seite ▼  Abgabe ◀ [dropdown] ▶  Seite [dropdown]".
+        """One toolbar layout for both steps: "▲ Seite  Seite ▼  Abgabe ◄ [dropdown] ►  Seite [dropdown]".
 
         Every button runs the same move as its key (`_change_zuschnitt_page` for ↑/↓,
         `_change_zuschnitt_abgabe` for ←/→), which picks the active step itself.
@@ -109,17 +109,17 @@ class MainWindowZuschnittNavigationMixin:
             button.pack(side=ui.LEFT, padx=padx)
             self._attach_hover_help(button, label=label, intent=intent)
         widgets.Label(parent, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
-        self._abgabe_step_button(parent, "◀", -1, "Vorherige Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_LEFT).pack(side=ui.LEFT, padx=(0, 4))
+        self._abgabe_step_button(parent, "◄", -1, "Vorherige Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_LEFT).pack(side=ui.LEFT, padx=(0, 4))
         student_dropdown = NavDropdown(parent, width=20, on_pick=on_student_pick)
         student_dropdown.widget.pack(side=ui.LEFT)
-        self._abgabe_step_button(parent, "▶", 1, "Nächste Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_RIGHT).pack(side=ui.LEFT, padx=(4, 0))
+        self._abgabe_step_button(parent, "►", 1, "Nächste Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_RIGHT).pack(side=ui.LEFT, padx=(4, 0))
         widgets.Label(parent, text="Seite", style="Muted.TLabel").pack(side=ui.LEFT, padx=(10, 4))
         page_dropdown = NavDropdown(parent, width=9, on_pick=on_page_pick)
         page_dropdown.widget.pack(side=ui.LEFT)
         return student_dropdown, page_dropdown
 
     def _abgabe_step_button(self, parent: widgets.Frame, text: str, delta: int, label: str, intent: str) -> widgets.Button:
-        """A small ◀/▶ button beside an "Abgabe" dropdown: same move as ←/→.
+        """A small ◄/► button beside an "Abgabe" dropdown: same move as ←/→.
 
         ``takefocus=False`` keeps the keyboard focus on the window, so ←/→ keep
         working after a click. The hover help shows the key bound to ``intent``.
@@ -142,7 +142,7 @@ class MainWindowZuschnittNavigationMixin:
         return None
 
     def _change_zuschnitt_abgabe(self, delta: int, *, exact: bool = False) -> None:
-        """←/→ and ◀/▶ (``exact=False``), Strg+←/→ (``exact=True``) in whichever step is shown."""
+        """←/→ and ◄/► (``exact=False``), Strg+←/→ (``exact=True``) in whichever step is shown."""
         step = self._zuschnitt_step()
         if step == "extra":
             self._change_extra_student(delta, exact=exact)
@@ -256,7 +256,7 @@ class MainWindowZuschnittNavigationMixin:
         self._show_current_extra_page()
 
     def _change_extra_student(self, delta: int, *, exact: bool = False) -> None:
-        """←/→, the ◀/▶ buttons (``exact=False``) and Strg+←/→ (``exact=True``): previous/next Abgabe.
+        """←/→, the ◄/► buttons (``exact=False``) and Strg+←/→ (``exact=True``): previous/next Abgabe.
 
         Keeps the page as far as possible (`cursor_for_student_step`). When Strg finds
         no other Abgabe with this page, the status line says so - otherwise the key

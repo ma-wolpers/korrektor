@@ -223,7 +223,7 @@ class MainWindowViewStateMixin:
         nav.pack(fill=ui.X, pady=(10, 0))
         prev_student_button = widgets.Button(
             nav,
-            text="◀ Person",
+            text="◄ Person",
             style="SecondaryAction.TButton",
             command=lambda: self._move_student(-1),
         )
@@ -232,7 +232,7 @@ class MainWindowViewStateMixin:
 
         next_student_button = widgets.Button(
             nav,
-            text="Person ▶",
+            text="Person ►",
             style="SecondaryAction.TButton",
             command=lambda: self._move_student(1),
         )

@@ -18,17 +18,22 @@ the boxes of a finished person are disabled (`_sync_expectation_boxes`, called
 from the one lock place `_refresh_correction_completion_controls`).
 GRENZE: Ctrl+0 stays "Zoom zurücksetzen" - expectation 10 for everybody only by
 Ctrl+click.
-GRENZE: a deduction is one tick, i.e. subtracted once; several mistakes of
-the same kind are entered by hand in the points field (which drops the
-ticks, user decision). Otherwise everything stays as without the addon.
+
+**Abzug je Fehler** (`is_counted`: every deduction except the Lernhilfe) is a
+bw-gui `CountBox`: click or digit +1 up to `max_count`, then 0; Shift+click -1
+(`_on_expectation_counted`, one undo step each). User decisions: no group
+action (Ctrl+click and Ctrl+digit count like a plain click/digit), no key for
+-1 (Shift+digit depends on the keyboard layout).
 """
 
 from __future__ import annotations
 
+from typing import Callable
+
 from app.adapters.gui.ui_intent_controller_checklist import BulkTickResult
 from app.core.domain.blattwerk_catalog import CatalogTask
 from app.core.domain.expectation_scoring import checklist_problem
-from app.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS
+from app.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, ExamProject
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
@@ -38,7 +43,8 @@ from bw_gui.contracts.events import EventResult
 POINTS_KEYS_HINT = "Tasten 1–9, 0: Punkte eintippen."
 CHECKLIST_KEYS_HINT = (
     "Tasten 1–9, 0 (= 10): Erwartung abhaken – die Punkte ergeben sich daraus. "
-    "Strg+Klick, Strg+1–9: bei allen nicht fertigen Abgaben."
+    "Strg+Klick, Strg+1–9: bei allen nicht fertigen Abgaben. "
+    "Abzüge je Fehler zählen mit jedem Druck weiter, Shift+Klick zählt zurück."
 )
 FINISHED_LOCK_HINT = "Fertig korrigiert – Häkchen sind gesperrt (Leertaste hebt das auf)."
 
@@ -65,12 +71,12 @@ class MainWindowCorrectionChecklistMixin:
             return False
         return self._checklist_problem_for_current_task() is None
 
-    def _current_ticks(self, task: CatalogTask) -> set[int]:
-        """Ticked expectation indices of the current person for ``task``."""
+    def _current_ticks(self, task: CatalogTask) -> list[int]:
+        """Stored expectation indices of the current person for ``task``; a counted deduction repeats per mistake."""
         student = self._current_correction_student()
         if student is None or self._current_exam is None:
-            return set()
-        return set(self._current_exam.expectation_ticks.get(student.student_id, {}).get(task.code, []))
+            return []
+        return list(self._current_exam.expectation_ticks.get(student.student_id, {}).get(task.code, []))
 
     def _checklist_hint(self) -> str:
         """Hint line below the horizon title: the digit keys of the mode, or why the Abhakeliste is off here."""
@@ -102,11 +108,31 @@ class MainWindowCorrectionChecklistMixin:
         self._refresh_correction_task_meta(load_saved_points=True)
 
     def _on_expectation_ticked(self, index: int, requested: bool) -> None:
-        """A tick (click or digit key): save ticks + recomputed points as one undo step, show the new points.
+        """A tick (click or digit key): save ticks + recomputed points as one undo step (`_save_own_checklist`)."""
+        self._save_own_checklist(
+            lambda exam, student_id, code: self._controller.toggle_expectation_immediate(
+                exam=exam, student_id=student_id, task_code=code, index=index
+            )
+        )
 
-        The horizon is not redrawn here (this runs inside the clicked
-        box's callback); only the points field and the completion
-        controls follow. A finished person ("Fertig korrigiert") is locked.
+    def _on_expectation_counted(self, index: int, requested: int) -> None:
+        """A counted deduction (click, Shift+click, digit): store how often it applies, one undo step (`_save_own_checklist`)."""
+        self._save_own_checklist(
+            lambda exam, student_id, code: self._controller.set_expectation_count_immediate(
+                exam=exam, student_id=student_id, task_code=code, index=index, count=requested
+            )
+        )
+
+    def _save_own_checklist(self, save: Callable[[ExamProject, str, str], ExamProject | None]) -> None:
+        """Run one change of the current person's Abhakeliste inside a box callback, then show the new points.
+
+        The one path of tick and count: a finished person ("Fertig korrigiert")
+        is locked; ``save(exam, student_id, code)`` is the controller call (it
+        saves ticks + recomputed points as one undo step and returns the
+        reloaded exam or ``None``). Raising `ChecklistRejected` makes the box
+        roll back. The horizon is not redrawn here (this runs inside the
+        clicked box's callback); only the points field and the completion
+        controls follow.
         """
         if self._is_current_person_area_finished():  # the boxes are disabled then; kept as a guard
             self._status_var.set(FINISHED_LOCK_HINT)
@@ -115,9 +141,7 @@ class MainWindowCorrectionChecklistMixin:
         code, _max = self._selected_correction_task()
         if self._controller is None or self._current_exam is None or student is None or code is None:
             raise ChecklistRejected("no context")
-        updated = self._controller.toggle_expectation_immediate(
-            exam=self._current_exam, student_id=student.student_id, task_code=code, index=index
-        )
+        updated = save(self._current_exam, student.student_id, code)
         if updated is None:
             raise ChecklistRejected("not saved")
         self._current_exam = updated
@@ -139,12 +163,12 @@ class MainWindowCorrectionChecklistMixin:
         self._correction_points_var.set(saved or "")
 
     def _on_checklist_digit(self, digit: str):
-        """Digit key in the Abhakeliste: toggle expectation 1-9, ``0`` = 10 (the same path as a click)."""
+        """Digit key in the Abhakeliste: expectation 1-9, ``0`` = 10 - toggles a tick, counts a deduction +1 (same path as a click)."""
         number = 10 if digit == "0" else int(digit)
         item = self._expectation_boxes.get(number)
         if item is None:
             self._status_var.set(f"Keine Erwartung {number} bei dieser Aufgabe.")
-        elif str(item.box.cget("state")) == "disabled":
+        elif item.box.instate(["disabled"]):
             self._status_var.set(FINISHED_LOCK_HINT)
         else:
             item.box.invoke()
@@ -154,13 +178,16 @@ class MainWindowCorrectionChecklistMixin:
         """Ctrl+1-9 in the Abhakeliste: expectation ``digit`` for every changeable person (same path as Ctrl+click).
 
         Behaves like Ctrl+click on the box: a disabled box (current person
-        finished) does nothing, here with the lock hint in the status line.
+        finished) does nothing, here with the lock hint in the status line;
+        a counted deduction has no group action and counts +1 like a click.
         """
         item = self._expectation_boxes.get(int(digit))
         if item is None:
             self._status_var.set(f"Keine Erwartung {digit} bei dieser Aufgabe.")
-        elif str(item.box.cget("state")) == "disabled":
+        elif item.box.instate(["disabled"]):
             self._status_var.set(FINISHED_LOCK_HINT)
+        elif item.counted:
+            item.box.invoke()
         else:
             self._on_expectation_ticked_all(int(digit))
         return EventResult.HANDLED
@@ -199,10 +226,11 @@ class MainWindowCorrectionChecklistMixin:
     def _sync_expectation_boxes(self) -> None:
         """Value, lock and Supercheck of every embedded box from the stored ticks (bw-gui R7/R9: derived, never kept).
 
-        * value = the current person's tick (also after a group action or Strg+Z);
+        * value = the current person's tick, or for a counted deduction how
+          often it is stored (also after a group action or Strg+Z);
         * disabled while the current person is "Fertig korrigiert";
-        * Supercheck = the current person has the tick and so has every person
-          who may still change (`_correction_changeable_student_ids`).
+        * Supercheck (ticks only) = the current person has the tick and so has
+          every person who may still change (`_correction_changeable_student_ids`).
         Called from `_refresh_correction_completion_controls` (the one lock
         place) and after the horizon is drawn.
         """
@@ -211,14 +239,18 @@ class MainWindowCorrectionChecklistMixin:
         if not self._expectation_boxes or student is None or task is None or self._current_exam is None:
             return
         ticks = self._current_exam.expectation_ticks
+        own_ticks = ticks.get(student.student_id, {}).get(task.code, [])
         locked = self._is_current_person_area_finished()
         changeable = self._correction_changeable_student_ids()
         for item in self._expectation_boxes.values():
-            own = item.index in ticks.get(student.student_id, {}).get(task.code, [])
+            item.box.state(["disabled" if locked else "!disabled"])
+            if item.counted:
+                item.variable.set(own_ticks.count(item.index))
+                continue
+            own = item.index in own_ticks
             everyone = bool(changeable) and all(item.index in ticks.get(other, {}).get(task.code, []) for other in changeable)
             item.variable.set(own)
             item.box.set_all_selected(own and everyone)
-            item.box.configure(state="disabled" if locked else "normal")
 
 
 def bulk_tick_status(number: int, ticked: bool, result: BulkTickResult, finished: int) -> str:

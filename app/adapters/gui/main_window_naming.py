@@ -108,8 +108,8 @@ class MainWindowNamingMixin:
         capture_bar = widgets.Frame(popup, padding=(10, 2, 10, 2))
         nav = widgets.Frame(capture_bar)
         nav.pack(fill=ui.X)
-        widgets.Button(nav, text="◀ Person", style="SecondaryAction.TButton", takefocus=False, command=lambda: self._change_naming_student(-1)).pack(side=ui.LEFT)
-        widgets.Button(nav, text="Person ▶", style="SecondaryAction.TButton", takefocus=False, command=lambda: self._change_naming_student(1)).pack(side=ui.LEFT, padx=(8, 0))
+        widgets.Button(nav, text="◄ Person", style="SecondaryAction.TButton", takefocus=False, command=lambda: self._change_naming_student(-1)).pack(side=ui.LEFT)
+        widgets.Button(nav, text="Person ►", style="SecondaryAction.TButton", takefocus=False, command=lambda: self._change_naming_student(1)).pack(side=ui.LEFT, padx=(8, 0))
         widgets.Label(nav, text="Name:", style="Muted.TLabel").pack(side=ui.LEFT, padx=(16, 4))
         name_var = ui.StringVar(value="")
         name_entry = widgets.Entry(nav, textvariable=name_var, width=36)
@@ -118,8 +118,7 @@ class MainWindowNamingMixin:
         progress_var = ui.StringVar(value="")
         widgets.Label(capture_bar, textvariable=progress_var, style="Muted.TLabel", anchor=ui.W).pack(fill=ui.X, pady=(4, 0))
 
-        canvas_bg, canvas_border = self._canvas_theme_tokens()
-        canvas = ui.Canvas(popup, bg=canvas_bg, highlightthickness=1, highlightbackground=canvas_border, takefocus=0)
+        canvas = ui.Canvas(popup, takefocus=0)
         canvas.pack(side=ui.TOP, fill=ui.BOTH, expand=True, padx=10, pady=(0, 6))
         theme_canvas(canvas, self._tooltip_theme_key)
         bind_drag(
@@ -174,11 +173,11 @@ class MainWindowNamingMixin:
         view.capture_bar.pack_forget()
         if stage == _STAGE_REGION:
             view.region_bar.pack(side=ui.BOTTOM, fill=ui.X, before=view.canvas)
-            view.stage_button.configure(text="Namen erfassen ▶")
+            view.stage_button.configure(text="Namen erfassen ►")
             view.rename_button.pack_forget()
         else:
             view.capture_bar.pack(side=ui.BOTTOM, fill=ui.X, before=view.canvas)
-            view.stage_button.configure(text="◀ Namensfeld anpassen")
+            view.stage_button.configure(text="◄ Namensfeld anpassen")
             view.rename_button.pack(side=ui.RIGHT, padx=(0, 8))
             view.cursor = min(view.cursor, len(self._current_exam.students) - 1)
             self._load_naming_field()
