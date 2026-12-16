@@ -61,7 +61,7 @@ def test_a_long_abhakeliste_is_shown_whole_without_its_own_scrolling(korrektor_w
         settle(window, 150)
         assert sorted(window._expectation_boxes) == list(range(1, 9))
         assert window._expectation_view.text.yview() == (0.0, 1.0)
-        assert all(box.winfo_ismapped() for box in window._expectation_boxes.values())
+        assert all(item.box.winfo_ismapped() for item in window._expectation_boxes.values())
     finally:
         _close(window)
 
@@ -109,7 +109,7 @@ def test_abhakeliste_digit_keys_tick_and_points_follow(linked_correction):
     assert window._current_exam.scoring_mode == "checklist"
     assert sorted(window._expectation_boxes) == [1, 2]
     # a tick on the content is a Checkbox, the scoring mode a Switch (bw-gui toggle contract R8)
-    assert all(isinstance(box, Checkbox) for box in window._expectation_boxes.values())
+    assert all(isinstance(item.box, Checkbox) for item in window._expectation_boxes.values())
     assert isinstance(window._scoring_mode_switch, Switch)
     assert str(window._correction_points_entry.cget("state")) == "disabled"
     assert window._expectation_hint_var.get() == CHECKLIST_KEYS_HINT
@@ -118,7 +118,7 @@ def test_abhakeliste_digit_keys_tick_and_points_follow(linked_correction):
     settle(window)
     assert window._current_exam.expectation_ticks == {"anna": {"1A": [1]}}
     assert window._correction_points_var.get() == "1.00"
-    assert window._expectation_boxes[2].cget("text") == "2"
+    assert window._expectation_boxes[2].box.cget("text") == "2"
 
     window._cycle_correction_task(1)
     settle(window)
@@ -134,3 +134,68 @@ def test_abhakeliste_digit_keys_tick_and_points_follow(linked_correction):
     assert window._current_exam.expectation_ticks == {}
     assert window._correction_points_var.get() == ""
     assert window._scoring_mode_var.get() is True
+
+
+def _supercheck(window, number: int) -> bool:
+    """What the box shows: ticked and the Supercheck flag (ttk ``selected`` + ``user1``)."""
+    return window._expectation_boxes[number].box.instate(["selected", "user1"])
+
+
+def test_ctrl_digit_ticks_for_everybody_like_alle_fertig_and_shows_the_supercheck(linked_correction):
+    """Anna and Ben, 1A: Ctrl+2 ticks both (Supercheck), again removes both; one undo step each."""
+    window = linked_correction
+    window._scoring_mode_switch.invoke()
+    settle(window)
+    assert press_key(window._correction_canvas, "2", state=0x4)
+    settle(window)
+    assert window._current_exam.expectation_ticks == {"anna": {"1A": [1]}, "ben": {"1A": [1]}}
+    assert window._correction_points_var.get() == "1.00"
+    assert _supercheck(window, 2) and not _supercheck(window, 1)
+    assert window._status_var.get() == "Erwartung 2 bei 2 Abgaben abgehakt."
+
+    window._change_correction_student(1)  # Ben sees the same
+    settle(window)
+    assert _supercheck(window, 2)
+    assert press_key(window._correction_canvas, "2", char="2")  # Ben alone: no longer everybody
+    settle(window)
+    window._change_correction_student(-1)
+    settle(window)
+    assert window._expectation_boxes[2].box.instate(["selected"]) and not _supercheck(window, 2)
+
+    window._on_expectation_ticked_all(2)  # Anna still has it: like "Alle fertig", everybody loses it
+    settle(window)
+    assert window._current_exam.expectation_ticks == {"anna": {"1A": []}, "ben": {"1A": []}}
+    assert window._status_var.get() == "Erwartung 2 bei 1 Abgabe entfernt."
+    assert window._controller.undo()
+    settle(window)
+    assert window._current_exam.expectation_ticks == {"anna": {"1A": [1]}, "ben": {"1A": []}}
+
+    box = window._expectation_boxes[1].box  # a real Ctrl+click reaches the same group action
+    box.event_generate("<Enter>", x=2, y=2)
+    box.event_generate("<ButtonPress-1>", x=2, y=2, state=0x4)
+    box.event_generate("<ButtonRelease-1>", x=2, y=2, state=0x104)
+    settle(window)
+    assert window._status_var.get() == "Erwartung 1 bei 2 Abgaben abgehakt."
+
+
+def test_finished_people_are_greyed_out_and_left_out_of_the_group_action(linked_correction, monkeypatch):
+    window = linked_correction
+    window._scoring_mode_switch.invoke()
+    settle(window)
+    window._change_correction_student(1)
+    settle(window)
+    monkeypatch.setattr(window, "_all_tasks_scored_for_current_area", lambda: True)
+    window._on_correction_finished_toggled(True)  # Ben finished
+    settle(window)
+    assert all(str(item.box.cget("state")) == "disabled" for item in window._expectation_boxes.values())
+    assert press_key(window._correction_canvas, "1", char="1")
+    assert window._status_var.get().startswith("Fertig korrigiert – Häkchen sind gesperrt")
+
+    window._change_correction_student(-1)  # Anna: changeable, the group is only Anna
+    settle(window)
+    assert all(str(item.box.cget("state")) == "normal" for item in window._expectation_boxes.values())
+    window._on_expectation_ticked_all(1)
+    settle(window)
+    assert window._current_exam.expectation_ticks == {"anna": {"1A": [0]}}
+    assert window._status_var.get() == "Erwartung 1 bei 1 Abgabe abgehakt – 1 Abgabe fertig korrigiert, unverändert."
+    assert _supercheck(window, 1)

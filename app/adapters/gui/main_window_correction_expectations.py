@@ -20,6 +20,8 @@ survive and colours follow the theme.
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 from app.core.domain.blattwerk_catalog import CatalogTask, Expectation, points_text
 from app.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, HorizonItem, HorizonSection, horizon_sections
 from app.core.domain.models import SCORING_CHECKLIST
@@ -31,6 +33,14 @@ from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Checkbox, Switch, TextRun, ZoomableDocText, insert_runs
 
 _NOTES_TITLE = "Zur ganzen Aufgabe"
+
+
+class ExpectationBox(NamedTuple):
+    """One embedded tick box: manifest index (what is stored), the widget and its variable (keyed by the shown number)."""
+
+    index: int
+    box: Checkbox
+    variable: ui.BooleanVar
 
 
 def section_title(section: HorizonSection) -> str | None:
@@ -72,7 +82,7 @@ class MainWindowCorrectionExpectationsMixin:
         self._attach_hover_help(self._scoring_mode_switch, label="Punkte aus abgehakten Erwartungen berechnen (gilt für die ganze Klausur)")
         self._expectation_hint_var = ui.StringVar(value="")
         widgets.Label(frame, textvariable=self._expectation_hint_var, style="Muted.TLabel", wraplength=360, justify=ui.LEFT).pack(anchor=ui.W)
-        self._expectation_boxes: dict[int, Checkbox] = {}
+        self._expectation_boxes: dict[int, ExpectationBox] = {}
         # fit_content: always as tall as all expectations (boxes included), never an
         # own scroll area - the whole correction panel scrolls instead, and the wheel over
         # the horizon reaches it (bw-gui ZoomableDocText, SCROLLABILITY_CONTRACT).
@@ -128,11 +138,12 @@ class MainWindowCorrectionExpectationsMixin:
         text.configure(state="disabled")
         self._expectation_frame.grid()
         self._expectation_view.fit_height()
+        self._sync_expectation_boxes()  # lock + Supercheck of the new boxes
 
     def _clear_expectation_boxes(self) -> None:
         """Destroy the embedded boxes of the last task (deleting the text alone would leave the widgets)."""
-        for box in self._expectation_boxes.values():
-            box.destroy()
+        for item in self._expectation_boxes.values():
+            item.box.destroy()
         self._expectation_boxes.clear()
 
     def _embed_expectation_box(self, item: HorizonItem, *, ticked: bool) -> None:
@@ -140,18 +151,22 @@ class MainWindowCorrectionExpectationsMixin:
 
         A `Checkbox`, not a `Switch`: ticking an expectation marks the content and
         changes no mode of the program, even though it saves at once (bw-gui toggle
-        contract R8, no submit action in the correction panel).
+        contract R8, no submit action in the correction panel). Ctrl+click is the
+        group action "bei allen Abgaben" (bw-gui R9, `_on_expectation_ticked_all`);
+        lock and Supercheck come from `_sync_expectation_boxes`.
         """
         text = self._expectation_view.text
+        variable = ui.BooleanVar(value=ticked)
         box = Checkbox(
             text,
             text=str(item.number),
-            variable=ui.BooleanVar(value=ticked),
+            variable=variable,
             on_select=lambda requested, index=item.expectation.index: self._on_expectation_ticked(index, requested),
+            on_select_all=lambda number=item.number: self._on_expectation_ticked_all(number),
             takefocus=False,
         )
         text.window_create(ui.END, window=box)
-        self._expectation_boxes[item.number] = box
+        self._expectation_boxes[item.number] = ExpectationBox(item.expectation.index, box, variable)
 
     def _insert_expectation_line(self, runs: list[TextRun], *, block_tag: str = "list_item") -> None:
         """One line of the horizon (``list_item`` = hanging indent for wrapped text)."""

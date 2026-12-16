@@ -106,17 +106,26 @@ class MainWindowCorrectionCompletionMixin:
 
     def _is_current_person_area_finished(self) -> bool:
         """Check the finished-flag for the current student on the current region."""
-        if self._controller is None or self._current_exam is None:
-            return False
         student = self._current_correction_student()
+        return student is not None and self._is_person_area_finished(student.student_id)
+
+    def _is_person_area_finished(self, student_id: str) -> bool:
+        """Whether ``student_id`` is "Fertig korrigiert" for the current task scope - the one lock predicate.
+
+        Locks the points field and the Abhakeliste of the current person and
+        decides who `_correction_changeable_student_ids` leaves out, so lock and
+        group action can never disagree.
+        """
         template = self._current_correction_task_scope()
-        if student is None or template is None:
+        if self._controller is None or self._current_exam is None or template is None:
             return False
         return self._controller.are_person_tasks_finished(
-            exam=self._current_exam,
-            student_id=student.student_id,
-            task_codes=[task.code for task in template.tasks],
+            exam=self._current_exam, student_id=student_id, task_codes=[task.code for task in template.tasks]
         )
+
+    def _correction_changeable_student_ids(self) -> list[str]:
+        """The people of the correction population whose ticks may still change (not finished), in stable order."""
+        return [student_id for student_id in self._correction_region_student_ids() if not self._is_person_area_finished(student_id)]
 
     def _correction_region_student_ids(self) -> list[str]:
         """The bulk-finished target population: unique student_ids in stable order.
@@ -181,6 +190,7 @@ class MainWindowCorrectionCompletionMixin:
         self._correction_points_entry.configure(state="disabled" if locked else "normal")
         if self._save_correction_button is not None:
             self._save_correction_button.configure(state="disabled" if is_finished else "normal")
+        self._sync_expectation_boxes()  # same place: the Abhakeliste locks with the points
 
         if self._correction_finished_all_check is None:
             return

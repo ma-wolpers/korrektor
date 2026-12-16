@@ -190,6 +190,7 @@ class MainWindowBase(BwBaseWindow):
                 UiIntent.CORRECTION_TOGGLE_FINISHED_ALL,
                 UiIntent.CORRECTION_SELECT_MARKER_TOOL,
                 UiIntent.CORRECTION_DIGIT_TO_POINTS,
+                UiIntent.CORRECTION_CHECKLIST_ALL,
                 UiIntent.CORRECTION_ZOOM_IN,
                 UiIntent.CORRECTION_ZOOM_OUT,
                 UiIntent.CORRECTION_ZOOM_RESET,

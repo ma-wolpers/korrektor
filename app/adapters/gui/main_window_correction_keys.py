@@ -19,7 +19,9 @@ Where each key works (the bindings themselves are declared centrally in
   with that digit (the field's old content is replaced, like typing into the
   pre-selected field after navigation). While the Abhakeliste scores the task
   (Blattwerk addon, `_checklist_active`) the same keys toggle expectation 1-9,
-  ``0`` = 10 instead (`_on_checklist_digit`) - no binding of its own.
+  ``0`` = 10 instead (`_on_checklist_digit`) - no binding of its own. **Ctrl+1-9**
+  apply that expectation to every person who is not finished (`_on_checklist_ctrl_digit`,
+  same as Ctrl+click on the box); Ctrl+0 stays "Zoom zurücksetzen".
 * **Arrow keys** move the text cursor in the comment field and never navigate from
   there; every other field of the correction keeps navigating (``_arrow_keys_stay_in_field``).
 """
@@ -41,6 +43,9 @@ from bw_gui.runtime import ui, widgets
 SPACE = KeySpec.parse("Space")
 CTRL_SPACE = KeySpec.parse("Ctrl+Space (tolerate: Shift)")
 DIGITS = "0123456789"
+# Ctrl+0 stays "Zoom zurücksetzen" (main_window_shortcut_table.py) - GRENZE: expectation 10
+# for everybody only by Ctrl+click.
+CTRL_DIGITS = "123456789"
 _OWNS_SPACE = (widgets.Button, widgets.Checkbutton, widgets.Radiobutton, widgets.Combobox, ui.Button, ui.Checkbutton, ui.Radiobutton)
 # Tk's own Space binding of these classes also fires with Ctrl held; bw-gui toggles
 # (ttk.Checkbutton) do not (bw-gui TOGGLE_CONTRACT, "Space is exact").
@@ -105,6 +110,12 @@ class MainWindowCorrectionKeysMixin:
         entry.icursor(ui.END)
         return EventResult.HANDLED
 
+    def _on_ctrl_digit_key(self, digit: str):
+        """Ctrl+1-9: in the Abhakeliste the expectation for every person who is not finished; otherwise not ours."""
+        if not self._correction_keys_active() or not self._checklist_active():
+            return None
+        return self._on_checklist_ctrl_digit(digit)
+
     def _on_space_key(self, _event=None):
         """Space: toggle "Fertig korrigiert" of the current person (same as a click on the switch)."""
         return self._invoke_correction_switch(self._correction_finished_check)
@@ -148,6 +159,10 @@ class MainWindowCorrectionKeysMixin:
         for digit in DIGITS:
             bind(KeySpec.char(digit), lambda _e, digit=digit: self._on_digit_key(digit),
                  binding_id=f"correction.digit.{digit}", intent=UiIntent.CORRECTION_DIGIT_TO_POINTS, **common)
+        for digit in CTRL_DIGITS:
+            bind(KeySpec.parse(f"Ctrl+{digit}"), lambda _e, digit=digit: self._on_ctrl_digit_key(digit),
+                 binding_id=f"correction.checklist_all.{digit}", intent=UiIntent.CORRECTION_CHECKLIST_ALL,
+                 description=f"Abhakeliste: Erwartung {digit} bei allen nicht fertigen Abgaben", **common)
         bind(SPACE, self._on_space_key, binding_id="correction.toggle_finished",
              intent=UiIntent.CORRECTION_TOGGLE_FINISHED, **common)
         bind(CTRL_SPACE, self._on_ctrl_space_key, binding_id="correction.toggle_finished_all",

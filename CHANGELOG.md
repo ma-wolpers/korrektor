@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Abhakeliste: eine Erwartung bei allen Abgaben auf einmal.** **Strg+Klick** auf ein Kästchen oder **Strg+1–9** hakt die Erwartung bei allen Abgaben ab, die noch nicht „Fertig korrigiert“ sind, wie „Alle fertig“: Hat sie noch niemand, bekommen sie alle; hat sie schon jemand, verlieren sie alle. Die Statuszeile sagt, was passiert ist, Strg+Z macht es in einem Schritt rückgängig.
+  - Abgaben mit **von Hand getippten Punkten** werden dabei übersprungen, ihre Punkte bleiben; die Statuszeile nennt, wie viele.
+  - Haben die aktuelle Abgabe und alle änderbaren Abgaben den Haken, zeigt das Kästchen einen **Stapel** (zwei Kästchen hintereinander).
+  - Die Kästchen einer fertig korrigierten Abgabe sind jetzt **ausgegraut**; eine Ziffer sagt in der Statuszeile, warum nichts passiert.
+  - Strg+0 bleibt „Zoom zurücksetzen“: Erwartung 10 geht bei allen nur per Strg+Klick.
 - **„Alle fertig“ zeigt jetzt „einige fertig“.** Ist ein Teil der Abgaben fertig korrigiert (z. B. 1/28), steht der Knopf von „Alle fertig“ in der Mitte statt links wie bei „aus“. Ein Klick darauf setzt wie bisher alle wieder auf offen.
 - **Abhakeliste: Erwartungen zum Abhaken sind Kästchen.** Die nummerierten Erwartungen im Erwartungshorizont haben jetzt Häkchen-Kästchen statt Schalter: Abhaken markiert, was erfüllt ist, und ändert keinen Modus. Verhalten, Ziffern-Tasten und sofortiges Speichern bleiben gleich; „Abhakeliste“ selbst (die Bewertungsart) bleibt ein Schalter.
 - **Zuschnitt: Aufgabenliste zum Anhaken in voller Länge.** Die Liste „Aufgaben anhaken“ war ein kleines Fenster mit eigener Bildlaufleiste und sprang bei jedem neuen Bereich und jeder neuen Seite wieder nach oben. Jetzt zeigt sie alle Aufgaben untereinander; reicht der Platz nicht, rollt die ganze rechte Spalte, und sie bleibt beim Wechsel von Bereich oder Seite, wo sie ist.
