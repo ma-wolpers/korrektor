@@ -1,13 +1,14 @@
 """Korrektur: expectation horizon of the current task below the points field (Blattwerk addon).
 
 In the Abhakeliste (`MainWindowCorrectionChecklistMixin`) each numbered
-expectation is drawn with an embedded bw-gui `Switch` labelled with its
-number instead of the plain number; the title row carries the mode switch
-"Abhakeliste" and a hint line names the digit keys of the mode.
+expectation is drawn with an embedded bw-gui `Checkbox` labelled with its
+number instead of the plain number - a tick on the content, not a mode (bw-gui
+toggle contract R8); the title row carries the mode switch "Abhakeliste" (a
+mode, so a `Switch`) and a hint line names the digit keys of the mode.
 
 GRENZE: expectations on task level of a task with subtasks (``target=task``,
 `BlattwerkCatalog.notes_for`) are shown as text below every subtask, never
-with a switch - they belong to no single code, so they cannot be scored.
+with a box - they belong to no single code, so they cannot be scored.
 
 Shown only when the exam has a linked Blattwerk exam whose catalog knows the
 current code; otherwise the row is removed from the grid and the form looks
@@ -27,7 +28,7 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
-from bw_gui.widgets import Switch, TextRun, ZoomableDocText, insert_runs
+from bw_gui.widgets import Checkbox, Switch, TextRun, ZoomableDocText, insert_runs
 
 _NOTES_TITLE = "Zur ganzen Aufgabe"
 
@@ -71,8 +72,8 @@ class MainWindowCorrectionExpectationsMixin:
         self._attach_hover_help(self._scoring_mode_switch, label="Punkte aus abgehakten Erwartungen berechnen (gilt für die ganze Klausur)")
         self._expectation_hint_var = ui.StringVar(value="")
         widgets.Label(frame, textvariable=self._expectation_hint_var, style="Muted.TLabel", wraplength=360, justify=ui.LEFT).pack(anchor=ui.W)
-        self._expectation_switches: dict[int, Switch] = {}
-        # fit_content: always as tall as all expectations (switches included), never an
+        self._expectation_boxes: dict[int, Checkbox] = {}
+        # fit_content: always as tall as all expectations (boxes included), never an
         # own scroll area - the whole correction panel scrolls instead, and the wheel over
         # the horizon reaches it (bw-gui ZoomableDocText, SCROLLABILITY_CONTRACT).
         self._expectation_view = ZoomableDocText(frame, fit_content=True)
@@ -94,7 +95,7 @@ class MainWindowCorrectionExpectationsMixin:
         task = self._current_catalog_task()
         notes = self._current_exam.blattwerk.catalog.notes_for(task.code) if task is not None else ()
         if task is None or not (task.expectations or notes):
-            self._clear_expectation_switches()
+            self._clear_expectation_boxes()
             self._expectation_frame.grid_remove()
             return
         self._expectation_title_var.set(f"Erwartungshorizont {task.code} (aus Blattwerk)")
@@ -106,7 +107,7 @@ class MainWindowCorrectionExpectationsMixin:
             self._show_saved_points()
         text = self._expectation_view.text
         text.configure(state="normal")
-        self._clear_expectation_switches()
+        self._clear_expectation_boxes()
         text.delete("1.0", ui.END)
         for section in horizon_sections(task.expectations):
             title = section_title(section)
@@ -114,7 +115,7 @@ class MainWindowCorrectionExpectationsMixin:
                 self._insert_expectation_line([TextRun(title, bold=True)], block_tag="body")
             for item in section.items:
                 if checklist and item.number is not None:
-                    self._embed_expectation_switch(item, ticked=item.expectation.index in ticks)
+                    self._embed_expectation_box(item, ticked=item.expectation.index in ticks)
                     self._insert_expectation_line([TextRun(" "), *expectation_runs(item.expectation)])
                     continue
                 lead = f"{item.number}  " if item.number is not None else "•  "
@@ -128,24 +129,29 @@ class MainWindowCorrectionExpectationsMixin:
         self._expectation_frame.grid()
         self._expectation_view.fit_height()
 
-    def _clear_expectation_switches(self) -> None:
-        """Destroy the embedded switches of the last task (deleting the text alone would leave the widgets)."""
-        for switch in self._expectation_switches.values():
-            switch.destroy()
-        self._expectation_switches.clear()
+    def _clear_expectation_boxes(self) -> None:
+        """Destroy the embedded boxes of the last task (deleting the text alone would leave the widgets)."""
+        for box in self._expectation_boxes.values():
+            box.destroy()
+        self._expectation_boxes.clear()
 
-    def _embed_expectation_switch(self, item: HorizonItem, *, ticked: bool) -> None:
-        """Put a numbered `Switch` for ``item`` at the end of the view (the digit keys find it by number)."""
+    def _embed_expectation_box(self, item: HorizonItem, *, ticked: bool) -> None:
+        """Put a numbered `Checkbox` for ``item`` at the end of the view (the digit keys find it by number).
+
+        A `Checkbox`, not a `Switch`: ticking an expectation marks the content and
+        changes no mode of the program, even though it saves at once (bw-gui toggle
+        contract R8, no submit action in the correction panel).
+        """
         text = self._expectation_view.text
-        switch = Switch(
+        box = Checkbox(
             text,
             text=str(item.number),
             variable=ui.BooleanVar(value=ticked),
-            on_change=lambda requested, index=item.expectation.index: self._on_expectation_switched(index, requested),
+            on_select=lambda requested, index=item.expectation.index: self._on_expectation_ticked(index, requested),
             takefocus=False,
         )
-        text.window_create(ui.END, window=switch)
-        self._expectation_switches[item.number] = switch
+        text.window_create(ui.END, window=box)
+        self._expectation_boxes[item.number] = box
 
     def _insert_expectation_line(self, runs: list[TextRun], *, block_tag: str = "list_item") -> None:
         """One line of the horizon (``list_item`` = hanging indent for wrapped text)."""

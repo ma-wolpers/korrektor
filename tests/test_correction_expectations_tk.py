@@ -11,6 +11,7 @@ from app.adapters.gui import dialog_services
 from app.adapters.gui.main_window_correction_checklist import CHECKLIST_KEYS_HINT
 from app.core.domain.blattwerk_catalog import BlattwerkLink
 from bw_gui.testing.keys import press_key
+from bw_gui.widgets import Checkbox, Switch
 
 
 def _open_linked(window, tmp_path, catalog: dict) -> None:
@@ -58,9 +59,9 @@ def test_a_long_abhakeliste_is_shown_whole_without_its_own_scrolling(korrektor_w
     try:
         window._scoring_mode_switch.invoke()
         settle(window, 150)
-        assert sorted(window._expectation_switches) == list(range(1, 9))
+        assert sorted(window._expectation_boxes) == list(range(1, 9))
         assert window._expectation_view.text.yview() == (0.0, 1.0)
-        assert all(switch.winfo_ismapped() for switch in window._expectation_switches.values())
+        assert all(box.winfo_ismapped() for box in window._expectation_boxes.values())
     finally:
         _close(window)
 
@@ -106,7 +107,10 @@ def test_abhakeliste_digit_keys_tick_and_points_follow(linked_correction):
     window._scoring_mode_switch.invoke()
     settle(window)
     assert window._current_exam.scoring_mode == "checklist"
-    assert sorted(window._expectation_switches) == [1, 2]
+    assert sorted(window._expectation_boxes) == [1, 2]
+    # a tick on the content is a Checkbox, the scoring mode a Switch (bw-gui toggle contract R8)
+    assert all(isinstance(box, Checkbox) for box in window._expectation_boxes.values())
+    assert isinstance(window._scoring_mode_switch, Switch)
     assert str(window._correction_points_entry.cget("state")) == "disabled"
     assert window._expectation_hint_var.get() == CHECKLIST_KEYS_HINT
 
@@ -114,12 +118,12 @@ def test_abhakeliste_digit_keys_tick_and_points_follow(linked_correction):
     settle(window)
     assert window._current_exam.expectation_ticks == {"anna": {"1A": [1]}}
     assert window._correction_points_var.get() == "1.00"
-    assert window._expectation_switches[2].cget("text") == "2"
+    assert window._expectation_boxes[2].cget("text") == "2"
 
     window._cycle_correction_task(1)
     settle(window)
     assert window._selected_correction_task()[0] == "1B"
-    assert not window._expectation_switches
+    assert not window._expectation_boxes
     assert str(window._correction_points_entry.cget("state")) == "normal"
     assert window._expectation_hint_var.get().startswith("Abhakeliste hier nicht möglich: 1B hat in dieser Klausur 1 P, in Blattwerk 3 P.")
 

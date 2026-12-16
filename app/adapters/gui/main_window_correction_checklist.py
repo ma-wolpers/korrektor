@@ -4,8 +4,8 @@ Mode per exam (`ExamProject.scoring_mode`). While the Abhakeliste scores the
 current task (`_checklist_active`: mode on, the code is in the catalog and
 `checklist_problem` has no objection), the points field is read-only and
 shows the stored result, every numbered expectation of the horizon is a
-bw-gui `Switch` (a tick saves at once - immediate effect, bw-gui toggle
-contract R1), and the digit keys 1-9 and 0 (= 10) toggle those numbers
+bw-gui `Checkbox` (a tick on the content that saves at once - bw-gui toggle
+contract R8; the mode "Abhakeliste" itself is a `Switch`), and the digit keys 1-9 and 0 (= 10) toggle those numbers
 instead of typing points. GRENZE: numbers above 10 only by click.
 GRENZE: a deduction is one tick, i.e. subtracted once; several mistakes of
 the same kind are entered by hand in the points field (which drops the
@@ -28,11 +28,11 @@ CHECKLIST_KEYS_HINT = "Tasten 1–9, 0 (= 10): Erwartung abhaken – die Punkte 
 
 
 class ChecklistRejected(Exception):
-    """Raised from a switch callback so bw-gui rolls the switch back (the change was not saved)."""
+    """Raised from a toggle callback so bw-gui rolls the mode switch or the tick back (the change was not saved)."""
 
 
 class MainWindowCorrectionChecklistMixin:
-    """Behaviour of the Abhakeliste; the horizon view (`MainWindowCorrectionExpectationsMixin`) draws the switches."""
+    """Behaviour of the Abhakeliste; the horizon view (`MainWindowCorrectionExpectationsMixin`) draws the boxes."""
 
     def _checklist_problem_for_current_task(self) -> str | None:
         """Why the Abhakeliste cannot score the current task (``None`` = it can, or there is no catalog task)."""
@@ -85,11 +85,11 @@ class MainWindowCorrectionChecklistMixin:
         self._current_exam = updated
         self._refresh_correction_task_meta(load_saved_points=True)
 
-    def _on_expectation_switched(self, index: int, requested: bool) -> None:
+    def _on_expectation_ticked(self, index: int, requested: bool) -> None:
         """A tick (click or digit key): save ticks + recomputed points as one undo step, show the new points.
 
         The horizon is not redrawn here (this runs inside the clicked
-        switch's callback); only the points field and the completion
+        box's callback); only the points field and the completion
         controls follow. A finished person ("Fertig korrigiert") is locked.
         """
         if self._is_current_person_area_finished():
@@ -125,10 +125,10 @@ class MainWindowCorrectionChecklistMixin:
     def _on_checklist_digit(self, digit: str):
         """Digit key in the Abhakeliste: toggle expectation 1-9, ``0`` = 10 (the same path as a click)."""
         number = 10 if digit == "0" else int(digit)
-        switch = self._expectation_switches.get(number)
-        if switch is None:
+        box = self._expectation_boxes.get(number)
+        if box is None:
             self._status_var.set(f"Keine Erwartung {number} bei dieser Aufgabe.")
             return EventResult.HANDLED
-        if str(switch.cget("state")) != "disabled":
-            switch.invoke()
+        if str(box.cget("state")) != "disabled":
+            box.invoke()
         return EventResult.HANDLED
