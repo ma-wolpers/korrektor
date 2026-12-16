@@ -7,7 +7,7 @@ from typing import Sequence
 
 from app.adapters.gui.dialog_services import messagebox
 from app.core.domain.blattwerk_catalog import CatalogTask, points_text
-from app.core.domain.expectation_scoring import awarded, checklist_problem
+from app.core.domain.expectation_scoring import awarded, checklist_problem, is_counted, max_count, with_count
 from app.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, ExamProject, TaskDefinition
 
 
@@ -69,13 +69,41 @@ class UiIntentControllerChecklistMixin:
         if target is None:
             return None
         task, entry = target
-        ticks = set(exam.expectation_ticks.get(student_id, {}).get(task.code, []))
-        ticked = index not in ticks
-        ticks.symmetric_difference_update({index})
-        updated = self._save_ticks(
-            exam=exam, task=task, entry=entry, new_ticks={student_id: ticks},
+        stored = exam.expectation_ticks.get(student_id, {}).get(task.code, [])
+        ticked = index not in stored
+        return self._save_person_ticks(
+            exam=exam, task=task, entry=entry, student_id=student_id, ticks=with_count(stored, index, int(ticked)),
             description=f"{'Erwartung abgehakt' if ticked else 'Häkchen entfernt'}: {task.code}",
         )
+
+    def set_expectation_count_immediate(
+        self, *, exam: ExamProject, student_id: str, task_code: str, index: int, count: int
+    ) -> ExamProject | None:
+        """Set how often a counted deduction ("Abzug je Fehler") applies to one person; one undo step.
+
+        Only for `is_counted` expectations and ``0 <= count <= max_count``
+        (refused with a message otherwise); points are recomputed from all
+        ticks as for a tick. Returns the reloaded exam or ``None``.
+        """
+        target = self._checklist_target(exam=exam, task_code=task_code, index=index, student_ids=[student_id])
+        if target is None:
+            return None
+        task, entry = target
+        item = next(expectation for expectation in entry.expectations if expectation.index == index)
+        if not is_counted(item) or not 0 <= count <= max_count(item, task.max_points):
+            messagebox.showerror("Abhakeliste", f"{task.code}: Dieser Abzug lässt sich nicht {count}-mal zählen.")
+            return None
+        stored = exam.expectation_ticks.get(student_id, {}).get(task.code, [])
+        return self._save_person_ticks(
+            exam=exam, task=task, entry=entry, student_id=student_id, ticks=with_count(stored, index, count),
+            description=f"Abzug {count}× gezählt: {task.code}",
+        )
+
+    def _save_person_ticks(
+        self, *, exam: ExamProject, task: TaskDefinition, entry: CatalogTask, student_id: str, ticks: list[int], description: str
+    ) -> ExamProject | None:
+        """One person's new ticks through `_save_ticks`, then the status line with the resulting points."""
+        updated = self._save_ticks(exam=exam, task=task, entry=entry, new_ticks={student_id: ticks}, description=description)
         if updated is not None:
             points = awarded(entry.expectations, ticks, task.max_points)
             self._app.set_status(f"{task.code}: {points_text(points)} P aus der Abhakeliste")
@@ -104,17 +132,17 @@ class UiIntentControllerChecklistMixin:
             return None, BulkTickResult(changed=0, skipped_hand_points=0)
         task, entry = target
         scores = self._deps.score_repository.load_scores(exam=exam) if ticked else {}
-        new_ticks: dict[str, set[int]] = {}
+        new_ticks: dict[str, list[int]] = {}
         hand = 0
         for student_id in dict.fromkeys(student_ids):
             stored = exam.expectation_ticks.get(student_id, {})
-            ticks = set(stored.get(task.code, []))
+            ticks = stored.get(task.code, [])
             if (index in ticks) == ticked:
                 continue
             if ticked and task.code not in stored and task.code in scores.get(student_id, {}):
                 hand += 1
                 continue
-            new_ticks[student_id] = ticks | {index} if ticked else ticks - {index}
+            new_ticks[student_id] = with_count(ticks, index, int(ticked))
         result = BulkTickResult(changed=len(new_ticks), skipped_hand_points=hand)
         if not new_ticks:
             return exam, result
@@ -147,7 +175,7 @@ class UiIntentControllerChecklistMixin:
         return task, entry
 
     def _save_ticks(
-        self, *, exam: ExamProject, task: TaskDefinition, entry: CatalogTask, new_ticks: dict[str, set[int]], description: str
+        self, *, exam: ExamProject, task: TaskDefinition, entry: CatalogTask, new_ticks: dict[str, list[int]], description: str
     ) -> ExamProject | None:
         """Store the new tick sets and the points computed from them as one undo step; the reloaded exam or ``None``.
 

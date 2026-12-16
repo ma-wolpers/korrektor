@@ -54,7 +54,8 @@ def test_exam_round_trips_link_ticks_and_mode_and_old_files_load_unchanged():
     exam = _exam(blattwerk=link, expectation_ticks={"s1": {"1a": [1, 0, 1], "2": []}}, scoring_mode=SCORING_CHECKLIST)
     loaded = ExamProject.from_dict(json.loads(json.dumps(exam.to_dict())))
     assert loaded.blattwerk.source == "C:/Klausuren/probe.kbw" and loaded.blattwerk.catalog.task("2").points == Decimal("2")
-    assert loaded.expectation_ticks == {"s1": {"1A": [0, 1], "2": []}}  # an empty list (= 0 points) survives
+    # sorted, repeats kept (a deduction counted per mistake); an empty list (= 0 points) survives
+    assert loaded.expectation_ticks == {"s1": {"1A": [0, 1, 1], "2": []}}
     assert loaded.scoring_mode == SCORING_CHECKLIST
     old = _exam().to_dict()
     for key in ("blattwerk", "expectation_ticks", "scoring_mode"):

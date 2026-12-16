@@ -14,11 +14,15 @@ only if ticking every positive expectation gives exactly the task's points
 field stays the way to score that task, with a hint naming the reason.
 
 Ticks are stored as `Expectation.index` (manifest position), never as the
-display number (`expectation_horizon`).
+display number (`expectation_horizon`). A list may hold an index **several
+times**: a counted deduction (`is_counted`, Blattwerk's "Abzug je Fehler") is
+subtracted once per occurrence; every other expectation counts at most once.
 """
 
 from __future__ import annotations
 
+import math
+from collections import Counter
 from collections.abc import Iterable
 from decimal import Decimal
 
@@ -26,11 +30,46 @@ from app.core.domain.blattwerk_catalog import CatalogTask, Expectation, points_t
 from app.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, role_of
 
 _EPSILON = Decimal("0.000001")
+LERNHILFE_KIND = "lernhilfe"  # Blattwerk `expectation_kinds.LERNHILFE_KIND_KEY`: a one-off deduction
+
+
+def is_counted(item: Expectation) -> bool:
+    """True for a deduction counted per mistake: every deduction except the one-off Lernhilfe deduction.
+
+    Blattwerk writes every deduction as "Abzug je Fehler"; only the Lernhilfe
+    type means "used the help: once". The Abhakeliste shows these with a
+    counter instead of a box (user decision).
+    """
+    return item.points is not None and role_of(item) == DEDUCTIONS and item.kind != LERNHILFE_KIND
+
+
+def max_count(item: Expectation, maximum: Decimal | float) -> int:
+    """How often a counted deduction can matter: until it alone takes all points of the task (at least 1).
+
+    A task never drops below 0 P, so a further mistake would change nothing
+    (e.g. 3 P and −0,5 P -> 6). The counter cycles back to 0 after this.
+    """
+    step = abs(item.points or Decimal(0))
+    if step <= 0:
+        return 1
+    return max(1, math.ceil(Decimal(str(maximum)) / step - _EPSILON))
+
+
+def with_count(ticks: Iterable[int], index: int, count: int) -> list[int]:
+    """``ticks`` with ``index`` present exactly ``count`` times (sorted) - the one way ticks are changed.
+
+    ``count`` 0 removes it, 1 ticks a box, more counts a deduction per mistake.
+    """
+    return sorted([item for item in ticks if item != index] + [index] * max(0, count))
 
 
 def raw_total(expectations: Iterable[Expectation], ticked: Iterable[int]) -> Decimal:
-    """Points of the ticked expectations by the scoring rule, not yet clamped (may be negative)."""
-    chosen = set(ticked)
+    """Points of the ticked expectations by the scoring rule, not yet clamped (may be negative).
+
+    ``ticked`` may repeat an index: counted deductions (`is_counted`) are
+    subtracted per occurrence, everything else counts once.
+    """
+    counts = Counter(ticked)
     shared = options = deductions = Decimal(0)
     paths: dict[str, Decimal] = {}
     caps: list[Decimal] = []
@@ -38,10 +77,11 @@ def raw_total(expectations: Iterable[Expectation], ticked: Iterable[int]) -> Dec
         role = role_of(item)
         if role == OPTIONS and item.cap is not None:
             caps.append(item.cap)
-        if item.index not in chosen or item.points is None:
+        if not counts[item.index] or item.points is None:
             continue
         if role == DEDUCTIONS:
-            deductions += -abs(item.points)
+            times = counts[item.index] if is_counted(item) else 1
+            deductions += -abs(item.points) * times
         elif role == OPTIONS:
             options += item.points
         elif role == PATH:

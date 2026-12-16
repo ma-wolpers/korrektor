@@ -48,6 +48,9 @@ class Expectation:
     (``deduction``). ``path``: letter of an alternative way (``"a"``…) or
     ``None`` (counts for every way). ``cap``: ``k`` of a summative option
     ``(x/kP)``. ``index``: position within its target (deductions included).
+    ``kind``: Blattwerk's expectation type key (``"fachsprache"``, ``"lernhilfe"`` …)
+    or ``None``; the Abhakeliste counts every deduction per mistake except the
+    one-off Lernhilfe deduction (`expectation_scoring.is_counted`).
     """
 
     index: int
@@ -60,6 +63,7 @@ class Expectation:
     label: str | None = None
     kind_symbol: str | None = None
     kind_label: str | None = None
+    kind: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +177,7 @@ def _expectations(raw_items: Any) -> tuple[Expectation, ...]:
             label=raw.get("label") or None,
             kind_symbol=raw.get("kind_symbol") or None,
             kind_label=raw.get("kind_label") or None,
+            kind=raw.get("kind") or None,
         ))
     return tuple(items)
 

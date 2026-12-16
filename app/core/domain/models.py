@@ -29,7 +29,12 @@ SCORING_CHECKLIST = "checklist"
 
 
 def _normalized_ticks(raw: Any) -> dict[str, dict[str, list[int]]]:
-    """Ticks as ``{student_id: {CODE: sorted unique indices}}``; foreign values are dropped, an empty list is kept (= 0 points)."""
+    """Ticks as ``{student_id: {CODE: sorted indices}}``; foreign values are dropped, an empty list is kept (= 0 points).
+
+    An index may repeat: a deduction counted per mistake is stored once per
+    mistake (`expectation_scoring.is_counted`); scoring counts every other
+    expectation at most once, so a stray repeat changes nothing.
+    """
     result: dict[str, dict[str, list[int]]] = {}
     if not isinstance(raw, dict):
         return result
@@ -38,7 +43,7 @@ def _normalized_ticks(raw: Any) -> dict[str, dict[str, list[int]]]:
         if not student or not isinstance(raw_codes, dict):
             continue
         codes = {
-            str(code).strip().upper(): sorted({int(index) for index in indices if isinstance(index, int) and index >= 0})
+            str(code).strip().upper(): sorted(int(index) for index in indices if isinstance(index, int) and index >= 0)
             for code, indices in raw_codes.items()
             if str(code).strip() and isinstance(indices, list)
         }
