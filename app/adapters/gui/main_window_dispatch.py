@@ -118,11 +118,8 @@ class MainWindowDispatchMixin:
         if self._active_view == "correction" and self._correction_mode_active:
             self._change_correction_student(-1)
             return
-        if self._extra_step_active():
-            self._change_extra_student(-1)
-            return
-        if self._active_view == "reading" and self._detail_submode == "reading" and self._reading_active:
-            self._change_reading_page(-1)
+        if self._zuschnitt_step() is not None:
+            self._change_zuschnitt_abgabe(-1)
             return
         if self._active_view == "scan_workshop":
             self._scan_go_student(-1)
@@ -136,23 +133,16 @@ class MainWindowDispatchMixin:
         if self._active_view == "correction" and self._correction_mode_active:
             self._change_correction_student(1)
             return
-        if self._extra_step_active():
-            self._change_extra_student(1)
-            return
-        if self._active_view == "reading" and self._detail_submode == "reading" and self._reading_active:
-            self._change_reading_page(1)
+        if self._zuschnitt_step() is not None:
+            self._change_zuschnitt_abgabe(1)
             return
         if self._active_view == "scan_workshop":
             self._scan_go_student(1)
             return
         self._move_student(1)
 
-    def _extra_step_active(self) -> bool:
-        """True while Zuschnitt Schritt 2 (Einzelseiten) is the shown view."""
-        return self._active_view == "reading" and self._detail_submode == "extra" and self._extra_mode_active
-
     def _on_ctrl_arrow_key(self, direction: int):
-        """Strg+←/→: rotate in the Scan-Werkstatt; in Zuschnitt Schritt 2 the next Abgabe with exactly this page.
+        """Strg+←/→: rotate in the Scan-Werkstatt; in the Zuschnitt the next Abgabe with exactly this page.
 
         One binding per key (same PREVIEW mode, a second binding would collide), like
         Shift+←/→ in `_on_shift_arrow_key`. ``None`` elsewhere and while typing, so a
@@ -160,8 +150,8 @@ class MainWindowDispatchMixin:
         """
         if self._scan_active():
             return self._scan_rotate_key(direction)
-        if self._extra_step_active() and not self._arrow_keys_stay_in_field():
-            self._change_extra_student(direction, exact=True)
+        if self._zuschnitt_step() is not None and not self._arrow_keys_stay_in_field():
+            self._change_zuschnitt_abgabe(direction, exact=True)
             return EventResult.HANDLED
         return None
 
@@ -183,8 +173,8 @@ class MainWindowDispatchMixin:
             self._cycle_correction_task(delta)
         elif self._active_view == "scan_workshop":
             self._scan_go_page(delta)
-        elif self._extra_step_active():
-            self._change_extra_page(delta)
+        elif self._zuschnitt_step() is not None:
+            self._change_zuschnitt_page(delta)
 
     def _on_ctrl_up_key(self, _event: object) -> None:
         if self._arrow_keys_stay_in_field() or self._correction_in_results_step():

@@ -117,11 +117,12 @@ def test_step2_real_key_events_reach_the_right_moves(zuschnitt):
     window = zuschnitt({"Anna": 3, "Ben": 3})  # walk: Anna 2, 3 · Ben 2, 3
     window._toggle_zuschnitt_step()
     settle(window)
-    window.root.focus_force()
+    canvas = window._reading_canvas
+    canvas.focus_force()  # same pattern as the other key tests (test_correction_segments_tk)
     settle(window)
 
     def press(key: str) -> tuple[int, int]:
-        window.root.focus_get().event_generate(f"<{key}>")
+        canvas.event_generate(f"<{key}>")
         settle(window)
         return window._extra_sequence[window._extra_cursor]
 
@@ -156,6 +157,42 @@ def test_step1_person_and_page_dropdowns_move_the_view(zuschnitt):
     assert window._reading_page == 1
     assert window._reading_page_dropdown.keys == (1,)
     assert window._reading_page_dropdown.selected_key == 1
+
+
+def test_step1_keys_change_abgabe_and_up_down_turn_pages(zuschnitt):
+    window = zuschnitt({"Anna": 2, "Anton": 3, "Ben": 3})
+
+    def at() -> tuple[int, int]:
+        return window._reading_student_cursor, window._reading_page
+
+    _pick(window._reading_student_dropdown, "anton")
+    window._on_down_key(None)
+    window._on_down_key(None)  # ↓ = next page of the same PDF
+    assert at() == (1, 3)
+    window._on_ctrl_arrow_key(-1)  # Anna has no page 3: skipped, wraps to Ben
+    assert at() == (2, 3)
+    window._on_left_key(None)
+    window._on_left_key(None)  # Anna has no page 3 -> her page 2
+    assert at() == (0, 2)
+    _pick(window._reading_student_dropdown, "ben")  # pick keeps the page
+    assert at() == (2, 2)
+    window._on_up_key(None)
+    assert at() == (2, 1)
+
+
+def test_step1_ctrl_without_other_abgabe_and_superseite_say_so(zuschnitt):
+    window = zuschnitt({"Anna": 2, "Anton": 3})
+    _pick(window._reading_student_dropdown, "anton")
+    _pick(window._reading_page_dropdown, 3)
+    window._on_ctrl_arrow_key(1)
+    assert (window._reading_student_cursor, window._reading_page) == (1, 3)
+    assert window._status_var.get() == "Keine andere Abgabe hat eine Seite 3"
+
+    window._superpage_var.set(True)
+    window._on_superpage_toggle()
+    window._on_right_key(None)  # Superseite: no person change, only a hint
+    assert window._reading_student_cursor == 1
+    assert window._status_var.get().startswith("Superseite: alle Abgaben übereinander")
 
 
 def test_step1_superseite_locks_person_list_and_offers_all_pages(zuschnitt):

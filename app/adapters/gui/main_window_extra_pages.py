@@ -44,13 +44,9 @@ class MainWindowExtraPagesMixin:
         """Navigation, "Ohne Bewertung", "bei allen" and the all-pages switch."""
         self._extra_toolbar = widgets.Frame(self._reading_view, style="Surface.TFrame")
         self._extra_toolbar.pack(fill=ui.X, pady=(6, 0))
-        prev_button = widgets.Button(self._extra_toolbar, text="▲ Seite", style="SecondaryAction.TButton", command=lambda: self._change_extra_page(-1))
-        prev_button.pack(side=ui.LEFT)
-        self._attach_hover_help(prev_button, label="Vorherige Einzelseite (alle nacheinander)", intent=UiIntent.DETAIL_NAVIGATE_UP)
-        next_button = widgets.Button(self._extra_toolbar, text="Seite ▼", style="SecondaryAction.TButton", command=lambda: self._change_extra_page(1))
-        next_button.pack(side=ui.LEFT, padx=(8, 0))
-        self._attach_hover_help(next_button, label="Nächste Einzelseite (alle nacheinander)", intent=UiIntent.DETAIL_NAVIGATE_DOWN)
-        self._build_extra_nav_dropdowns(self._extra_toolbar)
+        self._extra_student_dropdown, self._extra_page_dropdown = self._build_zuschnitt_nav(
+            self._extra_toolbar, self._on_extra_student_picked, self._on_extra_page_picked
+        )
 
         self._unscored_var = ui.BooleanVar(value=False)
         self._unscored_switch = Switch(self._extra_toolbar, text="Ohne Bewertung", variable=self._unscored_var, on_change=self._on_unscored_switch)

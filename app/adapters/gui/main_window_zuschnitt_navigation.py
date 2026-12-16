@@ -10,10 +10,12 @@ cursor through the same functions as the buttons and arrow keys, then hands the
 keyboard focus back to the window (a focused combobox counts as an input field and
 would swallow ←/→).
 
-Schritt 2 moves like the Korrektur and the Scan-Werkstatt: ←/→ and the "Abgabe"
-pick change the Abgabe and keep the page (`cursor_for_student`), Strg+←/→ skips
-Abgaben without exactly this page (`cursor_for_student_step`), ↑/↓ walk all pages
-one after another (`_change_extra_page`).
+Both steps move like the Korrektur and the Scan-Werkstatt: ←/→, ◀/▶ and the
+"Abgabe" pick change the Abgabe and keep the page (`cursor_for_student`), Strg+←/→
+skips Abgaben without exactly this page (`cursor_for_student_step`), ↑/↓ turn the
+pages (Schritt 2: all pages one after another). Schritt 1 is handed to the same
+rules as a gapless walk (`_reading_walk`); with its Superseite on, ←/→ do nothing
+but say so.
 """
 
 from __future__ import annotations
@@ -90,44 +92,104 @@ def cursor_for_student_step(sequence: list[tuple[int, int]], cursor: int, delta:
 class MainWindowZuschnittNavigationMixin:
     """Dropdowns for submission and page in both Zuschnitt steps."""
 
-    def _build_reading_nav_dropdowns(self, parent: widgets.Frame) -> None:
-        """Schritt 1: "Abgabe" and "Seite" dropdowns in the reading toolbar."""
-        widgets.Label(parent, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
-        self._reading_student_dropdown = NavDropdown(parent, width=20, on_pick=self._on_reading_student_picked)
-        self._reading_student_dropdown.widget.pack(side=ui.LEFT)
-        widgets.Label(parent, text="Seite", style="Muted.TLabel").pack(side=ui.LEFT, padx=(10, 4))
-        self._reading_page_dropdown = NavDropdown(parent, width=9, on_pick=self._on_reading_page_picked)
-        self._reading_page_dropdown.widget.pack(side=ui.LEFT)
+    # -- both steps -----------------------------------------------------------------
 
-    def _build_extra_nav_dropdowns(self, parent: widgets.Frame) -> None:
-        """Schritt 2: "Abgabe ◀ [dropdown] ▶" and the "Seite" dropdown in the Einzelseiten toolbar.
+    def _build_zuschnitt_nav(self, parent: widgets.Frame, on_student_pick, on_page_pick) -> tuple[NavDropdown, NavDropdown]:
+        """One toolbar layout for both steps: "▲ Seite  Seite ▼  Abgabe ◀ [dropdown] ▶  Seite [dropdown]".
 
-        ◀/▶ are the same move as ←/→ (`_change_extra_student`), laid out like the
-        person arrows of the Korrektur.
+        Every button runs the same move as its key (`_change_zuschnitt_page` for ↑/↓,
+        `_change_zuschnitt_abgabe` for ←/→), which picks the active step itself.
+        Returns ``(student_dropdown, page_dropdown)`` for the caller's step.
         """
+        for text, delta, label, intent, padx in (
+            ("▲ Seite", -1, "Vorherige Seite", UiIntent.DETAIL_NAVIGATE_UP, (0, 0)),
+            ("Seite ▼", 1, "Nächste Seite", UiIntent.DETAIL_NAVIGATE_DOWN, (8, 0)),
+        ):
+            button = widgets.Button(parent, text=text, style="SecondaryAction.TButton", command=lambda d=delta: self._change_zuschnitt_page(d))
+            button.pack(side=ui.LEFT, padx=padx)
+            self._attach_hover_help(button, label=label, intent=intent)
         widgets.Label(parent, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
-        self._extra_student_step_button(parent, "◀", -1, "Vorherige Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_LEFT).pack(side=ui.LEFT, padx=(0, 4))
-        self._extra_student_dropdown = NavDropdown(parent, width=20, on_pick=self._on_extra_student_picked)
-        self._extra_student_dropdown.widget.pack(side=ui.LEFT)
-        self._extra_student_step_button(parent, "▶", 1, "Nächste Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_RIGHT).pack(side=ui.LEFT, padx=(4, 0))
+        self._abgabe_step_button(parent, "◀", -1, "Vorherige Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_LEFT).pack(side=ui.LEFT, padx=(0, 4))
+        student_dropdown = NavDropdown(parent, width=20, on_pick=on_student_pick)
+        student_dropdown.widget.pack(side=ui.LEFT)
+        self._abgabe_step_button(parent, "▶", 1, "Nächste Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_RIGHT).pack(side=ui.LEFT, padx=(4, 0))
         widgets.Label(parent, text="Seite", style="Muted.TLabel").pack(side=ui.LEFT, padx=(10, 4))
-        self._extra_page_dropdown = NavDropdown(parent, width=9, on_pick=self._on_extra_page_picked)
-        self._extra_page_dropdown.widget.pack(side=ui.LEFT)
+        page_dropdown = NavDropdown(parent, width=9, on_pick=on_page_pick)
+        page_dropdown.widget.pack(side=ui.LEFT)
+        return student_dropdown, page_dropdown
 
-    def _extra_student_step_button(self, parent: widgets.Frame, text: str, delta: int, label: str, intent: str) -> widgets.Button:
-        """A small ◀/▶ button beside the Schritt-2 "Abgabe" dropdown: same move as ←/→.
+    def _abgabe_step_button(self, parent: widgets.Frame, text: str, delta: int, label: str, intent: str) -> widgets.Button:
+        """A small ◀/▶ button beside an "Abgabe" dropdown: same move as ←/→.
 
         ``takefocus=False`` keeps the keyboard focus on the window, so ←/→ keep
         working after a click. The hover help shows the key bound to ``intent``.
         """
         button = widgets.Button(
             parent, text=text, width=3, style="SecondaryAction.TButton",
-            command=lambda: self._change_extra_student(delta), takefocus=False,
+            command=lambda: self._change_zuschnitt_abgabe(delta), takefocus=False,
         )
         self._attach_hover_help(button, label=label, intent=intent)
         return button
 
+    def _zuschnitt_step(self) -> str | None:
+        """The shown Zuschnitt step: ``"reading"`` (Schritt 1), ``"extra"`` (Schritt 2) or ``None``."""
+        if self._active_view != "reading":
+            return None
+        if self._detail_submode == "extra" and self._extra_mode_active:
+            return "extra"
+        if self._detail_submode == "reading" and self._reading_active:
+            return "reading"
+        return None
+
+    def _change_zuschnitt_abgabe(self, delta: int, *, exact: bool = False) -> None:
+        """←/→ and ◀/▶ (``exact=False``), Strg+←/→ (``exact=True``) in whichever step is shown."""
+        step = self._zuschnitt_step()
+        if step == "extra":
+            self._change_extra_student(delta, exact=exact)
+        elif step == "reading":
+            self._change_reading_student(delta, exact=exact)
+
+    def _change_zuschnitt_page(self, delta: int) -> None:
+        """↑/↓ and "▲ Seite"/"Seite ▼" in whichever step is shown."""
+        step = self._zuschnitt_step()
+        if step == "extra":
+            self._change_extra_page(delta)
+        elif step == "reading":
+            self._change_reading_page(delta)
+
+    def _report_no_other_abgabe(self, page: int, scope: str = "") -> None:
+        """Strg+←/→ found nothing: say so in the status line, else the key would seem dead."""
+        self._status_var.set(f"Keine andere Abgabe hat eine Seite {page}{scope}")
+
     # -- Schritt 1 ------------------------------------------------------------------
+
+    def _reading_walk(self) -> list[tuple[int, int]]:
+        """Schritt 1 in Schritt-2 form: ``[(student_index, page)]`` for every page of every PDF.
+
+        Same shape as ``_extra_sequence``, so both steps change the Abgabe by the same
+        rules (`cursor_for_student`, `cursor_for_student_step`); Schritt 1 just has no gaps.
+        """
+        return [(index, page) for index, student in enumerate(self._current_exam.students) for page in range(1, max(student.page_count, 1) + 1)]
+
+    def _change_reading_student(self, delta: int, *, exact: bool = False) -> None:
+        """Schritt 1: previous/next Abgabe, page kept as in Schritt 2 (`cursor_for_student_step`).
+
+        With the Superseite on, all Abgaben lie on top of each other and the person
+        list is locked: nothing changes, the status line says how to turn pages.
+        """
+        if not self._reading_active or not self._current_exam or not self._current_exam.students:
+            return
+        if bool(self._superpage_var.get()):
+            self._status_var.set("Superseite: alle Abgaben übereinander – ↑/↓ wechseln die Seite")
+            return
+        walk = self._reading_walk()
+        start = cursor_for_student(walk, self._reading_student_cursor, self._reading_page)
+        cursor = cursor_for_student_step(walk, start, delta, exact=exact)
+        if cursor is not None:
+            self._reading_student_cursor, self._reading_page = walk[cursor]
+            self._render_current_reading_page()
+        elif exact:
+            self._report_no_other_abgabe(self._reading_page)
 
     def _reading_max_page(self) -> int:
         """Last selectable page: all PDFs with the Superseite on, else the current person's PDF."""
@@ -150,13 +212,14 @@ class MainWindowZuschnittNavigationMixin:
         self._reading_page_dropdown.set_items(pages, self._reading_page)
 
     def _on_reading_student_picked(self, student_id: Hashable) -> None:
-        """Schritt-1 person pick: same move as "Schüler:in ▶" (page clamped to the person's PDF)."""
-        if self._current_exam is None:
-            return
-        for index, student in enumerate(self._current_exam.students):
-            if student.student_id == student_id:
-                self._change_reading_student(index - self._reading_student_cursor)
-                break
+        """Schritt-1 person pick: page kept like ←/→ (`cursor_for_student`); the list is locked in the Superseite."""
+        if self._current_exam is not None and self._reading_active:
+            for index, student in enumerate(self._current_exam.students):
+                if student.student_id == student_id:
+                    walk = self._reading_walk()
+                    self._reading_student_cursor, self._reading_page = walk[cursor_for_student(walk, index, self._reading_page)]
+                    self._render_current_reading_page()
+                    break
         self.root.focus_set()
 
     def _on_reading_page_picked(self, page: Hashable) -> None:

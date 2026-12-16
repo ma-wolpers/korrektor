@@ -53,42 +53,9 @@ class MainWindowReadingMixin:
 
         self._reading_toolbar = widgets.Frame(self._reading_view, style="Surface.TFrame")
         self._reading_toolbar.pack(fill=ui.X)
-        prev_page_button = widgets.Button(
-            self._reading_toolbar,
-            text="◀ Seite",
-            style="SecondaryAction.TButton",
-            command=lambda: self._change_reading_page(-1),
+        self._reading_student_dropdown, self._reading_page_dropdown = self._build_zuschnitt_nav(
+            self._reading_toolbar, self._on_reading_student_picked, self._on_reading_page_picked
         )
-        prev_page_button.pack(side=ui.LEFT)
-        self._attach_hover_help(prev_page_button, label="Vorherige Seite", intent=UiIntent.DETAIL_NAVIGATE_LEFT)
-
-        next_page_button = widgets.Button(
-            self._reading_toolbar,
-            text="Seite ▶",
-            style="SecondaryAction.TButton",
-            command=lambda: self._change_reading_page(1),
-        )
-        next_page_button.pack(side=ui.LEFT, padx=(8, 0))
-        self._attach_hover_help(next_page_button, label="Nächste Seite", intent=UiIntent.DETAIL_NAVIGATE_RIGHT)
-
-        prev_reading_student_button = widgets.Button(
-            self._reading_toolbar,
-            text="◀ Schüler:in",
-            style="SecondaryAction.TButton",
-            command=lambda: self._change_reading_student(-1),
-        )
-        prev_reading_student_button.pack(side=ui.LEFT, padx=(14, 0))
-        self._attach_hover_help(prev_reading_student_button, label="Vorherige Person im Zuschnitt", shortcut=None)
-
-        next_reading_student_button = widgets.Button(
-            self._reading_toolbar,
-            text="Schüler:in ▶",
-            style="SecondaryAction.TButton",
-            command=lambda: self._change_reading_student(1),
-        )
-        next_reading_student_button.pack(side=ui.LEFT, padx=(8, 0))
-        self._attach_hover_help(next_reading_student_button, label="Nächste Person im Zuschnitt", shortcut=None)
-        self._build_reading_nav_dropdowns(self._reading_toolbar)
 
         self._superpage_toggle = Switch(
             self._reading_toolbar,
@@ -120,16 +87,12 @@ class MainWindowReadingMixin:
         self._render_current_reading_page()
         self._status_var.set("Zuschnitt aktiv")
 
-    def _change_reading_student(self, delta: int) -> None:
-        if not self._reading_active or not self._current_exam or not self._current_exam.students:
-            return
-        self._reading_student_cursor = (self._reading_student_cursor + delta) % len(self._current_exam.students)
-        if not bool(self._superpage_var.get()):
-            student = self._current_exam.students[self._reading_student_cursor]
-            self._reading_page = min(self._reading_page, max(student.page_count, 1))
-        self._render_current_reading_page()
-
     def _change_reading_page(self, delta: int) -> None:
+        """↑/↓ and "▲ Seite"/"Seite ▼" in Schritt 1: previous/next page (no wrap-around).
+
+        Clamped to the current PDF, with the Superseite on to the longest PDF. The
+        Abgabe changes in `_change_reading_student` (←/→, Zuschnitt navigation).
+        """
         if not self._reading_active:
             return
         new_page = self._reading_page + delta
