@@ -25,7 +25,10 @@ from bw_gui.runtime import on_combobox_select, ui, widgets
 from bw_gui.widgets import FlowFrame
 
 PALETTE_STYLE = "SecondaryAction.TButton"
-PALETTE_ACTIVE_STYLE = "SegmentedActive.TButton"
+# The icon carries the marker colour, so the chosen symbol gets an accent frame on a
+# soft tint (bw-gui ``SelectedTile.TButton``), not a full accent fill that would
+# swallow the icon (pink on terracotta).
+PALETTE_ACTIVE_STYLE = "SelectedTile.TButton"
 # Fixed inner padding of every symbol button: overrides the (different) style
 # paddings, so highlighting a button never changes its size.
 PALETTE_BUTTON_PADDING = (4, 3)
@@ -57,7 +60,8 @@ class MainWindowCorrectionMarkerPaletteMixin:
 
         The grid is a ``FlowFrame``: as many symbols per row as the column is wide
         (narrow in the side-by-side layout, wide below each other). The chosen
-        symbol is highlighted (``SegmentedActive.TButton``) instead of being named
+        symbol is highlighted (``SelectedTile.TButton``: accent frame, the icon in the
+        marker colour stays on a light tint) instead of being named
         in a permanent text line; every button has the same fixed inner padding,
         so the highlight never changes its size and the grid never re-flows.
         """

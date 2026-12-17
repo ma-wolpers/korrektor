@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Gewähltes Markierungssymbol wieder gut erkennbar.** Das ausgewählte Symbol in „Markierungen“ war vollflächig in der Akzentfarbe hinterlegt, sodass das Symbol in der Markerfarbe kaum zu sehen war (z. B. Pink auf Terrakotta). Es bekommt jetzt einen kräftigen Rahmen in der Akzentfarbe auf zart getöntem Grund; das Symbol bleibt in seiner Farbe klar lesbar.
 - **Supersymbol nach einzelnen Erwartungen.** Bewertet die Abhakeliste die aktuelle Teilaufgabe, hat der Filter „Supersymbol“ eine neue Zeile **„Nach“**. Dort wählst du statt „Punkte“ eine Erwartung, damit das Symbol nur bei den passenden Abgaben landet.
   - Bei einer gewöhnlichen Erwartung wählst du **abgehakt** oder **nicht abgehakt**.
   - Bei einem Abzug je Fehler vergleichst du die **Anzahl** wie bei den Punkten (<, ≤, =, ≥, >), z. B. „≥ 2 mal“. Vorbelegt ist „≥ 1“.
