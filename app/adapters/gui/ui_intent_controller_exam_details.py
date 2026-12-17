@@ -8,8 +8,10 @@ from pathlib import Path
 from app.adapters.gui import blattwerk_texts
 from app.adapters.gui.dialog_services import messagebox
 from app.core.domain.blattwerk_catalog import BlattwerkLink
+from app.core.domain.blattwerk_sync import tick_scores
 from app.core.domain.exam_details import ExamDetails
 from app.core.domain.models import ExamProject
+from app.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
 
 
 class UiIntentControllerExamDetailsMixin:
@@ -55,16 +57,10 @@ class UiIntentControllerExamDetailsMixin:
                 return None
         if moves:
             return self._move_exam_folder_with_details(changed, old_folder, new_folder, before_payload)
-        exam_file = self._save_exam_guarded(changed)
-        if exam_file is None:
+        saved = self._save_exam_with_tick_scores(changed, before_payload=before_payload, description=f"Klausurdaten geändert: {changed.exam_name}")
+        if saved is None:
             return None
-        updated = self._deps.exam_repository.load_exam(exam_file)
-        self._record_exam_payload_action(
-            description=f"Klausurdaten geändert: {updated.exam_name}",
-            exam_id=updated.exam_id,
-            before_payload=before_payload,
-            after_payload=updated.to_dict(),
-        )
+        updated, _rescored = saved
         self.refresh_exam_overview()
         self._app.set_status(f"Klausurdaten gespeichert: {updated.exam_name}")
         return updated
@@ -72,7 +68,12 @@ class UiIntentControllerExamDetailsMixin:
     def _move_exam_folder_with_details(
         self, changed: ExamProject, old_folder: Path, new_folder: Path, before_payload: dict[str, object]
     ) -> ExamProject | None:
-        """Rename the folder, save ``changed`` there and record one lifecycle step; roll back on a failed save."""
+        """Rename the folder, save ``changed`` there and record one lifecycle step; roll back on a failed save.
+
+        A new Blattwerk catalog may move ticks: the points they now give
+        (`tick_scores`) are written into the moved score CSV, and the step
+        replays the CSV text together with the exam payload.
+        """
         repo = self._deps.exam_repository
         self._app.release_exam_files()
         try:
@@ -93,10 +94,12 @@ class UiIntentControllerExamDetailsMixin:
             return None
         updated = repo.load_exam(new_file)
         after_payload = updated.to_dict()
+        entries = tick_scores(updated, self._deps.score_repository.load_scores(exam=updated))
+        _score_file, before_csv, after_csv = self._write_scores_csv(exam=updated, entries=entries)
         self._record_history_action(
             description=f"Klausurordner umbenannt: {old_folder.name} → {new_folder.name}",
-            undo=lambda: self._replay_exam_folder_move(new_folder, old_folder, before_payload),
-            redo=lambda: self._replay_exam_folder_move(old_folder, new_folder, after_payload),
+            undo=lambda: self._replay_exam_folder_move(new_folder, old_folder, before_payload, before_csv),
+            redo=lambda: self._replay_exam_folder_move(old_folder, new_folder, after_payload, after_csv),
             context="lifecycle",
         )
         self.refresh_exam_overview()
@@ -104,8 +107,15 @@ class UiIntentControllerExamDetailsMixin:
         self._app.set_status(f"Klausurordner umbenannt: {new_folder.name}")
         return updated
 
-    def _replay_exam_folder_move(self, source: Path, target: Path, payload: dict[str, object]) -> None:
-        """Undo/redo of a folder rename: release open files, rename, write the recorded exam payload there."""
+    def _replay_exam_folder_move(self, source: Path, target: Path, payload: dict[str, object], score_text: str | None) -> None:
+        """Undo/redo of a folder rename: release open files, rename, write the recorded exam payload and score CSV there.
+
+        ``score_text`` is the score file's text recorded for that side of the
+        step (``None`` = no file). Undo is LIFO, so the file then holds
+        exactly the other side's text and rewriting it is safe; without a
+        score change both sides are equal.
+        """
         self._app.release_exam_files()
         exam_file = self._deps.exam_repository.move_exam_folder(source, target)
         self._write_exam_payload(exam_file, payload)
+        self._restore_text(exam_file.parent / SCORES_FILENAME, score_text)

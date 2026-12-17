@@ -12,7 +12,32 @@ RELOAD_TITLE = "Aus Blattwerk neu einlesen"
 LINK_TITLE = "Blattwerk-Klausur hinterlegen"
 NO_LINK_TEXT = "Für diese Klausur ist keine Blattwerk-Klausur hinterlegt (Klausur → Klausurdaten bearbeiten…)."
 UNCHANGED_TEXT = "Die Blattwerk-Klausur ist unverändert."
+REMAP_INTRO = (
+    "Diese abgehakten Erwartungen stehen nicht mehr wortgleich in der Blattwerk-Klausur. "
+    "Nur umformuliert: neue Fassung wählen, die Häkchen bleiben. Neu oder ersetzt: die Häkchen entfallen."
+)
+REMAP_DROP = "neu / ersetzt – Häkchen löschen"
+REMAP_TWICE = "Diese Erwartung ist schon einer anderen zugeordnet."
 _LIST_LIMIT = 8
+_TEXT_LIMIT = 90
+
+
+def shortened(text: str, limit: int = _TEXT_LIMIT) -> str:
+    """``text`` on one line, cut to ``limit`` characters with "…" (expectations in lists and choices)."""
+    flat = " ".join(text.split())
+    return flat if len(flat) <= limit else flat[: limit - 1].rstrip() + "…"
+
+
+def reloaded_status(file_name: str, rescored: int) -> str:
+    """Status line after "Aus Blattwerk neu einlesen"; names how many scores now follow moved ticks."""
+    if not rescored:
+        return f"Aus Blattwerk neu eingelesen: {file_name}"
+    return f"Aus Blattwerk neu eingelesen: {file_name} – {rescored} Bewertung(en) aus den Häkchen neu berechnet"
+
+
+def remap_label(text: str, ticked_by: int) -> str:
+    """Label of one question in the mapping dialog: the old expectation and how many people ticked it."""
+    return f"„{shortened(text, 160)}“\n(bei {ticked_by} {'Person' if ticked_by == 1 else 'Personen'} abgehakt)"
 
 
 def _listing(lines: list[str]) -> str:
@@ -35,9 +60,21 @@ def catalog_changes_text(changes: CatalogChanges, display_names: Mapping[str, st
     if changes.over_max:
         lines = [f"{display_names.get(student, student)}, {code}: {points_text(points)} von jetzt {points_text(maximum)} P" for student, code, points, maximum in changes.over_max]
         parts.append("Bewertungen über dem neuen Höchstwert (bitte nachkorrigieren, sie bleiben stehen):\n" + _listing(lines))
-    if changes.retick:
+    if changes.moved:
+        parts.append("Häkchen bleiben, die Erwartungen sind nur umformuliert oder umsortiert: " + ", ".join(changes.moved))
+    if changes.lost:
+        lines = [
+            f"{question.code} „{shortened(question.old.plain, 60)}“ bei {question.ticked_by} {'Person' if question.ticked_by == 1 else 'Personen'}"
+            for question in changes.lost
+        ]
         parts.append(
-            "Geänderte Erwartungen, die Häkchen dort entfallen (die Punkte bleiben): " + ", ".join(changes.retick)
+            "Häkchen entfallen (Erwartung neu oder ersetzt). Die Punkte folgen den übrigen Häkchen, "
+            "die Abgabe ist dort wieder nicht fertig:\n" + _listing(lines)
+        )
+    if changes.dropped:
+        parts.append(
+            "Häkchen entfallen ganz, die Punkte bleiben (keine abhakbaren Erwartungen mehr dazu in der Blattwerk-Klausur), "
+            "die Abgabe ist dort wieder nicht fertig: " + ", ".join(changes.dropped)
         )
     if changes.missing:
         parts.append("Nicht in der Blattwerk-Klausur (bleiben normale Aufgaben): " + ", ".join(changes.missing))

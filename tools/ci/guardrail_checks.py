@@ -152,6 +152,11 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     # saves through the shared tail-helper `_save_ticks`
     # (ui_intent_controller_checklist.py), tracked here and calling
     # `_record_score_action`.
+    # A new Blattwerk catalog (`reload_blattwerk_immediate`,
+    # `edit_exam_details_immediate` without folder move) saves through
+    # `_save_exam_with_tick_scores` (ui_intent_controller_blattwerk.py),
+    # tracked here and calling `_record_exam_payload_action` or
+    # `_record_score_action` (exam + recomputed points as one step).
     baseline_mutators = {
         "create_exam",
         "_create_exam_from_folder",
@@ -159,6 +164,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_save_region_edit",
         "_save_ticks",
         "_record_score_action",
+        "_save_exam_with_tick_scores",
         "delete_selected_exam",
         "update_exam_index_dir",
         "finish_reading_mode",
@@ -174,6 +180,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_remove_annotations_immediate",
         "_save_ticks",
         "_record_score_action",
+        "_save_exam_with_tick_scores",
     }
 
     for rel_path in controller_files:
