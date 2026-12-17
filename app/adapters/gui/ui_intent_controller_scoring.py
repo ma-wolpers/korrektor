@@ -6,6 +6,7 @@ from pathlib import Path
 from app.adapters.gui.dialog_services import filedialog, messagebox
 from app.core.domain.models import ExamProject
 from app.core.domain.score_rules import points_error
+from app.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
 
 
 class UiIntentControllerScoringMixin:
@@ -100,7 +101,7 @@ class UiIntentControllerScoringMixin:
         step (`_record_score_action`) - e.g. one expectation ticked for many
         people at once.
         """
-        score_file = Path(exam.folder_path) / "korrektor_scores.csv"
+        score_file = Path(exam.folder_path) / SCORES_FILENAME
         before_csv = self._read_text_or_none(score_file)
         for student_id, task_code, points, max_points in entries:
             self._deps.save_score_usecase.execute(
@@ -138,7 +139,7 @@ class UiIntentControllerScoringMixin:
         self._record_history_action(description=description, undo=_undo, redo=_redo)
 
     def load_saved_points(self, *, exam: ExamProject, student_id: str, task_code: str) -> str | None:
-        score_file = Path(exam.folder_path) / "korrektor_scores.csv"
+        score_file = Path(exam.folder_path) / SCORES_FILENAME
         if not score_file.exists():
             return None
 

@@ -151,7 +151,9 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     # (`toggle_expectation_immediate`, `set_expectation_for_persons_immediate`)
     # saves through the shared tail-helper `_save_ticks`
     # (ui_intent_controller_checklist.py), tracked here and calling
-    # `_record_score_action`.
+    # `_record_score_action`; the one-person mutators
+    # (`toggle_expectation_immediate`, `set_expectation_count_immediate`)
+    # reach it through `_save_person_ticks`, tracked here as well.
     # A new Blattwerk catalog (`reload_blattwerk_immediate`,
     # `edit_exam_details_immediate` without folder move) saves through
     # `_save_exam_with_tick_scores` (ui_intent_controller_blattwerk.py),
@@ -163,6 +165,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_create_exam_with_history",
         "_save_region_edit",
         "_save_ticks",
+        "_save_person_ticks",
         "_record_score_action",
         "_save_exam_with_tick_scores",
         "delete_selected_exam",
@@ -179,6 +182,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_save_region_edit",
         "_remove_annotations_immediate",
         "_save_ticks",
+        "_save_person_ticks",
         "_record_score_action",
         "_save_exam_with_tick_scores",
     }
