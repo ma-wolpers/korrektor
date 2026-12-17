@@ -13,6 +13,13 @@ SUPERSYMBOL_OPERATOR_BY_LABEL: dict[str, FilterOperator] = {
     ">": ">",
 }
 SUPERSYMBOL_OPERATOR_LABELS: tuple[str, ...] = tuple(SUPERSYMBOL_OPERATOR_BY_LABEL.keys())
+# "Nach": the points, or one expectation of the Abhakeliste. A box is a count of
+# 0/1, so its two states are comparisons of that count (score_filter docs).
+SUPERSYMBOL_POINTS_CRITERION_LABEL = "Punkte"
+SUPERSYMBOL_TICK_STATE_BY_LABEL: dict[str, tuple[FilterOperator, float]] = {
+    "abgehakt": (">=", 1.0),
+    "nicht abgehakt": ("==", 0.0),
+}
 SUPERSYMBOL_SUM_SCOPE_LABEL = "Summe aller Aufgaben"
 SUPERSYMBOL_MAIN_TASK_SCOPE_LABEL = "Aufgabe {main} gesamt ({members})"
 SUPERPOSITION_WHOLE_EXAM_LABEL = "Gesamte Klausur"

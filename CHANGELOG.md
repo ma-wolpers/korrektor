@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Supersymbol nach einzelnen Erwartungen.** Bewertet die Abhakeliste die aktuelle Teilaufgabe, hat der Filter „Supersymbol“ eine neue Zeile **„Nach“**. Dort wählst du statt „Punkte“ eine Erwartung, damit das Symbol nur bei den passenden Abgaben landet.
+  - Bei einer gewöhnlichen Erwartung wählst du **abgehakt** oder **nicht abgehakt**.
+  - Bei einem Abzug je Fehler vergleichst du die **Anzahl** wie bei den Punkten (<, ≤, =, ≥, >), z. B. „≥ 2 mal“. Vorbelegt ist „≥ 1“.
+  - Abgaben, die noch nicht bewertet sind oder deren Punkte von Hand getippt wurden, zählen nie als Treffer.
+  - Für „Aufgabe N gesamt“ gibt es nur den Filter nach Punkten.
 - **Neu einlesen aus Blattwerk behält die Häkchen.** Bisher entfielen bei „Klausur → Aus Blattwerk neu einlesen“ alle Häkchen einer Teilaufgabe, sobald sich an ihren Erwartungen irgendetwas geändert hatte. Jetzt bleiben die Häkchen jeder Erwartung, deren Text gleich geblieben ist, auch wenn sie an einer anderen Stelle steht.
   - Steht eine abgehakte Erwartung nicht mehr wortgleich in der `.kbw`, fragt ein Fenster nach: Ist sie nur **umformuliert** (dann wählst du die neue Fassung, die Häkchen bleiben), oder ist sie **neu / ersetzt** (die Häkchen entfallen)? Vorgewählt ist die ähnlichste neue Erwartung, wenn es eine deutlich ähnliche gibt.
   - Die Punkte folgen danach den verbliebenen Häkchen. Wer dabei Häkchen verliert, ist bei dieser Aufgabe wieder **nicht fertig**, damit du nachkorrigieren kannst. Die Übersicht vor dem Übernehmen nennt, welche Häkchen bei wie vielen Personen entfallen, die Statuszeile danach, wie viele Bewertungen neu berechnet wurden.

@@ -5,7 +5,29 @@ from app.core.domain.score_filter import (
     filter_matching_student_ids,
     main_task_sums,
     matches_condition,
+    tick_count_values,
 )
+
+_TICKS = {
+    "anna": {"1A": [0, 2, 3, 3]},  # 0 and 2 ticked, deduction 3 counted twice
+    "ben": {"1A": [2]},
+    "cem": {"1A": []},  # deliberately nothing ticked
+    "dila": {"1B": [0]},  # no list for 1A: not scored by the Abhakeliste
+}
+_STUDENTS = ["anna", "ben", "cem", "dila", "emil"]
+
+
+def test_tick_count_values_counts_the_index_and_leaves_people_without_a_list_out() -> None:
+    assert tick_count_values(_TICKS, _STUDENTS, "1A", 0) == {"anna": 1.0, "ben": 0.0, "cem": 0.0, "dila": None, "emil": None}
+    assert tick_count_values(_TICKS, _STUDENTS, "1A", 3)["anna"] == 2.0
+
+
+def test_tick_count_values_through_the_one_filter() -> None:
+    ticked = filter_matching_student_ids(tick_count_values(_TICKS, _STUDENTS, "1A", 0), ">=", 1)
+    not_ticked = filter_matching_student_ids(tick_count_values(_TICKS, _STUDENTS, "1A", 0), "==", 0)
+    assert ticked == ["anna"]
+    assert not_ticked == ["ben", "cem"]  # empty list counts, missing list (hand points/unscored) never
+    assert filter_matching_student_ids(tick_count_values(_TICKS, _STUDENTS, "1A", 3), ">", 1) == ["anna"]
 
 
 def test_compute_student_value_single_task() -> None:

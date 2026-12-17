@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from app.core.domain.blattwerk_catalog import points_text
+from app.core.domain.blattwerk_catalog import Expectation, points_text
 from app.core.domain.blattwerk_sync import CatalogChanges
 from app.core.domain.catalog_tasks import CatalogDeviation
 
@@ -26,6 +26,16 @@ def shortened(text: str, limit: int = _TEXT_LIMIT) -> str:
     """``text`` on one line, cut to ``limit`` characters with "…" (expectations in lists and choices)."""
     flat = " ".join(text.split())
     return flat if len(flat) <= limit else flat[: limit - 1].rstrip() + "…"
+
+
+def expectation_choice_label(number: int | str, expectation: Expectation) -> str:
+    """One expectation in a choice list: display number and shortened text, "3. Schleife erkannt …".
+
+    The one label of an expectation in a list to pick from (mapping dialog,
+    Supersymbol "Nach"); ``number`` is the display number of
+    `expectation_horizon.numbered` (or "–" when there is none).
+    """
+    return f"{number}. {shortened(expectation.plain)}"
 
 
 def reloaded_status(file_name: str, rescored: int) -> str:

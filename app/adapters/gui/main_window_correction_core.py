@@ -180,6 +180,7 @@ class MainWindowCorrectionCoreMixin:
     def _refresh_correction_task_meta(self, *, load_saved_points: bool) -> None:
         """Show max points and the expectation horizon of the current task and (optionally) the person's saved points and comment."""
         self._refresh_correction_expectations()
+        self._refresh_supersymbol_criterion_choices(prefill=False)  # "Nach" follows mode, catalog, Strg+Z
         task_code, max_points = self._selected_correction_task()
         if task_code is None:
             self._correction_max_points_var.set("")

@@ -36,7 +36,7 @@ def remap_sections(questions: Sequence[RemapQuestion], catalog: BlattwerkCatalog
         entry = catalog.task(question.code)
         number_of = {item.index: number for number, item in numbered(entry.expectations).items()} if entry is not None else {}
         options = [ChoiceOption(_DROP, texts.REMAP_DROP)] + [
-            ChoiceOption(str(item.index), f"{number_of.get(item.index, '–')}. {texts.shortened(item.plain)}")
+            ChoiceOption(str(item.index), texts.expectation_choice_label(number_of.get(item.index, "–"), item))
             for item in question.candidates
         ]
         initial = str(question.suggestion) if question.suggestion is not None else _DROP

@@ -1,6 +1,19 @@
+"""Supersymbol filter: one value per person and the condition it must meet (pure, no GUI).
+
+The value is either the points of a task (or a sum of tasks,
+`compute_student_value`) or how often one expectation of the Abhakeliste is
+ticked (`tick_count_values`: 0/1 for a box, n for a deduction counted per
+mistake). Both go through the same comparison (`filter_matching_student_ids`),
+so "abgehakt" is ``>= 1`` and "nicht abgehakt" is ``== 0`` there - no second
+evaluation path. A person without a value (``None``) is never matched.
+
+GRENZE: an expectation belongs to one code, so the filter by expectation
+exists only for a single (sub)task, never for "Aufgabe N gesamt".
+"""
+
 from __future__ import annotations
 
-from typing import Iterable, Literal, Sequence
+from typing import Iterable, Literal, Mapping, Sequence
 
 from app.core.domain.task_spec import parent_task_codes, subtask_codes
 
@@ -26,6 +39,28 @@ def compute_student_value(points_by_task: dict[str, float], task_codes: Sequence
             return None
         values.append(value)
     return sum(values) if values else None
+
+
+def tick_count_values(
+    ticks: Mapping[str, Mapping[str, Sequence[int]]],
+    student_ids: Iterable[str],
+    code: str,
+    index: int,
+) -> dict[str, float | None]:
+    """How often expectation ``index`` of ``code`` is ticked, per person (`ExamProject.expectation_ticks`).
+
+    0 or 1 for a box, the number of mistakes for a counted deduction (the
+    index is stored once per mistake). ``None`` - excluded from every filter,
+    like missing points in `compute_student_value` - when the person has no
+    tick list for ``code``: not scored yet, or scored by hand (typed points
+    drop the ticks). An empty list is a deliberate "nothing ticked" and gives
+    0, so it matches "nicht abgehakt".
+    """
+    values: dict[str, float | None] = {}
+    for student_id in student_ids:
+        listed = ticks.get(student_id, {}).get(code)
+        values[student_id] = None if listed is None else float(list(listed).count(index))
+    return values
 
 
 def main_task_sums(region_codes: Sequence[str], exam_codes: Iterable[str]) -> list[tuple[str, list[str]]]:

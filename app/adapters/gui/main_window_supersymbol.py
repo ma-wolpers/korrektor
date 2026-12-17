@@ -4,23 +4,22 @@ from typing import Sequence
 
 from app.adapters.gui.dialog_services import messagebox
 from app.adapters.gui.main_window_correction_panel import MODULE_SUPERSYMBOL
-from app.adapters.gui.main_window_constants import (
-    SUPERSYMBOL_OPERATOR_BY_LABEL,
-    SUPERSYMBOL_OPERATOR_LABELS,
-)
 from app.core.domain.models import StudentExam
-from app.core.domain.score_filter import compute_student_value, filter_matching_student_ids
+from app.core.domain.score_filter import filter_matching_student_ids
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
 from bw_gui.runtime import on_combobox_select, ui, widgets
+from app.adapters.gui.main_window_supersymbol_criterion import MainWindowSupersymbolCriterionMixin
 from app.adapters.gui.main_window_supersymbol_scope import MainWindowSupersymbolScopeMixin
 
 
-class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin):
-    """Supersymbol (Korrektur-Schritt 1): one symbol for every person whose points meet a condition.
+class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupersymbolCriterionMixin):
+    """Supersymbol (Korrektur-Schritt 1): one symbol for every person who meets a condition.
 
+    The condition is on the points of a task (or a sum), or on one expectation
+    of the Abhakeliste ("Nach", `MainWindowSupersymbolCriterionMixin`).
     Inserting values (Punkte/Prozent/Note) is Schritt 2 (`main_window_correction_results.py`).
     """
 
@@ -48,21 +47,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin):
             label="Punkte der aktuellen Teilaufgabe oder der ganzen Aufgabe (Summe aller ihrer Teilaufgaben in der Klausur)",
         )
 
-        supersymbol_row2 = widgets.Frame(supersymbol_controls, style="Surface.TFrame")
-        supersymbol_row2.pack(fill=ui.X, pady=(4, 0))
-        widgets.Label(supersymbol_row2, text="Punkte", style="Muted.TLabel").pack(side=ui.LEFT)
-        self._supersymbol_operator_var = ui.StringVar(value=SUPERSYMBOL_OPERATOR_LABELS[0])
-        supersymbol_operator_combo = widgets.Combobox(
-            supersymbol_row2,
-            textvariable=self._supersymbol_operator_var,
-            state="readonly",
-            width=4,
-            values=SUPERSYMBOL_OPERATOR_LABELS,
-        )
-        supersymbol_operator_combo.pack(side=ui.LEFT, padx=(8, 0))
-        self._supersymbol_value_var = ui.StringVar(value="")
-        supersymbol_value_entry = widgets.Entry(supersymbol_row2, textvariable=self._supersymbol_value_var, width=8)
-        supersymbol_value_entry.pack(side=ui.LEFT, padx=(6, 0))
+        self._build_supersymbol_condition_rows(supersymbol_controls)  # "Nach" + condition
 
         supersymbol_row3 = widgets.Frame(supersymbol_controls, style="Surface.TFrame")
         supersymbol_row3.pack(fill=ui.X, pady=(6, 0))
@@ -109,22 +94,10 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin):
         if not task_codes:
             messagebox.showinfo("Hinweis", "Bitte eine Aufgabe oder 'Summe aller Aufgaben' wählen.")
             return
-        operator = SUPERSYMBOL_OPERATOR_BY_LABEL.get(self._supersymbol_operator_var.get())
-        if operator is None:
+        condition = self._supersymbol_condition(task_codes)  # points, or one expectation ("Nach")
+        if condition is None:
             return
-        raw_value = self._supersymbol_value_var.get().strip().replace(",", ".")
-        try:
-            target_value = float(raw_value)
-        except ValueError:
-            messagebox.showerror("Ungültiger Wert", "Bitte eine Zahl als Filterwert eingeben.")
-            return
-
-        scores = self._controller.load_scores_for_exam(exam=self._current_exam)
-        values_by_student = {
-            student.student_id: compute_student_value(scores.get(student.student_id, {}), task_codes)
-            for student in self._current_exam.students
-        }
-        matched_ids = filter_matching_student_ids(values_by_student, operator, target_value)
+        matched_ids = filter_matching_student_ids(*condition)
         if not matched_ids:
             messagebox.showerror(
                 "Kein Treffer",

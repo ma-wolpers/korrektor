@@ -47,6 +47,8 @@ class MainWindowSupersymbolScopeMixin:
         """Populate the Supersymbol "Aufgabe(n)" scope combobox for the current Bereich (`_supersymbol_scope_options`).
 
         A still offered selection is kept; otherwise the first task is selected.
+        The "Nach" choices follow the scope and the condition is prefilled
+        (`_refresh_supersymbol_criterion_choices`).
         """
         if template is None or not template.tasks:
             self._supersymbol_scope_combo["values"] = ()
@@ -56,18 +58,22 @@ class MainWindowSupersymbolScopeMixin:
         self._supersymbol_scope_combo["values"] = values
         if self._supersymbol_scope_var.get() not in values:
             self._supersymbol_scope_var.set(values[0])
-        self._prefill_supersymbol_value_for_scope(template)
+        self._refresh_supersymbol_criterion_choices(prefill=True)
 
     def _on_supersymbol_scope_changed(self, _event: object) -> None:
-        """Re-prefill the Punkte field whenever the "Aufgabe(n)"-Auswahl changes by hand."""
-        self._prefill_supersymbol_value_for_scope(self._current_correction_template())
+        """"Aufgabe(n)" changed by hand: offer the matching "Nach" choices and prefill the condition again.
+
+        A whole task ("Aufgabe N gesamt") has no expectations of its own, so
+        "Nach" disappears there and the points maximum of the scope is prefilled.
+        """
+        self._refresh_supersymbol_criterion_choices(prefill=True)
 
     def _prefill_supersymbol_value_for_scope(self, template: CorrectionTemplate | None) -> None:
         """Set the Supersymbol-Punktwert to the current scope's Maximalpunktwert-Summe.
 
-        Runs both on Bereich-Wechsel (`_refresh_supersymbol_scope_choices`)
-        and on manual Aufgabe(n)-Auswahl (`_on_supersymbol_scope_changed`),
-        so the field always starts at a sensible default (the maximum
+        Runs (via `_apply_supersymbol_criterion`, criterion "Punkte") both on
+        Bereich-Wechsel (`_refresh_supersymbol_scope_choices`) and on manual
+        Aufgabe(n)-Auswahl (`_on_supersymbol_scope_changed`), so the field always starts at a sensible default (the maximum
         achievable value for the current scope) instead of empty - the
         teacher can still overwrite it before starting the filter, this only
         saves typing the common case (Filter: "hat volle Punktzahl"). The
