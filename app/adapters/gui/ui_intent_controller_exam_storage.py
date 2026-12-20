@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app.adapters.gui.dialog_services import choicedialog, messagebox
 from app.core.usecases.adopt_exam_usecase import AdoptionAnalysis
-from app.infrastructure.repositories.file_utils import atomic_write_bytes
+from bw_gui.files import atomic_write_bytes, read_bytes
 from bw_gui.dialogs import ChoiceOption
 
 _REMOVE_UNREGISTER = "unregister"
@@ -59,14 +59,14 @@ class UiIntentControllerExamStorageMixin:
 
         registry = self._deps.exam_repository.registry
         before_entries = registry.entries()
-        before_bytes = analysis.exam_file.read_bytes()
+        before_bytes = read_bytes(analysis.exam_file)
         try:
             exam = self._deps.adopt_exam_usecase.adopt(analysis, as_new_exam=as_new_exam)
         except Exception as exc:
             messagebox.showerror("Klausur konnte nicht übernommen werden", str(exc))
             return False
         after_entries = registry.entries()
-        after_bytes = analysis.exam_file.read_bytes()
+        after_bytes = read_bytes(analysis.exam_file)
         if (before_entries, before_bytes) != (after_entries, after_bytes):
             self._record_history_action(
                 description=f"Klausur übernommen: {exam.exam_name}",

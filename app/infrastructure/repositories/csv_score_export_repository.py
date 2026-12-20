@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import csv
-import os
+import io
 from pathlib import Path
+
+from bw_gui.files import atomic_write_bytes, read_bytes
 
 from app.core.domain.models import ExamProject
 from app.core.ports.repositories import ScoreExportRepository
@@ -51,23 +53,22 @@ class CsvScoreExportRepository(ScoreExportRepository):
 
     @staticmethod
     def _read_scores(csv_path: Path) -> dict[str, dict[str, str]]:
+        """Rows of the exam's score file by ``student_id`` (empty if it does not exist)."""
         if not csv_path.exists():
             return {}
-        with csv_path.open("r", encoding="utf-8", newline="") as handle:
-            reader = csv.DictReader(handle)
-            return {
-                str(row.get("student_id", "") or "").strip(): row
-                for row in reader
-                if str(row.get("student_id", "") or "").strip()
-            }
+        reader = csv.DictReader(io.StringIO(read_bytes(csv_path).decode("utf-8"), newline=""))
+        return {
+            str(row.get("student_id", "") or "").strip(): row
+            for row in reader
+            if str(row.get("student_id", "") or "").strip()
+        }
 
     @staticmethod
     def _atomic_write(output_csv: Path, header: list[str], rows: list[dict[str, str]]) -> None:
-        output_csv.parent.mkdir(parents=True, exist_ok=True)
-        temp_path = output_csv.with_suffix(output_csv.suffix + ".tmp")
-        with temp_path.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=header)
-            writer.writeheader()
-            for row in rows:
-                writer.writerow(row)
-        os.replace(temp_path, output_csv)
+        """Write the export atomically (folder created, ``excel`` dialect with CRLF)."""
+        buffer = io.StringIO(newline="")
+        writer = csv.DictWriter(buffer, fieldnames=header)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(row)
+        atomic_write_bytes(output_csv, buffer.getvalue().encode("utf-8"))

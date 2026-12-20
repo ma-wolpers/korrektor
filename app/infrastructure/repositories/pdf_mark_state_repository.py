@@ -16,14 +16,14 @@ rewriting it, so an untouched PDF is never rewritten just because the file is ne
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from bw_gui.files import atomic_write_json, read_json_or_default
+
 from app.core.domain.pdf_mark_fingerprint import PdfMarks
 from app.infrastructure.pdf.mark_writeback import pdf_has_marker_stamps
-from app.infrastructure.repositories.file_utils import atomic_write_json
 
 STATE_FILENAME = "korrektor_pdf_marks.json"
 
@@ -56,10 +56,7 @@ class PdfMarkStateRepository:
 
     def load(self, folder: Path) -> dict[str, WrittenMarks]:
         """All entries; a missing or unreadable file (or entry) counts as "nothing written yet"."""
-        try:
-            raw = json.loads((folder / STATE_FILENAME).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
+        raw = read_json_or_default(folder / STATE_FILENAME, {}, tolerate={"missing", "unreadable", "invalid"})
         entries: dict[str, WrittenMarks] = {}
         for pdf, item in (raw.get("pdfs") or {}).items() if isinstance(raw, dict) else ():
             try:

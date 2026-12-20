@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from bw_libs.app_paths import AppPaths
-
-from app.infrastructure.repositories.file_utils import atomic_write_json
+from bw_gui.files import AppPaths, atomic_write_json, ensure_dir, read_json_or_default
 
 
 @dataclass(slots=True, frozen=True)
@@ -77,10 +74,16 @@ class JsonAppSettingsRepository:
     def __init__(self, *, app_name: str, base_dir: Path, default_exam_index_dir: Path) -> None:
         self._base_dir = base_dir.resolve()
         self._default_exam_index_dir = default_exam_index_dir.resolve()
-        app_paths = AppPaths.discover(app_name=app_name, start_dir=self._base_dir)
+        app_paths = AppPaths.discover(app_name, start_dir=self._base_dir)
         self._settings_file = app_paths.data_dir / "settings.json"
 
     def normalize_exam_index_dir(self, raw_path: str) -> Path:
+        """Resolve ``raw_path`` (relative to the program folder) and create the folder.
+
+        Raises:
+            ValueError: ``raw_path`` is empty.
+            FileServiceError: The folder could not be created.
+        """
         normalized_raw = raw_path.strip()
         if not normalized_raw:
             raise ValueError("Bitte einen gültigen Ordnerpfad angeben.")
@@ -91,32 +94,31 @@ class JsonAppSettingsRepository:
         else:
             candidate = candidate.resolve()
 
-        candidate.mkdir(parents=True, exist_ok=True)
-        return candidate
+        return ensure_dir(candidate)
+
+    def _default_settings(self) -> AppRuntimeSettings:
+        """Defaults with the default exam index folder, which is created (the app needs it)."""
+        ensure_dir(self._default_exam_index_dir)
+        return AppRuntimeSettings(exam_index_dir=self._default_exam_index_dir)
 
     def load(self) -> AppRuntimeSettings:
-        """Read the settings file; missing or invalid values fall back to defaults (rotation step clamped to `SCAN_ROTATION_STEP_RANGE`)."""
-        if not self._settings_file.exists():
-            self._default_exam_index_dir.mkdir(parents=True, exist_ok=True)
-            return AppRuntimeSettings(exam_index_dir=self._default_exam_index_dir)
+        """Read the settings file; missing or invalid values fall back to defaults (rotation step clamped to `SCAN_ROTATION_STEP_RANGE`).
 
-        try:
-            with self._settings_file.open("r", encoding="utf-8") as handle:
-                raw = json.load(handle)
-        except Exception:
-            self._default_exam_index_dir.mkdir(parents=True, exist_ok=True)
-            return AppRuntimeSettings(exam_index_dir=self._default_exam_index_dir)
+        A missing, unreadable or broken file means "defaults" (``read_json_or_default``);
+        the exam index folder it names (or the default one) is created.
+        """
+        raw = read_json_or_default(self._settings_file, None, tolerate={"missing", "unreadable", "invalid"})
+        if raw is None:
+            return self._default_settings()
 
         raw_exam_index_dir = str(raw.get("exam_index_dir", "")).strip()
         if not raw_exam_index_dir:
-            self._default_exam_index_dir.mkdir(parents=True, exist_ok=True)
-            return AppRuntimeSettings(exam_index_dir=self._default_exam_index_dir)
+            return self._default_settings()
 
         try:
             exam_index_dir = self.normalize_exam_index_dir(raw_exam_index_dir)
         except ValueError:
-            exam_index_dir = self._default_exam_index_dir
-            exam_index_dir.mkdir(parents=True, exist_ok=True)
+            exam_index_dir = ensure_dir(self._default_exam_index_dir)
         raw_color = str(raw.get("default_annotation_color", "#d62828")).strip()
         default_color = raw_color if raw_color.startswith("#") and len(raw_color) == 7 else "#d62828"
 
@@ -146,8 +148,7 @@ class JsonAppSettingsRepository:
         Callers that change only some values pass ``dataclasses.replace(load(), ...)``
         (see `save_exam_index_dir`), so a value they do not know is never dropped.
         """
-        normalized = settings.exam_index_dir.resolve()
-        normalized.mkdir(parents=True, exist_ok=True)
+        normalized = ensure_dir(settings.exam_index_dir.resolve())
         color = settings.default_annotation_color.strip()
         if not (color.startswith("#") and len(color) == 7):
             color = "#d62828"

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Für Mitentwickler: Die Speicherstellen (Einstellungen, Klausurdatei, Klausurliste, Notenschlüssel, Punkte-CSV, PDF-Markenstand) lesen und schreiben über `bw_gui.files`; `bw_libs/app_paths.py` und die Schreibhelfer in `file_utils.py` sind entfallen. Dateiformate unverändert. Undo/Redo der Punkte stellt `korrektor_scores.csv` jetzt byte-genau wieder her (vorher mit LF statt CRLF).
 - **Gewähltes Markierungssymbol wieder gut erkennbar.** Das ausgewählte Symbol in „Markierungen“ war vollflächig in der Akzentfarbe hinterlegt, sodass das Symbol in der Markerfarbe kaum zu sehen war (z. B. Pink auf Terrakotta). Es bekommt jetzt einen kräftigen Rahmen in der Akzentfarbe auf zart getöntem Grund; das Symbol bleibt in seiner Farbe klar lesbar.
 - **Supersymbol nach einzelnen Erwartungen.** Bewertet die Abhakeliste die aktuelle Teilaufgabe, hat der Filter „Supersymbol“ eine neue Zeile **„Nach“**. Dort wählst du statt „Punkte“ eine Erwartung, damit das Symbol nur bei den passenden Abgaben landet.
   - Bei einer gewöhnlichen Erwartung wählst du **abgehakt** oder **nicht abgehakt**.

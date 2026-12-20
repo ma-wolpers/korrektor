@@ -23,7 +23,6 @@ GUARDRAIL_RELEVANT_PATHS = {
     "bw_libs/ui_contract/keybinding.py",
     "bw_libs/ui_contract/hsm.py",
     "bw_libs/ui_contract/laufkern.py",
-    "bw_libs/app_paths.py",
     "tools/ci/check_ai_guardrails.py",
     "tools/ci/guardrail_checks.py",
     "tools/ci/guardrail_config.py",
@@ -123,7 +122,6 @@ CHANGELOG_CODEV_RELEVANT_PATHS = {
     "bw_libs/ui_contract/keybinding.py",
     "bw_libs/ui_contract/hsm.py",
     "bw_libs/ui_contract/laufkern.py",
-    "bw_libs/app_paths.py",
     "app/adapters/undo/history.py",
 }
 LAUFKERN_BRIDGE_PATH = "bw_libs/ui_contract/laufkern.py"

@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-from bw_libs.app_paths import AppPaths
+from bw_gui.files import AppPaths, atomic_write_json, read_json_or_default
 
 from app.core.domain.grading_scale import GradingScale, GradingScaleUsageEntry
-from app.infrastructure.repositories.file_utils import atomic_write_json
 
 
 class JsonGradingScaleRepository:
@@ -26,7 +24,7 @@ class JsonGradingScaleRepository:
     """
 
     def __init__(self, *, app_name: str, base_dir: Path) -> None:
-        app_paths = AppPaths.discover(app_name=app_name, start_dir=base_dir)
+        app_paths = AppPaths.discover(app_name, start_dir=base_dir)
         self._scales_file = app_paths.data_dir / "grading_scales.json"
         self._usage_file = app_paths.data_dir / "grading_scale_usage.json"
 
@@ -79,10 +77,5 @@ class JsonGradingScaleRepository:
 
     @staticmethod
     def _read(path: Path) -> dict[str, object]:
-        if not path.exists():
-            return {}
-        try:
-            with path.open("r", encoding="utf-8") as handle:
-                return json.load(handle)
-        except Exception:
-            return {}
+        """The JSON of ``path``; missing, unreadable or broken means ``{}`` (an empty store)."""
+        return read_json_or_default(path, {}, tolerate={"missing", "unreadable", "invalid"})

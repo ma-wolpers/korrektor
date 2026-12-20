@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+from bw_gui.files import FileServiceError
+
 from app.adapters.gui import blattwerk_texts
 from app.adapters.gui.dialog_services import messagebox
 from app.core.domain.blattwerk_catalog import BlattwerkLink
@@ -78,7 +80,7 @@ class UiIntentControllerExamDetailsMixin:
         self._app.release_exam_files()
         try:
             new_file = repo.move_exam_folder(old_folder, new_folder)
-        except OSError as exc:
+        except FileServiceError as exc:
             messagebox.showerror(
                 "Ordner nicht umbenannt",
                 f"{exc}\n\nIst eine Datei aus dem Klausurordner noch in einem anderen Programm geöffnet "
@@ -107,10 +109,10 @@ class UiIntentControllerExamDetailsMixin:
         self._app.set_status(f"Klausurordner umbenannt: {new_folder.name}")
         return updated
 
-    def _replay_exam_folder_move(self, source: Path, target: Path, payload: dict[str, object], score_text: str | None) -> None:
+    def _replay_exam_folder_move(self, source: Path, target: Path, payload: dict[str, object], score_bytes: bytes | None) -> None:
         """Undo/redo of a folder rename: release open files, rename, write the recorded exam payload and score CSV there.
 
-        ``score_text`` is the score file's text recorded for that side of the
+        ``score_bytes`` is the score file's content recorded for that side of the
         step (``None`` = no file). Undo is LIFO, so the file then holds
         exactly the other side's text and rewriting it is safe; without a
         score change both sides are equal.
@@ -118,4 +120,4 @@ class UiIntentControllerExamDetailsMixin:
         self._app.release_exam_files()
         exam_file = self._deps.exam_repository.move_exam_folder(source, target)
         self._write_exam_payload(exam_file, payload)
-        self._restore_text(exam_file.parent / SCORES_FILENAME, score_text)
+        self._restore_bytes(exam_file.parent / SCORES_FILENAME, score_bytes)

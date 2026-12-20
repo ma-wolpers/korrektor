@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from bw_gui.files import FileServiceError, atomic_write_json, read_json
+
 from app.adapters.gui.dialog_services import filedialog, messagebox
 from app.core.domain.grading_scale import GradingScale
-
-from bw_libs.app_paths import atomic_write_json
 
 EXPORT_FORMAT_KEY = "korrektor_grading_scales_export"
 EXPORT_FORMAT_VERSION = 1
@@ -61,7 +60,7 @@ class UiIntentControllerGradingScaleTransferMixin:
         }
         try:
             atomic_write_json(Path(output_path_raw), payload)
-        except OSError as exc:
+        except FileServiceError as exc:
             messagebox.showerror("Export fehlgeschlagen", str(exc))
             return False
 
@@ -85,9 +84,8 @@ class UiIntentControllerGradingScaleTransferMixin:
             return None
 
         try:
-            with Path(source_path_raw).open("r", encoding="utf-8") as handle:
-                raw = json.load(handle)
-        except (OSError, ValueError) as exc:
+            raw = read_json(Path(source_path_raw))
+        except FileServiceError as exc:
             messagebox.showerror("Import fehlgeschlagen", f"Datei konnte nicht gelesen werden: {exc}")
             return None
 

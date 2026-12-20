@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_text
+from bw_gui.files import atomic_write_bytes, delete_file, read_bytes
 from app.adapters.gui.dialog_services import messagebox
 from app.adapters.undo import HistoryAction
 
@@ -86,18 +86,19 @@ class UiIntentControllerHistoryMixin:
         )
 
     @staticmethod
-    def _read_text_or_none(path: Path) -> str | None:
+    def _read_bytes_or_none(path: Path) -> bytes | None:
+        """Exact content of ``path`` for an undo snapshot, ``None`` if there is no such file."""
         if not path.exists():
             return None
-        return path.read_text(encoding="utf-8")
+        return read_bytes(path)
 
     @staticmethod
-    def _restore_text(path: Path, content: str | None) -> None:
+    def _restore_bytes(path: Path, content: bytes | None) -> None:
+        """Put a snapshot of `_read_bytes_or_none` back byte for byte (``None`` = remove the file)."""
         if content is None:
-            if path.exists():
-                path.unlink()
+            delete_file(path, missing_ok=True)
             return
-        atomic_write_text(path, content, encoding="utf-8")
+        atomic_write_bytes(path, content)
 
     def _write_exam_payload(self, exam_file: Path, payload: dict[str, object]) -> None:
         """Write a full exam snapshot for undo/redo (atomic, folder file, re-registers the exam)."""

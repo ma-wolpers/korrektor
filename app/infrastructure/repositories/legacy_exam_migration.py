@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from bw_gui.files import OnExisting, atomic_write_json, copy_file, move, read_json
+
 from app.infrastructure.repositories.exam_registry import REGISTRY_FILENAME, ExamRegistry
-from app.infrastructure.repositories.file_utils import atomic_write_json
 
 MIGRATED_SUFFIX = ".migriert"
 
@@ -65,8 +65,14 @@ def migrate_legacy_index(
 
 
 def _migrate_one(legacy_file, registry, exam_file_for_folder, read_header, report) -> None:
+    """Migrate one legacy file (steps of `migrate_legacy_index`); unreadable ones are only reported.
+
+    The backup of an older folder file is a byte copy (``copy_file``, never over an
+    existing backup); the legacy file is renamed with ``move`` (``REFUSE``: the name
+    from `_unique_path` is free, a file appearing meanwhile is never overwritten).
+    """
     try:
-        payload = json.loads(legacy_file.read_text(encoding="utf-8"))
+        payload = read_json(legacy_file)
         exam_id = str(payload["exam_id"]).strip()
         folder = Path(str(payload["folder_path"]))
     except Exception:
@@ -85,12 +91,12 @@ def _migrate_one(legacy_file, registry, exam_file_for_folder, read_header, repor
     if existing is None or legacy_updated_at > existing.get("updated_at", ""):
         if existing is not None:
             backup = _unique_path(target.with_name(f"{target.name}{MIGRATED_SUFFIX}"))
-            backup.write_bytes(target.read_bytes())
+            copy_file(target, backup, on_existing=OnExisting.REFUSE)
         payload["folder_path"] = str(target.parent)
         atomic_write_json(target, payload)
 
     registry.register(exam_id, target.parent)
-    legacy_file.replace(_unique_path(legacy_file.with_name(f"{legacy_file.name}{MIGRATED_SUFFIX}")))
+    move(legacy_file, _unique_path(legacy_file.with_name(f"{legacy_file.name}{MIGRATED_SUFFIX}")))
     report.migrated.append(str(payload.get("exam_name", exam_id)))
 
 

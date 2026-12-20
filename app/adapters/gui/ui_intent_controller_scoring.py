@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import csv
+import io
 from pathlib import Path
+
+from bw_gui.files import read_bytes
 
 from app.adapters.gui.dialog_services import filedialog, messagebox
 from app.core.domain.models import ExamProject
@@ -67,13 +70,13 @@ class UiIntentControllerScoringMixin:
                 exam_file = self._save_exam_guarded(exam)
                 if exam_file is None:
                     exam.expectation_ticks = ExamProject.from_dict(before_payload).expectation_ticks
-                    self._restore_text(score_file, before_csv)
+                    self._restore_bytes(score_file, before_csv)
                     return False
                 payloads, dropped = (exam_file, before_payload, exam.to_dict()), True
             self._record_score_action(
                 description=f"Punkte {'gesetzt' if points is not None else 'entfernt'}: {task_code.strip()}",
                 score_file=score_file,
-                csv_texts=(before_csv, after_csv),
+                csv_snapshots=(before_csv, after_csv),
                 exam_payloads=payloads,
             )
         if dropped:
@@ -86,72 +89,73 @@ class UiIntentControllerScoringMixin:
 
     def _write_score_csv(
         self, *, exam: ExamProject, student_id: str, task_code: str, points: float | None, max_points: float
-    ) -> tuple[Path, str | None, str | None]:
-        """Write one value (``None`` = unscored) through the use case; returns the file and its text before/after."""
+    ) -> tuple[Path, bytes | None, bytes | None]:
+        """Write one value (``None`` = unscored) through the use case; returns the file and its bytes before/after."""
         return self._write_scores_csv(exam=exam, entries=[(student_id, task_code, points, max_points)])
 
     def _write_scores_csv(
         self, *, exam: ExamProject, entries: list[tuple[str, str, float | None, float]]
-    ) -> tuple[Path, str | None, str | None]:
+    ) -> tuple[Path, bytes | None, bytes | None]:
         """Write several values ``(student_id, task_code, points, max_points)`` through the use case.
 
         The one write path for the score CSV (`_write_score_csv` is the
-        one-value case). Returns the file and its text before the first and
+        one-value case). Returns the file and its exact bytes before the first and
         after the last value, so a caller records all of them as **one** undo
         step (`_record_score_action`) - e.g. one expectation ticked for many
         people at once.
         """
         score_file = Path(exam.folder_path) / SCORES_FILENAME
-        before_csv = self._read_text_or_none(score_file)
+        before_csv = self._read_bytes_or_none(score_file)
         for student_id, task_code, points, max_points in entries:
             self._deps.save_score_usecase.execute(
                 exam=exam, student_id=student_id, task_code=task_code, points=points, max_points=max_points
             )
-        return score_file, before_csv, self._read_text_or_none(score_file)
+        return score_file, before_csv, self._read_bytes_or_none(score_file)
 
     def _record_score_action(
         self,
         *,
         description: str,
         score_file: Path,
-        csv_texts: tuple[str | None, str | None],
+        csv_snapshots: tuple[bytes | None, bytes | None],
         exam_payloads: tuple[Path, dict, dict] | None = None,
     ) -> None:
         """One undo step for a score change and, optionally, the exam snapshot changed with it (Abhakeliste ticks).
 
-        ``csv_texts`` = the score file before/after, ``exam_payloads`` =
+        ``csv_snapshots`` = the score file's bytes before/after (``None`` = no
+        file), restored byte for byte, ``exam_payloads`` =
         ``(exam_file, before, after)``. Undo and redo always restore both
         together, so a tick and the points computed from it (or points typed
         by hand and the ticks they dropped) can never be undone separately.
         """
-        before_csv, after_csv = csv_texts
+        before_csv, after_csv = csv_snapshots
 
         def _undo() -> None:
-            self._restore_text(score_file, before_csv)
+            self._restore_bytes(score_file, before_csv)
             if exam_payloads is not None:
                 self._write_exam_payload(exam_payloads[0], exam_payloads[1])
 
         def _redo() -> None:
-            self._restore_text(score_file, after_csv)
+            self._restore_bytes(score_file, after_csv)
             if exam_payloads is not None:
                 self._write_exam_payload(exam_payloads[0], exam_payloads[2])
 
         self._record_history_action(description=description, undo=_undo, redo=_redo)
 
     def load_saved_points(self, *, exam: ExamProject, student_id: str, task_code: str) -> str | None:
+        """The stored points text of one person and task, or ``None`` (no file, no value, unreadable)."""
         score_file = Path(exam.folder_path) / SCORES_FILENAME
         if not score_file.exists():
             return None
 
         points_col = f"{task_code.strip()}_points"
         try:
-            with score_file.open("r", encoding="utf-8", newline="") as handle:
-                reader = csv.DictReader(handle)
-                for row in reader:
-                    if row.get("student_id", "").strip() != student_id:
-                        continue
-                    raw_points = str(row.get(points_col, "") or "").strip()
-                    return raw_points or None
+            reader = csv.DictReader(io.StringIO(read_bytes(score_file).decode("utf-8"), newline=""))
+            for row in reader:
+                if row.get("student_id", "").strip() != student_id:
+                    continue
+                raw_points = str(row.get(points_col, "") or "").strip()
+                return raw_points or None
         except Exception:
             return None
         return None

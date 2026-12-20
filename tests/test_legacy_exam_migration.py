@@ -129,14 +129,14 @@ def test_interrupted_run_completes_on_the_next_start(tmp_path: Path, monkeypatch
         if fail_at == "register":
             patch.setattr(ExamRegistry, "register", lambda *args, **kwargs: (_ for _ in ()).throw(OSError("crash")))
         else:
-            real_replace = Path.replace
+            real_move = migration_module.move
 
-            def _crash(self, target):
-                if self == legacy:
+            def _crash(source, target, **kwargs):
+                if Path(source) == legacy:
                     raise OSError("crash")
-                return real_replace(self, target)
+                return real_move(source, target, **kwargs)
 
-            patch.setattr(Path, "replace", _crash)
+            patch.setattr(migration_module, "move", _crash)
         with pytest.raises(OSError):
             repo.migrate_legacy_index()
 

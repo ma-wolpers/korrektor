@@ -4,6 +4,7 @@ from pathlib import Path
 
 import fitz
 import pytest
+from bw_gui.files import FileLockedError
 from form_dialog_fake import FakeForm
 
 from app.adapters.bootstrap.wiring import build_gui_dependencies
@@ -11,6 +12,7 @@ from app.adapters.gui import ui_intent_controller_exam_storage as storage_module
 from app.adapters.gui import dialog_services
 from app.adapters.gui import ui_intent_controller_overview as overview_module
 from app.adapters.gui.ui_intent_controller import UiIntentController
+from app.infrastructure.repositories import json_exam_repository as exam_repository_module
 from app.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME
 
 
@@ -196,15 +198,16 @@ def test_failed_data_deletion_rolls_back(tmp_path, monkeypatch, dialogs):
     exam_file = _create(controller, dialogs, folder)
     scores = folder / "korrektor_scores.csv"
     scores.write_text("x", encoding="utf-8")
-    real_unlink = Path.unlink
+    real_delete = exam_repository_module.delete_file
 
-    def _locked(self, *args, **kwargs):
-        if self.name == "korrektor_scores.csv":
-            raise PermissionError("gesperrt")
-        return real_unlink(self, *args, **kwargs)
+    def _locked(path, **kwargs):
+        """Simulate a score file held open elsewhere (the bw_gui.files error type)."""
+        if Path(path).name == "korrektor_scores.csv":
+            raise FileLockedError("gesperrt", path=Path(path))
+        return real_delete(path, **kwargs)
 
-    monkeypatch.setattr(Path, "unlink", _locked)
-    with pytest.raises(PermissionError):
+    monkeypatch.setattr(exam_repository_module, "delete_file", _locked)
+    with pytest.raises(FileLockedError):
         controller._deps.exam_repository.delete_exam_data(exam_file)
 
     assert exam_file.exists() and scores.exists()

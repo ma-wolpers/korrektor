@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import csv
-import os
+import io
 from pathlib import Path
+
+from bw_gui.files import atomic_write_bytes, read_bytes
 
 from app.core.domain.models import ExamProject
 from app.core.ports.repositories import ScoreRepository
@@ -133,23 +135,27 @@ class CsvScoreRepository(ScoreRepository):
         return recorded
 
     def _read_rows(self, csv_path: Path) -> tuple[list[dict[str, str]], list[str]]:
+        """Rows and task columns of the score file (none if it does not exist).
+
+        The bytes are decoded as they are (no newline translation), so quoted cells
+        keep their exact content, as with ``open(newline="")`` before.
+        """
         if not csv_path.exists():
             return [], []
-        with csv_path.open("r", encoding="utf-8", newline="") as handle:
-            reader = csv.DictReader(handle)
-            rows = list(reader)
-            fieldnames = list(reader.fieldnames or [])
-            task_columns = [name for name in fieldnames if name not in self.BASE_HEADER]
-            return rows, task_columns
+        reader = csv.DictReader(io.StringIO(read_bytes(csv_path).decode("utf-8"), newline=""))
+        rows = list(reader)
+        fieldnames = list(reader.fieldnames or [])
+        task_columns = [name for name in fieldnames if name not in self.BASE_HEADER]
+        return rows, task_columns
 
     def _atomic_write(self, csv_path: Path, rows: list[dict[str, str]], task_columns: list[str]) -> None:
+        """Write all rows (header = base columns + sorted task columns) atomically, ``excel`` dialect (CRLF)."""
         header = self.BASE_HEADER + sorted(task_columns)
-        temp_file = csv_path.with_suffix(".tmp")
-        with temp_file.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=header)
-            writer.writeheader()
-            for row in rows:
-                for column in header:
-                    row.setdefault(column, "")
-                writer.writerow(row)
-        os.replace(temp_file, csv_path)
+        buffer = io.StringIO(newline="")
+        writer = csv.DictWriter(buffer, fieldnames=header)
+        writer.writeheader()
+        for row in rows:
+            for column in header:
+                row.setdefault(column, "")
+            writer.writerow(row)
+        atomic_write_bytes(csv_path, buffer.getvalue().encode("utf-8"))

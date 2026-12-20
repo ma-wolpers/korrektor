@@ -200,7 +200,7 @@ class UiIntentControllerChecklistMixin:
         self._record_score_action(
             description=description,
             score_file=score_file,
-            csv_texts=(before_csv, after_csv),
+            csv_snapshots=(before_csv, after_csv),
             exam_payloads=(exam_file, before_payload, updated.to_dict()),
         )
         return updated

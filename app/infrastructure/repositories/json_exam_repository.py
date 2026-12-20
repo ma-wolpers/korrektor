@@ -1,16 +1,27 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from bw_gui.files import (
+    FileAlreadyExistsError,
+    FileParseError,
+    atomic_write_bytes,
+    atomic_write_json,
+    delete_file,
+    ensure_dir,
+    move,
+    read_bytes,
+    read_json,
+)
 
 from app.core.domain.models import ExamProject, utc_now_iso
 from app.core.domain.validation import ExamConflictError, validate_regions
 from app.core.ports.repositories import ExamRepository
 from app.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
 from app.infrastructure.repositories.exam_registry import ExamRegistry
-from app.infrastructure.repositories.file_utils import atomic_write_bytes, atomic_write_json, same_directory
+from app.infrastructure.repositories.file_utils import same_directory
 from app.infrastructure.repositories.legacy_exam_migration import LegacyMigrationReport, migrate_legacy_index
 from app.core.domain.live_mark_migration import detach_live_marks
 from app.core.domain.schema_migration import migrate_v1_tasks
@@ -74,8 +85,7 @@ class JsonExamRepository(ExamRepository):
 
     def set_index_root(self, index_root: Path) -> None:
         """Switch to another index directory (the registry file there is used from now on)."""
-        normalized = index_root.resolve()
-        normalized.mkdir(parents=True, exist_ok=True)
+        normalized = ensure_dir(index_root.resolve())
         self._index_root = normalized
         self._registry = ExamRegistry(normalized)
 
@@ -100,7 +110,7 @@ class JsonExamRepository(ExamRepository):
     def read_exam_header(self, exam_file: Path) -> dict[str, str] | None:
         """Return ``exam_id``/``exam_name``/``updated_at`` of a data file without full validation, or ``None``."""
         try:
-            raw = json.loads(exam_file.read_text(encoding="utf-8"))
+            raw = read_json(exam_file)
         except Exception:
             return None
         return {key: str(raw.get(key, "")).strip() for key in ("exam_id", "exam_name", "updated_at")}
@@ -116,12 +126,17 @@ class JsonExamRepository(ExamRepository):
         `ExamProject.from_dict` (raises `ValueError` for an unsupported schema)
         -> `validate_regions` (raises `ExamStructureError`). A missing file
         raises `ExamFolderMissingError` (a `ValueError`), so the overview lists
-        it as "Ordner nicht gefunden" instead of crashing.
+        it as "Ordner nicht gefunden" instead of crashing. Broken JSON
+        (``FileParseError`` of ``bw_gui.files``) is re-raised as ``ValueError``
+        too: the core only knows ``ValueError`` (port contract), as before the
+        switch, when ``json`` raised ``JSONDecodeError``.
         """
         if not exam_file.exists():
             raise ExamFolderMissingError(f"Ordner oder Klausurdatei nicht gefunden: {exam_file.parent}")
-        with exam_file.open("r", encoding="utf-8") as handle:
-            raw = json.load(handle)
+        try:
+            raw = read_json(exam_file)
+        except FileParseError as exc:
+            raise ValueError(f"{_label(exam_file)}: {exc}") from exc
         raw = detach_live_marks(migrate_v1_tasks(migrate_legacy_area_code_references(raw)))
         raw["folder_path"] = str(exam_file.parent.resolve())
         try:
@@ -185,18 +200,18 @@ class JsonExamRepository(ExamRepository):
         Windows) is allowed. Callers must release open PDF handles first.
 
         Raises:
-            FileExistsError: ``target`` already exists as another folder.
-            OSError: the system refused the rename (e.g. a file inside is open
-                in another program); nothing changed.
+            FileAlreadyExistsError: ``target`` already exists as another folder.
+            FileServiceError: the system refused the rename (e.g. a file inside
+                is open in another program); nothing changed.
 
         Returns:
             The exam data file at the new place.
         """
         source = folder.resolve()
         if target.exists() and not same_directory(source, target):
-            raise FileExistsError(f"Es gibt dort schon einen Ordner „{target.name}“.")
+            raise FileAlreadyExistsError(f"Es gibt dort schon einen Ordner „{target.name}“.", path=target)
         header = self.read_exam_header(self.exam_file_for_folder(source))
-        source.rename(target)
+        move(source, target)
         exam_id = (header or {}).get("exam_id")
         if exam_id:
             self._registry.register(exam_id, target)
@@ -207,8 +222,7 @@ class JsonExamRepository(ExamRepository):
         if exam_file.name != EXAM_DATA_FILENAME:
             raise ValueError(f"Keine Klausurdatei: {exam_file}")
         header = self.read_exam_header(exam_file)
-        if exam_file.exists():
-            exam_file.unlink()
+        delete_file(exam_file, missing_ok=True)
         exam_id = (header or {}).get("exam_id") or self._registry.exam_id_for_folder(exam_file.parent)
         if exam_id:
             self._registry.unregister(exam_id)
@@ -240,14 +254,14 @@ class JsonExamRepository(ExamRepository):
         snapshot = ExamDataSnapshot(
             exam_file=exam_file,
             exam_id=exam_id,
-            exam_bytes=exam_file.read_bytes(),
-            scores_bytes=scores_file.read_bytes() if scores_file.exists() else None,
+            exam_bytes=read_bytes(exam_file),
+            scores_bytes=read_bytes(scores_file) if scores_file.exists() else None,
             registered=bool(exam_id) and self._registry.folder_for(exam_id) is not None,
         )
         try:
-            exam_file.unlink()
+            delete_file(exam_file)
             if snapshot.scores_bytes is not None:
-                scores_file.unlink()
+                delete_file(scores_file)
             if snapshot.registered:
                 self._registry.unregister(exam_id)
         except Exception:
@@ -269,11 +283,11 @@ class JsonExamRepository(ExamRepository):
 
     @staticmethod
     def _read_on_disk_updated_at(target: Path) -> str | None:
+        """``updated_at`` of the file on disk, or ``None`` (missing, unreadable or broken: no conflict check)."""
         if not target.exists():
             return None
         try:
-            with target.open("r", encoding="utf-8") as handle:
-                raw = json.load(handle)
+            raw = read_json(target)
         except Exception:
             return None
         value = str(raw.get("updated_at", "")).strip()

@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 
-from app.infrastructure.repositories.file_utils import atomic_write_json
+from bw_gui.files import FileServiceError, OnExisting, atomic_write_json, move, read_json
 
 REGISTRY_FILENAME = "known_exams.json"
 
@@ -39,7 +38,7 @@ class ExamRegistry:
         if not self._file.exists():
             return {}
         try:
-            raw = json.loads(self._file.read_text(encoding="utf-8"))
+            raw = read_json(self._file)
             return {
                 str(item["exam_id"]): Path(str(item["folder"])).resolve()
                 for item in raw.get("exams", [])
@@ -92,8 +91,8 @@ class ExamRegistry:
         """Move an unreadable registry aside so it is never overwritten; remember a one-time notice."""
         target = self._file.with_name(f"{REGISTRY_FILENAME}.defekt")
         try:
-            self._file.replace(target)
-        except OSError:
+            move(self._file, target, on_existing=OnExisting.REPLACE)
+        except FileServiceError:
             _LOG.exception("Klausurliste konnte nicht beiseitegelegt werden: %s", self._file)
             return
         self.corruption_notice = (
