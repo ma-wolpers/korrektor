@@ -19,6 +19,11 @@ class AppRuntimeSettings:
     # live only in bw-gui (bw_gui.dialogs.text_font_settings); the GUI layer normalizes.
     text_font_family: str | None = None
     text_font_size: int | None = None
+    # bw-gui export settings ("PDFs nach dem Export automatisch öffnen", "Gesperrte
+    # Zieldatei") as raw values (None = not set); keys, values and defaults live only in
+    # bw-gui (bw_gui.dialogs.export_settings), the GUI layer normalizes.
+    export_open_after: bool | None = None
+    export_locked_target_policy: str | None = None
     # Arrangement of the correction panel (bw-gui ModulePanel) as raw values; None = never
     # stored (the GUI then uses its defaults). Meaning and fallbacks live in the GUI layer.
     correction_panel_layout: str | None = None
@@ -46,6 +51,16 @@ def raw_text_font_family(value: object) -> str | None:
 def raw_text_font_size(value: object) -> int | None:
     """Stored text font size: an int (not a bool), otherwise ``None`` (type check only, no limits)."""
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def raw_export_open_after(value: object) -> bool | None:
+    """Stored "open PDFs after export": a bool, otherwise ``None`` (type check only, no default)."""
+    return value if isinstance(value, bool) else None
+
+
+def raw_export_locked_target_policy(value: object) -> str | None:
+    """Stored locked-target policy: a non-empty string, otherwise ``None`` (bw-gui validates the value)."""
+    return value if isinstance(value, str) and value else None
 
 
 SCAN_ROTATION_STEP_RANGE = (0.1, 45.0)
@@ -137,13 +152,15 @@ class JsonAppSettingsRepository:
             scan_shift_step_cm=clamp_scan_shift_step(raw.get("scan_shift_step_cm", 0.5)),
             text_font_family=raw_text_font_family(raw.get("text_font_family")),
             text_font_size=raw_text_font_size(raw.get("text_font_size")),
+            export_open_after=raw_export_open_after(raw.get("export_open_after")),
+            export_locked_target_policy=raw_export_locked_target_policy(raw.get("export_locked_target_policy")),
             correction_panel_layout=raw_panel_key(raw.get("correction_panel_layout")),
             correction_panel_collapsed=raw_panel_keys(raw.get("correction_panel_collapsed")),
             correction_panel_tab=raw_panel_key(raw.get("correction_panel_tab")),
         )
 
     def save(self, settings: AppRuntimeSettings) -> AppRuntimeSettings:
-        """Write all runtime settings atomically (Scan-Werkstatt steps, raw text font and correction panel included).
+        """Write all runtime settings atomically (Scan-Werkstatt steps, raw text font, raw export settings and correction panel included).
 
         Callers that change only some values pass ``dataclasses.replace(load(), ...)``
         (see `save_exam_index_dir`), so a value they do not know is never dropped.
@@ -161,6 +178,8 @@ class JsonAppSettingsRepository:
             "scan_shift_step_cm": clamp_scan_shift_step(settings.scan_shift_step_cm),
             "text_font_family": raw_text_font_family(settings.text_font_family),
             "text_font_size": raw_text_font_size(settings.text_font_size),
+            "export_open_after": raw_export_open_after(settings.export_open_after),
+            "export_locked_target_policy": raw_export_locked_target_policy(settings.export_locked_target_policy),
             "correction_panel_layout": raw_panel_key(settings.correction_panel_layout),
             "correction_panel_collapsed": (
                 list(settings.correction_panel_collapsed) if settings.correction_panel_collapsed is not None else None
@@ -177,6 +196,8 @@ class JsonAppSettingsRepository:
             scan_shift_step_cm=clamp_scan_shift_step(settings.scan_shift_step_cm),
             text_font_family=payload["text_font_family"],
             text_font_size=payload["text_font_size"],
+            export_open_after=payload["export_open_after"],
+            export_locked_target_policy=payload["export_locked_target_policy"],
         )
 
     def save_exam_index_dir(self, exam_index_dir: Path) -> AppRuntimeSettings:

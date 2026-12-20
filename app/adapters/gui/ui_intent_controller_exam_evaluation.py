@@ -12,9 +12,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.adapters.gui.dialog_services import filedialog, messagebox
+from app.adapters.gui.export_feedback import show_export_result
 from app.core.domain.exam_evaluation import ExamEvaluation, compute_exam_evaluation
 from app.core.domain.models import ExamProject
 from app.core.domain.symbol_usage import SymbolUsage, symbols_for_task, used_symbols
+from app.infrastructure.export_service import export_file_through_service
 
 
 class UiIntentControllerExamEvaluationMixin:
@@ -67,12 +69,20 @@ class UiIntentControllerExamEvaluationMixin:
         if not raw:
             return None
         output_path = Path(raw)
-        try:
+
+        def write(temp: Path) -> None:
             self._deps.export_symbol_legend_usecase.execute(
-                entries=usages, title=exam.exam_name or "Klausur", color_hex=color_hex, output_path=output_path
+                entries=usages, title=exam.exam_name or "Klausur", color_hex=color_hex, output_path=temp
             )
-        except Exception as exc:
-            messagebox.showerror("Symbol-Legende", f"Die Legende konnte nicht geschrieben werden:\n{exc}")
+
+        kind = "png" if output_path.suffix.lower() == ".png" else "pdf"  # the renderer chooses by the same rule
+        result = export_file_through_service(kind, output_path, write)
+        written: list[Path] = []
+
+        def on_success(published: Path) -> None:
+            written.append(published)
+            self._app.set_status(f"Symbol-Legende exportiert: {published.name}")
+
+        if not show_export_result(result, output_path, failure_title="Symbol-Legende", on_success=on_success):
             return None
-        self._app.set_status(f"Symbol-Legende exportiert: {output_path.name}")
-        return output_path
+        return written[0]

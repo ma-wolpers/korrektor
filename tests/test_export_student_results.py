@@ -140,6 +140,45 @@ def test_export_student_results_continues_after_one_failure(tmp_path: Path, monk
         output_dir=output_dir, file_extension="png",
     )
 
-    assert failed == ["Alice Mueller"]
+    assert failed == ["Alice Mueller: disk full"]  # name and reason, like the batch export
     assert exported == ["Bob"]
     assert calls["count"] == 2
+
+
+def _errors(monkeypatch) -> list[str]:
+    """Collect error message texts instead of showing them."""
+    from app.adapters.gui import dialog_services
+
+    errors: list[str] = []
+    monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **kwargs: errors.append(text))
+    return errors
+
+
+def test_existing_report_file_blocks_the_whole_export(tmp_path: Path, monkeypatch) -> None:
+    """User decision 2026-12-20: never overwrite silently - one existing target, nothing is written."""
+    controller, exam = _setup(tmp_path)
+    output_dir = tmp_path / "export"
+    output_dir.mkdir()
+    (output_dir / "Bob.png").write_bytes(b"alt")
+    errors = _errors(monkeypatch)
+
+    outcome = controller.export_student_results(
+        exam=exam, student_ids=["alice", "bob"], scores=controller.load_scores_for_exam(exam=exam),
+        chart_type="Spinnennetz", chart_scope="Pro Aufgabe", output_dir=output_dir, file_extension="png",
+    )
+
+    assert outcome is None
+    assert sorted(path.name for path in output_dir.iterdir()) == ["Bob.png"]
+    assert (output_dir / "Bob.png").read_bytes() == b"alt"
+    assert errors == [f"Diese Datei(en) existieren bereits im Zielordner: {output_dir / 'Bob.png'}"]
+
+
+def test_pdf_reports_open_the_folder_images_do_not(tmp_path: Path, recorded_opener) -> None:
+    controller, exam = _setup(tmp_path)
+    scores = controller.load_scores_for_exam(exam=exam)
+    for extension, folder in (("png", tmp_path / "png"), ("pdf", tmp_path / "pdf")):
+        controller.export_student_results(
+            exam=exam, student_ids=["alice"], scores=scores, chart_type="Spinnennetz", chart_scope="Pro Aufgabe",
+            output_dir=folder, file_extension=extension,
+        )
+    assert recorded_opener.calls == [("open_folder", tmp_path / "pdf")]

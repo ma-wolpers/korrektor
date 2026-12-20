@@ -481,3 +481,56 @@ def _one_page_pdf_bytes(text: str = "stats") -> bytes:
     data = document.tobytes()
     document.close()
     return data
+
+
+def _capture_errors(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Collect the texts of error messages (the autouse fixture only silences them)."""
+    errors: list[str] = []
+    monkeypatch.setattr(uic_module.messagebox, "showerror", lambda title, text, **kwargs: errors.append(text))
+    return errors
+
+
+def _export(controller, exam, scores, output_dir: Path, template: str):
+    return controller.export_students_batch(
+        exam=exam,
+        student_ids=["alice", "bob"],
+        scores=scores,
+        sections=_ALL_SECTIONS,
+        chart_type="Spinnennetz",
+        chart_scope="Pro Aufgabe",
+        output_dir=output_dir,
+        per_student_folders=False,
+        filename_template=template,
+    )
+
+
+def test_same_file_name_for_two_people_names_both_people(tmp_path: Path, monkeypatch) -> None:
+    """The export service rejects the batch; Korrektor's message still names the file and both people."""
+    controller, exam, _folder = _setup(tmp_path)
+    errors = _capture_errors(monkeypatch)
+
+    assert _export(controller, exam, _default_scores(controller, exam), tmp_path / "export", "Abgabe") is None
+    assert len(errors) == 1
+    assert errors[0].startswith("Namensschema ergibt für mehrere Personen denselben Dateinamen:")
+    assert "Abgabe.pdf (Alice und Bob)" in errors[0]
+
+
+def test_existing_destination_message_names_the_file(tmp_path: Path, monkeypatch) -> None:
+    controller, exam, _folder = _setup(tmp_path)
+    output_dir = tmp_path / "export"
+    output_dir.mkdir()
+    (output_dir / "Alice.pdf").write_bytes(b"already here")
+    errors = _capture_errors(monkeypatch)
+
+    assert _export(controller, exam, _default_scores(controller, exam), output_dir, "{Name}") is None
+    assert errors == [f"Diese Datei(en) existieren bereits im Zielordner: {output_dir / 'Alice.pdf'}"]
+
+
+def test_successful_batch_opens_the_target_folder(tmp_path: Path, recorded_opener) -> None:
+    """Setting "PDFs nach dem Export automatisch öffnen" (default on): the service opens the folder once."""
+    controller, exam, _folder = _setup(tmp_path)
+    output_dir = tmp_path / "export"
+
+    exported, failed = _export(controller, exam, _default_scores(controller, exam), output_dir, "{Name}")
+    assert (exported, failed) == (["Alice", "Bob"], [])
+    assert recorded_opener.calls == [("open_folder", output_dir)]

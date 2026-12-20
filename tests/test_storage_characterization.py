@@ -77,6 +77,8 @@ class TestGoldenBytes:
                 "scan_shift_step_cm": 0.5,
                 "text_font_family": "Consolas",
                 "text_font_size": 11,
+                "export_open_after": None,
+                "export_locked_target_policy": None,
                 "correction_panel_layout": None,
                 "correction_panel_collapsed": None,
                 "correction_panel_tab": None,

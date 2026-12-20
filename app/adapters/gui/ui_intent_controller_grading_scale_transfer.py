@@ -6,7 +6,9 @@ from pathlib import Path
 from bw_gui.files import FileServiceError, atomic_write_json, read_json
 
 from app.adapters.gui.dialog_services import filedialog, messagebox
+from app.adapters.gui.export_feedback import show_export_result
 from app.core.domain.grading_scale import GradingScale
+from app.infrastructure.export_service import export_file_through_service
 
 EXPORT_FORMAT_KEY = "korrektor_grading_scales_export"
 EXPORT_FORMAT_VERSION = 1
@@ -58,14 +60,14 @@ class UiIntentControllerGradingScaleTransferMixin:
             EXPORT_FORMAT_KEY: EXPORT_FORMAT_VERSION,
             "scales": [scale.to_dict() for scale in scales],
         }
-        try:
-            atomic_write_json(Path(output_path_raw), payload)
-        except FileServiceError as exc:
-            messagebox.showerror("Export fehlgeschlagen", str(exc))
-            return False
-
-        self._app.set_status(f"{len(scales)} Notenschlüssel exportiert: {Path(output_path_raw).name}")
-        return True
+        output_path = Path(output_path_raw)
+        result = export_file_through_service("json", output_path, lambda temp: atomic_write_json(temp, payload))
+        return show_export_result(
+            result,
+            output_path,
+            failure_title="Export fehlgeschlagen",
+            on_success=lambda published: self._app.set_status(f"{len(scales)} Notenschlüssel exportiert: {published.name}"),
+        )
 
     def import_grading_scales_from_file(self) -> GradingScaleImportSummary | None:
         """Read a previously exported file and add scales missing locally.

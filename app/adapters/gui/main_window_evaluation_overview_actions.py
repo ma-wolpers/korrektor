@@ -119,13 +119,16 @@ class MainWindowEvaluationOverviewActionsMixin:
         target_dir = filedialog.askdirectory(title="Zielordner für den Export wählen")
         if not target_dir:
             return
-        exported, failed = self._controller.export_student_results(
+        outcome = self._controller.export_student_results(
             exam=self._current_exam, student_ids=ids, scores=self._evaluation_scores,
             chart_type=self._evaluation_chart_type_var.get(), chart_scope=self._evaluation_chart_scope_var.get(),
             output_dir=Path(target_dir), file_extension=EXPORT_FORMATS[self._evaluation_export_format_var.get()],
         )
+        if outcome is None:  # nothing written; the controller already said why
+            return
+        exported, failed = outcome
         if failed:
-            messagebox.showwarning("Export teilweise fehlgeschlagen", f"{len(exported)} exportiert, fehlgeschlagen für: {', '.join(failed)}")
+            messagebox.showwarning("Export teilweise fehlgeschlagen", f"{len(exported)} exportiert, fehlgeschlagen:\n" + "\n".join(failed))
         else:
             messagebox.showinfo("Export abgeschlossen", f"{len(exported)} Ergebnis(se) exportiert nach:\n{target_dir}")
 

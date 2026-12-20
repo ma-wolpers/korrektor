@@ -7,8 +7,10 @@ from pathlib import Path
 from bw_gui.files import read_bytes
 
 from app.adapters.gui.dialog_services import filedialog, messagebox
+from app.adapters.gui.export_feedback import show_export_result
 from app.core.domain.models import ExamProject
 from app.core.domain.score_rules import points_error
+from app.infrastructure.export_service import export_file_through_service
 from app.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
 
 
@@ -240,14 +242,15 @@ class UiIntentControllerScoringMixin:
             return False
 
         output_path = Path(output_path_raw)
-        try:
-            self._deps.export_scores_usecase.execute(exam=exam, output_csv=output_path)
-        except Exception as exc:
-            messagebox.showerror("Export fehlgeschlagen", str(exc))
-            return False
-
-        self._app.set_status(f"Punkte exportiert: {output_path.name}")
-        return True
+        result = export_file_through_service(
+            "csv", output_path, lambda temp: self._deps.export_scores_usecase.execute(exam=exam, output_csv=temp)
+        )
+        return show_export_result(
+            result,
+            output_path,
+            failure_title="Export fehlgeschlagen",
+            on_success=lambda published: self._app.set_status(f"Punkte exportiert: {published.name}"),
+        )
 
     def load_scores_for_exam(self, *, exam: ExamProject) -> dict[str, dict[str, float]]:
         """Load every recorded points value for `exam`, keyed by student_id then task_code.

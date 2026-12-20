@@ -1,6 +1,13 @@
 # Development Log
 
 ## [Unreleased]
+- **Exporte über bw-guis Export-Dienst (2026-12-20, bw-gui-Plan 4.2 Etappe A, Korrektor Teil 3b).**
+  - `configure_app` in `app.app.run` (nicht in `build_gui_dependencies`, das viele Tests aufrufen und dabei den aufzeichnenden Öffner zurücksetzen würden); `conftest` konfiguriert je Test mit `RecordingOpener`, `block_real_external_open` als Sicherheitsnetz.
+  - Export-Felder nach dem Muster der Textfeld-Schrift (`main_window_export_settings.py`), Rohwerte im Store (Golden-Bytes-Test um die zwei Schlüssel erweitert), `check_export_settings_offered` am echten Dialog grün.
+  - Sammelexport: eigene Kollisionsprüfung (`_check_batch_export_collisions_or_none`) entfernt, der Dienst prüft (vorher exakter Pfadvergleich, `Anna.pdf`/`anna.pdf` rutschte unter Windows durch); seine Ablehnung wird in denselben Text mit Personen übersetzt (`batch_rejection_text`, bekommt Paare statt Dict, weil kollidierende Ziele denselben Pfad haben). Prüfungen je Person und Auswertung laufen jetzt im Writer, also erst nach bestandener Vorprüfung. Für Unterordner je Person erlaubt bw-gui `e16af6a` einen Unterordner im Elementnamen (Nutzerentscheidung 2026-12-20).
+  - Auswertungs-Export: Nutzerentscheidung 2026-12-20 „wie Sammelexport ablehnen“ - vorher wurden vorhandene Dateien still überschrieben und bei gleichem Namen überschrieb die zweite Person die erste. Fehlschläge nennen jetzt den Grund.
+  - Symbol-Legende, Punkte-CSV, Notenschlüssel-JSON über `export_file_through_service` + `show_export_result`.
+  - Guard-Bericht 4 → 3 Funde (Rest Teil 4: `app.py`/Blattwerk-Brücke).
 - **Dokument-Cache für die Anzeige (2026-12-20, bw-gui-Plan 4.2 Etappe A, Korrektor Teil 3a, Speed-Check S2).**
   - Neu `app/infrastructure/pdf/pdf_document_cache.py`: `PdfDocumentCache` (LRU nach Pfad, Byte-Obergrenze 512 MiB, Neu-Lesen bei geändertem `(mtime_ns, Größe)`, Verdrängen ohne `close`). Ersetzt das unbegrenzte `MainWindow._doc_cache`-Dict und das sechsmal kopierte „aus dem Cache holen oder `fitz.open`“ in Korrektur, Einzelseiten, Namen, Lesemodus (2×) und Scan-Werkstatt (SSOT).
   - Sichtbar: angezeigte PDFs sind nicht mehr gesperrt (andere Programme können sie speichern oder ersetzen), Korrektor zeigt danach den neuen Stand. CHANGELOG-Eintrag.

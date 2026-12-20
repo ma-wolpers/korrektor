@@ -6,8 +6,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import fitz
+from bw_gui.files import BatchItem, BroadExpectedError
 
 from app.adapters.gui.dialog_services import messagebox
+from app.adapters.gui.export_feedback import (
+    batch_rejection_text,
+    failed_item_texts,
+    warn_if_not_opened,
+    written_owners,
+)
 from app.core.domain.models import ExamProject, StudentExam
 from app.infrastructure.pdf.pdf_document_writer import (
     drop_trailing_page,
@@ -16,9 +23,20 @@ from app.infrastructure.pdf.pdf_document_writer import (
     stamp_marked_stats_page,
     write_pdf_copy_atomically,
 )
+from app.infrastructure.export_service import export_batch_through_service
 from app.infrastructure.repositories.file_utils import render_filename_template, sanitize_filename_stem
 from app.infrastructure.rendering.competency_chart_renderer import figure_to_pdf_bytes
 from app.infrastructure.rendering.student_result_report_renderer import render_student_result_report
+
+
+class _BatchItemProblem(Exception):
+    """This person's export copy cannot be made (inconsistent Statistikseite, no evaluation); the text is user-facing."""
+
+
+_PDF_CONTENT_ERROR = BroadExpectedError(
+    RuntimeError, "PyMuPDF meldet kaputte oder nicht verarbeitbare PDFs als RuntimeError (FileDataError u. a.)"
+)
+"""Declared so a broken working PDF fails only that person, as before the switch to the export service."""
 
 
 @dataclass(slots=True)
@@ -46,16 +64,18 @@ class UiIntentControllerBatchExportMixin:
     Annotationen, damit "Alle PDFs ueberschreiben" sie ersetzen kann.
 
     Ablauf in zwei Phasen: zuerst ein vollstaendiger, alles-oder-nichts-
-    Preflight ueber die **gesamte** Auswahl (unbekannte Person, fehlende
-    Arbeits-PDF, nicht sanitisierbarer Ordner-/Dateiname, Ziel ist eine
-    Arbeits-PDF der Klausur, Ziel-Kollision mit einer bereits
-    existierenden Datei, Ziel-Kollision zweier Personen
-    innerhalb derselben Auswahl) - schlaegt irgendeine Pruefung fehl, wird
-    **nichts** geschrieben und die Methode gibt `None` zurueck (Diagnose
-    bereits per `messagebox` gezeigt). Erst danach beginnt das eigentliche
-    Schreiben; ab hier ist ein Fehlschlag bei einer einzelnen Person kein
-    Grund, die uebrigen nicht zu exportieren (`(exported, failed)`,
-    Rueckgabekonvention von `export_student_results`).
+    Preflight ueber die **gesamte** Auswahl - hier unbekannte Person,
+    fehlende Arbeits-PDF, nicht sanitisierbarer Ordner-/Dateiname, Ziel ist
+    eine Arbeits-PDF der Klausur; im Export-Dienst
+    (`export_batch_through_service`) Ziel existiert schon und zwei Personen
+    mit demselben Dateinamen (unter Windows ohne Gross-/Kleinschreibung).
+    Schlaegt irgendeine Pruefung fehl, wird **nichts** geschrieben und die
+    Methode gibt `None` zurueck (Diagnose bereits per `messagebox` gezeigt).
+    Erst danach beginnt das eigentliche Schreiben, je Datei atomar ueber den
+    Dienst; ab hier ist ein Fehlschlag bei einer einzelnen Person kein Grund,
+    die uebrigen nicht zu exportieren (`(exported, failed)`,
+    Rueckgabekonvention von `export_student_results`). Ist „PDFs nach dem
+    Export automatisch oeffnen“ an, oeffnet der Dienst danach den Zielordner.
 
     Leere `sections` sind erlaubt: Dann wird keine Statistikseite
     angehaengt, eine vorhandene (per Markierung bestaetigte) faellt in der
@@ -92,68 +112,88 @@ class UiIntentControllerBatchExportMixin:
         )
         if targets is None:
             return None
-        collision_diagnostic = self._check_batch_export_spares_working_pdfs_or_none(
-            exam, targets
-        ) or self._check_batch_export_collisions_or_none(targets)
-        if collision_diagnostic is not None:
-            messagebox.showerror("Export nicht möglich", collision_diagnostic)
+        working_pdf_diagnostic = self._check_batch_export_spares_working_pdfs_or_none(exam, targets)
+        if working_pdf_diagnostic is not None:
+            messagebox.showerror("Export nicht möglich", working_pdf_diagnostic)
             return None
 
-        exported: list[str] = []
-        failed: list[str] = []
-        for target in targets:
+        items = [
+            BatchItem(
+                target.destination_path.relative_to(output_dir).as_posix(),
+                self._batch_export_writer(
+                    exam=exam, target=target, scores=scores, sections=sections, chart_type=chart_type, chart_scope=chart_scope
+                ),
+            )
+            for target in targets
+        ]
+        result = export_batch_through_service(
+            "pdf", output_dir, items, expected_errors=(_BatchItemProblem, _PDF_CONTENT_ERROR)
+        )
+        owners = [(target.destination_path, target.student.display_name) for target in targets]
+        rejection = batch_rejection_text(result, owners)
+        if rejection is not None:
+            messagebox.showerror("Export nicht möglich", rejection)
+            return None
+        warn_if_not_opened(result)
+        owner_by_target = dict(owners)  # unique now: duplicates were rejected above
+        return written_owners(result, owner_by_target), failed_item_texts(result, owner_by_target)
+
+    def _batch_export_writer(
+        self,
+        *,
+        exam: ExamProject,
+        target: _BatchExportTarget,
+        scores: dict[str, dict[str, float]],
+        sections: frozenset[str],
+        chart_type: str,
+        chart_scope: str,
+    ) -> Callable[[Path], None]:
+        """The writer of one person's export copy: checks, evaluation, Statistikseite, flatten, write.
+
+        Runs only when the service writes this item (after the preflight), so
+        nothing is computed for a batch that is rejected. A problem of this
+        person raises `_BatchItemProblem` with a user-facing text; the service
+        lists it as this person's failure and goes on with the others.
+        """
+        student = target.student
+
+        def write(temp: Path) -> None:
             has_existing_marker = read_trailing_page_marker(target.source_path) is not None
-            if target.student.stats_report_appended and not has_existing_marker:
-                failed.append(
-                    f"{target.student.display_name}: laut Klausurdaten ist eine Statistikseite angehängt, "
-                    "die letzte PDF-Seite trägt aber keine Korrektor-Markierung - die Datei wurde vermutlich "
-                    "extern verändert."
+            if student.stats_report_appended and not has_existing_marker:
+                raise _BatchItemProblem(
+                    "laut Klausurdaten ist eine Statistikseite angehängt, die letzte PDF-Seite trägt aber keine "
+                    "Korrektor-Markierung - die Datei wurde vermutlich extern verändert."
                 )
-                continue
-            if not target.student.stats_report_appended and has_existing_marker:
-                failed.append(
-                    f"{target.student.display_name}: die letzte PDF-Seite trägt bereits eine Korrektor-"
-                    "Statistikseiten-Markierung, laut Klausurdaten ist aber keine angehängt - widersprüchlicher Zustand."
+            if not student.stats_report_appended and has_existing_marker:
+                raise _BatchItemProblem(
+                    "die letzte PDF-Seite trägt bereits eine Korrektor-Statistikseiten-Markierung, laut Klausurdaten "
+                    "ist aber keine angehängt - widersprüchlicher Zustand."
                 )
-                continue
 
             prepare: Callable[[fitz.Document], None] | None
             if sections:
-                result = self.compute_student_result_for_exam(
-                    exam=exam, student_id=target.student.student_id, scores=scores
-                )
+                result = self.compute_student_result_for_exam(exam=exam, student_id=student.student_id, scores=scores)
                 if result is None:
-                    failed.append(f"{target.student.display_name}: Auswertung nicht verfügbar.")
-                    continue
+                    raise _BatchItemProblem("Auswertung nicht verfügbar.")
                 report_bytes = figure_to_pdf_bytes(
                     render_student_result_report(result, chart_type=chart_type, chart_scope=chart_scope, sections=sections)
                 )
 
-                def _stamp(
-                    document: fitz.Document, _page_bytes: bytes = report_bytes, _replace: bool = has_existing_marker
-                ) -> None:
-                    stamp_marked_stats_page(document, _page_bytes, replace_existing=_replace)
+                def prepare(document: fitz.Document) -> None:
+                    stamp_marked_stats_page(document, report_bytes, replace_existing=has_existing_marker)
 
-                prepare = _stamp
             else:
                 # Ohne Baustein: nur kopieren/umbenennen, eine vorhandene Statistikseite faellt weg.
                 prepare = drop_trailing_page if has_existing_marker else None
 
-            def mutate(
-                document: fitz.Document, _prepare: Callable[[fitz.Document], None] | None = prepare
-            ) -> None:
-                if _prepare is not None:
-                    _prepare(document)
+            def mutate(document: fitz.Document) -> None:
+                if prepare is not None:
+                    prepare(document)
                 flatten_annotations(document)
 
-            try:
-                write_pdf_copy_atomically(target.source_path, target.destination_path, mutate=mutate)
-            except Exception as exc:
-                failed.append(f"{target.student.display_name}: {exc}")
-                continue
-            exported.append(target.student.display_name)
+            write_pdf_copy_atomically(target.source_path, temp, mutate=mutate)
 
-        return exported, failed
+        return write
 
     @staticmethod
     def _resolve_batch_export_targets_or_none(
@@ -236,32 +276,4 @@ class UiIntentControllerBatchExportMixin:
         ]
         if hits:
             return "Der Export darf keine Klausur-PDF überschreiben: " + ", ".join(hits)
-        return None
-
-    @staticmethod
-    def _check_batch_export_collisions_or_none(targets: list[_BatchExportTarget]) -> str | None:
-        """Return a diagnostic naming every colliding path, or `None` if the whole batch's targets are unique and free.
-
-        Checked in full before any file is written: a collision with an
-        already-existing file, and a collision between two people within
-        this same selection (e.g. an under-specified naming template
-        without a distinguishing `{Nr}`), both abort the entire export -
-        never a silent "later overwrites earlier" ordering.
-        """
-        existing = [str(target.destination_path) for target in targets if target.destination_path.exists()]
-        if existing:
-            return "Diese Datei(en) existieren bereits im Zielordner: " + ", ".join(existing)
-
-        seen: dict[Path, str] = {}
-        duplicates: list[str] = []
-        for target in targets:
-            previous_owner = seen.get(target.destination_path)
-            if previous_owner is not None:
-                duplicates.append(
-                    f"{target.destination_path} ({previous_owner} und {target.student.display_name})"
-                )
-            else:
-                seen[target.destination_path] = target.student.display_name
-        if duplicates:
-            return "Namensschema ergibt für mehrere Personen denselben Dateinamen: " + ", ".join(duplicates)
         return None

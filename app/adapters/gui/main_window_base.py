@@ -146,6 +146,8 @@ class MainWindowBase(BwBaseWindow):
         self._scan_shift_step_cm = settings.scan_shift_step_cm
         self._text_font_family = settings.text_font_family  # raw; normalized by bw-gui on apply
         self._text_font_size = settings.text_font_size
+        self._export_open_after = settings.export_open_after  # raw; normalized by bw-gui on apply
+        self._export_locked_target_policy = settings.export_locked_target_policy
         self._correction_selected_annotation_id: str | None = None
         self._correction_drag_annotation_id: str | None = None
         self._correction_drag_offset_pdf: tuple[float, float] | None = None
@@ -280,6 +282,7 @@ class MainWindowBase(BwBaseWindow):
         self._init_pdf_mark_background()  # before the layout: the correction header shows its status
         self._build_styles()
         self._apply_stored_text_font()  # before the text fields are built
+        self._apply_stored_export_settings()
         self._build_layout(frame)
         self.after_idle(self._initial_load)
 

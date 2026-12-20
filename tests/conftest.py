@@ -6,9 +6,14 @@ ensure_bw_gui_on_path()
 # zurück (keine "geklauten" Tastendrücke während eines Testlaufs); mit
 # TK_FOCUS_TESTS=1 deaktiviert. Siehe bw-gui docs/KEYBINDING_CONTRACT.md.
 from bw_gui.testing.background_windows import pytest_configure, pytest_unconfigure  # noqa: E402,F401
+from bw_gui.testing.external_open import RecordingOpener, block_real_external_open  # noqa: E402,F401
+from bw_gui.files import configure_app  # noqa: E402
+from bw_gui.files.context import reset_app_context  # noqa: E402
 
 
 import pytest  # noqa: E402
+
+from app.infrastructure.export_service import EXPORT_KINDS  # noqa: E402
 
 _DIALOG_METHODS = {
     "messagebox": ("showerror", "showwarning", "showinfo", "askyesno", "askyesnocancel", "askretrycancel"),
@@ -17,6 +22,21 @@ _DIALOG_METHODS = {
     "choicedialog": ("askchoice",),
     "filedialog": ("askdirectory", "askopenfilename", "askopenfilenames", "asksaveasfilename"),
 }
+
+
+@pytest.fixture(autouse=True)
+def recorded_opener():
+    """Every test: file layer as in the app (``configure_app``), the opener only records.
+
+    Export settings are then bw-gui's defaults (open PDFs: on, locked target: report
+    an error) unless a test or a built main window applies others; afterwards the
+    context is reset. ``block_real_external_open`` (imported above) fails any test
+    that would reach the real opener.
+    """
+    opener = RecordingOpener()
+    configure_app("Korrektor", EXPORT_KINDS, external_opener=opener)
+    yield opener
+    reset_app_context()
 
 
 @pytest.fixture(autouse=True)

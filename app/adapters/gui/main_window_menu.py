@@ -229,6 +229,7 @@ class MainWindowMenuMixin:
                     ),
                 ),
                 self._text_font_settings_section(),
+                self._export_settings_section(),
                 SharedSettingsSectionSpec(
                     key="debug",
                     label="Debug",
@@ -256,6 +257,7 @@ class MainWindowMenuMixin:
             "scan_shift_step_cm": f"{self._scan_shift_step_cm:g}",
             "runtime_offline": bool(self._shortcut_debug_offline_var.get()),
             **self._text_font_dialog_values(),
+            **self._export_settings_dialog_values(),
         }
 
     def _apply_settings_dialog_payload(self, payload: dict[str, object]) -> None:
@@ -293,6 +295,7 @@ class MainWindowMenuMixin:
         )
         self._scan_shift_step_cm = clamp_scan_shift_step(payload.get("scan_shift_step_cm", self._scan_shift_step_cm))
         self._take_text_font_from_payload(payload)
+        self._take_export_settings_from_payload(payload)
 
         try:
             current_index_dir = Path(self._exam_index_dir_value).resolve()
@@ -308,6 +311,8 @@ class MainWindowMenuMixin:
                     scan_shift_step_cm=self._scan_shift_step_cm,
                     text_font_family=self._text_font_family,
                     text_font_size=self._text_font_size,
+                    export_open_after=self._export_open_after,
+                    export_locked_target_policy=self._export_locked_target_policy,
                 )
             )
             self._default_annotation_color_hex = self._normalize_marker_color_hex(

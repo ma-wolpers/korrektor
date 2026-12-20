@@ -2,13 +2,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from bw_gui.files import configure_app
+
 from app.adapters.bootstrap.wiring import AppDependencies, build_gui_dependencies
 from app.adapters.gui.main_window import MainWindow
 from app.adapters.gui.ui_intent_controller import UiIntentController
+from app.app_info import APP_INFO
+from app.infrastructure.export_service import EXPORT_KINDS
 
 
 def run() -> None:
     base_dir = Path(__file__).resolve().parents[1]
+    configure_app(APP_INFO.name, EXPORT_KINDS)  # file layer first; the window applies the export settings
 
     deps: AppDependencies = build_gui_dependencies(base_dir=base_dir)
     window = MainWindow(deps=deps)
