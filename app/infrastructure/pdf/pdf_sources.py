@@ -6,6 +6,8 @@ from pathlib import Path
 
 import fitz
 
+from app.infrastructure.pdf.pdf_io import open_pdf
+
 
 @dataclass(frozen=True, slots=True)
 class PdfSourceInfo:
@@ -55,7 +57,7 @@ def inspect_pdf_sources(paths: Iterable[Path]) -> tuple[list[PdfSourceInfo], lis
     problems: list[PdfSourceProblem] = []
     for path in paths:
         try:
-            document = fitz.open(path)
+            document = open_pdf(path)
         except Exception as exc:
             problems.append(PdfSourceProblem(path, f"nicht lesbar ({exc})"))
             continue

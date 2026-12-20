@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from pathlib import Path
 
 import fitz
+
+from app.infrastructure.pdf.pdf_io import open_pdf, save_pdf
+from app.infrastructure.pdf.pdf_sources import close_quietly
 
 KORREKTOR_STATS_PAGE_MARKER = "KORREKTOR_STATS_PAGE"
 """Annotation `subject` stamped onto a Korrektor-generated Statistikseite.
@@ -19,36 +21,19 @@ correction annotations (`main_window_correction_markers_export.py`).
 
 
 def _save_and_replace_atomically(document: fitz.Document, target_path: Path) -> None:
-    """Save `document` to a sibling temp file next to `target_path`, then atomically replace it.
+    """Save ``document`` atomically to ``target_path`` (`save_pdf`) and always close it.
 
     The shared core behind `rewrite_pdf_atomically` (target = the file the
-    document was itself opened from) and `write_pdf_copy_atomically`
-    (target = a different, new export destination) - both need the exact
-    same "temp file next to the target, close before replace, clean up on
-    error" mechanics, only the target path differs. Windows keeps an open
-    file handle locked, so `os.replace` must never run while `document` is
-    still open.
-
-    On any exception, `document` is closed if still open, the temp file is
-    removed if it exists, `target_path` is left completely untouched, and
-    the exception is re-raised - this function never swallows errors.
+    document was opened from) and `write_pdf_copy_atomically` (target = a
+    new export destination). The document was opened from bytes
+    (`open_pdf`), so it holds no handle on the target and the replace never
+    collides with it. On any exception ``target_path`` is left untouched,
+    the temp file is gone and the exception is re-raised - never swallowed.
     """
-    temp_path = target_path.with_name(f"{target_path.stem}.korrektor.tmp.pdf")
     try:
-        document.save(temp_path, garbage=4, deflate=True)
-        document.close()
-        os.replace(temp_path, target_path)
-    except Exception:
-        try:
-            document.close()
-        except Exception:
-            pass
-        try:
-            if temp_path.exists():
-                temp_path.unlink()
-        except Exception:
-            pass
-        raise
+        save_pdf(document, target_path, garbage=4, deflate=True)
+    finally:
+        close_quietly(document)
 
 
 def rewrite_pdf_atomically(pdf_path: Path, mutate: Callable[[fitz.Document], None]) -> None:
@@ -58,8 +43,8 @@ def rewrite_pdf_atomically(pdf_path: Path, mutate: Callable[[fitz.Document], Non
     the correction-annotation burn-in and the Statistikseite append/
     remove flows build on this). Lifecycle is deliberately explicit:
 
-        open original -> mutate(...) -> save to a sibling temp file
-        -> close the original document -> os.replace(temp, original)
+        open original from its bytes -> mutate(...) -> serialise
+        -> atomic write next to the original -> close the document
 
     (`_save_and_replace_atomically` performs the save/close/replace half;
     see its docstring for the error-handling contract, which applies here
@@ -69,7 +54,7 @@ def rewrite_pdf_atomically(pdf_path: Path, mutate: Callable[[fitz.Document], Non
     `main_window_correction_markers_export.py`'s `failures` collection, or
     the Statistikseite controller's batch rollback).
     """
-    document = fitz.open(pdf_path)
+    document = open_pdf(pdf_path)
     try:
         mutate(document)
     except Exception:
@@ -93,10 +78,9 @@ def write_pdf_copy_atomically(
     `_save_and_replace_atomically` with `rewrite_pdf_atomically` - no
     second, diverging write strategy. Creates `destination_path`'s parent
     directory (e.g. a per-student export subfolder) if it does not exist
-    yet.
+    yet (the atomic write does that).
     """
-    destination_path.parent.mkdir(parents=True, exist_ok=True)
-    document = fitz.open(source_path)
+    document = open_pdf(source_path)
     try:
         if mutate is not None:
             mutate(document)
@@ -113,7 +97,7 @@ def read_trailing_page_bytes(pdf_path: Path) -> bytes | None:
     undo/redo can restore the exact previous page byte-for-byte instead of
     recomputing anything.
     """
-    document = fitz.open(pdf_path)
+    document = open_pdf(pdf_path)
     try:
         if document.page_count == 0:
             return None
@@ -135,7 +119,7 @@ def read_trailing_page_marker(pdf_path: Path) -> str | None:
     (`ui_intent_controller_student_result_pdf_export.py`), not this
     module.
     """
-    document = fitz.open(pdf_path)
+    document = open_pdf(pdf_path)
     try:
         if document.page_count == 0:
             return None

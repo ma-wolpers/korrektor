@@ -3,7 +3,9 @@ from pathlib import Path
 
 import fitz
 import pytest
+from bw_gui.files import FileAlreadyExistsError, FileLockedError
 
+from app.infrastructure.pdf import pdf_splitter as splitter_module
 from app.infrastructure.pdf.pdf_splitter import SplitWriteError, write_split_outputs
 
 
@@ -66,7 +68,7 @@ def test_rejects_existing_destination_and_writes_nothing(source, tmp_path: Path)
     output_dir.mkdir()
     (output_dir / "Anna.pdf").write_bytes(b"already here")
 
-    with pytest.raises(FileExistsError, match="Anna.pdf"):
+    with pytest.raises(FileAlreadyExistsError, match="Anna.pdf"):
         write_split_outputs(source, [_Output("Anna.pdf", ((1, 2),)), _Output("Ben.pdf", ((3, 4),))], output_dir)
 
     assert not (output_dir / "Ben.pdf").exists()
@@ -115,41 +117,63 @@ def test_rolls_back_all_files_on_mid_run_failure(source, tmp_path: Path, monkeyp
     assert list(output_dir.glob("*.pdf")) == []
 
 
-def test_partially_saved_destination_is_removed(source, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _fail_save_for(monkeypatch: pytest.MonkeyPatch, name: str, error: Exception) -> None:
+    """Let the splitter's `save_pdf` raise ``error`` for the output called ``name``; others are written for real."""
+    real_save = splitter_module.save_pdf
+
+    def _save(document, target, **kwargs):
+        if Path(target).name == name:
+            raise error
+        return real_save(document, target, **kwargs)
+
+    monkeypatch.setattr(splitter_module, "save_pdf", _save)
+
+
+def test_failed_write_leaves_no_file_behind(source, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Atomic writes: a failed output leaves no half file and no hidden temp; earlier outputs are rolled back."""
     output_dir = tmp_path / "out"
-    real_save = fitz.Document.save
-
-    def _save_then_fail(self, filename, *args, **kwargs):
-        if Path(filename).name == "B.pdf":
-            Path(filename).write_bytes(b"half written")
-            raise OSError("disk full")
-        return real_save(self, filename, *args, **kwargs)
-
-    monkeypatch.setattr(fitz.Document, "save", _save_then_fail)
+    _fail_save_for(monkeypatch, "B.pdf", OSError("disk full"))
 
     with pytest.raises(SplitWriteError):
         write_split_outputs(source, [_Output("A.pdf", ((1, 2),)), _Output("B.pdf", ((3, 4),))], output_dir)
 
-    assert list(output_dir.glob("*.pdf")) == []
+    assert list(output_dir.iterdir()) == []
+
+
+def test_file_appearing_after_the_preflight_is_neither_overwritten_nor_deleted(
+    source, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REFUSE per file: someone else's ``B.pdf`` created after the check stays as it is; only ``A.pdf`` is rolled back."""
+    output_dir = tmp_path / "out"
+    real_save = splitter_module.save_pdf
+
+    def _someone_creates_b_first(document, target, **kwargs):
+        if Path(target).name == "B.pdf":
+            Path(target).write_bytes(b"fremd")
+        return real_save(document, target, **kwargs)
+
+    monkeypatch.setattr(splitter_module, "save_pdf", _someone_creates_b_first)
+
+    with pytest.raises(SplitWriteError) as excinfo:
+        write_split_outputs(source, [_Output("A.pdf", ((1, 2),)), _Output("B.pdf", ((3, 4),))], output_dir)
+
+    assert isinstance(excinfo.value.cause, FileAlreadyExistsError)
+    assert excinfo.value.leftover_files == []
+    assert sorted(path.name for path in output_dir.iterdir()) == ["B.pdf"]
+    assert (output_dir / "B.pdf").read_bytes() == b"fremd"
 
 
 def test_files_that_cannot_be_removed_are_reported(source, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     output_dir = tmp_path / "out"
-    real_save = fitz.Document.save
-    real_unlink = Path.unlink
+    real_delete = splitter_module.delete_file
+    _fail_save_for(monkeypatch, "B.pdf", OSError("disk full"))
 
-    def _fail_on_b(self, filename, *args, **kwargs):
-        if Path(filename).name == "B.pdf":
-            raise OSError("disk full")
-        return real_save(self, filename, *args, **kwargs)
+    def _locked_delete(path, **kwargs):
+        if Path(path).name == "A.pdf":
+            raise FileLockedError("locked", path=Path(path))
+        return real_delete(path, **kwargs)
 
-    def _locked_unlink(self, *args, **kwargs):
-        if self.name == "A.pdf":
-            raise PermissionError("locked")
-        return real_unlink(self, *args, **kwargs)
-
-    monkeypatch.setattr(fitz.Document, "save", _fail_on_b)
-    monkeypatch.setattr(Path, "unlink", _locked_unlink)
+    monkeypatch.setattr(splitter_module, "delete_file", _locked_delete)
 
     with pytest.raises(SplitWriteError) as excinfo:
         write_split_outputs(source, [_Output("A.pdf", ((1, 2),)), _Output("B.pdf", ((3, 4),))], output_dir)
@@ -178,7 +202,7 @@ def test_existing_file_in_a_subfolder_blocks_everything(source, tmp_path: Path) 
     (output_dir / "10b").mkdir(parents=True)
     (output_dir / "10b" / "Ben.pdf").write_bytes(b"already here")
 
-    with pytest.raises(FileExistsError, match="10b/Ben.pdf"):
+    with pytest.raises(FileAlreadyExistsError, match="10b/Ben.pdf"):
         write_split_outputs(source, [_Output("10a/Anna.pdf", ((1, 2),)), _Output("10b/Ben.pdf", ((3, 4),))], output_dir)
 
     assert not (output_dir / "10a").exists()
@@ -189,14 +213,7 @@ def test_rollback_removes_created_subfolders_but_keeps_existing_ones(
 ) -> None:
     output_dir = tmp_path / "out"
     (output_dir / "10a").mkdir(parents=True)
-    real_save = fitz.Document.save
-
-    def _fail_on_ben(self, filename, *args, **kwargs):
-        if Path(filename).name == "Ben.pdf":
-            raise OSError("disk full")
-        return real_save(self, filename, *args, **kwargs)
-
-    monkeypatch.setattr(fitz.Document, "save", _fail_on_ben)
+    _fail_save_for(monkeypatch, "Ben.pdf", OSError("disk full"))
 
     with pytest.raises(SplitWriteError):
         write_split_outputs(

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from bw_gui.files import FileLockedError
 from tk_test_support import build_pdf, pdf_texts
 
 from app.adapters.bootstrap.wiring import build_gui_dependencies
@@ -12,6 +13,7 @@ from app.adapters.gui.main_window_scan_workshop_view import parse_rotation_input
 from app.adapters.gui.scan_workshop_session import ScanWorkshopSession
 from app.adapters.gui.ui_intent_controller import UiIntentController
 from app.core.domain.models import ExamProject, PdfAnnotation, StudentExam, utc_now_iso
+from app.infrastructure.pdf import pdf_replacement as replacement_module
 from app.infrastructure.pdf.pdf_replacement import BACKUP_DIR_NAME, ScanWorkshopApplyError, apply_replacements
 
 
@@ -171,16 +173,16 @@ def test_failure_while_writing_temp_files_changes_nothing(tmp_path, monkeypatch,
 def test_failure_while_swapping_rolls_back(tmp_path, monkeypatch, dialogs):
     controller, exam, folder, exam_file = _setup(tmp_path)
     before = exam_file.read_bytes()
-    real_replace = Path.replace
+    real_move = replacement_module.move
 
-    def flaky_replace(self, target):
-        if self.name == "b.korrektor.tmp.pdf":
-            raise PermissionError("gesperrt")
-        return real_replace(self, target)
+    def flaky_move(source, destination, **kwargs):
+        if Path(source).name == "b.korrektor.tmp.pdf":
+            raise FileLockedError("gesperrt", path=Path(source))
+        return real_move(source, destination, **kwargs)
 
-    monkeypatch.setattr(Path, "replace", flaky_replace)
+    monkeypatch.setattr(replacement_module, "move", flaky_move)
     assert _apply(controller, exam, _edit_a) is None
-    monkeypatch.setattr(Path, "replace", real_replace)
+    monkeypatch.setattr(replacement_module, "move", real_move)
     assert "gesperrt" in dialogs["errors"][0] and "nichts verändert" in dialogs["errors"][0]
     _assert_untouched(folder, exam_file, before, controller)
 
@@ -200,14 +202,14 @@ def test_failure_while_saving_the_exam_rolls_back_the_pdfs(tmp_path, monkeypatch
 
 def test_rollback_reports_files_it_could_not_restore(tmp_path, monkeypatch):
     target, temp = build_pdf(tmp_path / "a.pdf", 1, "alt"), build_pdf(tmp_path / "a.tmp.pdf", 1, "neu")
-    real_unlink = Path.unlink
+    real_delete = replacement_module.delete_file
 
-    def stuck_unlink(self, missing_ok=False):
-        if self == target:
-            raise PermissionError("offen in einem Viewer")
-        return real_unlink(self, missing_ok=missing_ok)
+    def stuck_delete(path, **kwargs):
+        if Path(path) == target:
+            raise FileLockedError("offen in einem Viewer", path=Path(path))
+        return real_delete(path, **kwargs)
 
-    monkeypatch.setattr(Path, "unlink", stuck_unlink)
+    monkeypatch.setattr(replacement_module, "delete_file", stuck_delete)
     with pytest.raises(ScanWorkshopApplyError) as info:
         apply_replacements(tmp_path / "aid", {target: temp}, after=lambda: (_ for _ in ()).throw(OSError("save")))
     backup = tmp_path / "aid" / "roh" / ".a_roh.pdf"

@@ -129,8 +129,8 @@ def test_source_without_pages_is_rejected(tmp_path: Path, monkeypatch: pytest.Mo
             self.is_closed = True
 
     empty = _EmptyPdf()
-    real_open = fitz.open
-    monkeypatch.setattr(pdf_merger.fitz, "open", lambda *args, **kwargs: empty if args and Path(args[0]).name == "empty.pdf" else real_open(*args, **kwargs))
+    real_open = pdf_merger.open_pdf
+    monkeypatch.setattr(pdf_merger, "open_pdf", lambda path: empty if Path(path).name == "empty.pdf" else real_open(path))
 
     with pytest.raises(PdfImportError, match="enthält keine Seiten"):
         open_merged_pdf([tmp_path / "empty.pdf"])

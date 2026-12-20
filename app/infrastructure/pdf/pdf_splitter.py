@@ -5,7 +5,16 @@ from pathlib import Path, PureWindowsPath
 from typing import Protocol
 
 import fitz
+from bw_gui.files import (
+    FileAlreadyExistsError,
+    FileServiceError,
+    OnExisting,
+    delete_empty_dir,
+    delete_file,
+    ensure_dir,
+)
 
+from app.infrastructure.pdf.pdf_io import save_pdf
 from app.infrastructure.pdf.pdf_sources import close_quietly
 
 
@@ -53,13 +62,17 @@ def write_split_outputs(
       one subfolder, outputs without ranges and ranges outside the document
       raise ``ValueError`` before anything is written.
     - **Collision preflight**: if any destination already exists, nothing is
-      written and `FileExistsError` names the colliding files - never a
-      silent overwrite.
-    - **All or nothing**: if writing any output fails, every file written by
-      this call (including a partially saved one) is deleted again, every
-      subfolder this call created is removed if empty, and
-      `SplitWriteError` is raised; files that could not be deleted are
-      reported in ``leftover_files`` instead of being silently ignored.
+      written and `FileAlreadyExistsError` names the colliding files - never
+      a silent overwrite. Each file is also written with ``REFUSE``, so a
+      file that appears after the preflight is not overwritten either (that
+      output then fails like any other).
+    - **All or nothing**: every output is written atomically (`save_pdf`), so
+      a failed one leaves no half file and no file of someone else is
+      touched. If writing any output fails, every file written by this call
+      is deleted again, every subfolder this call created is removed if
+      empty, and `SplitWriteError` is raised; files that could not be
+      deleted are reported in ``leftover_files`` instead of being silently
+      ignored.
 
     Ownership: ``source_document`` belongs to the caller and is only read,
     never closed; every target document created here is always closed.
@@ -67,13 +80,14 @@ def write_split_outputs(
     PyMuPDF's 0-based page indices are confined to this function.
     """
     _validate_outputs(source_document.page_count, outputs)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    ensure_dir(output_dir)
     destinations = [output_dir / output.filename for output in outputs]
 
     colliding = [output.filename for output, path in zip(outputs, destinations) if path.exists()]
     if colliding:
-        raise FileExistsError(
-            "Diese Datei(en) existieren bereits im Zielordner und würden überschrieben: " + ", ".join(colliding)
+        raise FileAlreadyExistsError(
+            "Diese Datei(en) existieren bereits im Zielordner und würden überschrieben: " + ", ".join(colliding),
+            path=output_dir,
         )
 
     written: list[Path] = []
@@ -82,14 +96,14 @@ def write_split_outputs(
         new_document = None
         try:
             if not destination.parent.exists():
-                destination.parent.mkdir()
+                ensure_dir(destination.parent)
                 created_folders.append(destination.parent)
             new_document = fitz.open()
             _copy_ranges(new_document, source_document, output.page_ranges)
-            new_document.save(destination)
+            save_pdf(new_document, destination, on_existing=OnExisting.REFUSE)
         except Exception as exc:
             close_quietly(new_document)
-            leftovers = _remove_files([*written, destination])
+            leftovers = _remove_files(written)
             _remove_empty_folders(created_folders)
             raise SplitWriteError(exc, leftovers) from exc
         close_quietly(new_document)
@@ -146,8 +160,8 @@ def _remove_files(paths: list[Path]) -> list[Path]:
     leftovers: list[Path] = []
     for path in paths:
         try:
-            path.unlink(missing_ok=True)
-        except OSError:
+            delete_file(path, missing_ok=True)
+        except FileServiceError:
             pass
         if path.exists():
             leftovers.append(path)
@@ -158,7 +172,7 @@ def _remove_empty_folders(folders: list[Path]) -> None:
     """Remove the subfolders created by this call if they are empty (a leftover file keeps its folder)."""
     for folder in reversed(folders):
         try:
-            folder.rmdir()
-        except OSError:
+            delete_empty_dir(folder, missing_ok=True)
+        except FileServiceError:
             pass
 

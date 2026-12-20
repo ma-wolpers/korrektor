@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import fitz
-
 from app.core.ports.repositories import PdfScanRepository
+from app.infrastructure.pdf.pdf_io import open_pdf
 
 
 class PyMuPdfScanRepository(PdfScanRepository):
@@ -12,6 +11,6 @@ class PyMuPdfScanRepository(PdfScanRepository):
         pdf_files = sorted(folder_path.glob("*.pdf"))
         entries: list[tuple[str, int]] = []
         for pdf_file in pdf_files:
-            with fitz.open(pdf_file) as document:
+            with open_pdf(pdf_file) as document:
                 entries.append((pdf_file.name, document.page_count))
         return entries

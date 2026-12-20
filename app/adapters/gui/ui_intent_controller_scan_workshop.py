@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import fitz
+from bw_gui.files import delete_file
 
 from app.adapters.gui.dialog_services import messagebox
 from app.adapters.gui.scan_workshop_session import PdfEditState
 from app.core.domain.models import ExamProject
 from app.core.domain.page_remap import PdfPagePlan, RemapResult, remap_exam
 from app.infrastructure.pdf.page_editing import source_transform, write_edited_pdf
+from app.infrastructure.pdf.pdf_io import open_pdf
 from app.infrastructure.pdf.pdf_replacement import (
     ScanWorkshopApplyError,
     apply_replacements,
@@ -36,7 +37,7 @@ class UiIntentControllerScanWorkshopMixin:
         plans: dict[str, PdfPagePlan] = {}
         folder = Path(exam.folder_path)
         for pdf, state in states.items():
-            source = fitz.open(folder / pdf)
+            source = open_pdf(folder / pdf)
             try:
                 transforms = {page: source_transform(source, page, state.edit_for(page)) for page in range(1, state.page_count + 1)}
             finally:
@@ -58,7 +59,7 @@ class UiIntentControllerScanWorkshopMixin:
                 temp_by_target[target] = temp
         except Exception as exc:
             for temp in temp_by_target.values():
-                temp.unlink(missing_ok=True)
+                delete_file(temp, missing_ok=True)
             messagebox.showerror("Scan-Werkstatt", f"Die bearbeiteten PDFs konnten nicht erzeugt werden:\n{exc}\n\nEs wurde nichts verändert.")
             return None
 

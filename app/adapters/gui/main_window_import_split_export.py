@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from bw_gui.files import FileAlreadyExistsError
+
 from app.adapters.gui.dialog_services import filedialog, messagebox
 from app.adapters.gui.import_split_session import SplitExamFolder
 from app.adapters.gui.import_split_texts import (
@@ -68,7 +70,7 @@ class MainWindowImportSplitExportMixin:
         view.popup.update_idletasks()
         try:
             created = write_split_outputs(session.document, plan.files, output_dir)
-        except FileExistsError as exc:
+        except FileAlreadyExistsError as exc:
             self._report_import_split_error("Aufteilen nicht möglich", str(exc))
             return
         except SplitWriteError as exc:

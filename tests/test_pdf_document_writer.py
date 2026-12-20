@@ -124,7 +124,7 @@ def test_rewrite_pdf_atomically_leaves_original_untouched_on_error(tmp_path: Pat
         assert document.page_count == 2
     finally:
         document.close()
-    assert not pdf_path.with_name("exam.korrektor.tmp.pdf").exists()
+    assert [path.name for path in tmp_path.iterdir()] == ["exam.pdf"]  # no temp file left
 
 
 def test_rewrite_pdf_atomically_closes_document_before_replace_no_stale_handle(tmp_path: Path) -> None:
@@ -252,7 +252,7 @@ def test_write_pdf_copy_atomically_leaves_no_destination_or_temp_file_on_mutatio
         write_pdf_copy_atomically(source_path, destination_path, mutate=_failing_mutate)
 
     assert not destination_path.exists()
-    assert not destination_path.with_name("Alice.korrektor.tmp.pdf").exists()
+    assert not [path for path in tmp_path.iterdir() if ".tmp" in path.name]
 
 
 def test_write_pdf_copy_atomically_does_not_overwrite_destination_on_mutation_error(tmp_path: Path) -> None:

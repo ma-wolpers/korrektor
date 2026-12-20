@@ -19,6 +19,7 @@ from app.core.domain.mark_bounds import RegionBox, mark_is_inside
 from app.core.domain.models import PdfAnnotation
 from app.infrastructure.pdf.mark_stamps import MARKER_SUBJECT_PREFIX, add_mark_stamp, remove_marker_stamps
 from app.infrastructure.pdf.pdf_document_writer import rewrite_pdf_atomically
+from app.infrastructure.pdf.pdf_io import open_pdf
 
 
 def write_marks_into_pdf(
@@ -52,7 +53,7 @@ def write_marks_into_pdf(
 
 def pdf_has_marker_stamps(pdf_path: Path) -> bool:
     """True if any page of ``pdf_path`` carries a Korrektor stamp (read only; e.g. written before stamps were tracked)."""
-    with fitz.open(pdf_path) as document:
+    with open_pdf(pdf_path) as document:
         for page in document:
             for annot in page.annots() or []:
                 if str((annot.info or {}).get("subject", "")).startswith(MARKER_SUBJECT_PREFIX):

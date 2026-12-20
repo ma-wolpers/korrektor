@@ -6,6 +6,7 @@ from pathlib import Path
 
 import fitz
 
+from app.infrastructure.pdf.pdf_io import open_pdf
 from app.infrastructure.pdf.pdf_sources import close_quietly, describe_source_problem
 
 
@@ -84,7 +85,7 @@ def _append_source(merged: fitz.Document, path: Path) -> int:
     inspection is only a snapshot) and always closes it again.
     """
     try:
-        source = fitz.open(path)
+        source = open_pdf(path)
     except Exception as exc:
         raise PdfImportError(path, f"nicht lesbar ({exc})") from exc
     try:

@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 import matplotlib
+from bw_gui.files import atomic_write_bytes
 
 matplotlib.use("Agg")  # noqa: E402 - must run before any other matplotlib import/use in this process;
 # korrektor never embeds a live matplotlib canvas in Tkinter (a rendered
@@ -147,5 +148,17 @@ def figure_to_pdf_bytes(fig: Figure) -> bytes:
 
 
 def save_figure(fig: Figure, path: Path) -> None:
-    """Save `fig` to `path`; the format is inferred from the file extension (.png/.jpg/.pdf)."""
-    fig.savefig(path)
+    """Save `fig` atomically to `path`; the format comes from the file extension (.png/.jpg/.pdf).
+
+    Rendered into memory first, then written in one step
+    (`atomic_write_bytes`) - an existing export is never left half-written.
+    A path without extension falls back to PNG (matplotlib's default).
+
+    Raises:
+        FileServiceError: the target could not be written (locked, write-protected ...).
+    """
+    import io
+
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format=path.suffix.lstrip(".").lower() or "png")
+    atomic_write_bytes(path, buffer.getvalue())

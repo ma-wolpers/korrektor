@@ -17,6 +17,7 @@ from pathlib import Path
 import fitz
 
 from app.core.domain.page_geometry import PageTransform, normalize_rotation
+from app.infrastructure.pdf.pdf_io import open_pdf, save_pdf
 from app.infrastructure.pdf.pdf_sources import close_quietly
 
 
@@ -115,10 +116,11 @@ def write_edited_pdf(
 
     ``order`` lists original page numbers (1-based) in the new order;
     ``edits`` is keyed by original page number. Deleted pages are skipped.
-    The source is opened read-only and always closed; ``target_path`` is
-    written in one ``save`` (callers write to a temporary name first).
+    The source is read from its bytes and always closed; ``target_path`` is
+    written atomically (`save_pdf`; callers still write to a temporary name
+    first, `pdf_replacement` swaps it in).
     """
-    source = fitz.open(source_path)
+    source = open_pdf(source_path)
     target = fitz.open()
     try:
         for page_number in order:
@@ -127,7 +129,7 @@ def write_edited_pdf(
                 _append_edited_page(target, source, page_number, edit)
         if target.page_count == 0:
             raise ValueError(f"{source_path.name}: alle Seiten wären gelöscht")
-        target.save(target_path)
+        save_pdf(target, target_path)
         return target.page_count
     finally:
         close_quietly(target)

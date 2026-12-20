@@ -27,8 +27,6 @@ from collections.abc import Generator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import fitz
-
 from app.core.domain.page_geometry import normalize_rotation
 from app.core.domain.scan_page_order import (
     MatchThresholds,
@@ -55,6 +53,7 @@ from app.infrastructure.imaging.scan_pages import (
     shift_to,
 )
 from app.infrastructure.pdf.page_editing import PageEdit
+from app.infrastructure.pdf.pdf_io import open_pdf
 from app.infrastructure.pdf.pdf_sources import close_quietly
 
 _MM = 72.0 / 25.4
@@ -100,7 +99,7 @@ def _thresholds() -> MatchThresholds:
 
 def _template_references(template: Path) -> list[Reference]:
     """Every template page as a straight Grundseite."""
-    document = fitz.open(template)
+    document = open_pdf(template)
     try:
         references = []
         for number in range(1, document.page_count + 1):
@@ -161,7 +160,7 @@ def _edit(page: ScannedPage, rotation: float, offset: tuple[float, float] = (0.0
 
 def run_autocorrect(sources: Sequence[tuple[str, Path]], *, template: Path | None = None) -> Generator[Progress, None, AutoResult]:
     """Analyse the PDFs ``sources`` (``(name, path)`` per person) and return suggestions; yields progress per page."""
-    documents = {pdf: fitz.open(path) for pdf, path in sources}
+    documents = {pdf: open_pdf(path) for pdf, path in sources}
     try:
         total = sum(document.page_count for document in documents.values())
         pages: dict[str, list[ScannedPage]] = {}

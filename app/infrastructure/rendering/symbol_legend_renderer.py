@@ -14,11 +14,13 @@ in the given marker colour; text uses the marks' letter font (``mark_fonts``).
 
 from __future__ import annotations
 
+import io
 import textwrap
 from collections.abc import Sequence
 from pathlib import Path
 
 import numpy
+from bw_gui.files import atomic_write_bytes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
@@ -82,13 +84,22 @@ def legend_image(entries: Sequence[SymbolUsage], *, title: str, color_hex: str) 
 
 
 def write_symbol_legend(entries: Sequence[SymbolUsage], output_path: Path, *, title: str, color_hex: str) -> None:
-    """Write the legend as PDF (paged) or PNG (one image), chosen by the file extension."""
+    """Write the legend atomically as PDF (paged) or PNG (one image), chosen by the file extension.
+
+    Rendered into memory first, then written in one step
+    (`atomic_write_bytes`); only a complete legend replaces the target.
+
+    Raises:
+        FileServiceError: the target could not be written (locked, write-protected ...).
+    """
+    buffer = io.BytesIO()
     if output_path.suffix.lower() == ".png":
-        legend_image(entries, title=title, color_hex=color_hex).savefig(output_path, format="png", dpi=150)
-        return
-    with PdfPages(output_path) as pdf:
-        for page in legend_pages(entries, title=title, color_hex=color_hex):
-            pdf.savefig(page)
+        legend_image(entries, title=title, color_hex=color_hex).savefig(buffer, format="png", dpi=150)
+    else:
+        with PdfPages(buffer) as pdf:
+            for page in legend_pages(entries, title=title, color_hex=color_hex):
+                pdf.savefig(figure=page)  # a figure, not a path: the pages go into ``buffer``
+    atomic_write_bytes(output_path, buffer.getvalue())
 
 
 class MatplotlibSymbolLegendExportRepository:

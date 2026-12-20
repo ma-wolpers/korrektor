@@ -410,7 +410,7 @@ def test_export_batch_mid_write_failure_leaves_source_untouched_and_no_broken_fi
     assert len(failed) == 1
     assert "Bob" in failed[0]
     assert not (output_dir / "Bob.pdf").exists()
-    assert not (output_dir / "Bob.korrektor.tmp.pdf").exists()
+    assert not [path for path in output_dir.iterdir() if ".tmp" in path.name]
     assert (folder / "Bob.pdf").read_bytes() == source_bytes_before
 
 

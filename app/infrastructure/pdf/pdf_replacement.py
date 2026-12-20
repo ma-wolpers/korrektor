@@ -11,7 +11,10 @@ file is still this action's result, redo only if it is still the original
 multi-file step is all-or-nothing with rollback; files that cannot be
 restored are reported in `ScanWorkshopApplyError.leftover_files`. A hard
 crash in the middle is not recoverable automatically (no crash-atomicity);
-the backups stay in place in that case. The exam scan is not recursive, so
+the backups stay in place in that case. The single steps are `bw_gui.files`
+operations (`move` with ``REPLACE`` = the former ``Path.replace``, creating
+the backup folder on the way; `delete_file`); `files` itself has no
+transaction abstraction - this module is the transaction. The exam scan is not recursive, so
 nothing below ``.korrektor_originale`` is ever loaded as a submission.
 """
 
@@ -23,6 +26,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
+
+from bw_gui.files import FileServiceError, OnExisting, delete_file, move, read_bytes
 
 BACKUP_DIR_NAME = ".korrektor_originale"
 
@@ -54,7 +59,7 @@ def new_action_dir(folder: Path) -> Path:
 
 def file_hash(path: Path) -> str:
     """SHA-256 of a file's bytes (identity check for undo/redo)."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(read_bytes(path)).hexdigest()
 
 
 def apply_replacements(action_dir: Path, temp_by_target: dict[Path, Path], after: Callable[[], None]) -> list[ReplacementRecord]:
@@ -78,10 +83,9 @@ def apply_replacements(action_dir: Path, temp_by_target: dict[Path, Path], after
     done: list[tuple[str, ReplacementRecord]] = []
     try:
         for record in records:
-            record.original_backup.parent.mkdir(parents=True, exist_ok=True)
-            record.target.replace(record.original_backup)
+            move(record.target, record.original_backup, on_existing=OnExisting.REPLACE)
             done.append(("backed_up", record))
-            temp_by_target[record.target].replace(record.target)
+            move(temp_by_target[record.target], record.target, on_existing=OnExisting.REPLACE)
             done.append(("swapped", record))
         after()
     except Exception as exc:
@@ -105,17 +109,17 @@ def _rollback_apply(done, temp_by_target) -> list[Path]:
             continue
         try:
             if step == "swapped":
-                record.target.unlink()
+                delete_file(record.target)
             else:
-                record.original_backup.replace(record.target)
-        except OSError:
+                move(record.original_backup, record.target, on_existing=OnExisting.REPLACE)
+        except FileServiceError:
             if step == "swapped":
                 stuck.add(record.target)
             leftovers.append(record.target if step == "swapped" else record.original_backup)
     for temp in temp_by_target.values():
         try:
-            temp.unlink(missing_ok=True)
-        except OSError:
+            delete_file(temp, missing_ok=True)
+        except FileServiceError:
             leftovers.append(temp)
     return leftovers
 
@@ -147,15 +151,14 @@ def _swap_all(records: list[ReplacementRecord], *, live_hash: str, after: Callab
     done: list[tuple[Path, Path]] = []
     try:
         for source, destination in moves:
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            source.replace(destination)
+            move(source, destination, on_existing=OnExisting.REPLACE)
             done.append((source, destination))
         after()
     except Exception as exc:
         leftovers = []
         for source, destination in reversed(done):
             try:
-                destination.replace(source)
-            except OSError:
+                move(destination, source, on_existing=OnExisting.REPLACE)
+            except FileServiceError:
                 leftovers.append(destination)
         raise ScanWorkshopApplyError(exc, leftovers) from exc
