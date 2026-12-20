@@ -56,7 +56,7 @@ class MainWindowExamDetailsMixin:
         exam = self._exam_for_menu_action()
         if exam is None:
             return
-        reader = BlattwerkLinkReader(keep=exam.blattwerk)
+        reader = BlattwerkLinkReader(self.deps.blattwerk, keep=exam.blattwerk)
         answer = ask_exam_details_with_folder("Klausurdaten bearbeiten", ExamDetails.of(exam), Path(exam.folder_path), reader)
         if answer is None:
             return

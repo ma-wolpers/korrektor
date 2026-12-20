@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Programmordner vom Startskript, Blattwerk-Brücke über `run_program`, Guard gebunden (2026-12-20, bw-gui-Plan 4.2 Etappe A, Korrektor Teil 4).**
+  - `korrektor.py` (Bootstrap, Ausnahmeklasse 2) übergibt den Programmordner an `app.run(program_root)`; `app.py` und die Brücke leiten ihn nicht mehr aus `__file__` ab.
+  - Neu `BlattwerkBridge(program_root)` in `blattwerk_bridge.py`, gebaut in `build_gui_dependencies` (`deps.blattwerk`): sucht Blattwerk bei jedem Lesen (Installation zur Laufzeit ohne Neustart). `BlattwerkLinkReader(blattwerk, keep=...)` und `read_link(source, blattwerk)` bekommen die Brücke herein; Tests ersetzen `BlattwerkBridge.read_manifest` statt einer Modulfunktion.
+  - Der CLI-Aufruf läuft über `bw_gui.files.run_program` (bw-gui `26cc240`, Nutzerentscheidung 2026-12-20: Kindprozesse an einer Stelle), Meldungen unverändert.
+  - Neu `tests/test_no_raw_file_io.py`: Etappe A (`STAGE_A`, `core_import`) gebunden, keine Opt-outs. Guard-Bericht 3 → 0.
 - **Exporte über bw-guis Export-Dienst (2026-12-20, bw-gui-Plan 4.2 Etappe A, Korrektor Teil 3b).**
   - `configure_app` in `app.app.run` (nicht in `build_gui_dependencies`, das viele Tests aufrufen und dabei den aufzeichnenden Öffner zurücksetzen würden); `conftest` konfiguriert je Test mit `RecordingOpener`, `block_real_external_open` als Sicherheitsnetz.
   - Export-Felder nach dem Muster der Textfeld-Schrift (`main_window_export_settings.py`), Rohwerte im Store (Golden-Bytes-Test um die zwei Schlüssel erweitert), `check_export_settings_offered` am echten Dialog grün.

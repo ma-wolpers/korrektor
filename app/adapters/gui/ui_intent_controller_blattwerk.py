@@ -121,7 +121,7 @@ class UiIntentControllerBlattwerkMixin:
             messagebox.showerror(texts.RELOAD_TITLE, f"Die Blattwerk-Klausur fehlt:\n{source}\n\nEinen anderen Pfad wählst du unter Klausur → Klausurdaten bearbeiten….")
             return None
         try:
-            link = read_link(source)
+            link = read_link(source, self._deps.blattwerk)
         except (BlattwerkUnavailable, CatalogError) as exc:
             messagebox.showerror(texts.RELOAD_TITLE, str(exc))
             return None

@@ -7,31 +7,38 @@ cannot be imported here. Instead its own Python environment runs its CLI
 
 Blattwerk is found like bw-gui (`bw_libs/shared_gui_core.py`): as the sibling
 folder ``<parent>/blattwerk`` of this program, else one level higher - never a
-machine-specific path. A valid installation has the CLI module and a
-``.venv`` with Python. Every failure becomes a `BlattwerkUnavailable` with a
-German message the GUI shows as is.
+machine-specific path. The program folder comes from the start script
+(``korrektor.py`` → `app.run` → wiring → `BlattwerkBridge`), not from this
+module's own location. A valid installation has the CLI module and a
+``.venv`` with Python. The CLI runs through ``bw_gui.files.run_program`` (no
+console window, time limit); every failure becomes a `BlattwerkUnavailable`
+with a German message the GUI shows as is.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import subprocess
-import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from bw_gui.files import ExternalProgramError, ProgramTimeoutError, run_program
 
 CLI_MODULE = "app.cli.exam_manifest_cli"
 _CLI_FILE = Path("app") / "cli" / "exam_manifest_cli.py"
 TIMEOUT_SECONDS = 60
-_PROGRAM_ROOT = Path(__file__).resolve().parents[3]
+NOT_FOUND_TEXT = (
+    "Blattwerk wurde nicht gefunden. Der Korrektor erwartet es als Nachbarordner „blattwerk“ "
+    "(neben dem Korrektor-Ordner) in einer aktuellen Version."
+)
 
 
 class BlattwerkUnavailable(RuntimeError):
     """Blattwerk could not deliver a manifest (not found, failed, no JSON); German message."""
 
 
-def find_blattwerk(program_root: Path = _PROGRAM_ROOT) -> Path | None:
+def find_blattwerk(program_root: Path) -> Path | None:
     """The Blattwerk repo next to ``program_root`` (or one level higher), if it has the manifest CLI."""
     for candidate in (program_root.parent / "blattwerk", program_root.parent.parent / "blattwerk"):
         if (candidate / _CLI_FILE).is_file():
@@ -47,40 +54,31 @@ def blattwerk_python(root: Path) -> Path | None:
     return None
 
 
-def read_manifest(kbw: str | Path, *, root: Path | None = None) -> dict[str, Any]:
-    """Run Blattwerk's manifest CLI for ``kbw`` and return the parsed JSON object.
+def read_manifest(kbw: str | Path, *, root: Path) -> dict[str, Any]:
+    """Run the manifest CLI of the Blattwerk repo ``root`` for ``kbw`` and return the parsed JSON object.
 
     The manifest may still report ``errors`` (blocking diagnostics of the
     exam); judging them is `blattwerk_catalog.catalog_from_manifest`'s job.
+    Finding ``root`` next to Korrektor is `BlattwerkBridge`'s job.
 
     Raises:
-        BlattwerkUnavailable: Blattwerk or its Python missing, the call failed,
-            timed out or printed no JSON object.
+        BlattwerkUnavailable: Blattwerk's Python missing, the call could not
+            start, timed out or printed no JSON object.
     """
-    root = root if root is not None else find_blattwerk()
-    if root is None:
-        raise BlattwerkUnavailable(
-            "Blattwerk wurde nicht gefunden. Der Korrektor erwartet es als Nachbarordner „blattwerk“ "
-            "(neben dem Korrektor-Ordner) in einer aktuellen Version."
-        )
     python = blattwerk_python(root)
     if python is None:
         raise BlattwerkUnavailable(f"In {root} fehlt Blattwerks Python-Umgebung (.venv).")
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
     try:
-        completed = subprocess.run(
-            [str(python), "-m", CLI_MODULE, "--file", str(kbw)],
-            cwd=root,
-            capture_output=True,
+        completed = run_program(
+            [python, "-m", CLI_MODULE, "--file", str(kbw)],
             timeout=TIMEOUT_SECONDS,
+            cwd=root,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-            creationflags=flags,
-            check=False,
         )
-    except subprocess.TimeoutExpired as exc:
+    except ProgramTimeoutError as exc:
         raise BlattwerkUnavailable(f"Blattwerk hat nach {TIMEOUT_SECONDS} s nicht geantwortet.") from exc
-    except OSError as exc:
-        raise BlattwerkUnavailable(f"Blattwerk konnte nicht gestartet werden: {exc}") from exc
+    except ExternalProgramError as exc:
+        raise BlattwerkUnavailable(f"Blattwerk konnte nicht gestartet werden: {exc.__cause__ or exc}") from exc
     try:
         payload = json.loads(completed.stdout.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -89,3 +87,27 @@ def read_manifest(kbw: str | Path, *, root: Path | None = None) -> dict[str, Any
     if not isinstance(payload, dict):
         raise BlattwerkUnavailable("Blattwerk hat keine Klausurdaten geliefert.")
     return payload
+
+
+@dataclass(frozen=True)
+class BlattwerkBridge:
+    """Blattwerk next to this Korrektor installation; built once by the wiring.
+
+    Attributes:
+        program_root: Korrektor's program folder (handed in by the start
+            script). Blattwerk is looked up on every read, so installing it
+            while Korrektor runs needs no restart.
+    """
+
+    program_root: Path
+
+    def read_manifest(self, kbw: str | Path) -> dict[str, Any]:
+        """Find Blattwerk next to `program_root` and read the manifest of ``kbw`` (see `read_manifest`).
+
+        Raises:
+            BlattwerkUnavailable: Blattwerk not found, or `read_manifest` failed.
+        """
+        root = find_blattwerk(self.program_root)
+        if root is None:
+            raise BlattwerkUnavailable(NOT_FOUND_TEXT)
+        return read_manifest(kbw, root=root)

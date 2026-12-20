@@ -16,6 +16,7 @@ from app.core.usecases.list_exams_usecase import ListExamsUseCase
 from app.core.usecases.load_exam_usecase import LoadExamUseCase
 from app.core.usecases.save_score_usecase import SaveScoreUseCase
 from app.core.usecases.set_reading_complete_usecase import SetReadingCompleteUseCase
+from app.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
 from app.infrastructure.repositories.csv_score_export_repository import CsvScoreExportRepository
 from app.infrastructure.repositories.csv_score_repository import CsvScoreRepository
 from app.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, JsonAppSettingsRepository
@@ -49,6 +50,7 @@ class GuiDependencies:
     undo_history: UndoHistory
     app_info: AppInfo
     shell_config: AppShellConfig
+    blattwerk: BlattwerkBridge
     exam_storage_notice: str | None = None
 
 
@@ -100,5 +102,6 @@ def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
             min_width=980,
             min_height=640,
         ),
+        blattwerk=BlattwerkBridge(base_dir),
         exam_storage_notice=exam_storage_notice,
     )

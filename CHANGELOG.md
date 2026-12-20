@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Für Mitentwickler: Den Programmordner übergibt jetzt das Startskript `korrektor.py` an `app.run(program_root)`; die Blattwerk-Anbindung kommt als `BlattwerkBridge` aus der Verdrahtung und startet Blattwerk über `bw_gui.files.run_program`. `tests/test_no_raw_file_io.py` hält fest, dass App-Code nur über `bw_gui.files` auf Dateien zugreift (Etappe A, ohne Ausnahmen).
 - **Neue Einstellungen unter „Export“.** **„PDFs nach dem Export automatisch öffnen“** (an): Nach dem Export einer Symbol-Legende als PDF öffnet sich die Datei, nach einem Sammelexport oder einem Auswertungs-Export als PDF der Zielordner. **„Gesperrte Zieldatei“**: Ist die Zieldatei noch in einem anderen Programm geöffnet, bricht der Export vorher mit einer Meldung ab, die die Datei nennt („Fehler melden“, Standard). Wer „Als ‚Name (neu)‘ speichern“ wählt, bekommt stattdessen eine neue Datei und einen Hinweis darauf.
 - **Auswertungs-Export überschreibt nichts mehr.** Gibt es im Zielordner schon eine Datei mit dem Namen einer Person, wird wie beim Sammelexport gar nichts geschrieben, und die Meldung nennt die Dateien. Haben zwei Personen denselben Namen, gilt das ebenso (bisher überschrieb die zweite Datei die erste). Schlägt eine einzelne Datei fehl, steht der Grund jetzt in der Meldung.
 - **Sammelexport erkennt gleiche Dateinamen auch bei anderer Groß-/Kleinschreibung** (z. B. „anna.pdf“ und „Anna.pdf“) und schreibt dann nichts, statt eine Datei zu überschreiben.

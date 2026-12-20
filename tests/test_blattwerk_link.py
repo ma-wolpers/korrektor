@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.adapters.gui import blattwerk_link_reader, dialog_services
+from app.adapters.gui import dialog_services
 from app.adapters.gui import ui_intent_controller_blattwerk as controller_blattwerk
 from app.adapters.gui.blattwerk_link_reader import MISSING_TEXT, WRONG_TYPE_TEXT, BlattwerkLinkReader
 from app.core.domain.blattwerk_catalog import BlattwerkLink, catalog_from_manifest
@@ -14,8 +14,11 @@ from app.core.domain.blattwerk_sync import apply_catalog, catalog_changes, tick_
 from app.core.domain.exam_details import ExamDetails
 from app.core.domain.model_students import PersonTaskCompletion
 from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, TaskDefinition
+from app.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
 from tests.blattwerk_fixtures import manifest
 from tests.test_exam_details_edit_immediate import _setup
+
+_BRIDGE = BlattwerkBridge(Path("kein-programmordner"))  # reads are faked: never searched
 
 
 def _exam(tasks, ticks=None, link=None) -> ExamProject:
@@ -109,7 +112,7 @@ def test_new_or_replaced_drops_its_ticks_reopens_the_task_and_the_points_follow(
 def fake_reads(monkeypatch) -> list[str]:
     """Blattwerk replaced: every read returns the synthetic manifest and is recorded."""
     reads: list[str] = []
-    monkeypatch.setattr(blattwerk_link_reader, "read_manifest", lambda source: reads.append(source) or manifest())
+    monkeypatch.setattr(BlattwerkBridge, "read_manifest", lambda _bridge, source: reads.append(source) or manifest())
     return reads
 
 
@@ -118,7 +121,7 @@ def test_reader_checks_inline_and_reads_each_file_once(tmp_path: Path, fake_read
     kbw.write_text("x", encoding="utf-8")
     other = tmp_path / "probe.abw"
     other.write_text("x", encoding="utf-8")
-    reader = BlattwerkLinkReader()
+    reader = BlattwerkLinkReader(_BRIDGE)
     assert reader.problem("") is None and reader.link_for("") is None
     assert reader.problem(str(other)) == WRONG_TYPE_TEXT
     assert reader.problem(str(tmp_path / "fehlt.kbw")) == MISSING_TEXT
@@ -126,15 +129,15 @@ def test_reader_checks_inline_and_reads_each_file_once(tmp_path: Path, fake_read
     assert fake_reads == [str(kbw)]
     assert reader.link_for(str(kbw)).catalog.task("1A").points == 2
     kept = BlattwerkLink("C:/weg/alt.kbw", "t", manifest())
-    assert BlattwerkLinkReader(keep=kept).problem("C:/weg/alt.kbw") is None  # unchanged path: never read again
+    assert BlattwerkLinkReader(_BRIDGE, keep=kept).problem("C:/weg/alt.kbw") is None  # unchanged path: never read again
 
 
 def test_reader_reports_blattwerk_errors_below_the_field(tmp_path: Path, monkeypatch):
     kbw = tmp_path / "probe.kbw"
     kbw.write_text("x", encoding="utf-8")
     broken = dict(manifest(), errors=[{"code": "PK001", "message": "Punkte passen nicht"}])
-    monkeypatch.setattr(blattwerk_link_reader, "read_manifest", lambda source: broken)
-    assert "PK001: Punkte passen nicht" in BlattwerkLinkReader().problem(str(kbw))
+    monkeypatch.setattr(BlattwerkBridge, "read_manifest", lambda _bridge, source: broken)
+    assert "PK001: Punkte passen nicht" in BlattwerkLinkReader(_BRIDGE).problem(str(kbw))
 
 
 def test_linking_in_the_exam_details_is_one_undo_step(tmp_path: Path, fake_reads):
@@ -172,7 +175,7 @@ def _saved(controller, exam) -> ExamProject:
 def test_reload_keeps_ticks_of_unchanged_expectations_without_asking(tmp_path: Path, monkeypatch):
     controller, _app, exam = _setup(tmp_path)
     linked = _linked(tmp_path, controller, exam)
-    monkeypatch.setattr(blattwerk_link_reader, "read_manifest", lambda source: _changed_manifest())  # one unticked expectation more
+    monkeypatch.setattr(BlattwerkBridge, "read_manifest", lambda _bridge, source: _changed_manifest())  # one unticked expectation more
     texts = []
     monkeypatch.setattr(dialog_services.choicedialog, "askchoice", lambda title, text, options, **kw: texts.append(text) or options[1].key)
     monkeypatch.setattr(dialog_services.formdialog, "askform", lambda *a, **kw: pytest.fail("nothing to assign"))
@@ -185,7 +188,7 @@ def test_reload_keeps_ticks_of_unchanged_expectations_without_asking(tmp_path: P
 def test_reload_asks_for_a_reworded_expectation_and_cancel_saves_nothing(tmp_path: Path, monkeypatch):
     controller, _app, exam = _setup(tmp_path)
     linked = _linked(tmp_path, controller, exam)
-    monkeypatch.setattr(blattwerk_link_reader, "read_manifest", lambda source: _reworded_manifest())
+    monkeypatch.setattr(BlattwerkBridge, "read_manifest", lambda _bridge, source: _reworded_manifest())
     asked = []
     monkeypatch.setattr(dialog_services.formdialog, "askform", lambda title, sections, **kw: asked.append((sections, kw)) or None)
     assert controller.reload_blattwerk_immediate(exam=linked) is None
@@ -201,7 +204,7 @@ def test_reload_asks_for_a_reworded_expectation_and_cancel_saves_nothing(tmp_pat
 def test_reworded_keeps_ticks_and_points(tmp_path: Path, monkeypatch):
     controller, app, exam = _setup(tmp_path)
     linked = _linked(tmp_path, controller, exam, score=3.0)
-    monkeypatch.setattr(blattwerk_link_reader, "read_manifest", lambda source: _reworded_manifest())
+    monkeypatch.setattr(BlattwerkBridge, "read_manifest", lambda _bridge, source: _reworded_manifest())
     monkeypatch.setattr(dialog_services.formdialog, "askform", lambda title, sections, **kw: {"1B|0": "1"})
     texts = []
     monkeypatch.setattr(dialog_services.choicedialog, "askchoice", lambda title, text, options, **kw: texts.append(text) or options[0].key)
@@ -215,7 +218,7 @@ def test_reworded_keeps_ticks_and_points(tmp_path: Path, monkeypatch):
 def test_replaced_drops_ticks_recomputes_points_reopens_and_undoes_as_one_step(tmp_path: Path, monkeypatch):
     controller, app, exam = _setup(tmp_path)
     linked = _linked(tmp_path, controller, exam, score=3.0)
-    monkeypatch.setattr(blattwerk_link_reader, "read_manifest", lambda source: _reworded_manifest())
+    monkeypatch.setattr(BlattwerkBridge, "read_manifest", lambda _bridge, source: _reworded_manifest())
     monkeypatch.setattr(dialog_services.formdialog, "askform", lambda title, sections, **kw: {"1B|0": "drop"})
     texts = []
     monkeypatch.setattr(dialog_services.choicedialog, "askchoice", lambda title, text, options, **kw: texts.append(text) or options[0].key)

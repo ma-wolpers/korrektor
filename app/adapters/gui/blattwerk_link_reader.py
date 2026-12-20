@@ -7,7 +7,8 @@ and the form stays open with everything typed. A file that passed is kept,
 so `link_for` after the form returns the very manifest that was checked -
 Blattwerk is not asked twice. The current link of an edited exam is passed in
 as ``keep``: an unchanged path is never read again (re-reading is the
-explicit action "Aus Blattwerk neu einlesen").
+explicit action "Aus Blattwerk neu einlesen"). Blattwerk itself is reached
+through the `BlattwerkBridge` of the wiring (``deps.blattwerk``).
 """
 
 from __future__ import annotations
@@ -16,20 +17,20 @@ from pathlib import Path
 
 from app.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError, catalog_from_manifest
 from app.core.domain.models import utc_now_iso
-from app.infrastructure.blattwerk.blattwerk_bridge import BlattwerkUnavailable, read_manifest
+from app.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge, BlattwerkUnavailable
 
 KBW_SUFFIX = ".kbw"
 WRONG_TYPE_TEXT = "Bitte eine Blattwerk-Klausur (.kbw) wählen."
 MISSING_TEXT = "Diese Datei gibt es nicht (mehr)."
 
 
-def read_link(source: str) -> BlattwerkLink:
-    """Read ``source`` through Blattwerk and check the manifest.
+def read_link(source: str, blattwerk: BlattwerkBridge) -> BlattwerkLink:
+    """Read ``source`` through ``blattwerk`` and check the manifest.
 
     Raises:
         BlattwerkUnavailable, CatalogError: with a German message.
     """
-    manifest = read_manifest(source)
+    manifest = blattwerk.read_manifest(source)
     catalog_from_manifest(manifest)
     return BlattwerkLink(source, utc_now_iso(), manifest)
 
@@ -37,7 +38,14 @@ def read_link(source: str) -> BlattwerkLink:
 class BlattwerkLinkReader:
     """Field check + cache for one form (see module docstring)."""
 
-    def __init__(self, keep: BlattwerkLink | None = None) -> None:
+    def __init__(self, blattwerk: BlattwerkBridge, keep: BlattwerkLink | None = None) -> None:
+        """Start empty, or with ``keep`` (the current link of an edited exam) already known.
+
+        Args:
+            blattwerk: The wiring's bridge (``deps.blattwerk``) that reads new files.
+            keep: Link whose path counts as checked and is never read again.
+        """
+        self._blattwerk = blattwerk
         self._links: dict[str, BlattwerkLink] = {}
         if keep is not None:
             self._links[keep.source] = keep
@@ -52,7 +60,7 @@ class BlattwerkLinkReader:
         if not Path(source).is_file():
             return MISSING_TEXT
         try:
-            self._links[source] = read_link(source)
+            self._links[source] = read_link(source, self._blattwerk)
         except (BlattwerkUnavailable, CatalogError) as exc:
             return str(exc)
         return None

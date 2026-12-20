@@ -12,7 +12,9 @@ import pytest
 from app.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError, catalog_from_manifest
 from app.core.domain.models import SCHEMA_VERSION, SCORING_CHECKLIST, ExamProject
 from app.infrastructure.blattwerk import blattwerk_bridge
-from app.infrastructure.blattwerk.blattwerk_bridge import BlattwerkUnavailable, find_blattwerk, read_manifest
+from app.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge, BlattwerkUnavailable, find_blattwerk, read_manifest
+
+_KORREKTOR_ROOT = Path(__file__).resolve().parents[1]
 from tests.blattwerk_fixtures import KBW, manifest
 
 
@@ -86,20 +88,21 @@ def test_bridge_failures_become_german_messages(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(blattwerk_bridge, "blattwerk_python", lambda _root: Path(sys.executable))
     with pytest.raises(BlattwerkUnavailable, match="Boom: kaputt"):
         read_manifest("x.kbw", root=root)
-    monkeypatch.setattr(blattwerk_bridge, "find_blattwerk", lambda: None)
     with pytest.raises(BlattwerkUnavailable, match="nicht gefunden"):
-        read_manifest("x.kbw")
+        BlattwerkBridge(tmp_path / "leer" / "tiefer" / "korrektor").read_manifest("x.kbw")
+    with pytest.raises(BlattwerkUnavailable, match="Boom: kaputt"):  # the sibling of the program folder is found
+        BlattwerkBridge(tmp_path / "korrektor").read_manifest("x.kbw")
     monkeypatch.setattr(blattwerk_bridge, "blattwerk_python", lambda _root: None)
     with pytest.raises(BlattwerkUnavailable, match=".venv"):
         read_manifest("x.kbw", root=root)
 
 
-@pytest.mark.skipif(find_blattwerk() is None or blattwerk_bridge.blattwerk_python(find_blattwerk()) is None, reason="Blattwerk nicht als Nachbar-Repo vorhanden")
+@pytest.mark.skipif(find_blattwerk(_KORREKTOR_ROOT) is None or blattwerk_bridge.blattwerk_python(find_blattwerk(_KORREKTOR_ROOT)) is None, reason="Blattwerk nicht als Nachbar-Repo vorhanden")
 def test_contract_with_the_real_blattwerk(tmp_path: Path):
     """Vertragstest: das echte Blattwerk liefert für die synthetische Klausur genau den Fixture-Katalog."""
     kbw = tmp_path / "probe.kbw"
     kbw.write_text(KBW, encoding="utf-8")
-    real = catalog_from_manifest(read_manifest(kbw))
+    real = catalog_from_manifest(BlattwerkBridge(_KORREKTOR_ROOT).read_manifest(kbw))
     expected = catalog_from_manifest(manifest())
     assert [(t.code, t.points, t.bonus, t.task_title) for t in real.tasks] == [(t.code, t.points, t.bonus, t.task_title) for t in expected.tasks]
     for real_task, expected_task in zip(real.tasks, expected.tasks):

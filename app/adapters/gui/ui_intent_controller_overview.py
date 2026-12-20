@@ -110,7 +110,7 @@ class UiIntentControllerOverviewMixin:
         """
         created = []
         missing: list[Path] = []
-        reader = BlattwerkLinkReader()
+        reader = BlattwerkLinkReader(self._deps.blattwerk)
         answers = ask_many_exam_details(
             "Neue Klausur", [(item.folder.name, ExamDetails(item.folder.name)) for item in folders], reader
         )
@@ -151,7 +151,7 @@ class UiIntentControllerOverviewMixin:
         analysis = self._deps.adopt_exam_usecase.analyze(folder)
         if analysis is not None:
             return self._adopt_existing_exam(analysis)
-        reader = BlattwerkLinkReader()
+        reader = BlattwerkLinkReader(self._deps.blattwerk)
         details = ask_exam_details("Neue Klausur", ExamDetails(folder.name), reader)
         if details is None:
             return False

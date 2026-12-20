@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
@@ -32,7 +33,7 @@ def main() -> int:
         )
         return 1
 
-    run()
+    run(Path(__file__).resolve().parent)
     return 0
 
 
