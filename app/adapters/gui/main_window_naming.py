@@ -254,9 +254,5 @@ class MainWindowNamingMixin:
         return mismatched
 
     def _naming_document(self, pdf_filename: str) -> fitz.Document:
-        """Open (and cache) a student PDF of the current exam."""
-        document = self._doc_cache.get(pdf_filename)
-        if document is None:
-            document = fitz.open(Path(self._current_exam.folder_path) / pdf_filename)
-            self._doc_cache[pdf_filename] = document
-        return document
+        """A student PDF of the current exam from the document cache."""
+        return self._pdf_documents.document(Path(self._current_exam.folder_path) / pdf_filename)

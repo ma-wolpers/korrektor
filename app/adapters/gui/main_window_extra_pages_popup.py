@@ -191,10 +191,7 @@ class MainWindowExtraPagesPopupMixin:
             return None
         page_number = self._gradable_extra_pages(student)[self._extra_popup_cursor]
         try:
-            document = self._doc_cache.get(student.pdf_filename)
-            if document is None:
-                document = fitz.open(Path(self._current_exam.folder_path) / student.pdf_filename)
-                self._doc_cache[student.pdf_filename] = document
+            document = self._pdf_documents.document(Path(self._current_exam.folder_path) / student.pdf_filename)
             page = document.load_page(page_number - 1)
             scale = width / max(page.rect.width, 1.0)
             pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)

@@ -83,12 +83,7 @@ class MainWindowPdfMarkSyncMixin:
 
     def _write_pdf_marks(self, exam: ExamProject, pdf: str, marks: PdfMarks) -> None:
         """Write the marks of ``pdf`` from ``exam`` and record the new state; raises if the write fails (file unchanged)."""
-        cached = self._doc_cache.pop(pdf, None)  # the preview's open handle would block the replace on Windows
-        if cached is not None:
-            try:
-                cached.close()
-            except Exception:
-                pass
+        self._pdf_documents.invalidate([pdf])  # the preview reads the rewritten file afterwards
         annotations = [item for item in exam.pdf_annotations if item.student_pdf == pdf]
         outside = write_marks_into_pdf(self._pdf_folder() / pdf, annotations, self._build_correction_templates(exam))
         self.deps.pdf_mark_state_repository.record(

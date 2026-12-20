@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Dokument-Cache für die Anzeige (2026-12-20, bw-gui-Plan 4.2 Etappe A, Korrektor Teil 3a, Speed-Check S2).**
+  - Neu `app/infrastructure/pdf/pdf_document_cache.py`: `PdfDocumentCache` (LRU nach Pfad, Byte-Obergrenze 512 MiB, Neu-Lesen bei geändertem `(mtime_ns, Größe)`, Verdrängen ohne `close`). Ersetzt das unbegrenzte `MainWindow._doc_cache`-Dict und das sechsmal kopierte „aus dem Cache holen oder `fitz.open`“ in Korrektur, Einzelseiten, Namen, Lesemodus (2×) und Scan-Werkstatt (SSOT).
+  - Sichtbar: angezeigte PDFs sind nicht mehr gesperrt (andere Programme können sie speichern oder ersetzen), Korrektor zeigt danach den neuen Stand. CHANGELOG-Eintrag.
+  - `invalidate_doc_cache` bleibt als Name (Controller und Test-Fakes rufen ihn); er schließt nichts mehr, sondern vergisst die Einträge. Das Zurückschreiben der Markierungen ruft ihn statt des eigenen Pop-und-Schließen.
+  - Umbenennen der Schüler-PDFs (`_rename_file`) über `bw_gui.files.move` (``REFUSE`` = Verhalten von `Path.rename` unter Windows); die vier `except OSError` im Namens-Controller fangen jetzt `FileServiceError` (F7). `test_staged_rename` patcht `ui_intent_controller_naming.move`.
+  - Guard-Bericht 10 → 4 Funde (Rest Teil 4: `app.py`/Blattwerk-Brücke). Offen in Teil 3b: Exporte über `ExportService` mit den Export-Feldern.
 - [intern] **PDF-Infrastruktur über `bw_gui.files` (2026-12-20, bw-gui-Plan 4.2 Etappe A, Korrektor Teil 2).**
   - Neu `app/infrastructure/pdf/pdf_io.py`: `open_pdf` (`fitz.open(stream=read_bytes(path))`) und `save_pdf` (`tobytes` + `atomic_write_bytes`). Probe mit PyMuPDF 1.27.2 an synthetischen Dateien: gültige, verschlüsselte, leere und kaputte PDFs sowie Bilder (auch als `.pdf` benannt) verhalten sich aus dem Speicher genau wie per Pfad (`is_pdf`, `needs_pass`, `EmptyFileError`/`FileDataError`); einziger Unterschied `Document.name is None` (nirgends gelesen). Eine fehlende Datei kommt als `FileMissingError` statt PyMuPDFs `FileNotFoundError`; kein Aufrufer fing das eng ab.
   - `pdf_document_writer`: das Schließen-vor-Ersetzen entfällt, weil das Dokument keinen Handle mehr hält; der Temp-Name ist jetzt der von bw-gui (`.{stem}.{token}.tmp.pdf`) statt `{stem}.korrektor.tmp.pdf`. Die drei Tests, die den alten Namen prüften, prüfen jetzt „kein `.tmp` im Ordner“.

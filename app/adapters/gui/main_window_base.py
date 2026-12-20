@@ -2,12 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import fitz
-
 from app.adapters.bootstrap.wiring import GuiDependencies
 from app.app_info import APP_INFO
 from app.adapters.gui.commit_guard import CommitGuard
 from app.adapters.gui.import_split_session import ImportSplitPending, ImportSplitSession
+from app.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
 from app.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
 from app.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
 from app.adapters.gui.ui_intents import UiIntent
@@ -84,7 +83,7 @@ class MainWindowBase(BwBaseWindow):
         self._scan_auto_run = None
         self._scan_view = None
         self._pending_student_names: dict[str, str] = {}
-        self._doc_cache: dict[str, fitz.Document] = {}
+        self._pdf_documents = PdfDocumentCache()  # every view opens student PDFs through this (S2)
         self._render_photo: ui.PhotoImage | None = None
         self._x_factor = 1.0
         self._y_factor = 1.0

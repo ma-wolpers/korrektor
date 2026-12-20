@@ -40,12 +40,8 @@ class MainWindowScanWorkshopViewMixin:
     # --- rendering -------------------------------------------------------------------
 
     def _scan_document(self, pdf: str) -> fitz.Document:
-        """Open (and cache in the shared doc cache) the current *on-disk* PDF; apply/undo invalidate this cache before swapping files."""
-        document = self._doc_cache.get(pdf)
-        if document is None:
-            document = fitz.open(Path(self._current_exam.folder_path) / pdf)
-            self._doc_cache[pdf] = document
-        return document
+        """The current *on-disk* PDF from the shared document cache (re-read automatically after apply/undo swapped it)."""
+        return self._pdf_documents.document(Path(self._current_exam.folder_path) / pdf)
 
     def _schedule_scan_render(self) -> None:
         """Debounced re-render (120 ms) for canvas resizes, so dragging the window edge does not render per pixel."""

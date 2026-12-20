@@ -227,12 +227,5 @@ class MainWindowCorrectionSegmentsMixin:
             self._correction_info_var.set(f"Fehler beim Korrektur-Rendering: {exc}")
 
     def _correction_document(self, pdf_filename: str) -> fitz.Document:
-        """Open (and cache) a student's PDF; raises if the file is missing."""
-        document = self._doc_cache.get(pdf_filename)
-        if document is None:
-            path = Path(self._current_exam.folder_path) / pdf_filename
-            if not path.exists():
-                raise FileNotFoundError(f"Datei fehlt: {pdf_filename}")
-            document = fitz.open(path)
-            self._doc_cache[pdf_filename] = document
-        return document
+        """A student's PDF from the document cache; raises ``FileMissingError`` ("Datei fehlt: ...") if it is gone."""
+        return self._pdf_documents.document(Path(self._current_exam.folder_path) / pdf_filename)

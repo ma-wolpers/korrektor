@@ -31,7 +31,7 @@ def test_opening_another_exam_never_shows_the_previous_exams_pdf(korrektor_windo
         assert window._correction_document("Abgabe_01.pdf").load_page(0).get_text().strip() == "Zweite 1"
 
         window._return_to_overview()
-        assert window._doc_cache == {}
+        assert window._pdf_documents.cached_filenames() == []
     finally:
         window._return_to_overview()
         window.update()

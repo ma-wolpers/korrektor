@@ -1,7 +1,9 @@
 from pathlib import Path
 
 import pytest
+from bw_gui.files import FileLockedError, FileServiceError
 
+from app.adapters.gui import ui_intent_controller_naming as naming_module
 from app.adapters.gui.ui_intent_controller import UiIntentController
 
 
@@ -26,20 +28,20 @@ def test_apply_staged_renames_rolls_back_completely_on_mid_operation_failure(
     _touch(tmp_path, "B.pdf", "content-b")
     _touch(tmp_path, "C.pdf", "content-c")
 
-    original_rename = Path.rename
+    original_move = naming_module.move
     call_count = {"n": 0}
 
-    def _flaky_rename(self: Path, target: Path) -> Path:
+    def _flaky_move(source: Path, target: Path, **kwargs) -> None:
         call_count["n"] += 1
         # Fail on the 4th physical rename call (partway through phase 2),
-        # simulating e.g. a locked file or a transient OS error.
+        # simulating e.g. a locked file.
         if call_count["n"] == 4:
-            raise OSError("simulated failure")
-        return original_rename(self, target)
+            raise FileLockedError("simulated failure", path=source)
+        original_move(source, target, **kwargs)
 
-    monkeypatch.setattr(Path, "rename", _flaky_rename)
+    monkeypatch.setattr(naming_module, "move", _flaky_move)
 
-    with pytest.raises(OSError):
+    with pytest.raises(FileServiceError):
         UiIntentController._apply_staged_renames(
             tmp_path, [("A.pdf", "X.pdf"), ("B.pdf", "Y.pdf"), ("C.pdf", "Z.pdf")]
         )

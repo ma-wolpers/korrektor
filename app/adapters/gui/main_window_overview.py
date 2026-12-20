@@ -273,15 +273,15 @@ class MainWindowOverviewMixin:
         self._status_var.set(text)
 
     def _close_all_cached_documents(self) -> None:
-        """Close and drop every cached PDF document.
+        """Drop every cached PDF document (`PdfDocumentCache.clear`).
 
-        The cache is keyed by file name, which is only unique *within* one
-        exam - two exams commonly both contain e.g. ``Abgabe_01.pdf`` (import
-        split). Without this, opening the second exam showed pages of the
-        first. Runs whenever an exam is opened and when returning to the
-        overview (which also releases the Windows file locks of the PDFs).
+        The views address PDFs by file name, which is only unique *within*
+        one exam - two exams commonly both contain e.g. ``Abgabe_01.pdf``
+        (import split). Runs whenever an exam is opened and when returning
+        to the overview, so the next exam never shows the previous one's
+        pages and its PDFs no longer take memory.
         """
-        self.invalidate_doc_cache(list(self._doc_cache))
+        self._pdf_documents.clear()
 
     def release_exam_files(self) -> None:
         """Let go of every open handle into exam folders before one is renamed (Windows locks open files).
@@ -299,20 +299,16 @@ class MainWindowOverviewMixin:
         self._end_scan_session()
 
     def invalidate_doc_cache(self, pdf_filenames: Iterable[str]) -> None:
-        """Close and evict cached PDF documents for the given filenames.
+        """Forget the cached documents of ``pdf_filenames`` (`PdfDocumentCache.invalidate`).
 
-        Must run before any filesystem rename of these files (Windows locks
-        open file handles) and again before replaying a rename on undo/redo,
-        so a stale, still-open `fitz.Document` is never left pointing at a
-        path that no longer exists.
+        Called after Korrektor itself renamed, replaced or rewrote these
+        files (naming, Scan-Werkstatt, Statistikseite, write-back) and before
+        replaying such a step on undo/redo. Cached documents hold no file
+        handle, so this is no longer needed for Windows locks; it releases
+        the memory at once and makes the next view read the new file even
+        if size and time happen to match.
         """
-        for filename in pdf_filenames:
-            document = self._doc_cache.pop(filename, None)
-            if document is not None:
-                try:
-                    document.close()
-                except Exception:
-                    pass
+        self._pdf_documents.invalidate(pdf_filenames)
 
     def _refresh_active_student_label(self) -> None:
         if self._active_view not in {"reading", "correction"}:

@@ -61,13 +61,10 @@ class MainWindowPageRenderMixin:
             if not pdf_path.exists():
                 continue
 
-            document = self._doc_cache.get(student.pdf_filename)
-            if document is None:
-                try:
-                    document = fitz.open(pdf_path)
-                except Exception:
-                    continue
-                self._doc_cache[student.pdf_filename] = document
+            try:
+                document = self._pdf_documents.document(pdf_path)
+            except Exception:
+                continue
 
             try:
                 page = document.load_page(page_number - 1)
@@ -111,10 +108,7 @@ class MainWindowPageRenderMixin:
             self._reading_canvas.delete("all")
             return
 
-        document = self._doc_cache.get(student.pdf_filename)
-        if document is None:
-            document = fitz.open(pdf_path)
-            self._doc_cache[student.pdf_filename] = document
+        document = self._pdf_documents.document(pdf_path)
 
         try:
             page = document.load_page(page_number - 1)

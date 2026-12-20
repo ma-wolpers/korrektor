@@ -4,6 +4,8 @@ from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
+from bw_gui.files import FileServiceError, move
+
 from app.adapters.gui.dialog_services import messagebox
 from app.core.domain.models import ExamProject
 from app.core.domain.rename_planning import find_external_conflicts, plan_target_filenames, validate_rename_set
@@ -12,7 +14,12 @@ from app.core.domain.rename_planning import find_external_conflicts, plan_target
 class UiIntentControllerNamingMixin:
     @staticmethod
     def _rename_file(folder: Path, source_name: str, target_name: str) -> None:
-        (folder / source_name).rename(folder / target_name)
+        """Rename one file inside ``folder``; never overwrites (`bw_gui.files.move` with ``REFUSE``).
+
+        Raises:
+            FileServiceError: missing source, existing target, locked file ...
+        """
+        move(folder / source_name, folder / target_name)
 
     @classmethod
     def _apply_staged_renames(cls, folder: Path, pairs: list[tuple[str, str]]) -> None:
@@ -22,7 +29,7 @@ class UiIntentControllerNamingMixin:
         (A->B and B->A in the same batch) never collide on an intermediate
         state. If any single rename in either phase fails, every rename
         already applied within this call is undone, in reverse order,
-        before the original `OSError` is re-raised - the folder ends up
+        before the original `FileServiceError` is re-raised - the folder ends up
         exactly as it was before this call. This does not protect against a
         hard process/OS crash mid-call (see docs/ARCHITEKTUR.md); it only
         guarantees a clean rollback for errors raised during the call.
@@ -34,7 +41,7 @@ class UiIntentControllerNamingMixin:
             for source, target in reversed(applied):
                 try:
                     cls._rename_file(folder, target, source)
-                except OSError:
+                except FileServiceError:
                     pass
 
         try:
@@ -46,7 +53,7 @@ class UiIntentControllerNamingMixin:
                 temp = temp_by_old[old]
                 cls._rename_file(folder, temp, new)
                 applied.append((temp, new))
-        except OSError:
+        except FileServiceError:
             _rollback()
             raise
 
@@ -106,7 +113,7 @@ class UiIntentControllerNamingMixin:
 
         try:
             self._apply_staged_renames(folder, rename_pairs)
-        except OSError as exc:
+        except FileServiceError as exc:
             messagebox.showerror("Umbenennen fehlgeschlagen", f"Dateisystem-Fehler, keine Datei wurde verändert: {exc}")
             return None
 
@@ -132,7 +139,7 @@ class UiIntentControllerNamingMixin:
         except Exception as exc:
             try:
                 self._apply_staged_renames(folder, [(new, old) for old, new in rename_pairs])
-            except OSError:
+            except FileServiceError:
                 pass
             messagebox.showerror(
                 "Umbenennen fehlgeschlagen",

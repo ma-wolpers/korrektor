@@ -32,7 +32,7 @@ def test_rename_folder_of_the_open_exam_and_undo_keeps_it_open(korrektor_window,
         window.open_exam_detail(window.deps.exam_repository.load_exam(exam_file), exam_file)
         window._start_reading_mode()  # renders a page: the PDF is now open in the document cache
         settle(window, 150)
-        assert window._doc_cache
+        assert window._pdf_documents.cached_filenames()
 
         window._menu_edit_exam_details()
         settle(window)
