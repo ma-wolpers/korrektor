@@ -9,7 +9,29 @@ from app.core.domain.student_result import (
 )
 from app.infrastructure.rendering.competency_chart_renderer import draw_bar, draw_radar
 
-ALL_REPORT_SECTIONS: frozenset[str] = frozenset({"summary", "tasks", "categories", "chart"})
+ALL_REPORT_SECTIONS: frozenset[str] = frozenset({"summary", "course_grade", "tasks", "categories", "chart"})
+"""Bausteine der Feedbackseite; ``course_grade`` = eingelesene Note (z. B. Trendnote), nur wenn die Person eine hat."""
+
+
+def _headline_parts(result: StudentResult, sections: frozenset[str]) -> list[str]:
+    """Texte der Kopfzeile: Gesamt/Note (Baustein ``summary``) und die eingelesene Note (``course_grade``).
+
+    Beide teilen sich eine Zeile, weil sie zusammen gelesen werden
+    ("Gesamt: 34 / 40 | Note: 2 (85%) | Trendnote: 2-"); ohne Inhalt entfällt die Zeile.
+
+    Args:
+        result: Auswertung der Person.
+        sections: Gewählte Bausteine.
+    """
+    parts: list[str] = []
+    if "summary" in sections:
+        total_text = f"Gesamt: {_format_points(result.total_achieved_points, result.total_max_points)}"
+        if result.grade_label is not None:
+            total_text += f"  |  Note: {result.grade_label} ({result.grade_percentage:g}%)"
+        parts.append(total_text)
+    if "course_grade" in sections and result.course_grade is not None:
+        parts.append(f"{result.course_grade.label}: {result.course_grade.value}")
+    return parts
 
 
 def _format_points(achieved: float | None, max_points: float, is_bonus: bool = False) -> str:
@@ -37,10 +59,11 @@ def render_student_result_report(
     layout (`Figure.add_axes` placement) and the text/table panels.
 
     `sections` (zentraler Exportmodus, Korrektor-Wunschliste) picks which
-    of the four blocks to include - default is all four, identical to the
-    original fixed layout (verified: with every section enabled, this
-    produces the exact same `add_axes` coordinates as the pre-modular
-    version). Blocks are stacked top-to-bottom in a fixed order (summary,
+    blocks to include - default is all (`ALL_REPORT_SECTIONS`), identical to
+    the original fixed layout when the person has no eingelesene Note.
+    ``summary`` and ``course_grade`` share the headline (`_headline_parts`);
+    ``course_grade`` adds nothing for a person without such a grade.
+    Blocks are stacked top-to-bottom in a fixed order (headline,
     then the task/category row, then the chart) using only as much
     vertical space as the *included* blocks need - an omitted block frees
     its space for whatever comes after it, rather than leaving a blank
@@ -53,21 +76,18 @@ def render_student_result_report(
     fig = Figure(figsize=(8.27, 11.69))  # A4 portrait, in inches
     fig.suptitle(result.display_name, fontsize=16, fontweight="bold")
 
-    show_summary = "summary" in sections
+    headline = _headline_parts(result, sections)
     show_tasks = "tasks" in sections
     show_categories = "categories" in sections
     show_chart = "chart" in sections
 
     cursor = 0.95  # upper bound of the still-free vertical space, below the title
 
-    if show_summary:
+    if headline:
         height = 0.05
         summary_axes = fig.add_axes((0.06, cursor - height, 0.88, height))
         summary_axes.axis("off")
-        total_text = f"Gesamt: {_format_points(result.total_achieved_points, result.total_max_points)}"
-        if result.grade_label is not None:
-            total_text += f"  |  Note: {result.grade_label} ({result.grade_percentage:g}%)"
-        summary_axes.text(0.0, 0.5, total_text, fontsize=12, va="center")
+        summary_axes.text(0.0, 0.5, "  |  ".join(headline), fontsize=12, va="center")
         cursor -= height + 0.05
 
     if show_tasks or show_categories:

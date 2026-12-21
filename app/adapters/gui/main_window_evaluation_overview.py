@@ -1,6 +1,7 @@
 """Evaluation overview: one table, persons × tasks, with footer statistics and click navigation.
 
-Columns: Name | one per task "1A (2)" | Σ | Note | Feedbackseite. Rows: every person
+Columns: Name | one per task "1A (2)" | Σ | Note | eingelesene Note (only shown when the
+exam has one, heading = its label) | Feedbackseite. Rows: every person
 (``exam.students`` order, item id = ``student_id``), then footer rows (id ``footer:*``):
 Ø, Ø %, Min–Max, bewertet x/n, fertig x/n. The table shows all rows (``height`` = row
 count), so it never scrolls vertically itself - the wheel goes to the view's
@@ -62,16 +63,21 @@ class MainWindowEvaluationOverviewMixin:
         """(Re)create the columns when the task list changed; headings and widths."""
         tree = self._evaluation_overview_tree
         codes = [task.code for task in self._current_exam.tasks]
-        columns = ("name", *(f"t{index}" for index in range(len(codes))), "sum", "grade", "feedback")
+        columns = ("name", *(f"t{index}" for index in range(len(codes))), "sum", "grade", "course", "feedback")
+        course_grades = self._current_exam.course_grades
+        shown = tuple(column for column in columns if column != "course" or course_grades is not None)
         if list(tree["columns"]) != list(columns) or codes != self._evaluation_task_columns:
             self._evaluation_task_columns = codes
-            tree.configure(columns=columns, displaycolumns=columns)
+            tree.configure(columns=columns)
+        tree.configure(displaycolumns=shown)
         tree.heading("name", text="Name")
         tree.column("name", width=170, stretch=False)
         for index, task in enumerate(self._current_exam.tasks):
             tree.heading(f"t{index}", text=fmt.task_label(task.code, task.max_points, task.is_bonus, compact=True))
             tree.column(f"t{index}", width=72, anchor=ui.CENTER, stretch=False)
-        for column, text, width in (("sum", "Σ", 80), ("grade", "Note", 70), ("feedback", "Feedbackseite", 100)):
+        course_heading = course_grades.label if course_grades is not None else ""
+        for column, text, width in (("sum", "Σ", 80), ("grade", "Note", 70), ("course", course_heading, 90),
+                                    ("feedback", "Feedbackseite", 100)):
             tree.heading(column, text=text)
             tree.column(column, width=width, anchor=ui.CENTER, stretch=False)
 
@@ -91,12 +97,13 @@ class MainWindowEvaluationOverviewMixin:
                 *(fmt.number(task.achieved_points) for task in result.task_results),
                 fmt.points(result.total_achieved_points, result.total_max_points),
                 result.grade_label or fmt.UNSCORED,
+                result.course_grade.value if result.course_grade is not None else "",
                 "✓" if appended.get(result.student_id) else "",
             )
             tree.insert("", ui.END, iid=result.student_id, values=values)
         for footer in _FOOTERS:
             cells = [self._evaluation_footer_cell(footer, stat) for stat in data.task_statistics]
-            tree.insert("", ui.END, iid=f"{FOOTER_PREFIX}{footer}", values=(_FOOTER_LABELS[footer], *cells, "", "", ""), tags=("footer",))
+            tree.insert("", ui.END, iid=f"{FOOTER_PREFIX}{footer}", values=(_FOOTER_LABELS[footer], *cells, "", "", "", ""), tags=("footer",))
         tree.configure(height=len(data.results) + len(_FOOTERS))
         treeview_selection.set(tree, [item for item in selected if tree.exists(item)])
 

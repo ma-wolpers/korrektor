@@ -67,6 +67,7 @@ def live_text(
         categories=[],
         category_assignments={},
         grading_scale_snapshot=grading_scale_snapshot if value.kind == LIVE_GRADE else None,
+        course_grade=None,  # live marks show computed values only
     )
     achieved = result.total_achieved_points
     if achieved is None:

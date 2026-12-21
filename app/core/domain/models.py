@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.domain.blattwerk_catalog import BlattwerkLink
+from app.core.domain.course_grades import CourseGrades
 from app.core.domain.grading_scale import GradingScaleSnapshot
 from app.core.domain.model_regions import (  # noqa: F401 - re-exported, stable import path
     RegionAssignment,
@@ -101,6 +102,8 @@ class ExamProject:
     expectation_ticks: dict[str, dict[str, list[int]]] = field(default_factory=dict)
     # Punkteeingabe der Korrektur: SCORING_POINTS (Punktefeld) oder SCORING_CHECKLIST (Abhakeliste).
     scoring_mode: str = SCORING_POINTS
+    # Eingelesene Noten (z. B. Trendnote aus Kartograph) fuer die Feedbackseite; None = keine.
+    course_grades: CourseGrades | None = None
 
     def to_dict(self) -> dict[str, Any]:
         normalized_task_comments: dict[str, dict[str, str]] = {}
@@ -144,6 +147,7 @@ class ExamProject:
             "blattwerk": self.blattwerk.to_dict() if self.blattwerk is not None else None,
             "expectation_ticks": _normalized_ticks(self.expectation_ticks),
             "scoring_mode": self.scoring_mode,
+            "course_grades": self.course_grades.to_dict() if self.course_grades is not None else None,
         }
 
     @classmethod
@@ -217,6 +221,7 @@ class ExamProject:
             blattwerk=BlattwerkLink.from_dict(raw.get("blattwerk")),
             expectation_ticks=_normalized_ticks(raw.get("expectation_ticks")),
             scoring_mode=SCORING_CHECKLIST if raw.get("scoring_mode") == SCORING_CHECKLIST else SCORING_POINTS,
+            course_grades=CourseGrades.from_dict(raw.get("course_grades")),
         )
 
     @property

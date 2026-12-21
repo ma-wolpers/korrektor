@@ -38,6 +38,7 @@ class UiIntentControllerStudentResultMixin:
             categories=exam.task_categories,
             category_assignments=exam.task_category_assignments,
             grading_scale_snapshot=exam.grading_scale_snapshot,
+            course_grade=exam.course_grades.entry_for(student_id) if exam.course_grades is not None else None,
         )
 
     def export_student_results(

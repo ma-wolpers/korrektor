@@ -1,5 +1,7 @@
+from dataclasses import replace
 from pathlib import Path
 
+from app.core.domain.course_grades import CourseGradeEntry
 from app.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
 from app.core.domain.models import TaskCategory, TaskDefinition
 from app.core.domain.student_result import compute_student_result
@@ -33,6 +35,7 @@ def _result():
         categories=[TaskCategory(category_id="cat-geo", name="Geometrie"), TaskCategory(category_id="cat-alg", name="Algebra")],
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg"},
         grading_scale_snapshot=snapshot,
+        course_grade=None,
     )
 
 
@@ -92,6 +95,7 @@ def test_render_student_result_report_handles_no_categories_no_grade() -> None:
         categories=[],
         category_assignments={},
         grading_scale_snapshot=None,
+        course_grade=None,
     )
 
     fig = render_student_result_report(result)
@@ -162,7 +166,27 @@ def test_report_marks_bonus_tasks_in_the_points_column() -> None:
         categories=[],
         category_assignments={},
         grading_scale_snapshot=None,
+        course_grade=None,
     )
     table = render_student_result_report(result).axes[1].tables[0]
     points = {table[row, 0].get_text().get_text(): table[row, 2].get_text().get_text() for row in range(1, 3)}
     assert points == {"1A": "5 / 5", "2C": "1 / 2 (Bonus)"}
+
+
+def _headline_text(fig) -> str:
+    """Text of the first (headline) axes."""
+    return fig.axes[0].texts[0].get_text()
+
+
+def test_course_grade_joins_the_headline() -> None:
+    result = replace(_result(), course_grade=CourseGradeEntry("Trendnote", "2-"))
+    assert _headline_text(render_student_result_report(result)).endswith("  |  Trendnote: 2-")
+    without = render_student_result_report(result, sections=ALL_REPORT_SECTIONS - {"course_grade"})
+    assert "Trendnote" not in _headline_text(without)
+
+
+def test_course_grade_alone_still_gets_a_headline() -> None:
+    result = replace(_result(), course_grade=CourseGradeEntry("Endnote", "1"))
+    fig = render_student_result_report(result, sections=frozenset({"course_grade"}))
+    assert len(fig.axes) == 1 and _headline_text(fig) == "Endnote: 1"
+    assert render_student_result_report(_result(), sections=frozenset({"course_grade"})).axes == []

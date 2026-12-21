@@ -41,6 +41,7 @@ def test_compute_student_result_full_scores_and_grade() -> None:
         categories=_categories(),
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg"},
         grading_scale_snapshot=_snapshot(),
+        course_grade=None,
     )
 
     assert result.total_max_points == 20.0
@@ -70,6 +71,7 @@ def test_task_result_category_name_falls_back_to_unkategorisiert() -> None:
         categories=_categories(),
         category_assignments={"1B": "cat-unknown"},  # "1A" has no entry at all
         grading_scale_snapshot=None,
+        course_grade=None,
     )
 
     category_name_by_task = {t.task_code: t.category_name for t in result.task_results}
@@ -86,6 +88,7 @@ def test_compute_student_result_missing_score_keeps_totals_none_not_zero() -> No
         categories=_categories(),
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg"},
         grading_scale_snapshot=_snapshot(),
+        course_grade=None,
     )
 
     assert result.total_achieved_points is None
@@ -106,6 +109,7 @@ def test_compute_student_result_without_grading_scale_has_no_grade() -> None:
         categories=[],
         category_assignments={},
         grading_scale_snapshot=None,
+        course_grade=None,
     )
 
     assert result.grade_label is None
@@ -121,6 +125,7 @@ def test_compute_student_result_below_lowest_threshold_has_no_grade() -> None:
         categories=[],
         category_assignments={},
         grading_scale_snapshot=_snapshot(),
+        course_grade=None,
     )
 
     assert result.total_achieved_points == 0.0
@@ -136,6 +141,7 @@ def test_compute_student_result_unassigned_tasks_form_uncategorized_bucket() -> 
         categories=_categories(),
         category_assignments={"1A": "cat-geo"},  # 1B, 2A unassigned
         grading_scale_snapshot=None,
+        course_grade=None,
     )
 
     names = {c.name for c in result.category_results}
@@ -154,6 +160,7 @@ def test_task_competency_percentages_normalizes_and_skips_unscored() -> None:
         categories=[],
         category_assignments={},
         grading_scale_snapshot=None,
+        course_grade=None,
     )
 
     percentages = dict(task_competency_percentages(result))
@@ -172,6 +179,7 @@ def test_category_competency_percentages_normalizes_and_skips_incomplete() -> No
         categories=_categories(),
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg"},
         grading_scale_snapshot=None,
+        course_grade=None,
     )
 
     percentages = dict(category_competency_percentages(result))
@@ -190,6 +198,7 @@ def test_compute_student_result_omits_empty_categories() -> None:
         categories=_categories(),
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-geo"},
         grading_scale_snapshot=None,
+        course_grade=None,
     )
 
     names = {c.name for c in result.category_results}
@@ -209,6 +218,7 @@ def _bonus_result(scores: dict[str, float], assignments: dict[str, str] | None =
         categories=_categories(),
         category_assignments=assignments if assignments is not None else {"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg", "3A": "cat-geo"},
         grading_scale_snapshot=_snapshot(),
+        course_grade=None,
     )
 
 
@@ -259,6 +269,7 @@ def test_exam_with_only_bonus_tasks_has_no_grade() -> None:
         categories=[],
         category_assignments={},
         grading_scale_snapshot=_snapshot(),
+        course_grade=None,
     )
 
     assert (result.total_achieved_points, result.total_max_points) == (4.0, 0.0)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from app.core.domain.course_grades import CourseGradeEntry
 from app.core.domain.grading import GradingError, resolve_grade
 from app.core.domain.grading_scale import GradingScaleSnapshot
 from app.core.domain.models import TaskCategory, TaskDefinition
@@ -55,6 +56,8 @@ class StudentResult:
     total_achieved_points: float | None = None
     grade_label: str | None = None
     grade_percentage: float | None = None
+    course_grade: CourseGradeEntry | None = None
+    """Eingelesene Note der Person (z. B. Trendnote), unverändert durchgereicht; ``None`` ohne Note."""
 
 
 def task_competency_percentages(result: StudentResult) -> list[tuple[str, float]]:
@@ -107,6 +110,7 @@ def compute_student_result(
     categories: list[TaskCategory],
     category_assignments: dict[str, str],
     grading_scale_snapshot: GradingScaleSnapshot | None,
+    course_grade: CourseGradeEntry | None,
 ) -> StudentResult:
     """Assemble one student's complete Auswertung from already-loaded, primitive inputs.
 
@@ -123,7 +127,9 @@ def compute_student_result(
     is assigned, every task has a value, and `resolve_grade` does not
     raise `GradingError` (e.g. below the lowest threshold) - any of those
     missing simply leaves `grade_label`/`grade_percentage` as `None`,
-    never a silent fallback grade.
+    never a silent fallback grade. `course_grade` (eingelesene Note, z. B. aus
+    Kartograph) is not computed here, only passed through to the result so
+    every Feedbackseite path reads it from the same place.
     """
     category_name_by_id = {category.category_id: category.name for category in categories}
     task_results = [
@@ -180,4 +186,5 @@ def compute_student_result(
         total_achieved_points=total_achieved_points,
         grade_label=grade_label,
         grade_percentage=grade_percentage,
+        course_grade=course_grade,
     )

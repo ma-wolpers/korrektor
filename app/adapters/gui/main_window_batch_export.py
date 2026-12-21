@@ -15,6 +15,7 @@ from bw_gui.widgets import Checkbox
 
 _SECTION_LABELS: tuple[tuple[str, str], ...] = (
     ("summary", "Gesamt/Note"),
+    ("course_grade", "Eingelesene Note"),
     ("tasks", "Pro Aufgabe"),
     ("categories", "Pro Kategorie"),
     ("chart", "Kompetenzgrad-Diagramm"),
@@ -81,7 +82,7 @@ class MainWindowBatchExportMixin:
         for key, label in _SECTION_LABELS:
             var = ui.BooleanVar(value=True)
             self._batch_export_section_vars[key] = var
-            Checkbox(sections_frame, text=label, variable=var).pack(anchor=ui.W)
+            Checkbox(sections_frame, text=self._batch_export_section_text(key, label), variable=var).pack(anchor=ui.W)
 
         chart_controls = widgets.Frame(body, style="Surface.TFrame")
         chart_controls.pack(fill=ui.X, pady=(8, 0))
@@ -134,6 +135,18 @@ class MainWindowBatchExportMixin:
         ).pack(anchor=ui.E, pady=(6, 0))
 
         self._batch_export_popup = popup
+
+    def _batch_export_section_text(self, key: str, label: str) -> str:
+        """Checkbox text of a section; the eingelesene Note names its label, or says that none was read in.
+
+        Args:
+            key: Section key (`ALL_REPORT_SECTIONS`).
+            label: Fixed display label from `_SECTION_LABELS`.
+        """
+        if key != "course_grade":
+            return label
+        grades = self._current_exam.course_grades if self._current_exam is not None else None
+        return f"{label} ({grades.label})" if grades is not None else f"{label} (keine eingelesen)"
 
     def _update_batch_export_preview(self) -> None:
         """Show the resulting filename for the first selected person, using the live template/folder settings."""
