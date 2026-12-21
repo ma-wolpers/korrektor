@@ -6,6 +6,7 @@ import pytest
 from tk_test_support import build_pdf, settle
 
 from app.adapters.gui import dialog_services
+from app.core.domain.course_grades import CourseGrades
 from app.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
 from app.core.domain.models import (
     ExamProject, PdfAnnotation, PersonTaskCompletion, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso,
@@ -189,3 +190,81 @@ def test_bonus_task_in_header_sum_grade_person_and_task_view(evaluation):
     assert [tasks_tree.item(item, "values")[1] for item in tasks_tree.get_children()] == ["2 / 2", "8 / 8 (Bonus)"]
     evaluation._show_evaluation_task("1B")
     assert evaluation._evaluation_task_stats_var.get().startswith("Bonusaufgabe · Max. 8 Punkte")
+
+
+def _descendants(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from _descendants(child)
+
+
+def _button(popup, text: str):
+    return next(w for w in _descendants(popup) if "text" in w.keys() and w.cget("text") == text)
+
+
+def _open_grade_assignment(window, tmp_path, monkeypatch, csv_text: str):
+    """Import from the evaluation with a fixed file; returns the assignment popup."""
+    csv_file = tmp_path / "trend.csv"
+    csv_file.write_bytes(csv_text.encode("utf-8-sig"))
+    monkeypatch.setattr(dialog_services.filedialog, "askopenfilename", lambda **_k: str(csv_file))
+    window._import_course_grades(from_evaluation=True)
+    settle(window, 50)
+    assert not window._evaluation_open()  # no nested modal windows
+    return window._course_grade_popup
+
+
+def test_course_grades_are_read_assigned_shown_and_undone(evaluation, tmp_path, monkeypatch):
+    window = evaluation
+    popup = _open_grade_assignment(window, tmp_path, monkeypatch, "Name;Gesamtnote\r\nAnna;2-\r\nBen;3\r\nCara;\r\nDora;1\r\n")
+    texts = [w.cget("text") for w in _descendants(popup) if "text" in w.keys()]
+    assert any("Spalte „Gesamtnote“ · 4 Namen" in str(t) for t in texts)
+    _button(popup, "Übernehmen").invoke()
+    settle(window, 50)
+    assert window._current_exam.course_grades.label == "Gesamtnote"
+    assert window._current_exam.course_grades.grade_by_student == {"anna": "2-", "ben": "3"}
+    tree = window._evaluation_overview_tree  # evaluation reopened
+    assert "course" in tree["displaycolumns"] and tree.heading("course", "text") == "Gesamtnote"
+    assert tree.item("anna", "values")[-2] == "2-"
+    assert window._controller.undo()
+    settle(window, 50)
+    assert window._current_exam.course_grades is None
+    assert "course" not in window._evaluation_overview_tree["displaycolumns"]
+
+
+def test_one_csv_name_for_two_people_is_refused(evaluation, tmp_path, monkeypatch):
+    window = evaluation
+    popup = _open_grade_assignment(window, tmp_path, monkeypatch, "Name;Note\nAnna;1\nBen;2\n")
+    combos = [w for w in _descendants(popup) if w.winfo_class() == "TCombobox"]
+    combos[1].set("Anna")  # Ben -> Anna as well
+    _button(popup, "Übernehmen").invoke()
+    assert any("„Anna“: Anna, Ben" in text for text in window.shown)
+    assert window._current_exam.course_grades is None and popup.winfo_exists()
+    popup._request_close()
+
+
+def test_removing_course_grades_is_one_undo_step(evaluation):
+    window = evaluation
+    window._current_exam = window._controller.set_course_grades_immediate(
+        exam=window._current_exam, course_grades=CourseGrades("Trendnote", {"anna": "2"})
+    )
+    window._remove_course_grades()
+    assert window._current_exam.course_grades is None
+    assert window._controller.undo()
+    settle(window, 50)
+    assert window._current_exam.course_grades == CourseGrades("Trendnote", {"anna": "2"})
+
+
+def test_batch_export_names_the_course_grade_section(evaluation):
+    window = evaluation
+    window._close_evaluation_popup()
+    window._open_batch_export_popup()
+    texts = [w.cget("text") for w in _descendants(window._batch_export_popup) if "text" in w.keys()]
+    assert "Eingelesene Note (keine eingelesen)" in texts
+    window._close_batch_export_popup()
+    window._current_exam = window._controller.set_course_grades_immediate(
+        exam=window._current_exam, course_grades=CourseGrades("Endnote", {"anna": "1"})
+    )
+    window._open_batch_export_popup()
+    texts = [w.cget("text") for w in _descendants(window._batch_export_popup) if "text" in w.keys()]
+    assert "Eingelesene Note (Endnote)" in texts and window._batch_export_section_vars["course_grade"].get()
+    window._close_batch_export_popup()

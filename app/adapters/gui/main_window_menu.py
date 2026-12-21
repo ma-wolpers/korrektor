@@ -136,6 +136,7 @@ class MainWindowMenuMixin:
             SharedMenuItem(type="command", label="Klausurdaten bearbeiten…", command=self._menu_edit_exam_details),
             SharedMenuItem(type="command", label="Aus Blattwerk neu einlesen", command=self._menu_reload_blattwerk),
             SharedMenuItem(type="command", label="Namen erfassen & umbenennen…", command=self.open_naming_window),
+            SharedMenuItem(type="command", label="Noten aus CSV einlesen…", command=self._import_course_grades),
         )
 
     def _menu_items_mode(self):

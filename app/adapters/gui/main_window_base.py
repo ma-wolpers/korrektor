@@ -117,6 +117,7 @@ class MainWindowBase(BwBaseWindow):
         self._evaluation_task_cursor = 0
         self._evaluation_photos: dict[str, ui.PhotoImage] = {}
         self._batch_export_popup: ScrollablePopupWindow | None = None
+        self._course_grade_popup: ScrollablePopupWindow | None = None  # Zuordnungsdialog "Noten einlesen"
         self._batch_export_scores: dict[str, dict[str, float]] | None = None
         self._batch_export_list: ui.Listbox | None = None
         self._batch_export_section_vars: dict[str, ui.BooleanVar] = {}

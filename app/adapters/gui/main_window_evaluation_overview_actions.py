@@ -5,6 +5,9 @@ All actions reuse the existing controller methods unchanged:
 * "Feedbackseite anhängen/aktualisieren": ``append_student_result_report_to_pdfs_immediate``
   for the whole selection - persons that already have a page get it replaced
   (``replace_existing``), so a mixed selection is fine. One undo step per action.
+* "Noten aus CSV einlesen…" / "Eingelesene Noten entfernen": the eingelesene Note (e.g. Trendnote
+  from Kartograph) for the Feedbackseite - whole exam, not the selection
+  (``main_window_course_grades.py``).
 * "Feedbackseite entfernen": the controller requires every given person to have a page,
   so only selected persons **with** a page are passed; the others are named as skipped.
 * Errors: the controller is all-or-nothing with rollback and its own error message;
@@ -33,7 +36,7 @@ class MainWindowEvaluationOverviewActionsMixin:
     """Selection buttons, feedback page and export actions of the overview."""
 
     def _build_evaluation_overview_actions(self, parent: widgets.Frame) -> None:
-        """Rows: selection · chart for page/export · feedback page · file export."""
+        """Rows: selection · chart for page/export · feedback page · eingelesene Note · file export."""
         selection_row = widgets.Frame(parent)
         selection_row.pack(fill=ui.X, pady=(8, 0))
         widgets.Button(selection_row, text="Alle auswählen", style="SecondaryAction.TButton",
@@ -57,6 +60,16 @@ class MainWindowEvaluationOverviewActionsMixin:
                                               "(eine schon vorhandene wird ersetzt)")
         widgets.Button(page_row, text="Feedbackseite entfernen", style="SecondaryAction.TButton",
                        command=self._remove_evaluation_feedback).pack(side=ui.LEFT, padx=(8, 0))
+
+        grades_row = widgets.Frame(parent)
+        grades_row.pack(fill=ui.X, pady=(8, 0))
+        import_button = widgets.Button(grades_row, text="Noten aus CSV einlesen…", style="SecondaryAction.TButton",
+                                       command=lambda: self._import_course_grades(from_evaluation=True))
+        import_button.pack(side=ui.LEFT)
+        self._attach_hover_help(import_button, label="Liest z. B. die Trendnote aus einer Kartograph-CSV ein; sie steht "
+                                                     "dann auf der Feedbackseite (gilt für alle Personen der Klausur)")
+        widgets.Button(grades_row, text="Eingelesene Noten entfernen", style="SecondaryAction.TButton",
+                       command=self._remove_course_grades).pack(side=ui.LEFT, padx=(8, 0))
 
         export_row = widgets.Frame(parent)
         export_row.pack(fill=ui.X, pady=(8, 0))

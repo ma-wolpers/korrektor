@@ -67,6 +67,7 @@ from app.adapters.gui.main_window_evaluation_statistics import MainWindowEvaluat
 from app.adapters.gui.main_window_evaluation_symbols import MainWindowEvaluationSymbolsMixin
 from app.adapters.gui.main_window_evaluation_task import MainWindowEvaluationTaskMixin
 from app.adapters.gui.main_window_batch_export import MainWindowBatchExportMixin
+from app.adapters.gui.main_window_course_grades import MainWindowCourseGradesMixin
 from app.adapters.gui.main_window_reading_canvas import MainWindowReadingCanvasMixin
 from app.adapters.gui.main_window_reading import MainWindowReadingMixin
 from app.adapters.gui.main_window_zuschnitt_navigation import MainWindowZuschnittNavigationMixin
@@ -139,6 +140,7 @@ class MainWindow(
     MainWindowEvaluationStatisticsMixin,
     MainWindowEvaluationSymbolsMixin,
     MainWindowBatchExportMixin,
+    MainWindowCourseGradesMixin,
     MainWindowReadingCanvasMixin,
     MainWindowReadingMixin,
     MainWindowZuschnittNavigationMixin,
