@@ -133,7 +133,8 @@ class MainWindowCorrectionNavigationMixin:
         clamped to the new content) - unless it was at the bottom before the switch
         (incl. "everything visible"), then the new person's preview is scrolled to
         its bottom as well, so working through the last region of a task stays at
-        the same place from person to person.
+        the same place from person to person. Afterwards the PDF of the next
+        person in the direction of the move is preloaded (S2b).
         """
         if not self._correction_mode_active or not self._correction_student_indices:
             return
@@ -141,6 +142,7 @@ class MainWindowCorrectionNavigationMixin:
         self._cancel_supersymbol_filter()
         self._save_current_correction_score()
         self._save_current_correction_comment()
+        direction = -1 if cursor < self._correction_cursor else 1  # before wrapping: -1 → back, n → forward
         self._correction_cursor = cursor % len(self._correction_student_indices)
         self._student_cursor = self._correction_student_indices[self._correction_cursor]
         self._correction_selected_annotation_id = None
@@ -152,6 +154,7 @@ class MainWindowCorrectionNavigationMixin:
         self._refresh_correction_completion_controls()
         self._refresh_correction_nav_dropdowns()
         self._focus_first_input_field()
+        self._preload_neighbour_pdf(self._correction_student_indices, self._correction_cursor, direction)
 
     def _on_correction_task_picked(self, code: Hashable) -> None:
         """Task dropdown pick (user only)."""

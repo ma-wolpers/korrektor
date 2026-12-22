@@ -111,7 +111,13 @@ class MainWindowReadingMixin:
             return None
         return self._current_exam.students[self._reading_student_cursor]
 
-    def _render_current_reading_page(self) -> None:
+    def _render_current_reading_page(self, *, turn_direction: int = 1) -> None:
+        """Show the current page of the current Abgabe (or the Superseite) and preload the neighbour.
+
+        Args:
+            turn_direction: The way the user last turned between Abgaben (``-1``
+                after "◄"); the next PDF that way is read in the background (S2b).
+        """
         student = self._get_reading_student()
         if student is None or self._current_exam is None:
             return
@@ -127,6 +133,8 @@ class MainWindowReadingMixin:
             return
 
         self._render_pdf_page(student=student, page_number=self._reading_page)
+        everyone = range(len(self._current_exam.students))
+        self._preload_neighbour_pdf(everyone, self._reading_student_cursor, turn_direction)
 
         extra_marker = " (nicht alle haben diese Seite – Bereiche hier in Schritt 2)" if self._reading_page > shared_page_limit(self._current_exam) else ""
         self._reading_info_var.set(

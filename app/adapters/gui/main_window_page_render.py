@@ -98,6 +98,24 @@ class MainWindowPageRenderMixin:
         # and the number of students actually merged into it (for "Quellen: N").
         return merged_pixmap, reference_rect, len(pixmaps)
 
+    def _preload_neighbour_pdf(self, student_indices: Sequence[int], position: int, direction: int) -> None:
+        """Preload the PDF of the person one step after ``position`` in ``direction`` (S2b, decision 47).
+
+        Args:
+            student_indices: The order the user turns through (indices into
+                ``exam.students``; the correction mode's filtered list or all).
+            position: The current place in ``student_indices``.
+            direction: ``+1`` or ``-1`` - the way the user last turned; wraps
+                around like the navigation itself.
+
+        Only bytes are read in the background (`PdfDocumentCache.preload`);
+        nothing happens with fewer than two people or without an open exam.
+        """
+        if self._current_exam is None or len(student_indices) < 2:
+            return
+        student = self._current_exam.students[student_indices[(position + direction) % len(student_indices)]]
+        self._pdf_documents.preload(Path(self._current_exam.folder_path) / student.pdf_filename)
+
     def _render_pdf_page(self, *, student: StudentExam, page_number: int) -> None:
         if self._current_exam is None:
             return

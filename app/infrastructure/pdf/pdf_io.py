@@ -34,7 +34,16 @@ def open_pdf(path: Path) -> fitz.Document:
         fitz.FileDataError: the bytes are no document PyMuPDF can open
             (``EmptyFileError`` for an empty file).
     """
-    return fitz.open(stream=read_bytes(path))
+    return open_pdf_bytes(read_bytes(path))
+
+
+def open_pdf_bytes(data: bytes) -> fitz.Document:
+    """Open a PDF already read into memory (by `open_pdf` or the preloader of `PdfDocumentCache`).
+
+    Raises:
+        fitz.FileDataError: ``data`` is no document PyMuPDF can open.
+    """
+    return fitz.open(stream=data)
 
 
 def save_pdf(

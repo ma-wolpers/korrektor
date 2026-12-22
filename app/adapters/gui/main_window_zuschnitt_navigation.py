@@ -187,7 +187,7 @@ class MainWindowZuschnittNavigationMixin:
         cursor = cursor_for_student_step(walk, start, delta, exact=exact)
         if cursor is not None:
             self._reading_student_cursor, self._reading_page = walk[cursor]
-            self._render_current_reading_page()
+            self._render_current_reading_page(turn_direction=-1 if delta < 0 else 1)
         elif exact:
             self._report_no_other_abgabe(self._reading_page)
 
