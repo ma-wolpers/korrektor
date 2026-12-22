@@ -130,9 +130,12 @@ class MainWindowOverviewMixin:
 
         Switching to another exam first writes the previous one's pending PDFs
         (`_flush_pending_pdfs`); reopening the same exam does not - it is
-        reloaded because the file changed, so the copy in memory is outdated.
+        reloaded because the file changed, so the copy in memory is outdated;
+        its open Zuschnitt drafts are kept where they still fit
+        (`_keep_placeable_drafts`), another exam's are dropped.
         """
-        if self._current_exam is not None and self._current_exam.exam_id != exam.exam_id:
+        same_exam = self._current_exam is not None and self._current_exam.exam_id == exam.exam_id
+        if self._current_exam is not None and not same_exam:
             self._flush_pending_pdfs()
         self._close_all_cached_documents()
         self._detail_exam_file = exam_file
@@ -157,7 +160,10 @@ class MainWindowOverviewMixin:
         self._status_var.set(f"Detailansicht: {exam.exam_name}")
         self._reading_info_var.set("Zuschnitt: bereit")
         self._reading_canvas.delete("all")
-        self._draft_regions.clear()
+        if same_exam:  # reload (undo/redo): open Zuschnitt drafts stay where they still fit
+            self._keep_placeable_drafts(exam)
+        else:
+            self._draft_regions.clear()
         self._hide_correction_controls()
         self._close_extra_popup()
         self._selected_region_id = None
@@ -171,11 +177,11 @@ class MainWindowOverviewMixin:
             return
         if self._current_exam.exam_id != exam_id:
             return
-        self._return_to_overview()
+        self._return_to_overview(ask=False)
 
     def on_exam_index_dir_changed(self, index_root: Path) -> None:
         self._exam_index_dir_value = str(index_root)
-        self._return_to_overview()
+        self._return_to_overview(ask=False)
 
     def sync_current_exam_from_repository(self) -> None:
         """Reopen the current exam from disk after a "lifecycle" change (mode state is reset).
@@ -192,7 +198,7 @@ class MainWindowOverviewMixin:
         if not exam_file.exists():
             exam_file = repo.exam_file_for_id(self._current_exam.exam_id)
         if exam_file is None or not exam_file.exists():
-            self._return_to_overview()
+            self._return_to_overview(ask=False)
             return
 
         exam = self.deps.exam_repository.load_exam(exam_file)
@@ -229,7 +235,7 @@ class MainWindowOverviewMixin:
 
         exam_file = self.deps.exam_repository.exam_file_for(self._current_exam)
         if not exam_file.exists():
-            self._return_to_overview()
+            self._return_to_overview(ask=False)
             return
 
         self._current_exam = self.deps.exam_repository.load_exam(exam_file)

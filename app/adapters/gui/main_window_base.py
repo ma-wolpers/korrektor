@@ -239,7 +239,7 @@ class MainWindowBase(BwBaseWindow):
             theme_key=self._tooltip_theme_key,
             min_width=_min_width,
             min_height=_min_height,
-            on_close=self._on_main_window_close,
+            on_close=self._on_close_requested,  # open drafts first, then the PDF flush
         )
 
     def build_menu(self) -> list:

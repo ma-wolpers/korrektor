@@ -57,25 +57,7 @@ class MainWindowDispatchMixin:
             self._status_var.set("Bereits in Gesamtübersicht")
             return
 
-        self._current_exam = None
-        self._detail_name.set("-")
-        self._detail_pages.set("Standardseiten: -")
-        self._detail_students.set("Schüler:innen: -")
-        self._detail_regions.set("Fertig korrigiert -")
-        self._detail_status.set("Status: -")
-        self._active_student.set("Aktive Person: -")
-        self._reading_active = False
-        self._extra_mode_active = False
-        self._extra_sequence = []
-        self._pending_student_names.clear()
-        self._end_naming_window()
-        self._correction_mode_active = False
-        self._correction_student_indices = []
-        self._reading_info_var.set("Zuschnitt: nicht aktiv")
-        self._draft_regions.clear()
-        self._reading_canvas.delete("all")
-        self._hide_correction_controls()
-        self._close_extra_popup()
+        # The one way back (asks about open drafts, writes pending PDFs while the exam is still set).
         self._return_to_overview()
 
     def _on_points_focus_out(self, _event: object) -> None:

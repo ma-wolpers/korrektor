@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Zuschnitt-Drafts: still liegen lassen, Abschluss blockieren, vor Verlust fragen (2026-12-22, Nutzerwunsch; Entscheidungen: blockieren + Liste, warnen beim Verlassen, beim Neuladen behalten, Escape-Altfund mit beheben).**
+  - Passungs-Check: passt ohne Modelländerung - Drafts bleiben GUI-Zustand, `validate_regions` (>= 1 Aufgabe) unverändert; die Draft-Logik sitzt in `zuschnitt_drafts.py` (Texte, `drafts_still_placeable` über `region_placement_error`, Mixin).
+  - Altfund behoben: Der Escape-Pfad `ESCAPE_POP_PARENT` in `main_window_dispatch.py` kopierte den Reset von `_return_to_overview` und setzte `_current_exam = None` vorher, sodass `_flush_pending_pdfs` dort nichts schrieb. Jetzt ruft er nur `_return_to_overview()`; die drei Resets, die nur die Kopie hatte (`_extra_sequence`, `_correction_student_indices`, `_hide_correction_controls`), stehen jetzt dort.
+  - Befund: ein Button-Klick nimmt einem Tk-Eingabefeld den Fokus nicht, ein Klick auf die Seite (`bind_drag`) auch nicht - die Sofort-Meldung kam von Liste, Dropdowns und Escape. Darum committet „Zuschnitt abschließen“ den ausgewählten Draft ausdrücklich.
+  - Offener Altfund: `DraftRegion.task_specs` wird nie gefüllt; eine abgelehnte Eingabe in einem Draft geht beim Wechsel der Auswahl verloren (der Docstring versprach das Gegenteil).
 - **Vorladen der nächsten Scan-PDF (2026-12-22, bw-gui-Plan Speed-Check S2b, Entscheidung 47).**
   - `PdfDocumentCache.preload` + `_take_preloaded`; `run_in_background` als Konstruktor-Naht (Tests: synchron bzw. aufzeichnend, ein Test mit dem echten Daemon-Thread). `pdf_io.open_pdf_bytes` als gemeinsamer Öffnen-Schritt.
   - Abweichung vom Plantext: statt Übergabe per `after` holt die Anzeige die Bytes ab (Pull). Damit ruft nie ein Fremdthread Tk auf, und beim Fensterende ist nichts abzubrechen.

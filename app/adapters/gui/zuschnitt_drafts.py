@@ -18,6 +18,10 @@ Lifecycle (binding, see docs/ARCHITEKTUR.md "Zuschnitt"):
 
 GRENZE: drafts do not survive a restart of the program; the question on
 closing is the only protection.
+GRENZE: creating or adopting another exam while the current one has open
+drafts ("Neue Klausur", "Klausur übernehmen" from the detail view) opens it
+directly through `open_exam_detail`, which cannot be cancelled any more -
+those drafts are dropped without the question.
 """
 
 from __future__ import annotations
@@ -125,6 +129,17 @@ class MainWindowZuschnittDraftsMixin:
                 f"{listing}\n\nTrotzdem schließen?",
             )
         )
+
+    def _on_close_requested(self) -> bool:
+        """``on_close`` of the main window (close button and "Beenden"): ask about open drafts, then the PDF flush.
+
+        ``False`` cancels closing (bw-gui ``AppShell`` contract), so "Nein"
+        keeps the program open with its drafts. Otherwise
+        `_on_main_window_close` writes pending PDFs and never blocks.
+        """
+        if not self._confirm_discard_drafts():
+            return False
+        return self._on_main_window_close()
 
     def _keep_placeable_drafts(self, exam: ExamProject) -> None:
         """On reloading the same exam: keep the drafts that still fit ``exam``, name dropped ones in the status line."""

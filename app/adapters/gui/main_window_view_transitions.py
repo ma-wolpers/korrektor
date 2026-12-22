@@ -55,21 +55,32 @@ class MainWindowViewTransitionsMixin:
         self._status_var.set("Zuschnitt verlassen")
         self._show_detail_mode()
 
-    def _return_to_overview(self) -> None:
-        """Close the current exam and all its active mode state, showing the overview.
+    def _return_to_overview(self, *, ask: bool = True) -> bool:
+        """Close the current exam and all its active mode state, showing the overview; ``False`` = the user stayed.
 
-        Pending PDFs of the exam are written first (`_flush_pending_pdfs`, "spätestens").
+        The single way back to the overview (menu, button, Escape). With
+        ``ask`` (user actions) open Zuschnitt drafts are confirmed first
+        (`_confirm_discard_drafts`); "Nein" leaves everything as it is.
+        Callers reacting to something that already happened (exam deleted,
+        exam file gone, index folder changed) pass ``ask=False``. Pending
+        PDFs of the exam are written first (`_flush_pending_pdfs`,
+        "spätestens") - while ``_current_exam`` is still set, which the flush
+        needs.
         """
+        if ask and not self._confirm_discard_drafts():
+            return False
         self._flush_pending_pdfs()
         self._close_all_cached_documents()
         self._current_exam = None
         self._detail_exam_file = None
         self._reading_active = False
         self._extra_mode_active = False
+        self._extra_sequence = []
         self._pending_student_names.clear()
         self._end_naming_window()
         self._end_scan_session()
         self._correction_mode_active = False
+        self._correction_student_indices = []
         self._superpage_var.set(False)
         self._selected_region_id = None
         self._selected_region_kind = None
@@ -97,6 +108,7 @@ class MainWindowViewTransitionsMixin:
             self._correction_finished_var.set(False)
         if hasattr(self, "_correction_finished_all_var"):
             self._correction_finished_all_var.set(False)
+        self._hide_correction_controls()
         self._close_extra_popup()
         self._reading_canvas.delete("all")
         if hasattr(self, "_correction_canvas"):
@@ -108,6 +120,7 @@ class MainWindowViewTransitionsMixin:
         self._show_view("overview")
         self._in_detail_mode = False
         self._status_var.set("Zur Übersicht zurückgekehrt")
+        return True
 
     def _show_correction_controls(self) -> None:
         if self._correction_controls_frame is None:

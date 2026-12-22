@@ -333,3 +333,76 @@ def test_redraw_moves_a_draft_and_keeps_its_typed_tasks(step2_window, monkeypatc
     assert draft.box != old_box and draft.box[0] > old_box[0] and draft.area_codes == label
     assert window._quick_tasks_var.get() == "1A" and errors == []
     assert window.deps.undo_history.peek_undo() is last_action
+
+
+def _add_draft(window, draft_id: str, student_pdf: str, page: int, label: str) -> None:
+    from app.adapters.gui.main_window_types import DraftRegion
+
+    window._draft_regions[draft_id] = DraftRegion(draft_id, student_pdf, page, (10.0, 10.0, 90.0, 90.0), [label], [])
+
+
+def test_leaving_with_open_drafts_asks_and_no_keeps_everything(step2_window, monkeypatch):
+    """Back to the overview (menu, button, Escape) asks about open drafts; "Nein" stays, "Ja" discards them."""
+    from app.adapters.gui import dialog_services
+
+    window = step2_window
+    questions: list[str] = []
+    answer = {"value": False}
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda title, text, **_: questions.append(text) or answer["value"])
+    _add_draft(window, "d1", "", 1, "Q")
+
+    assert window._return_to_overview() is False
+    assert window._current_exam is not None and list(window._draft_regions) == ["d1"]
+    assert "Superseite S. 1: Bereich Q" in questions[0]
+
+    answer["value"] = True
+    assert window._return_to_overview() is True
+    assert window._current_exam is None and not window._draft_regions
+
+
+def test_escape_to_overview_writes_pending_pdfs_and_asks_about_drafts(step2_window, monkeypatch):
+    """Escape from the detail view takes the one way back: drafts are asked about and the PDF flush sees the exam."""
+    from app.adapters.gui import dialog_services
+
+    window = step2_window
+    window._leave_reading_view()
+    settle(window)
+    flushed_with_exam: list[bool] = []
+    monkeypatch.setattr(window, "_flush_pending_pdfs", lambda: flushed_with_exam.append(window._current_exam is not None))
+    monkeypatch.setattr(window.root, "focus_get", lambda: None)
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda *a, **k: False)
+    _add_draft(window, "d1", "", 1, "Q")
+
+    window._on_escape(None)
+    assert window._current_exam is not None and flushed_with_exam == []
+
+    window._draft_regions.clear()
+    window._on_escape(None)
+    assert window._current_exam is None and flushed_with_exam == [True]
+
+
+def test_closing_the_program_with_open_drafts_can_be_cancelled(step2_window, monkeypatch):
+    """``on_close`` returns ``False`` on "Nein" (bw-gui then keeps the window) and skips the PDF flush."""
+    from app.adapters.gui import dialog_services
+
+    window = step2_window
+    closed: list[bool] = []
+    monkeypatch.setattr(window, "_on_main_window_close", lambda: closed.append(True) or True)
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda *a, **k: False)
+    _add_draft(window, "d1", "Ben.pdf", 2, "Q")
+    assert window._on_close_requested() is False and closed == []
+
+    window._draft_regions.clear()
+    assert window._on_close_requested() is True and closed == [True]
+
+
+def test_reloading_the_same_exam_keeps_drafts_that_still_fit(step2_window):
+    """Undo/redo of a lifecycle step reopens the exam: drafts stay, only one on a page that is gone is dropped."""
+    window = step2_window
+    _add_draft(window, "keep", "Anna.pdf", 2, "Q")
+    _add_draft(window, "drop", "Anna.pdf", 3, "R")  # Anna has only 2 pages
+
+    window.sync_current_exam_from_repository()
+    settle(window)
+    assert list(window._draft_regions) == ["keep"]
+    assert "1 offene(r) Bereich(e)" in window._status_var.get()
