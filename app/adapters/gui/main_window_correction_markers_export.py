@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.adapters.gui.dialog_services import messagebox
+from app.adapters.gui.listing_texts import bullet_listing
 from app.adapters.gui.main_window_pdf_mark_sync import PdfMarkStatus, pdf_status_text
 from app.core.domain.mark_labels import mark_label, mark_location_line
 from app.core.domain.models import PdfAnnotation
@@ -74,16 +75,13 @@ class MainWindowCorrectionMarkersExportMixin:
         """Name every Superposition mark that kept its last text because its value is missing now, and why."""
         names = {student.pdf_filename: student.display_name for student in self._current_exam.students}
         lines = [
-            f"• {names.get(item.student_pdf, item.student_pdf)}, S. {item.page_number}: {mark_label(item)} – {problem}"
+            f"{names.get(item.student_pdf, item.student_pdf)}, S. {item.page_number}: {mark_label(item)} – {problem}"
             for item, problem in stale
         ]
-        shown = lines[: self._OUTSIDE_PREVIEW_LINES]
-        if len(lines) > len(shown):
-            shown.append(f"… und {len(lines) - len(shown)} weitere")
         messagebox.showwarning(
             "Exporthinweis",
             "Diese eingefügten Werte ließen sich nicht neu berechnen und stehen mit dem zuletzt bekannten Wert in der PDF:\n\n"
-            + "\n".join(shown),
+            + bullet_listing(lines, self._OUTSIDE_PREVIEW_LINES),
         )
 
     def _offer_to_delete_outside_marks(self, annotations: list[PdfAnnotation]) -> None:
@@ -93,17 +91,14 @@ class MainWindowCorrectionMarkersExportMixin:
         "Nein" keeps them - they stay in the exam and in the preview, just not in the PDF.
         """
         names = {student.pdf_filename: student.display_name for student in self._current_exam.students}
-        lines = [f"• {mark_location_line(item, names.get(item.student_pdf, item.student_pdf))}" for item in annotations]
-        shown = lines[: self._OUTSIDE_PREVIEW_LINES]
-        if len(lines) > len(shown):
-            shown.append(f"… und {len(lines) - len(shown)} weitere")
+        lines = [mark_location_line(item, names.get(item.student_pdf, item.student_pdf)) for item in annotations]
         count = len(annotations)
         subject = "Diese Markierung liegt" if count == 1 else f"Diese {count} Markierungen liegen"
         question = "Markierung löschen?" if count == 1 else f"Alle {count} löschen?"
         if not messagebox.askyesno(
             "Exporthinweis",
             f"{subject} außerhalb ihres Bereichs und wurde{'' if count == 1 else 'n'} nicht in die PDF übernommen:\n\n"
-            + "\n".join(shown)
+            + bullet_listing(lines, self._OUTSIDE_PREVIEW_LINES)
             + f"\n\n{question} (Rückgängig mit Strg+Z)",
         ):
             return

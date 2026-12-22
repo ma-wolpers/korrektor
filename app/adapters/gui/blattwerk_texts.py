@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from app.adapters.gui.listing_texts import bullet_listing
 from app.core.domain.blattwerk_catalog import Expectation, points_text
 from app.core.domain.blattwerk_sync import CatalogChanges
 from app.core.domain.catalog_tasks import CatalogDeviation
@@ -50,12 +51,6 @@ def remap_label(text: str, ticked_by: int) -> str:
     return f"„{shortened(text, 160)}“\n(bei {ticked_by} {'Person' if ticked_by == 1 else 'Personen'} abgehakt)"
 
 
-def _listing(lines: list[str]) -> str:
-    shown = lines[:_LIST_LIMIT]
-    more = [f"… und {len(lines) - _LIST_LIMIT} weitere"] if len(lines) > _LIST_LIMIT else []
-    return "\n".join(f"• {line}" for line in [*shown, *more])
-
-
 def catalog_changes_text(changes: CatalogChanges, display_names: Mapping[str, str]) -> str:
     """What a new catalog changes or affects, grouped; ``display_names`` maps student_id -> name."""
     parts = []
@@ -66,10 +61,10 @@ def catalog_changes_text(changes: CatalogChanges, display_names: Mapping[str, st
             if change.old_bonus != change.new_bonus:
                 line += ", jetzt Bonusaufgabe" if change.new_bonus else ", keine Bonusaufgabe mehr"
             lines.append(line)
-        parts.append("In Blattwerk andere Punkte als in dieser Klausur:\n" + _listing(lines))
+        parts.append("In Blattwerk andere Punkte als in dieser Klausur:\n" + bullet_listing(lines, _LIST_LIMIT))
     if changes.over_max:
         lines = [f"{display_names.get(student, student)}, {code}: {points_text(points)} von jetzt {points_text(maximum)} P" for student, code, points, maximum in changes.over_max]
-        parts.append("Bewertungen über dem neuen Höchstwert (bitte nachkorrigieren, sie bleiben stehen):\n" + _listing(lines))
+        parts.append("Bewertungen über dem neuen Höchstwert (bitte nachkorrigieren, sie bleiben stehen):\n" + bullet_listing(lines, _LIST_LIMIT))
     if changes.moved:
         parts.append("Häkchen bleiben, die Erwartungen sind nur umformuliert oder umsortiert: " + ", ".join(changes.moved))
     if changes.lost:
@@ -79,7 +74,7 @@ def catalog_changes_text(changes: CatalogChanges, display_names: Mapping[str, st
         ]
         parts.append(
             "Häkchen entfallen (Erwartung neu oder ersetzt). Die Punkte folgen den übrigen Häkchen, "
-            "die Abgabe ist dort wieder nicht fertig:\n" + _listing(lines)
+            "die Abgabe ist dort wieder nicht fertig:\n" + bullet_listing(lines, _LIST_LIMIT)
         )
     if changes.dropped:
         parts.append(

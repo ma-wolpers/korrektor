@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.adapters.gui.dialog_services import choicedialog, messagebox
+from app.adapters.gui.listing_texts import bullet_listing
 from app.adapters.gui.local_keys import ENTER, bind_widget_keys
 from app.adapters.gui.scan_workshop_session import ScanWorkshopSession
 from app.adapters.gui.scan_workshop_texts import PAGE_LIST_COLUMNS, scan_key_help_text
@@ -251,10 +252,9 @@ class MainWindowScanWorkshopMixin:
             messagebox.showerror("Scan-Werkstatt", f"Planung fehlgeschlagen:\n{exc}")
             return None
         names = ", ".join(session.display_names[pdf] for pdf in changed)
-        dropped = list(remap.dropped[:_MAX_LISTED]) + ([f"… und {len(remap.dropped) - _MAX_LISTED} weitere"] if len(remap.dropped) > _MAX_LISTED else [])
         text = f"Geändert werden die PDFs von: {names}.\n\nDie Originale werden im Klausurordner unter .korrektor_originale gesichert."
-        if dropped:
-            text += "\n\nAuf gelöschten Seiten entfällt:\n" + "\n".join(f"• {item}" for item in dropped)
+        if remap.dropped:
+            text += "\n\nAuf gelöschten Seiten entfällt:\n" + bullet_listing(remap.dropped, _MAX_LISTED)
         text += (
             "\n\nSymbole wandern mit ihrer Seite (auch beim Drehen). Markierungen, die schon in den PDFs stehen, "
             "kommen danach von selbst neu hinein (spätestens vor dem Sammelexport).\n\n"

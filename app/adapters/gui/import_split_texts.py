@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
+from app.adapters.gui.listing_texts import bullet_listing
 from app.core.domain.pdf_split_groups import MAX_GROUPS, GroupedSplitPlan, GroupNameProblem
 from app.core.domain.pdf_split_naming import SplitFilePlan, SplitSection
 from app.infrastructure.pdf.pdf_merger import MergedSourceSpan
@@ -138,17 +139,9 @@ def group_name_problem_text(problem: GroupNameProblem) -> str:
     }[problem]
 
 
-def _listed(lines: Sequence[str]) -> str:
-    """At most `_MAX_LISTED` bullet lines plus ``"… und N weitere"``."""
-    shown = list(lines[:_MAX_LISTED])
-    if len(lines) > len(shown):
-        shown.append(f"… und {len(lines) - len(shown)} weitere")
-    return "\n".join(shown)
-
-
 def _section_line(section: SplitSection, plan: SplitFilePlan | GroupedSplitPlan) -> str:
-    """``"• Seiten 3-4"``, with several Klausuren ``"• Seiten 3-4 (Bio 10b)"``."""
-    line = f"• {format_page_ranges([(section.start_page, section.end_page)])}"
+    """``"Seiten 3-4"``, with several Klausuren ``"Seiten 3-4 (Bio 10b)"`` (one entry for `bullet_listing`)."""
+    line = format_page_ranges([(section.start_page, section.end_page)])
     group = plan.group_of(section) if isinstance(plan, GroupedSplitPlan) and len(plan.groups) > 1 else None
     return f"{line} ({group.name})" if group is not None else line
 
@@ -158,7 +151,7 @@ def discard_warning_text(plan: SplitFilePlan | GroupedSplitPlan) -> str:
     lines = [_section_line(section, plan) for section in plan.discarded_sections]
     return (
         "Diese Abschnitte haben keinen Namen und werden verworfen (nirgendwo gespeichert):\n\n"
-        + _listed(lines)
+        + bullet_listing(lines, _MAX_LISTED)
         + "\n\nNur den Namen vergessen? Dann „Nein“ wählen und den Namen eintragen.\n\nVerwerfen und aufteilen?"
     )
 
@@ -168,7 +161,7 @@ def invalid_names_text(plan: SplitFilePlan | GroupedSplitPlan) -> str:
     lines = [f"{_section_line(section, plan)}: „{section.name}“" for section in plan.invalid_name_sections]
     return (
         "Diese Namen ergeben keinen gültigen Dateinamen:\n\n"
-        + _listed(lines)
+        + bullet_listing(lines, _MAX_LISTED)
         + "\n\nBitte die Namen ändern (oder leeren, um die Seiten zu verwerfen)."
     )
 
@@ -197,13 +190,13 @@ def split_summary_text(plan: SplitFilePlan | GroupedSplitPlan, output_dir: Path,
         text += f"\n\nVerworfen (ohne Namen): {format_page_ranges(ranges)}"
     if plan.merged_groups:
         merged = [
-            f"• {group[0].name}: {format_page_ranges([(s.start_page, s.end_page) for s in group])}"
+            f"{group[0].name}: {format_page_ranges([(s.start_page, s.end_page) for s in group])}"
             for group in plan.merged_groups
         ]
-        text += "\n\nZusammengeführt:\n" + "\n".join(merged[:_MAX_LISTED])
+        text += "\n\nZusammengeführt:\n" + bullet_listing(merged, _MAX_LISTED)
     if plan.suffixed_files:
-        suffixed = [f"• {planned.display_name} → {planned.filename}" for planned in plan.suffixed_files]
-        text += "\n\nWegen gleicher Dateinamen umbenannt:\n" + "\n".join(suffixed[:_MAX_LISTED])
+        suffixed = [f"{planned.display_name} → {planned.filename}" for planned in plan.suffixed_files]
+        text += "\n\nWegen gleicher Dateinamen umbenannt:\n" + bullet_listing(suffixed, _MAX_LISTED)
     return text
 
 

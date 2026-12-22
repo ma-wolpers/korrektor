@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
+from app.adapters.gui.listing_texts import bullet_listing
 from app.infrastructure.imaging.scan_autocorrect import AutoResult, Progress, run_autocorrect
 from bw_gui.dialogs import ChoiceOption
 
@@ -149,7 +150,6 @@ def scan_auto_summary(result: AutoResult, display_names: dict[str, str], review_
         lines.append(f"{review_count} Seite(n) bitte prüfen (Spalte „Status“: unsicher, doppelt?, keine Grundseite, vermutlich leer).")
     missing = [f"{display_names.get(pdf, pdf)}: GS {', '.join(map(str, plan.missing_slots))}" for pdf, plan in plans.items() if plan.missing_slots]
     if missing:
-        listed = missing[:_MAX_LISTED] + ([f"… und {len(missing) - _MAX_LISTED} weitere"] if len(missing) > _MAX_LISTED else [])
-        lines.append("\nEs fehlt eine Grundseite (die Seiten danach stehen eine Position zu früh):\n" + "\n".join(f"• {item}" for item in listed))
+        lines.append("\nEs fehlt eine Grundseite (die Seiten danach stehen eine Position zu früh):\n" + bullet_listing(missing, _MAX_LISTED))
     lines.append("\nNichts ist gespeichert, bis du „Änderungen übernehmen“ wählst.")
     return "\n".join(lines)

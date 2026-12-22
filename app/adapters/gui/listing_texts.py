@@ -18,9 +18,10 @@ def bullet_listing(lines: Sequence[str], limit: int = DEFAULT_LIST_LIMIT) -> str
     Returns:
         The lines joined with newlines; ``""`` for no lines.
 
-    GRENZE: several older dialogs still build this cap themselves
-    (Scan-Werkstatt, import split, Blattwerk texts, region edit); new dialogs
-    use this function.
+    The only place that caps a list in a dialog text of the GUI layer (each
+    caller passes its own ``limit``). Outside it: the core's catalog
+    validation (`blattwerk_catalog`, may not import the GUI) and the overview's
+    "erste Meldung (N weitere)" summary, which is no list.
     """
     limit = max(1, limit)
     shown = [f"• {line}" for line in lines[:limit]]

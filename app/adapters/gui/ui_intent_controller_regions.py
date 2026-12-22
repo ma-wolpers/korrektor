@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from app.adapters.gui import blattwerk_texts
 from app.adapters.gui.dialog_services import messagebox
+from app.adapters.gui.listing_texts import bullet_listing
 from app.core.domain.catalog_tasks import catalog_deviations, with_catalog_points
 from app.core.domain.models import ExamProject, RegionBox
 from app.core.domain.page_coverage import pages_missing_markings
@@ -190,12 +191,9 @@ class UiIntentControllerRegionsMixin:
         """
         sections = [task_text] if task_text else []
         if result.removed_marks:
-            listed = list(result.removed_marks[:_MAX_LISTED])
-            if len(result.removed_marks) > _MAX_LISTED:
-                listed.append(f"… und {len(result.removed_marks) - _MAX_LISTED} weitere")
             sections.append(
                 "Diese Symbole gehören danach zu keiner Aufgabe ihres Bereichs mehr und werden entfernt:\n"
-                + "\n".join(f"• {item}" for item in listed)
+                + bullet_listing(result.removed_marks, _MAX_LISTED)
             )
         if sections:
             title = "Aufgaben ändern?" if task_text else "Symbole werden entfernt"
