@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from app.adapters.gui.local_keys import ENTER, ESCAPE, bind_widget_keys
 from app.adapters.gui.ui_intents import UiIntent
+from app.adapters.gui.zuschnitt_drafts import one_line_tasks
 from app.core.domain.task_regions import tasks_of_region
 from app.core.domain.task_spec import format_task_specs
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
-from bw_gui.runtime import on_focus_change, on_treeview_select, treeview_selection, ui, widgets
+from bw_gui.runtime import on_focus_change, on_text_modified, on_treeview_select, treeview_selection, ui, widgets
 
 
 class MainWindowRegionEditorMixin:
@@ -87,6 +88,9 @@ class MainWindowRegionEditorMixin:
         # in Formular-Modus. Losing the focus is the commit path for this widget.
         on_focus_change(self._form_tasks_text, on_lost=self._on_reading_fields_focus_out)
         bind_widget_keys(self._form_tasks_text, ((ESCAPE, "reading.form_tasks.escape", self._on_reading_fields_escape),))
+        # A selected draft keeps what the editor shows, however it changed (keys, paste, undo, code).
+        self._quick_tasks_var.trace_add("write", lambda *_args: self._remember_draft_text())
+        on_text_modified(self._form_tasks_text, lambda _text: self._remember_draft_text())
 
         self._task_input_example_var = ui.StringVar(value="")
         self._task_input_example_label = widgets.Label(
@@ -181,7 +185,7 @@ class MainWindowRegionEditorMixin:
         for draft in self._draft_regions.values():
             if draft.student_pdf != student_pdf or (step2 and draft.page_number != page_number):
                 continue
-            tasks_text = format_task_specs(draft.task_specs) or "-"
+            tasks_text = one_line_tasks(draft.typed_text) or "-"
             row_id = self._regions_tree.insert("", ui.END, values=(f"{self._format_area_label(draft.area_codes)}*", tasks_text, draft.page_number))
             self._region_tree_rows[row_id] = ("draft", draft.draft_id)
 

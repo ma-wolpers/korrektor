@@ -206,15 +206,13 @@ class MainWindowReadingCanvasMixin:
             page_number=page_number,
             box=box,
             area_codes=[self._next_area_label()],
-            task_specs=[],
         )
         self._draft_regions[draft_id] = draft
 
         self._selected_region_id = draft_id
         self._selected_region_kind = "draft"
         self._active_region_var.set("Draft")
-        self._quick_tasks_var.set("")
-        self._form_tasks_text.delete("1.0", ui.END)
+        self._show_task_specs_in_editor([])  # the new draft starts empty, the previous one keeps its text
         self._refresh_region_editor()
         self._select_region_by_id(draft_id)
 

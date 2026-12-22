@@ -3,11 +3,6 @@ from __future__ import annotations
 from app.adapters.gui.dialog_services import messagebox
 from app.core.domain.region_edit import region_placement_error
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
-from bw_gui.runtime import treeview_selection
-
 
 class MainWindowRegionRedrawMixin:
     """"Bereich neu ziehen": arm a redraw for the selected region or draft and apply it on the next drawn box.
@@ -85,10 +80,9 @@ class MainWindowRegionRedrawMixin:
         An Einzelseiten draft follows the page it was drawn on (``student_pdf``),
         a Superseiten draft stays one; a page it may not lie on (rule A4,
         `region_placement_error`, as for saving) is refused with the reason and
-        the draft stays where it was. The editor text is kept: the list row is
-        selected again without the selection event, which would load the
-        draft's (empty) ``task_specs`` and drop what was typed. A draft deleted
-        meanwhile frees the box for a new draft (``False``).
+        the draft stays where it was. The typed text is kept: selecting the
+        draft again shows its ``typed_text``, which mirrors the editor. A
+        draft deleted meanwhile frees the box for a new draft (``False``).
         """
         draft = self._draft_regions.get(self._redraw_target_region_id)
         self._clear_pending_redraw()
@@ -101,9 +95,7 @@ class MainWindowRegionRedrawMixin:
             return True
         draft.box, draft.page_number, draft.student_pdf = box, page_number, target_pdf
         self._refresh_region_editor()
-        row_id = next((row for row, (_kind, item_id) in self._region_tree_rows.items() if item_id == draft.draft_id), None)
-        if row_id is not None:
-            treeview_selection.set(self._regions_tree, [row_id], notify=False)
+        self._select_region_by_id(draft.draft_id)
         label = draft.area_codes[0] if draft.area_codes else "ohne Namen"
         self._status_var.set(f"Bereich {label} neu gezogen.")
         return True

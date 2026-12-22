@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.adapters.gui.dialog_services import messagebox
+from app.adapters.gui.zuschnitt_drafts import one_line_tasks
 from app.core.domain.catalog_tasks import reference_codes
 from app.core.domain.task_spec import TaskSpec, TaskSpecParseResult, expand_main_task_references, format_task_specs, parse_task_specs
 
@@ -94,13 +95,31 @@ class MainWindowRegionSpecsMixin:
     def _show_task_specs_in_editor(self, task_specs: list) -> None:
         """Fill both editor modes with ``task_specs`` in shorthand (runs compressed, see `format_task_specs`).
 
-        The only place that writes the task editor: showing a region's tasks
-        and rewriting the text after a checklist tick both use it.
-        ``task_specs`` are `TaskSpec`s or ``(code, points[, bonus])`` tuples.
+        Used for a region's tasks, after a checklist tick and to empty the
+        editor (``[]``). ``task_specs`` are `TaskSpec`s or
+        ``(code, points[, bonus])`` tuples.
         """
-        self._quick_tasks_var.set(format_task_specs(task_specs))
+        self._write_task_editor(format_task_specs(task_specs), format_task_specs(task_specs, separator="\n"))
+
+    def _show_task_text_in_editor(self, text: str) -> None:
+        """Fill both editor modes with a draft's typed ``text`` as it was typed (not parsed, so also invalid text).
+
+        The quick entry gets it on one line (`one_line_tasks`), the form text
+        verbatim; the parser reads ``;`` and line breaks in either mode.
+        """
+        self._write_task_editor(one_line_tasks(text), text)
+
+    def _write_task_editor(self, quick_text: str, form_text: str) -> None:
+        """The only place that writes the task editor (both modes); the selected draft keeps the result.
+
+        Every write ends in `_remember_draft_text`, so a draft's
+        ``typed_text`` follows programmatic changes (checklist ticks, a newly
+        drawn draft starting empty) exactly as it follows keys.
+        """
+        self._quick_tasks_var.set(quick_text)
         self._form_tasks_text.delete("1.0", ui.END)
-        self._form_tasks_text.insert("1.0", format_task_specs(task_specs, separator="\n"))
+        self._form_tasks_text.insert("1.0", form_text)
+        self._remember_draft_text()
 
     @staticmethod
     def _format_area_label(area_codes: list[str]) -> str:

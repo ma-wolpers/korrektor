@@ -7,12 +7,21 @@ from app.core.domain.models import TaskDefinition
 
 @dataclass(slots=True)
 class DraftRegion:
+    """A box drawn in the Zuschnitt whose tasks are not saved yet (window memory only, see `zuschnitt_drafts`).
+
+    ``student_pdf`` is ``""`` for a Superseiten draft. ``typed_text`` is the
+    task editor's text while the draft was selected, unparsed: the window
+    mirrors every change of the editor into it
+    (`MainWindowZuschnittDraftsMixin._remember_draft_text`), so a rejected or
+    not yet committed input comes back when the draft is selected again.
+    """
+
     draft_id: str
     student_pdf: str
     page_number: int
     box: tuple[float, float, float, float]
     area_codes: list[str]
-    task_specs: list[tuple[str, float]]
+    typed_text: str = ""
 
 
 @dataclass(slots=True)

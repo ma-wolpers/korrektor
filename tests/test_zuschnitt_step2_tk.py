@@ -338,7 +338,7 @@ def test_redraw_moves_a_draft_and_keeps_its_typed_tasks(step2_window, monkeypatc
 def _add_draft(window, draft_id: str, student_pdf: str, page: int, label: str) -> None:
     from app.adapters.gui.main_window_types import DraftRegion
 
-    window._draft_regions[draft_id] = DraftRegion(draft_id, student_pdf, page, (10.0, 10.0, 90.0, 90.0), [label], [])
+    window._draft_regions[draft_id] = DraftRegion(draft_id, student_pdf, page, (10.0, 10.0, 90.0, 90.0), [label])
 
 
 def test_leaving_with_open_drafts_asks_and_no_keeps_everything(step2_window, monkeypatch):
@@ -431,3 +431,81 @@ def test_the_click_band_selects_a_frame_and_its_middle_stays_free(step2_window):
     assert window._selected_region_id == second and len(window._draft_regions) == 2
     _click(window, 25, 120)  # 5 px inside its left edge
     assert window._selected_region_id == first
+
+
+def _click_region_row(window, region_id: str) -> None:
+    """Click the region list row of ``region_id`` like the mouse (the list takes the focus from the task field)."""
+    tree = window._regions_tree
+    row = next(row for row, (_kind, item_id) in window._region_tree_rows.items() if item_id == region_id)
+    x, y, _width, height = tree.bbox(row)
+    for sequence in ("<Motion>", "<ButtonPress-1>", "<ButtonRelease-1>"):
+        tree.event_generate(sequence, x=x + 5, y=y + height // 2)
+    settle(window)
+
+
+def test_a_rejected_draft_input_comes_back_when_the_draft_is_selected_again(step2_window, monkeypatch):
+    """Leaving a draft via the list with invalid text: one error, the other row is selected, the text stays with its draft.
+
+    Tk reports leaving the field before the selection changes, so the commit
+    still targets the first draft; before the fix its text was gone after
+    the switch because the draft never kept it.
+    """
+    from app.adapters.gui import dialog_services
+
+    window = step2_window
+    errors: list[str] = []
+    monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **_: errors.append(text))
+    _draw(window, (20, 20), (120, 90))
+    first = window._selected_region_id
+    _draw(window, (200, 200), (300, 300))
+    second = window._selected_region_id
+    window._select_region_by_id(first)
+    window._quick_tasks_entry.focus_force()
+    settle(window)
+    window._quick_tasks_var.set("4a-")
+
+    _click_region_row(window, second)
+    assert len(errors) == 1 and window._selected_region_id == second and _editor(window) == ""
+    _click_region_row(window, first)
+    assert window._selected_region_id == first and _editor(window) == "4a-"
+    assert set(window._draft_regions) == {first, second}
+
+
+def test_typed_draft_text_survives_drawing_the_next_box_and_shows_in_the_list(step2_window):
+    """Typing (keys, no commit) then drawing another box - which does not take the focus - keeps the text with the draft."""
+    window = step2_window
+    _draw(window, (20, 20), (120, 90))
+    first = window._selected_region_id
+    entry = window._quick_tasks_entry
+    entry.focus_force()
+    settle(window)
+    for char in "1A":
+        entry.event_generate("<KeyPress>", keysym=char, keycode=ord(char))
+    settle(window)
+    assert _editor(window) == "1A"
+
+    _draw(window, (200, 200), (300, 300))
+    assert window._selected_region_id != first and _editor(window) == ""
+    assert window._draft_regions[first].typed_text == "1A"
+    row = next(row for row, (_kind, item_id) in window._region_tree_rows.items() if item_id == first)
+    assert window._regions_tree.set(row, "tasks") == "1A"
+    window._select_region_by_id(first)
+    assert _editor(window) == "1A"
+
+
+def test_form_mode_text_stays_with_its_draft_and_shows_on_one_line_in_the_quick_entry(step2_window):
+    """Formular-Modus: one task per line is kept as typed; the quick entry and the list show it on one line."""
+    window = step2_window
+    window._assignment_mode_var.set("form")
+    try:
+        _draw(window, (20, 20), (120, 90))
+        first = window._selected_region_id
+        window._form_tasks_text.insert("1.0", "1A\n1B")
+        settle(window)
+        _draw(window, (200, 200), (300, 300))
+        assert window._draft_regions[first].typed_text == "1A\n1B"
+
+        window._select_region_by_id(first)
+        assert window._form_tasks_text.get("1.0", "end-1c") == "1A\n1B" and _editor(window) == "1A; 1B"
+    finally:
+        window._assignment_mode_var.set("quick")

@@ -114,8 +114,7 @@ class MainWindowViewTransitionsMixin:
         if hasattr(self, "_correction_canvas"):
             self._correction_canvas.delete("all")
         self._active_region_var.set("-")
-        self._quick_tasks_var.set("")
-        self._form_tasks_text.delete("1.0", ui.END)
+        self._show_task_specs_in_editor([])
         self._refresh_region_editor()
         self._show_view("overview")
         self._in_detail_mode = False

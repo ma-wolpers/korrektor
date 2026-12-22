@@ -9,6 +9,10 @@ Lifecycle (binding, see docs/ARCHITEKTUR.md "Zuschnitt"):
 
 * Leaving the task field with an empty editor keeps the draft without a
   message (`MainWindowRegionFormMixin._commit_reading_fields_once`).
+* What is typed for a draft stays with it (``DraftRegion.typed_text``,
+  `MainWindowZuschnittDraftsMixin._remember_draft_text`), also when saving
+  rejected it: selecting another region, drawing the next box or turning
+  the page no longer loses it.
 * "Zuschnitt abschließen" is refused while drafts are open and lists them
   (`MainWindowReadingMixin._finish_reading_mode`).
 * Closing the exam or the program asks first and discards them only on
@@ -26,6 +30,7 @@ those drafts are dropped without the question.
 
 from __future__ import annotations
 
+import re
 from typing import Mapping
 
 from app.adapters.gui.dialog_services import messagebox
@@ -40,6 +45,17 @@ OPEN_DRAFT_HINT = "Bereich bleibt offen, bis Aufgaben eingetragen sind – „Zu
 def _draft_label(draft: DraftRegion) -> str:
     """The draft's display label (``C``), or ``?`` for a draft without one."""
     return draft.area_codes[0] if draft.area_codes and draft.area_codes[0].strip() else "?"
+
+
+def one_line_tasks(text: str) -> str:
+    """``text`` of the task editor as one line: entries split at ``;`` or line breaks, joined with ``"; "``.
+
+    A draft's ``typed_text`` comes from either editor mode (form mode has one
+    entry per line); this is how it is shown in the quick entry and in the
+    region list. The task parser splits at both separators, so the meaning
+    stays the same - the text itself is not parsed or corrected here.
+    """
+    return "; ".join(part.strip() for part in re.split(r"[;\n]", text) if part.strip())
 
 
 def open_draft_lines(exam: ExamProject, drafts: Mapping[str, DraftRegion]) -> list[str]:
@@ -86,7 +102,28 @@ def drafts_still_placeable(exam: ExamProject, drafts: Mapping[str, DraftRegion])
 
 
 class MainWindowZuschnittDraftsMixin:
-    """Window side of the draft lifecycle: refuse "Zuschnitt abschließen", ask before discarding, keep on reload."""
+    """Window side of the draft lifecycle: keep typed text, refuse "Zuschnitt abschließen", ask before discarding, keep on reload."""
+
+    def _remember_draft_text(self) -> None:
+        """Copy the task editor's current text into the selected draft (no-op unless a draft is selected).
+
+        Called on every change of either editor mode (a trace on the quick
+        entry's variable, bw-gui ``on_text_modified`` on the form text - both
+        also see paste and undo), at the end of every write to the editor
+        (`_write_task_editor`; in form mode the trace fires before the form
+        text is written) and at the start of each commit attempt. So the draft
+        always holds what its editor shows, whichever way the selection
+        moves on: a click in the region list (Tk reports leaving the field
+        first, the commit may reject the text, then the selection changes),
+        a newly drawn box, a page change or an undo reload - none of them
+        needs its own rescue. Requires the invariant every selection change
+        keeps: ``_selected_region_id`` names the item the editor shows.
+        """
+        if self._selected_region_kind != "draft" or self._selected_region_id is None:
+            return
+        draft = self._draft_regions.get(self._selected_region_id)
+        if draft is not None:
+            draft.typed_text = self._task_editor_text()
 
     def _open_drafts_listing(self) -> str | None:
         """Bullet list of the open drafts (`open_draft_lines`), or ``None`` without an exam or drafts."""

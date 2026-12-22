@@ -3,11 +3,6 @@ from __future__ import annotations
 from app.adapters.gui.zuschnitt_drafts import OPEN_DRAFT_HINT
 from app.core.domain.task_regions import tasks_of_region
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
-from bw_gui.runtime import ui
-
 
 class MainWindowRegionFormMixin:
     """Select/save/delete the region chosen in the shared region tree (Superseiten and Einzelseiten).
@@ -47,7 +42,7 @@ class MainWindowRegionFormMixin:
             self._selected_region_id = draft.draft_id
             area = draft.area_codes[0] if draft.area_codes else "-"
             self._active_region_var.set(f"{area} (Draft)")
-            self._show_task_specs_in_editor(list(draft.task_specs))
+            self._show_task_text_in_editor(draft.typed_text)
         else:
             region = next((item for item in self._current_exam.regions if item.region_id == region_id), None)
             if region is None:
@@ -85,6 +80,7 @@ class MainWindowRegionFormMixin:
         """One commit attempt of `_commit_reading_fields_if_possible` (same return contract, see there)."""
         if self._current_exam is None or self._selected_region_id is None or self._controller is None:
             return True
+        self._remember_draft_text()  # a rejected input must stay with its draft
         task_specs = self._read_task_specs_from_editor()
         if task_specs is None:
             return False
@@ -138,8 +134,7 @@ class MainWindowRegionFormMixin:
         self._selected_region_id = None
         self._selected_region_kind = None
         self._active_region_var.set("-")
-        self._quick_tasks_var.set("")
-        self._form_tasks_text.delete("1.0", ui.END)
+        self._show_task_specs_in_editor([])
         self._refresh_region_editor()
         self._rerender_active_page()
 

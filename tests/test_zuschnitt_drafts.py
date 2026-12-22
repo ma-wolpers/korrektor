@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.adapters.gui.listing_texts import bullet_listing
 from app.adapters.gui.main_window_types import DraftRegion
-from app.adapters.gui.zuschnitt_drafts import drafts_still_placeable, open_draft_lines
+from app.adapters.gui.zuschnitt_drafts import drafts_still_placeable, one_line_tasks, open_draft_lines
 from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
 
 
@@ -22,7 +22,7 @@ def _exam(*students: tuple[str, int]) -> ExamProject:
 
 
 def _draft(draft_id: str, student_pdf: str, page: int, label: str) -> DraftRegion:
-    return DraftRegion(draft_id=draft_id, student_pdf=student_pdf, page_number=page, box=(0, 0, 10, 10), area_codes=[label], task_specs=[])
+    return DraftRegion(draft_id=draft_id, student_pdf=student_pdf, page_number=page, box=(0, 0, 10, 10), area_codes=[label])
 
 
 def test_lines_name_superseiten_by_page_then_einzelseiten_by_person_and_page():
@@ -46,7 +46,7 @@ def test_lines_name_superseiten_by_page_then_einzelseiten_by_person_and_page():
 
 def test_lines_fall_back_to_file_name_and_question_mark():
     exam = _exam(("Anna", 2))
-    draft = DraftRegion(draft_id="x", student_pdf="Weg.pdf", page_number=1, box=(0, 0, 1, 1), area_codes=[], task_specs=[])
+    draft = DraftRegion(draft_id="x", student_pdf="Weg.pdf", page_number=1, box=(0, 0, 1, 1), area_codes=[])
     assert open_draft_lines(exam, {"x": draft}) == ["Einzelseite Weg.pdf, S. 1: Bereich ?"]
 
 
@@ -68,3 +68,9 @@ def test_bullet_listing_caps_with_a_count_of_the_rest():
     assert bullet_listing(["a", "b"]) == "• a\n• b"
     assert bullet_listing(["a", "b", "c"], limit=2) == "• a\n• b\n… und 1 weitere"
     assert bullet_listing(["a", "b"], limit=0) == "• a\n… und 1 weitere"
+
+
+def test_one_line_tasks_joins_both_editor_modes_without_parsing():
+    assert one_line_tasks("4a:2\n 5b:1 \n\n") == "4a:2; 5b:1"
+    assert one_line_tasks("4a-;;  6c") == "4a-; 6c"  # invalid text stays as typed
+    assert one_line_tasks("  ") == ""
