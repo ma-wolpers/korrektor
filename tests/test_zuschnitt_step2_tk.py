@@ -255,3 +255,57 @@ def test_page_change_keeps_the_scroll_height_in_both_steps(step2_window):
     window._toggle_zuschnitt_step()
     settle(window, 150)
     scroll_and_turn(lambda: window._change_extra_page(1))
+
+
+def _draw(window, start: tuple[int, int], end: tuple[int, int]) -> None:
+    """Drag a box on the reading canvas from ``start`` to ``end`` (canvas pixels)."""
+    canvas = window._reading_canvas
+    canvas.event_generate("<ButtonPress-1>", x=start[0], y=start[1])
+    canvas.event_generate("<B1-Motion>", x=end[0], y=end[1])
+    canvas.event_generate("<ButtonRelease-1>", x=end[0], y=end[1])
+    settle(window)
+
+
+def test_an_empty_draft_stays_open_without_a_message(step2_window):
+    """Leaving the task field right after drawing (next box, Escape, page) no longer shows "Ungültige Eingabe"."""
+    window = step2_window
+    _draw(window, (20, 20), (120, 90))
+    draft_id = window._selected_region_id
+    assert window._selected_region_kind == "draft"
+
+    window._quick_tasks_entry.event_generate("<FocusOut>")
+    settle(window)
+    assert window._commit_reading_fields_if_possible() is True  # "Speichern" with an empty editor
+    assert list(window._draft_regions) == [draft_id]
+    assert "Bereich bleibt offen" in window._status_var.get()
+
+
+def test_finish_is_refused_while_drafts_are_open_and_lists_them(step2_window, monkeypatch):
+    """One error names every open draft (Superseite and Einzelseite); once all have tasks, finishing works."""
+    from app.adapters.gui import dialog_services
+
+    window = step2_window
+    errors: list[tuple[str, str]] = []
+    monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **_: errors.append((title, text)))
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda *a, **k: True)
+    _draw(window, (20, 20), (120, 90))
+    super_id = window._selected_region_id
+    super_label = window._draft_regions[super_id].area_codes[0]
+    window._toggle_zuschnitt_step()
+    settle(window, 150)
+    _draw(window, (200, 20), (300, 90))
+    single_label = window._draft_regions[window._selected_region_id].area_codes[0]
+
+    window._finish_reading_mode()
+    settle(window)
+    assert len(errors) == 1 and errors[0][0] == "Zuschnitt nicht abgeschlossen"
+    assert f"Superseite S. 1: Bereich {super_label}" in errors[0][1]
+    assert f"Einzelseite Anna, S. 1: Bereich {single_label}" in errors[0][1]
+    assert not window._current_exam.is_reading_complete
+
+    window._quick_tasks_var.set("1A")  # typed, not yet committed: "abschließen" commits the selected draft first
+    del window._draft_regions[super_id]  # deleted instead (its list is Schritt 1)
+    window._finish_reading_mode()
+    settle(window)
+    assert len(errors) == 1 and not window._draft_regions
+    assert window._current_exam.is_reading_complete

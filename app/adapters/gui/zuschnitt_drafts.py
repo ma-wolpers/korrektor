@@ -1,0 +1,133 @@
+"""Open Zuschnitt drafts: where they lie, whether they still fit the exam, the texts about them.
+
+A draft (`DraftRegion`) is a box drawn in Zuschnitt Schritt 1 or 2 whose
+tasks are not saved yet. It lives only in the window's memory
+(`MainWindowBase._draft_regions`), never in the exam file, because a saved
+region always has at least one task (`validation.validate_regions`).
+
+Lifecycle (binding, see docs/ARCHITEKTUR.md "Zuschnitt"):
+
+* Leaving the task field with an empty editor keeps the draft without a
+  message (`MainWindowRegionFormMixin._commit_reading_fields_once`).
+* "Zuschnitt abschließen" is refused while drafts are open and lists them
+  (`MainWindowReadingMixin._finish_reading_mode`).
+* Closing the exam or the program asks first and discards them only on
+  "Ja" (`MainWindowZuschnittDraftsMixin._confirm_discard_drafts`).
+* Reloading the same exam (undo/redo of a lifecycle step) keeps every draft
+  that can still lie where it was (`drafts_still_placeable`).
+
+GRENZE: drafts do not survive a restart of the program; the question on
+closing is the only protection.
+"""
+
+from __future__ import annotations
+
+from typing import Mapping
+
+from app.adapters.gui.dialog_services import messagebox
+from app.adapters.gui.listing_texts import bullet_listing
+from app.adapters.gui.main_window_types import DraftRegion
+from app.core.domain.models import ExamProject
+from app.core.domain.region_edit import region_placement_error
+
+OPEN_DRAFT_HINT = "Bereich bleibt offen, bis Aufgaben eingetragen sind – „Zuschnitt abschließen“ erinnert daran."
+
+
+def _draft_label(draft: DraftRegion) -> str:
+    """The draft's display label (``C``), or ``?`` for a draft without one."""
+    return draft.area_codes[0] if draft.area_codes and draft.area_codes[0].strip() else "?"
+
+
+def open_draft_lines(exam: ExamProject, drafts: Mapping[str, DraftRegion]) -> list[str]:
+    """One line per open draft, saying where it lies: Superseiten first by page, then Einzelseiten by person and page.
+
+    Args:
+        exam: The open exam; it names the person of an Einzelseiten draft
+            (``StudentExam.display_name`` via ``pdf_filename``).
+        drafts: ``MainWindowBase._draft_regions`` (id -> draft).
+
+    Returns:
+        Lines like ``Superseite S. 2: Bereich C`` and
+        ``Einzelseite Mia Muster, S. 5: Bereich F``. A draft whose PDF the
+        exam no longer knows is named by its file name.
+    """
+    names = {student.pdf_filename: student.display_name for student in exam.students}
+    superseiten = sorted((d for d in drafts.values() if not d.student_pdf), key=lambda d: (d.page_number, _draft_label(d)))
+    einzelseiten = sorted(
+        (d for d in drafts.values() if d.student_pdf),
+        key=lambda d: (names.get(d.student_pdf, d.student_pdf).casefold(), d.page_number, _draft_label(d)),
+    )
+    lines = [f"Superseite S. {d.page_number}: Bereich {_draft_label(d)}" for d in superseiten]
+    lines += [
+        f"Einzelseite {names.get(d.student_pdf, d.student_pdf)}, S. {d.page_number}: Bereich {_draft_label(d)}"
+        for d in einzelseiten
+    ]
+    return lines
+
+
+def drafts_still_placeable(exam: ExamProject, drafts: Mapping[str, DraftRegion]) -> tuple[dict[str, DraftRegion], int]:
+    """Split ``drafts`` into those that may still lie where they were in ``exam`` and the count of the rest.
+
+    Used when the same exam is loaded again (undo/redo, see
+    `MainWindowOverviewMixin.open_exam_detail`): an Einzelseiten draft of a
+    person removed meanwhile, or a Superseiten draft on a page not every
+    person has any more, cannot become a region and is dropped. The rule is
+    the one saving applies (`region_placement_error`, rule A4).
+
+    Returns:
+        ``(kept, dropped_count)``; ``kept`` keeps the ids and order of ``drafts``.
+    """
+    kept = {draft_id: draft for draft_id, draft in drafts.items() if region_placement_error(exam, draft.student_pdf, draft.page_number) is None}
+    return kept, len(drafts) - len(kept)
+
+
+class MainWindowZuschnittDraftsMixin:
+    """Window side of the draft lifecycle: refuse "Zuschnitt abschließen", ask before discarding, keep on reload."""
+
+    def _open_drafts_listing(self) -> str | None:
+        """Bullet list of the open drafts (`open_draft_lines`), or ``None`` without an exam or drafts."""
+        if self._current_exam is None or not self._draft_regions:
+            return None
+        return bullet_listing(open_draft_lines(self._current_exam, self._draft_regions))
+
+    def _refuse_finish_with_open_drafts(self) -> bool:
+        """Show why "Zuschnitt abschließen" is not possible yet; ``True`` = refused (drafts are open).
+
+        One error dialog, no question: the drafts must get tasks or be
+        deleted first. The check for missing Standardseiten in
+        `finish_reading_mode` only follows once no draft is open, so the
+        user never gets two dialogs in a row.
+        """
+        listing = self._open_drafts_listing()
+        if listing is None:
+            return False
+        messagebox.showerror(
+            "Zuschnitt nicht abgeschlossen",
+            "Diese Bereiche haben noch keine gespeicherten Aufgaben:\n"
+            f"{listing}\n\nBitte Aufgaben eintragen oder den Bereich löschen.",
+        )
+        return True
+
+    def _confirm_discard_drafts(self) -> bool:
+        """Ask before open drafts are lost (closing the exam or the program); ``True`` = go on.
+
+        Without drafts there is no question. On "Ja" the caller discards
+        them as part of its own reset; on "Nein" it must stop, so the
+        drafts and the open exam stay as they are.
+        """
+        listing = self._open_drafts_listing()
+        if listing is None:
+            return True
+        return bool(
+            messagebox.askyesno(
+                "Offene Bereiche verwerfen?",
+                "Diese Bereiche haben noch keine gespeicherten Aufgaben und gehen verloren:\n"
+                f"{listing}\n\nTrotzdem schließen?",
+            )
+        )
+
+    def _keep_placeable_drafts(self, exam: ExamProject) -> None:
+        """On reloading the same exam: keep the drafts that still fit ``exam``, name dropped ones in the status line."""
+        self._draft_regions, dropped = drafts_still_placeable(exam, self._draft_regions)
+        if dropped:
+            self._status_var.set(f"{dropped} offene(r) Bereich(e) passen nicht mehr zur Klausur und wurden verworfen.")

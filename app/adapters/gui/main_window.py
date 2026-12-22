@@ -83,6 +83,7 @@ from app.adapters.gui.main_window_task_checklist import MainWindowTaskChecklistM
 from app.adapters.gui.main_window_page_render import MainWindowPageRenderMixin
 from app.adapters.gui.main_window_region_redraw import MainWindowRegionRedrawMixin
 from app.adapters.gui.main_window_region_specs import MainWindowRegionSpecsMixin
+from app.adapters.gui.zuschnitt_drafts import MainWindowZuschnittDraftsMixin
 from app.adapters.gui.main_window_shortcuts_debug import MainWindowShortcutsDebugMixin
 from app.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
 from app.adapters.gui.main_window_shortcut_table import MainWindowShortcutTableMixin
@@ -156,6 +157,7 @@ class MainWindow(
     MainWindowPageRenderMixin,
     MainWindowRegionRedrawMixin,
     MainWindowRegionSpecsMixin,
+    MainWindowZuschnittDraftsMixin,
     MainWindowShortcutsDebugMixin,
     MainWindowShortcutTableMixin,
     MainWindowShortcutsMixin,

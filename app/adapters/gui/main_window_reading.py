@@ -213,8 +213,19 @@ class MainWindowReadingMixin:
         return next_free_label(used)
 
     def _finish_reading_mode(self) -> None:
-        """Mark Einlesemodus complete for the current exam and leave the reading view."""
+        """Mark Einlesemodus complete for the current exam and leave the reading view.
+
+        Refused while drafts without saved tasks are open (both steps): one
+        error dialog lists them (`_refuse_finish_with_open_drafts`). The
+        selected draft's typed tasks are committed first, since clicking a
+        button does not take the focus from the task field (no FocusOut
+        commit); a rejected input stops here with its own message.
+        """
         if not self._current_exam or not self._controller:
+            return
+        if self._selected_region_kind == "draft" and not self._commit_reading_fields_if_possible():
+            return
+        if self._refuse_finish_with_open_drafts():
             return
         updated = self._controller.finish_reading_mode(exam=self._current_exam)
         self._current_exam = updated

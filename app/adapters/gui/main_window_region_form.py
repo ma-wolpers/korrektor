@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.adapters.gui.zuschnitt_drafts import OPEN_DRAFT_HINT
 from app.core.domain.task_regions import tasks_of_region
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
@@ -15,7 +16,10 @@ class MainWindowRegionFormMixin:
     reads the task editor (shorthand, points optional for existing tasks)
     and calls `upsert_region_immediate` with the region's/draft's
     ``student_pdf`` ("" = Superseiten-Bereich, else Einzelseiten-Bereich).
-    It runs on Enter, on leaving the field and via "Speichern".
+    It runs on Enter, on leaving the field and via "Speichern". A draft with
+    an empty editor is left alone without a message: it may stay open until
+    "Zuschnitt abschließen", which lists every open draft
+    (`MainWindowZuschnittDraftsMixin`).
     """
 
     def _on_region_selected(self, _event: object) -> None:
@@ -58,8 +62,13 @@ class MainWindowRegionFormMixin:
         """Persist the task editor's content for the selected region or draft (both Zuschnitt steps).
 
         Single commit path (Enter, <FocusOut>, "Speichern"); a draft becomes
-        a region on success and stays a draft on any rejection, so typed
-        input is never lost.
+        a region on success and stays a draft on any rejection. A draft with
+        an empty editor is not committed at all - no dialog, only a status
+        hint - because leaving the field right after drawing (to draw the
+        next box, turn the page, press Escape) is normal; "Zuschnitt
+        abschließen" is where open drafts are reported. A saved region with
+        an emptied editor is still rejected by `upsert_region_immediate`
+        (a region needs a task; removing it is "Löschen").
 
         Not re-entrant (`CommitGuard`): a rejection shows a modal dialog whose
         focus change would otherwise call this method again via <FocusOut>
@@ -83,6 +92,9 @@ class MainWindowRegionFormMixin:
         region = next((item for item in self._current_exam.regions if item.region_id == self._selected_region_id), None)
         draft = None if region is not None else self._draft_regions.get(self._selected_region_id)
         if region is None and draft is None:
+            return True
+        if draft is not None and not task_specs:
+            self._status_var.set(OPEN_DRAFT_HINT)
             return True
         if region is not None:
             box = (region.box.x0, region.box.y0, region.box.x1, region.box.y1)
