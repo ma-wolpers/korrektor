@@ -130,7 +130,7 @@ class MainWindowRegionEditorMixin:
         redraw_region_button.pack(side=ui.LEFT, padx=(8, 0))
         self._attach_hover_help(
             redraw_region_button,
-            label="Nächste gezogene Box überschreibt den ausgewählten Bereich",
+            label="Nächste gezogene Box überschreibt den ausgewählten Bereich (auch einen offenen)",
             shortcut=None,
         )
 

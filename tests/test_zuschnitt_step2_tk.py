@@ -309,3 +309,27 @@ def test_finish_is_refused_while_drafts_are_open_and_lists_them(step2_window, mo
     settle(window)
     assert len(errors) == 1 and not window._draft_regions
     assert window._current_exam.is_reading_complete
+
+
+def test_redraw_moves_a_draft_and_keeps_its_typed_tasks(step2_window, monkeypatch):
+    """"Bereich neu ziehen" also works for a draft: same id and label, new box, the typed text stays; no undo step."""
+    from app.adapters.gui import dialog_services
+
+    window = step2_window
+    errors: list[str] = []
+    monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **_: errors.append(text))
+    _draw(window, (20, 20), (120, 90))
+    draft_id = window._selected_region_id
+    label = window._draft_regions[draft_id].area_codes
+    old_box = window._draft_regions[draft_id].box
+    window._quick_tasks_var.set("1A")
+    last_action = window.deps.undo_history.peek_undo()
+
+    window._arm_redraw_selected_region()
+    _draw(window, (200, 200), (300, 300))
+    settle(window)
+    assert list(window._draft_regions) == [draft_id] and window._selected_region_id == draft_id
+    draft = window._draft_regions[draft_id]
+    assert draft.box != old_box and draft.box[0] > old_box[0] and draft.area_codes == label
+    assert window._quick_tasks_var.get() == "1A" and errors == []
+    assert window.deps.undo_history.peek_undo() is last_action
