@@ -406,3 +406,28 @@ def test_reloading_the_same_exam_keeps_drafts_that_still_fit(step2_window):
     settle(window)
     assert list(window._draft_regions) == ["keep"]
     assert "1 offene(r) Bereich(e)" in window._status_var.get()
+
+
+def _click(window, x: int, y: int) -> None:
+    """Move onto ``(x, y)`` (Tk picks the "current" item on motion) and click there."""
+    canvas = window._reading_canvas
+    canvas.event_generate("<Motion>", x=x, y=y)
+    canvas.event_generate("<ButtonPress-1>", x=x, y=y)
+    canvas.event_generate("<ButtonRelease-1>", x=x, y=y)
+    settle(window)
+
+
+def test_the_click_band_selects_a_frame_and_its_middle_stays_free(step2_window):
+    """A click 5 px inside the edge (within the 1 cm band) selects the frame; a click in the middle does not."""
+    window = step2_window
+    _draw(window, (20, 20), (220, 220))
+    first = window._selected_region_id
+    _draw(window, (300, 20), (400, 120))
+    second = window._selected_region_id
+    band_items = [item for item in window._reading_canvas.find_withtag(f"draft:{first}") if window._reading_canvas.itemcget(item, "stipple")]
+    assert len(band_items) == 4
+
+    _click(window, 120, 120)  # middle of the first frame
+    assert window._selected_region_id == second and len(window._draft_regions) == 2
+    _click(window, 25, 120)  # 5 px inside its left edge
+    assert window._selected_region_id == first

@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from app.adapters.gui.canvas_zoom import handle_canvas_wheel
 from app.adapters.gui.main_window_types import DraftRegion
+from app.adapters.gui.region_click_band import draw_click_band
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
@@ -83,31 +84,27 @@ class MainWindowReadingCanvasMixin:
                 self._reading_canvas.create_text(coords[0] + 4, coords[1] + 4, anchor=ui.NW, text=f"{label} (Superseite)", fill="#6b7280")
                 continue
             is_selected = self._selected_region_kind == "region" and region.region_id == self._selected_region_id
-            self._reading_canvas.create_rectangle(
-                *coords,
-                outline="#d17a00" if is_selected else "#0b8f59",
-                width=3 if is_selected else 2,
-                tags=("region", f"region:{region.region_id}"),
-            )
+            self._draw_selectable_frame(coords, color="#0b8f59", selected=is_selected, tag=f"region:{region.region_id}")
 
         for draft in self._draft_regions.values():
             if draft.page_number != page_number or draft.student_pdf != (student_pdf if step2 else ""):
                 continue
-            x0 = draft.box[0] / self._x_factor
-            y0 = draft.box[1] / self._y_factor
-            x1 = draft.box[2] / self._x_factor
-            y1 = draft.box[3] / self._y_factor
+            coords = (draft.box[0] / self._x_factor, draft.box[1] / self._y_factor, draft.box[2] / self._x_factor, draft.box[3] / self._y_factor)
             is_selected = self._selected_region_kind == "draft" and draft.draft_id == self._selected_region_id
-            self._reading_canvas.create_rectangle(
-                x0,
-                y0,
-                x1,
-                y1,
-                outline="#d17a00" if is_selected else "#1f6feb",
-                dash=(4, 2),
-                width=3 if is_selected else 2,
-                tags=("region", f"draft:{draft.draft_id}"),
-            )
+            self._draw_selectable_frame(coords, color="#1f6feb", selected=is_selected, tag=f"draft:{draft.draft_id}", dash=(4, 2))
+
+    def _draw_selectable_frame(self, coords, *, color: str, selected: bool, tag: str, dash: tuple[int, int] | None = None) -> None:
+        """One clickable frame (region or draft): the 1 cm click band (`draw_click_band`), then the outline on top.
+
+        Both carry the tags ``("region", tag)``, so `_on_canvas_region_click`
+        selects the frame from anywhere in the band; a selected frame is
+        orange and drawn thicker. ``dash`` marks a draft.
+        """
+        shown = "#d17a00" if selected else color
+        tags = ("region", tag)
+        draw_click_band(self._reading_canvas, coords, color=shown, tags=tags, x_factor=self._x_factor, y_factor=self._y_factor)
+        extra = {"dash": dash} if dash else {}
+        self._reading_canvas.create_rectangle(*coords, outline=shown, width=3 if selected else 2, tags=tags, **extra)
 
     def _on_canvas_region_click(self, event: object) -> None:
         """Click on a drawn region or draft: select it in the list (grey Superseiten-Bereiche in Schritt 2 are not clickable)."""
