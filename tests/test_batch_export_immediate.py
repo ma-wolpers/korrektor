@@ -4,11 +4,11 @@ import fitz
 import numpy
 import pytest
 
-from app.adapters.bootstrap.wiring import build_gui_dependencies
-from app.adapters.gui import ui_intent_controller as uic_module
-from app.adapters.gui import ui_intent_controller_batch_export as batch_export_module
-from app.adapters.gui.ui_intent_controller import UiIntentController
-from app.core.domain.models import (
+from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+from korrektor.adapters.gui import ui_intent_controller as uic_module
+from korrektor.adapters.gui import ui_intent_controller_batch_export as batch_export_module
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.core.domain.models import (
     ExamProject,
     PdfAnnotation,
     RegionAssignment,
@@ -17,8 +17,8 @@ from app.core.domain.models import (
     TaskDefinition,
     utc_now_iso,
 )
-from app.infrastructure.pdf import pdf_document_writer as pdf_writer_module
-from app.infrastructure.pdf.mark_stamps import add_mark_stamp
+from korrektor.infrastructure.pdf import pdf_document_writer as pdf_writer_module
+from korrektor.infrastructure.pdf.mark_stamps import add_mark_stamp
 
 
 @pytest.fixture(autouse=True)

@@ -5,8 +5,8 @@ from __future__ import annotations
 from form_dialog_fake import FakeForm
 from tk_test_support import build_pdf, settle
 
-from app.adapters.gui import dialog_services
-from app.adapters.gui import ui_intent_controller_overview as overview_module
+from korrektor.adapters.gui import dialog_services
+from korrektor.adapters.gui import ui_intent_controller_overview as overview_module
 
 
 def test_new_exam_from_split_creates_exam_with_typed_names_and_opens_it(korrektor_window, tmp_path, monkeypatch):

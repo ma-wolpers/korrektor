@@ -8,8 +8,8 @@ import fitz
 import pytest
 from tk_test_support import settle
 
-from app.adapters.gui import dialog_services
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.adapters.gui import dialog_services
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
 from tests.scan_fixtures import blank_image, image_pdf, render_gray, scan_image, scribble, template_pdf
 
 

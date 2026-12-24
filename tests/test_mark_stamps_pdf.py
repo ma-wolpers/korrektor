@@ -7,10 +7,10 @@ import numpy
 import pytest
 from PIL import Image
 
-from app.core.domain.mark_symbols import MARK_SYMBOLS
-from app.core.domain.models import PdfAnnotation
-from app.infrastructure.pdf.mark_stamps import MARKER_SUBJECT_PREFIX, add_mark_stamp, remove_marker_stamps
-from app.infrastructure.rendering.mark_renderer import EXPORT_PX_PER_PT, MarkStyle, render_mark_image
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS
+from korrektor.core.domain.models import PdfAnnotation
+from korrektor.infrastructure.pdf.mark_stamps import MARKER_SUBJECT_PREFIX, add_mark_stamp, remove_marker_stamps
+from korrektor.infrastructure.rendering.mark_renderer import EXPORT_PX_PER_PT, MarkStyle, render_mark_image
 
 ZOOM = 3.0
 

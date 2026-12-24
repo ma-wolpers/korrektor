@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from app.adapters.bootstrap.wiring import build_gui_dependencies
-from app.adapters.gui import ui_intent_controller as uic_module
-from app.adapters.gui.ui_intent_controller import UiIntentController
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, UnscoredPage, utc_now_iso
-from app.core.domain.page_coverage import plan_page_for_all
+from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+from korrektor.adapters.gui import ui_intent_controller as uic_module
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, UnscoredPage, utc_now_iso
+from korrektor.core.domain.page_coverage import plan_page_for_all
 
 
 class _FakeApp:

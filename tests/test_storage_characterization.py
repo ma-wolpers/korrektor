@@ -18,14 +18,14 @@ import pytest
 
 from bw_gui.files import FileAlreadyExistsError
 
-from app.adapters.gui.ui_intent_controller_history import UiIntentControllerHistoryMixin
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
-from app.infrastructure.repositories.csv_score_export_repository import CsvScoreExportRepository
-from app.infrastructure.repositories.csv_score_repository import SCORES_FILENAME, CsvScoreRepository
-from app.infrastructure.repositories.exam_registry import REGISTRY_FILENAME
-from app.infrastructure.repositories.json_app_settings_repository import JsonAppSettingsRepository
-from app.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME, JsonExamRepository
-from app.infrastructure.repositories.pdf_mark_state_repository import STATE_FILENAME, PdfMarkStateRepository
+from korrektor.adapters.gui.ui_intent_controller_history import UiIntentControllerHistoryMixin
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.infrastructure.repositories.csv_score_export_repository import CsvScoreExportRepository
+from korrektor.infrastructure.repositories.csv_score_repository import SCORES_FILENAME, CsvScoreRepository
+from korrektor.infrastructure.repositories.exam_registry import REGISTRY_FILENAME
+from korrektor.infrastructure.repositories.json_app_settings_repository import JsonAppSettingsRepository
+from korrektor.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME, JsonExamRepository
+from korrektor.infrastructure.repositories.pdf_mark_state_repository import STATE_FILENAME, PdfMarkStateRepository
 
 
 def _json_bytes(payload: object) -> bytes:

@@ -16,5 +16,5 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_app_uses_no_raw_scrollbars():
-    offenders = find_offenders(REPO_ROOT / "app")
+    offenders = find_offenders(REPO_ROOT / "korrektor")
     assert offenders == {}, f"{RULE} Fundstellen: {offenders}"

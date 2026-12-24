@@ -1,0 +1,20 @@
+# Paketbeschreibung für `pip install -e ../korrektor` (z. B. aus Schulpilot).
+# Abhängigkeiten stehen ausschließlich in requirements.txt (eine Quelle);
+# die Version kommt aus korrektor/app_info.py (VERSION).
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "korrektor"
+description = "Korrektor: Klausuren am Bildschirm korrigieren und auswerten"
+requires-python = ">=3.11"
+dynamic = ["version"]
+
+[tool.setuptools.dynamic]
+version = { attr = "korrektor.app_info.VERSION" }
+
+# Nur das Paket, nie tests/, tools/ oder das Startskript korrektor.py: Mehrere
+# Programme teilen sich in Schulpilot eine Umgebung.
+[tool.setuptools.packages.find]
+include = ["korrektor", "korrektor.*"]

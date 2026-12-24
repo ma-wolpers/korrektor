@@ -1,4 +1,4 @@
-from app.infrastructure.repositories.file_utils import render_filename_template
+from korrektor.infrastructure.repositories.file_utils import render_filename_template
 
 
 def test_render_filename_template_substitutes_all_known_placeholders() -> None:

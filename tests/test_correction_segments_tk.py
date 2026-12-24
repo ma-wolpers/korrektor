@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from tk_test_support import FOCUS_ONLY, build_pdf, settle
 
-from app.adapters.gui import dialog_services
-from app.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
-from app.core.domain.task_regions import regions_for_task
+from korrektor.adapters.gui import dialog_services
+from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from korrektor.core.domain.task_regions import regions_for_task
 
 
 def _exam(folder) -> ExamProject:

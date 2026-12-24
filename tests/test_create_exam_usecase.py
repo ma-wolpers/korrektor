@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from app.core.usecases.create_exam_usecase import CreateExamUseCase
-from app.infrastructure.repositories.json_exam_repository import JsonExamRepository
+from korrektor.core.usecases.create_exam_usecase import CreateExamUseCase
+from korrektor.infrastructure.repositories.json_exam_repository import JsonExamRepository
 
 
 class _FakePdfScanRepository:

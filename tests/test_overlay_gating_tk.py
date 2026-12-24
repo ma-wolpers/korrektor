@@ -31,7 +31,7 @@ from bw_gui.runtime.overlay_stack import unregistered_visible_toplevels
 from bw_gui.testing.tk_root import create_tk_root
 from bw_gui.widgets import HoverTooltip
 
-from app.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
+from korrektor.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
 
 
 class _FormerRegistry:

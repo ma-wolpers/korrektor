@@ -3,7 +3,7 @@ from pathlib import Path
 import fitz
 import pytest
 
-from app.infrastructure.pdf.pdf_sources import PdfSourceInfo, inspect_pdf_sources
+from korrektor.infrastructure.pdf.pdf_sources import PdfSourceInfo, inspect_pdf_sources
 
 
 def _build_pdf(path: Path, page_count: int) -> Path:

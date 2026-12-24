@@ -1,7 +1,7 @@
 """`move_annotations`: a moved mark stays inside its region and is re-homed into the region it is dragged into."""
 
-from app.core.domain.annotation_move import MoveTarget, clamp_into_box, move_annotations
-from app.core.domain.models import PdfAnnotation
+from korrektor.core.domain.annotation_move import MoveTarget, clamp_into_box, move_annotations
+from korrektor.core.domain.models import PdfAnnotation
 
 _SUP = MoveTarget("sup", 1, (40.0, 40.0, 400.0, 300.0), ("1A", "1B"))
 _SINGLE = MoveTarget("anna2", 2, (40.0, 400.0, 400.0, 600.0), ("1A",))

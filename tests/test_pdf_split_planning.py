@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.domain.pdf_split_planning import compute_split_ranges
+from korrektor.core.domain.pdf_split_planning import compute_split_ranges
 
 
 def test_no_boundaries_besides_page_one_is_a_single_abgabe():

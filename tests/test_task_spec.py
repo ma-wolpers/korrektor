@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.core.domain.task_spec import (
+from korrektor.core.domain.task_spec import (
     TaskSpec,
     expand_main_task_references,
     format_task_specs,

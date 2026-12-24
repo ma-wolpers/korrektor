@@ -7,13 +7,13 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
-from app.core.domain.page_geometry import PageTransform
-from app.infrastructure.imaging import tuning
-from app.infrastructure.imaging.page_content import is_blank, is_empty_grid
-from app.infrastructure.imaging.page_raster import dark_wins, fit_to_shape, pixmap_to_array, rasterize_page, transform_raster
-from app.infrastructure.imaging.registration import align_shift, signature, similarity
-from app.infrastructure.imaging.skew import estimate_skew
-from app.infrastructure.pdf.page_editing import PageEdit, render_edited_page, source_transform
+from korrektor.core.domain.page_geometry import PageTransform
+from korrektor.infrastructure.imaging import tuning
+from korrektor.infrastructure.imaging.page_content import is_blank, is_empty_grid
+from korrektor.infrastructure.imaging.page_raster import dark_wins, fit_to_shape, pixmap_to_array, rasterize_page, transform_raster
+from korrektor.infrastructure.imaging.registration import align_shift, signature, similarity
+from korrektor.infrastructure.imaging.skew import estimate_skew
+from korrektor.infrastructure.pdf.page_editing import PageEdit, render_edited_page, source_transform
 from tests.scan_fixtures import blank_image, grid_image, image_pdf, render_gray, scan_image, scribble, template_pdf
 
 

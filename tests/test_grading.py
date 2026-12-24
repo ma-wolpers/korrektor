@@ -1,8 +1,8 @@
 import pytest
 
-from app.core.domain.grading import GradingError, resolve_grade
-from app.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScale, GradingScaleSnapshot
-from app.core.domain.models import ExamProject, utc_now_iso
+from korrektor.core.domain.grading import GradingError, resolve_grade
+from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScale, GradingScaleSnapshot
+from korrektor.core.domain.models import ExamProject, utc_now_iso
 
 
 def _snapshot(*thresholds: tuple[float, str]) -> GradingScaleSnapshot:

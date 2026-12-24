@@ -6,13 +6,13 @@ import fitz
 import pytest
 from form_dialog_fake import FakeForm
 
-from app.adapters.bootstrap.wiring import build_gui_dependencies
-from app.adapters.gui import dialog_services
-from app.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
-from app.adapters.gui.exam_details_form import FOLDER_EXISTS_TEXT, ask_exam_details_with_folder, folder_name_problem
-from app.adapters.gui.ui_intent_controller import UiIntentController
-from app.core.domain.exam_details import ExamDetails
-from app.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
+from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+from korrektor.adapters.gui import dialog_services
+from korrektor.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
+from korrektor.adapters.gui.exam_details_form import FOLDER_EXISTS_TEXT, ask_exam_details_with_folder, folder_name_problem
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.core.domain.exam_details import ExamDetails
+from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
 
 
 class _FakeApp:

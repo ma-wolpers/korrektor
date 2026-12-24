@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from tk_test_support import build_pdf, settle
 
-from app.adapters.gui import dialog_services
-from app.adapters.gui import ui_intent_controller as uic_module
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from korrektor.adapters.gui import dialog_services
+from korrektor.adapters.gui import ui_intent_controller as uic_module
+from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 
 
 def _exam(folder) -> ExamProject:

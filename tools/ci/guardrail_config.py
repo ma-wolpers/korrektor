@@ -25,10 +25,10 @@ GUARDRAIL_RELEVANT_PATHS = {
     "tools/ci/guardrail_config.py",
     "tools/ci/guardrail_process.py",
     "tools/ci/guardrail_support.py",
-    "app/adapters/gui/main_window.py",
-    "app/adapters/gui/ui_intent_controller.py",
-    "app/adapters/gui/ui_intents.py",
-    "app/adapters/undo/history.py",
+    "korrektor/adapters/gui/main_window.py",
+    "korrektor/adapters/gui/ui_intent_controller.py",
+    "korrektor/adapters/gui/ui_intents.py",
+    "korrektor/adapters/undo/history.py",
 }
 PROCESS_GUIDANCE_RULES = {
     "feature_commit": "Feature-Aenderungen werden in eigenstaendigen Commits",
@@ -37,77 +37,77 @@ PROCESS_GUIDANCE_RULES = {
 SHORTCUT_COVERAGE_SOFT_CHECKS = (
     {
         "label": "global-create-exam",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("GLOBAL_CREATE_EXAM", "global.create_exam"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.GLOBAL_CREATE_EXAM",),
     },
     {
         "label": "global-export",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("GLOBAL_EXPORT", "global.export"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.GLOBAL_EXPORT",),
     },
     {
         "label": "global-escape",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("GLOBAL_ESCAPE", "global.escape"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.GLOBAL_ESCAPE",),
     },
     {
         "label": "global-undo",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("GLOBAL_UNDO", "global.undo"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.GLOBAL_UNDO",),
     },
     {
         "label": "global-redo",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("GLOBAL_REDO", "global.redo"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.GLOBAL_REDO",),
     },
     {
         "label": "correction-copy-annotation",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("CORRECTION_COPY_ANNOTATION", "correction.copy_annotation"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.CORRECTION_COPY_ANNOTATION",),
     },
     {
         "label": "correction-cut-annotation",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("CORRECTION_CUT_ANNOTATION", "correction.cut_annotation"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.CORRECTION_CUT_ANNOTATION",),
     },
     {
         "label": "correction-paste-annotation",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("CORRECTION_PASTE_ANNOTATION", "correction.paste_annotation"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.CORRECTION_PASTE_ANNOTATION",),
     },
     {
         "label": "debug-runtime-overlay",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("DEBUG_RUNTIME_OVERLAY", "debug.runtime_overlay"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.DEBUG_RUNTIME_OVERLAY",),
     },
     {
         "label": "debug-runtime-offline",
-        "intent_paths": ("app/adapters/gui/ui_intents.py",),
+        "intent_paths": ("korrektor/adapters/gui/ui_intents.py",),
         "intent_markers": ("DEBUG_RUNTIME_OFFLINE", "debug.runtime_offline"),
-        "shortcut_paths": ("app/adapters/gui/main_window.py",),
+        "shortcut_paths": ("korrektor/adapters/gui/main_window.py",),
         "shortcut_markers": ("intent=UiIntent.DEBUG_RUNTIME_OFFLINE",),
     },
 )
 CHANGELOG_RELEVANT_PREFIXES = (
-    "app/adapters/gui/",
+    "korrektor/adapters/gui/",
 )
 CHANGELOG_CODEV_RELEVANT_PATHS = {
     "AGENTS.md",
@@ -115,12 +115,12 @@ CHANGELOG_CODEV_RELEVANT_PATHS = {
     ".github/pull_request_template.md",
     "tools/ci/check_ai_guardrails.py",
     "docs/GUI_MIGRATION_BACKLOG.md",
-    "app/adapters/undo/history.py",
+    "korrektor/adapters/undo/history.py",
 }
-LAUFKERN_FALLBACK_SCAN_ROOTS = ("app",)
+LAUFKERN_FALLBACK_SCAN_ROOTS = ("korrektor",)
 FUTURE_GUI_SEARCH_ROOTS = (
-    "app/adapters/gui",
-    "app/ui",
+    "korrektor/adapters/gui",
+    "korrektor/ui",
 )
 FUTURE_GUI_ENTRY_FILE_NAMES = {
     "main_window.py",
@@ -143,6 +143,6 @@ SHARED_PRIMITIVE_CLASS_NAMES = {"TkRootHost", "ScrollablePopupWindow", "WrappedT
 SHARED_PRIMITIVE_CLASS_ALLOWLIST: set[str] = set()
 GUI_MIGRATION_BACKLOG_PATH = "docs/GUI_MIGRATION_BACKLOG.md"
 _FACADE_FAMILY_STEMS = {
-    "app/adapters/gui/main_window.py": "main_window",
-    "app/adapters/gui/ui_intent_controller.py": "ui_intent_controller",
+    "korrektor/adapters/gui/main_window.py": "main_window",
+    "korrektor/adapters/gui/ui_intent_controller.py": "ui_intent_controller",
 }

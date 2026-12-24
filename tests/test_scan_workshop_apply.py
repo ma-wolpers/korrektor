@@ -6,15 +6,15 @@ import pytest
 from bw_gui.files import FileLockedError
 from tk_test_support import build_pdf, pdf_texts
 
-from app.adapters.bootstrap.wiring import build_gui_dependencies
-from app.adapters.gui import ui_intent_controller as uic_module
-from app.adapters.gui import ui_intent_controller_scan_workshop as apply_module
-from app.adapters.gui.main_window_scan_workshop_view import parse_rotation_input
-from app.adapters.gui.scan_workshop_session import ScanWorkshopSession
-from app.adapters.gui.ui_intent_controller import UiIntentController
-from app.core.domain.models import ExamProject, PdfAnnotation, StudentExam, utc_now_iso
-from app.infrastructure.pdf import pdf_replacement as replacement_module
-from app.infrastructure.pdf.pdf_replacement import BACKUP_DIR_NAME, ScanWorkshopApplyError, apply_replacements
+from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+from korrektor.adapters.gui import ui_intent_controller as uic_module
+from korrektor.adapters.gui import ui_intent_controller_scan_workshop as apply_module
+from korrektor.adapters.gui.main_window_scan_workshop_view import parse_rotation_input
+from korrektor.adapters.gui.scan_workshop_session import ScanWorkshopSession
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.core.domain.models import ExamProject, PdfAnnotation, StudentExam, utc_now_iso
+from korrektor.infrastructure.pdf import pdf_replacement as replacement_module
+from korrektor.infrastructure.pdf.pdf_replacement import BACKUP_DIR_NAME, ScanWorkshopApplyError, apply_replacements
 
 
 class _FakeApp:

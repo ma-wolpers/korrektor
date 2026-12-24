@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from app.adapters.bootstrap.wiring import build_gui_dependencies
-from app.adapters.gui.ui_intent_controller import UiIntentController
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 
 
 class _FakeApp:

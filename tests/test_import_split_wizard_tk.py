@@ -14,9 +14,9 @@ import pytest
 from import_split_tk_support import dialogs, open_single, sources, window  # noqa: F401 - fixtures
 from tk_test_support import FOCUS_ONLY, pdf_texts, settle
 
-from app.adapters.gui import main_window_import_split_export as export_module
-from app.adapters.gui.import_split_session import SplitExamFolder
-from app.infrastructure.pdf.pdf_splitter import SplitWriteError
+from korrektor.adapters.gui import main_window_import_split_export as export_module
+from korrektor.adapters.gui.import_split_session import SplitExamFolder
+from korrektor.infrastructure.pdf.pdf_splitter import SplitWriteError
 
 
 def test_enter_on_a_split_page_keeps_it_and_names_the_undo_key(window, dialogs, sources):

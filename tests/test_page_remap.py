@@ -2,9 +2,9 @@
 
 import pytest
 
-from app.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition, UnscoredPage
-from app.core.domain.page_geometry import PageTransform
-from app.core.domain.page_remap import PdfPagePlan, remap_exam
+from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition, UnscoredPage
+from korrektor.core.domain.page_geometry import PageTransform
+from korrektor.core.domain.page_remap import PdfPagePlan, remap_exam
 
 _A4 = (595.0, 842.0)
 

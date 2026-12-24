@@ -1,6 +1,6 @@
-from app.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
-from app.core.domain.models import TaskCategory, TaskDefinition
-from app.core.domain.student_result import (
+from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
+from korrektor.core.domain.models import TaskCategory, TaskDefinition
+from korrektor.core.domain.student_result import (
     category_competency_percentages,
     compute_student_result,
     task_competency_percentages,

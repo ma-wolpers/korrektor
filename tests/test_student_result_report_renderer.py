@@ -1,13 +1,13 @@
 from dataclasses import replace
 from pathlib import Path
 
-from app.core.domain.course_grades import CourseGradeEntry
-from app.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
-from app.core.domain.models import TaskCategory, TaskDefinition
-from app.core.domain.report_sections import ALL_REPORT_SECTIONS, REPORT_SECTIONS, SECTION_COURSE_GRADE
-from app.core.domain.student_result import compute_student_result
-from app.infrastructure.rendering.competency_chart_renderer import save_figure
-from app.infrastructure.rendering.student_result_report_renderer import render_student_result_report
+from korrektor.core.domain.course_grades import CourseGradeEntry
+from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
+from korrektor.core.domain.models import TaskCategory, TaskDefinition
+from korrektor.core.domain.report_sections import ALL_REPORT_SECTIONS, REPORT_SECTIONS, SECTION_COURSE_GRADE
+from korrektor.core.domain.student_result import compute_student_result
+from korrektor.infrastructure.rendering.competency_chart_renderer import save_figure
+from korrektor.infrastructure.rendering.student_result_report_renderer import render_student_result_report
 
 
 def _result():

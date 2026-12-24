@@ -5,19 +5,19 @@ from pathlib import Path
 import fitz
 import pytest
 
-from app.core.domain.model_regions import UnscoredPage
-from app.core.domain.model_students import PersonTaskCompletion
-from app.core.domain.submission_roster import evaluation_traces, plan_new_submissions, remove_submissions
-from app.core.usecases.create_exam_usecase import CreateExamUseCase
-from app.core.usecases.submissions_usecase import (
+from korrektor.core.domain.model_regions import UnscoredPage
+from korrektor.core.domain.model_students import PersonTaskCompletion
+from korrektor.core.domain.submission_roster import evaluation_traces, plan_new_submissions, remove_submissions
+from korrektor.core.usecases.create_exam_usecase import CreateExamUseCase
+from korrektor.core.usecases.submissions_usecase import (
     AddSubmissionsUseCase,
     DeleteSubmissionsUseCase,
     SubmissionConflictError,
     SubmissionEvaluatedError,
 )
-from app.infrastructure.repositories.csv_score_repository import CsvScoreRepository
-from app.infrastructure.repositories.json_exam_repository import JsonExamRepository
-from app.infrastructure.repositories.pymupdf_scan_repository import PyMuPdfScanRepository
+from korrektor.infrastructure.repositories.csv_score_repository import CsvScoreRepository
+from korrektor.infrastructure.repositories.json_exam_repository import JsonExamRepository
+from korrektor.infrastructure.repositories.pymupdf_scan_repository import PyMuPdfScanRepository
 
 
 def _pdf(path: Path, pages: int) -> None:
@@ -62,7 +62,7 @@ def test_add_refuses_all_on_id_conflict(setup) -> None:
 
 
 def test_conflict_between_two_new_files() -> None:
-    from app.core.domain.models import ExamProject
+    from korrektor.core.domain.models import ExamProject
 
     exam = ExamProject("x", "x", "", "", "", 0)
     plan = plan_new_submissions(exam, [("Anna Müller.pdf", 1), ("Anna_Müller.pdf", 1)])

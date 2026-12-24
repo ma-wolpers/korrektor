@@ -9,7 +9,7 @@ from bw_gui.files.context import reset_app_context
 
 import pytest
 
-from app.infrastructure.export_service import EXPORT_KINDS
+from korrektor.infrastructure.export_service import EXPORT_KINDS
 
 _DIALOG_METHODS = {
     "messagebox": ("showerror", "showwarning", "showinfo", "askyesno", "askyesnocancel", "askretrycancel"),
@@ -57,12 +57,12 @@ def _isolated_appdata(tmp_path, monkeypatch):
 def _no_unpatched_dialogs(monkeypatch):
     """Safety net: a modal dialog a test did not replace fails the test instead of blocking the run.
 
-    Every dialog of `app.adapters.gui.dialog_services` raises an
+    Every dialog of `korrektor.adapters.gui.dialog_services` raises an
     `AssertionError` naming the dialog and its title. Tests that expect a
     dialog patch it themselves (module/test fixtures run after this
     conftest fixture, so their ``monkeypatch.setattr`` wins).
     """
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     def _refuse(kind):
         def refuse(*args, **kwargs):
@@ -89,9 +89,9 @@ def korrektor_window(tmp_path_factory):
     base = tmp_path_factory.mktemp("korrektor_window")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("APPDATA", str(base / "appdata"))
-        from app.adapters.bootstrap.wiring import build_gui_dependencies
-        from app.adapters.gui.main_window import MainWindow
-        from app.adapters.gui.ui_intent_controller import UiIntentController
+        from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+        from korrektor.adapters.gui.main_window import MainWindow
+        from korrektor.adapters.gui.ui_intent_controller import UiIntentController
 
         deps = build_gui_dependencies(base_dir=base / "base")
         main_window = MainWindow(deps=deps)

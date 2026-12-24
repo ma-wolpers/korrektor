@@ -1,6 +1,6 @@
 """Auto-Korrektur page order (pure domain): slot assignment, Grundseiten order, final order and review notes."""
 
-from app.core.domain.scan_page_order import (
+from korrektor.core.domain.scan_page_order import (
     NOTE_BLANK,
     NOTE_DUPLICATE,
     NOTE_GRID,

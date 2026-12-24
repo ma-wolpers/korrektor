@@ -7,9 +7,9 @@ from blattwerk_fixtures import manifest
 from test_correction_segments_tk import _exam
 from tk_test_support import build_pdf, settle
 
-from app.adapters.gui import dialog_services
-from app.adapters.gui.main_window_correction_checklist import CHECKLIST_KEYS_HINT
-from app.core.domain.blattwerk_catalog import BlattwerkLink
+from korrektor.adapters.gui import dialog_services
+from korrektor.adapters.gui.main_window_correction_checklist import CHECKLIST_KEYS_HINT
+from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
 from bw_gui.testing.keys import press_key
 from bw_gui.widgets import Checkbox, CountBox, Switch
 

@@ -18,7 +18,7 @@ def _show_start_error(message: str) -> None:
 
 def main() -> int:
     try:
-        from app.app import run
+        from korrektor.app import run
     except ModuleNotFoundError as exc:
         missing_name = str(getattr(exc, "name", "") or "").strip() or "unbekannt"
         _show_start_error(

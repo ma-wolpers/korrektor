@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import time
 
-from app.core.domain.mark_symbols import MARK_SYMBOLS
-from app.infrastructure.rendering.mark_renderer import MarkStyle, clear_mark_caches, mark_cache_sizes, render_mark
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS
+from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, clear_mark_caches, mark_cache_sizes, render_mark
 
 ZOOMS = [0.6 + 0.15 * step for step in range(10)]
 

@@ -2,9 +2,9 @@
 
 import pytest
 
-from app.core.domain.exam_import_plan import apply_exam_import, find_students, plan_exam_import
-from app.core.domain.models import ExamProject, StudentExam
-from app.core.domain.pdf_split_naming import SplitSection, plan_split_files
+from korrektor.core.domain.exam_import_plan import apply_exam_import, find_students, plan_exam_import
+from korrektor.core.domain.models import ExamProject, StudentExam
+from korrektor.core.domain.pdf_split_naming import SplitSection, plan_split_files
 
 
 def _student(student_id, name, pdf, pages=3, **extra):

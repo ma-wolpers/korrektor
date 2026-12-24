@@ -6,8 +6,8 @@ import pytest
 from blattwerk_fixtures import manifest
 from tk_test_support import build_pdf, settle
 
-from app.core.domain.blattwerk_catalog import BlattwerkLink
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
 
 
 @pytest.fixture

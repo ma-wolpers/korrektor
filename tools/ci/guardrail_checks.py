@@ -42,7 +42,7 @@ def _check_runtime_shortcut_integration(errors: list[str]) -> None:
 
     main_window_files = _iter_facade_family_files("main_window")
     main_window = _read_concatenated(main_window_files)
-    label = "app/adapters/gui/main_window*.py"
+    label = "korrektor/adapters/gui/main_window*.py"
     _require_substring(
         main_window,
         "self._runtime_shortcuts.evaluate_runtime(",
@@ -103,19 +103,19 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     """
     controller_files = _iter_facade_family_files("ui_intent_controller")
     controller_text = _read_concatenated(controller_files)
-    controller_label = "app/adapters/gui/ui_intent_controller*.py"
-    intents_text = _read("app/adapters/gui/ui_intents.py")
+    controller_label = "korrektor/adapters/gui/ui_intent_controller*.py"
+    intents_text = _read("korrektor/adapters/gui/ui_intents.py")
     main_window_files = _iter_facade_family_files("main_window")
     main_window = _read_concatenated(main_window_files)
-    main_window_label = "app/adapters/gui/main_window*.py"
+    main_window_label = "korrektor/adapters/gui/main_window*.py"
 
     _require_substring(controller_text, "def undo(self) -> bool:", controller_label, errors)
     _require_substring(controller_text, "def redo(self) -> bool:", controller_label, errors)
     _require_substring(controller_text, "self._deps.undo_history", controller_label, errors)
     _require_substring(controller_text, "def _record_history_action(", controller_label, errors)
 
-    _require_substring(intents_text, "GLOBAL_UNDO", "app/adapters/gui/ui_intents.py", errors)
-    _require_substring(intents_text, "GLOBAL_REDO", "app/adapters/gui/ui_intents.py", errors)
+    _require_substring(intents_text, "GLOBAL_UNDO", "korrektor/adapters/gui/ui_intents.py", errors)
+    _require_substring(intents_text, "GLOBAL_REDO", "korrektor/adapters/gui/ui_intents.py", errors)
     _require_substring(main_window, "label=\"Bearbeiten\"", main_window_label, errors)
     _require_substring(main_window, '_k("Ctrl+Z")', main_window_label, errors)
     _require_substring(main_window, '_k("Ctrl+Y")', main_window_label, errors)
@@ -124,7 +124,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     # includes an `exam` parameter) must register undo/redo history -
     # directly, or via one of the established shared tail-helpers that
     # themselves call the raw history recorders (see
-    # app/adapters/gui/ui_intent_controller_annotations.py:
+    # korrektor/adapters/gui/ui_intent_controller_annotations.py:
     # _save_annotation_mutation_immediate, and
     # ui_intent_controller_superposition.py: _apply_superposition_clones).
     # `_immediate` methods *without* an `exam` parameter (e.g. the global
@@ -224,7 +224,7 @@ def _check_shared_ui_contracts(errors: list[str]) -> None:
 
     main_window_files = _iter_facade_family_files("main_window")
     main_window = _read_concatenated(main_window_files)
-    label = "app/adapters/gui/main_window*.py"
+    label = "korrektor/adapters/gui/main_window*.py"
 
     required_snippets = (
         "from bw_gui.dialogs import open_tabbed_settings_dialog",
@@ -251,7 +251,7 @@ def _check_shared_ui_contracts(errors: list[str]) -> None:
 def _check_future_gui_entry_contracts(errors: list[str]) -> None:
     """Require shared GUI bootstrap contracts for newly added entrypoint files.
 
-    `app/adapters/gui/main_window.py` is this repo's established entry
+    `korrektor/adapters/gui/main_window.py` is this repo's established entry
     file, but it is a thin facade (see `docs/ARCHITEKTUR.md`
     "Datei-Organisation") - its bootstrap contract lives in its
     `main_window_*.py` mixin family (mainly `main_window_base.py`), not in
@@ -266,9 +266,9 @@ def _check_future_gui_entry_contracts(errors: list[str]) -> None:
         if rel_path in FUTURE_GUI_ENTRY_BASELINES:
             continue
 
-        if rel_path == "app/adapters/gui/main_window.py":
+        if rel_path == "korrektor/adapters/gui/main_window.py":
             text = _read_concatenated(_iter_facade_family_files("main_window"))
-            label = "app/adapters/gui/main_window*.py"
+            label = "korrektor/adapters/gui/main_window*.py"
         else:
             text = _read(rel_path)
             label = rel_path
@@ -358,7 +358,7 @@ def _check_shared_contracts_come_from_bw_gui(errors: list[str]) -> None:
 
     if (ROOT / "bw_libs").exists():
         errors.append("bw_libs/: removed for good; import shared contracts from bw_gui directly")
-    scanned = [*_iter_python_files_under(("app", "tests")), "korrektor.py"]
+    scanned = [*_iter_python_files_under(("korrektor", "tests")), "korrektor.py"]
     for rel_path in scanned:
         source = _read(rel_path)
         for marker in ("bw_libs", "ensure_bw_gui_on_path"):

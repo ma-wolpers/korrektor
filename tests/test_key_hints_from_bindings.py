@@ -9,11 +9,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from app.adapters.gui.local_keys import ENTER, PAGE_NEXT_KEY, PAGE_PREV_KEY
-from app.adapters.gui.main_window_correction_keys import CTRL_SPACE, SPACE
-from app.adapters.gui.main_window_import_split_groups import GROUP_KEYS, GROUP_NEXT_KEY, GROUP_PREV_KEY, GROUP_RENAME_KEY
-from app.adapters.gui.import_split_texts import already_split_text, key_help_text
-from app.adapters.gui.main_window_import_split_input import (
+from korrektor.adapters.gui.local_keys import ENTER, PAGE_NEXT_KEY, PAGE_PREV_KEY
+from korrektor.adapters.gui.main_window_correction_keys import CTRL_SPACE, SPACE
+from korrektor.adapters.gui.main_window_import_split_groups import GROUP_KEYS, GROUP_NEXT_KEY, GROUP_PREV_KEY, GROUP_RENAME_KEY
+from korrektor.adapters.gui.import_split_texts import already_split_text, key_help_text
+from korrektor.adapters.gui.main_window_import_split_input import (
     MARK_KEY,
     SCROLL_DOWN_KEY,
     SCROLL_PAGE_DOWN_KEY,
@@ -21,11 +21,11 @@ from app.adapters.gui.main_window_import_split_input import (
     SCROLL_UP_KEY,
     UNMARK_KEY,
 )
-from app.adapters.gui.scan_workshop_texts import scan_key_help_text
-from app.adapters.gui.ui_intents import UiIntent
+from korrektor.adapters.gui.scan_workshop_texts import scan_key_help_text
+from korrektor.adapters.gui.ui_intents import UiIntent
 from bw_gui.shortcuts import compose_hover_text, humanize_shortcut
 
-GUI = Path(__file__).resolve().parents[1] / "app" / "adapters" / "gui"
+GUI = Path(__file__).resolve().parents[1] / "korrektor" / "adapters" / "gui"
 _SHORTCUT_LITERAL = re.compile(r'shortcut="[^"]+"')
 _KEY_IN_LABEL = re.compile(r'label=f?"[^"]*\((?:Strg|Ctrl|Shift|Alt|Entf|Esc|Enter|F\d{1,2})\b[^"]*\)"')
 

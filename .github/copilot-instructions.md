@@ -16,7 +16,7 @@ Pflichtregeln:
 - Nutzerrelevante Aenderungen in `CHANGELOG.md` eintragen.
 
 4. Zentrale UI-Module
-- KeyBindings nur über den bw-gui-Keyboard-Contract (`bw_gui.contracts.keybinding`); Fenster-Kürzel zentral in `app/adapters/gui/main_window_shortcut_table.py`.
+- KeyBindings nur über den bw-gui-Keyboard-Contract (`bw_gui.contracts.keybinding`); Fenster-Kürzel zentral in `korrektor/adapters/gui/main_window_shortcut_table.py`.
 - Pop-up-Regeln kommen aus bw-gui (`bw_gui.contracts.popup`, Overlay-Stack).
 - Neue Shortcut-/Popup-Funktionen zuerst zentral registrieren, dann in Views anbinden.
 

@@ -3,12 +3,12 @@ from pathlib import Path
 import fitz
 import pytest
 
-from app.adapters.bootstrap.wiring import build_gui_dependencies
-from app.adapters.gui import ui_intent_controller as uic_module
-from app.adapters.gui.ui_intent_controller import UiIntentController
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
-from app.infrastructure.pdf import pdf_document_writer as pdf_writer_module
-from app.infrastructure.pdf.pdf_document_writer import KORREKTOR_STATS_PAGE_MARKER
+from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+from korrektor.adapters.gui import ui_intent_controller as uic_module
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from korrektor.infrastructure.pdf import pdf_document_writer as pdf_writer_module
+from korrektor.infrastructure.pdf.pdf_document_writer import KORREKTOR_STATS_PAGE_MARKER
 
 
 @pytest.fixture(autouse=True)
@@ -258,7 +258,7 @@ def test_append_batch_rolls_back_fully_when_second_student_fails(tmp_path: Path,
         return real_append(pdf_path, page_pdf_bytes, replace_existing=replace_existing)
 
     monkeypatch.setattr(
-        "app.adapters.gui.ui_intent_controller_student_result_pdf_export.append_marked_stats_page", _flaky_append
+        "korrektor.adapters.gui.ui_intent_controller_student_result_pdf_export.append_marked_stats_page", _flaky_append
     )
 
     updated = controller.append_student_result_report_to_pdfs_immediate(

@@ -3,8 +3,8 @@ from pathlib import Path
 import fitz
 import pytest
 
-from app.infrastructure.pdf import pdf_merger
-from app.infrastructure.pdf.pdf_merger import MergedSourceSpan, PdfImportError, open_merged_pdf
+from korrektor.infrastructure.pdf import pdf_merger
+from korrektor.infrastructure.pdf.pdf_merger import MergedSourceSpan, PdfImportError, open_merged_pdf
 
 
 def _build_pdf(path: Path, page_count: int, tag: str) -> Path:

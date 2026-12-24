@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from tk_test_support import build_pdf, settle
 
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, UnscoredPage, utc_now_iso
+from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, UnscoredPage, utc_now_iso
 
 
 @pytest.fixture
@@ -161,7 +161,7 @@ def test_invalid_task_input_reports_one_error_per_commit(step2_window, monkeypat
     focus loss committed again and stacked a second error, and Enter's
     ``focus_set`` afterwards a third. Enter keeps the focus in the field.
     """
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     window = step2_window
     entry = window._quick_tasks_entry
@@ -192,7 +192,7 @@ def test_invalid_task_input_reports_one_error_per_commit(step2_window, monkeypat
 
 def test_checklist_follows_the_exam_after_undo_and_redo(step2_window, monkeypatch):
     """The checklist offers exactly ``exam.tasks``, also after Strg+Z/Strg+Y (formerly stale: removed tasks stayed)."""
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     window = step2_window
     monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda *a, **k: True)
@@ -282,7 +282,7 @@ def test_an_empty_draft_stays_open_without_a_message(step2_window):
 
 def test_finish_is_refused_while_drafts_are_open_and_lists_them(step2_window, monkeypatch):
     """One error names every open draft (Superseite and Einzelseite); once all have tasks, finishing works."""
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     window = step2_window
     errors: list[tuple[str, str]] = []
@@ -313,7 +313,7 @@ def test_finish_is_refused_while_drafts_are_open_and_lists_them(step2_window, mo
 
 def test_redraw_moves_a_draft_and_keeps_its_typed_tasks(step2_window, monkeypatch):
     """"Bereich neu ziehen" also works for a draft: same id and label, new box, the typed text stays; no undo step."""
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     window = step2_window
     errors: list[str] = []
@@ -336,14 +336,14 @@ def test_redraw_moves_a_draft_and_keeps_its_typed_tasks(step2_window, monkeypatc
 
 
 def _add_draft(window, draft_id: str, student_pdf: str, page: int, label: str) -> None:
-    from app.adapters.gui.main_window_types import DraftRegion
+    from korrektor.adapters.gui.main_window_types import DraftRegion
 
     window._draft_regions[draft_id] = DraftRegion(draft_id, student_pdf, page, (10.0, 10.0, 90.0, 90.0), [label])
 
 
 def test_leaving_with_open_drafts_asks_and_no_keeps_everything(step2_window, monkeypatch):
     """Back to the overview (menu, button, Escape) asks about open drafts; "Nein" stays, "Ja" discards them."""
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     window = step2_window
     questions: list[str] = []
@@ -362,7 +362,7 @@ def test_leaving_with_open_drafts_asks_and_no_keeps_everything(step2_window, mon
 
 def test_escape_to_overview_writes_pending_pdfs_and_asks_about_drafts(step2_window, monkeypatch):
     """Escape from the detail view takes the one way back: drafts are asked about and the PDF flush sees the exam."""
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     window = step2_window
     window._leave_reading_view()
@@ -383,7 +383,7 @@ def test_escape_to_overview_writes_pending_pdfs_and_asks_about_drafts(step2_wind
 
 def test_closing_the_program_with_open_drafts_can_be_cancelled(step2_window, monkeypatch):
     """``on_close`` returns ``False`` on "Nein" (bw-gui then keeps the window) and skips the PDF flush."""
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     window = step2_window
     closed: list[bool] = []
@@ -450,7 +450,7 @@ def test_a_rejected_draft_input_comes_back_when_the_draft_is_selected_again(step
     still targets the first draft; before the fix its text was gone after
     the switch because the draft never kept it.
     """
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     window = step2_window
     errors: list[str] = []

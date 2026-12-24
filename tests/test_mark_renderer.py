@@ -6,9 +6,9 @@ import numpy
 import pytest
 from PIL import Image
 
-from app.core.domain.mark_symbols import MARK_SYMBOLS
-from app.infrastructure.rendering.mark_fonts import USES_SEGOE
-from app.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image, rotate_ccw, validate_mark_text
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS
+from korrektor.infrastructure.rendering.mark_fonts import USES_SEGOE
+from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image, rotate_ccw, validate_mark_text
 
 RED = "#d62828"
 
@@ -162,9 +162,9 @@ def test_symbols_have_the_former_on_screen_size(symbol):
 @pytest.mark.parametrize("key", ["consequential", "useless"])
 def test_combo_symbols_are_set_tightly(key):
     """Combos are set ink to ink: no empty column run between the characters is wider than the fixed gap."""
-    from app.core.domain.mark_symbols import SYMBOL_BY_KEY
-    from app.infrastructure.rendering.mark_renderer import EXPORT_PX_PER_PT, SCREEN_POINT_SCALE
-    from app.infrastructure.rendering.mark_shapes import COMBO_GAP_EM
+    from korrektor.core.domain.mark_symbols import SYMBOL_BY_KEY
+    from korrektor.infrastructure.rendering.mark_renderer import EXPORT_PX_PER_PT, SCREEN_POINT_SCALE
+    from korrektor.infrastructure.rendering.mark_shapes import COMBO_GAP_EM
 
     symbol = SYMBOL_BY_KEY[key]
     image = render_mark_image(MarkStyle("symbol", symbol.content, RED, 20.0), EXPORT_PX_PER_PT)

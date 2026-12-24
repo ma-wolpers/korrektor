@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from app.adapters.gui.listing_texts import bullet_listing
-from app.adapters.gui.main_window_types import DraftRegion
-from app.adapters.gui.zuschnitt_drafts import drafts_still_placeable, one_line_tasks, open_draft_lines
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.adapters.gui.listing_texts import bullet_listing
+from korrektor.adapters.gui.main_window_types import DraftRegion
+from korrektor.adapters.gui.zuschnitt_drafts import drafts_still_placeable, one_line_tasks, open_draft_lines
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
 
 
 def _exam(*students: tuple[str, int]) -> ExamProject:

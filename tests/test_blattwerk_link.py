@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from app.adapters.gui import dialog_services
-from app.adapters.gui import ui_intent_controller_blattwerk as controller_blattwerk
-from app.adapters.gui.blattwerk_link_reader import MISSING_TEXT, WRONG_TYPE_TEXT, BlattwerkLinkReader
-from app.core.domain.blattwerk_catalog import BlattwerkLink, catalog_from_manifest
-from app.core.domain.blattwerk_sync import apply_catalog, catalog_changes, tick_scores, unlink, with_answers
-from app.core.domain.exam_details import ExamDetails
-from app.core.domain.model_students import PersonTaskCompletion
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, TaskDefinition
-from app.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
+from korrektor.adapters.gui import dialog_services
+from korrektor.adapters.gui import ui_intent_controller_blattwerk as controller_blattwerk
+from korrektor.adapters.gui.blattwerk_link_reader import MISSING_TEXT, WRONG_TYPE_TEXT, BlattwerkLinkReader
+from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, catalog_from_manifest
+from korrektor.core.domain.blattwerk_sync import apply_catalog, catalog_changes, tick_scores, unlink, with_answers
+from korrektor.core.domain.exam_details import ExamDetails
+from korrektor.core.domain.model_students import PersonTaskCompletion
+from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, TaskDefinition
+from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
 from tests.blattwerk_fixtures import manifest
 from tests.test_exam_details_edit_immediate import _setup
 

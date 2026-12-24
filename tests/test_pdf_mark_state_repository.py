@@ -8,10 +8,10 @@ from pathlib import Path
 
 import fitz
 
-from app.core.domain.models import PdfAnnotation
-from app.core.domain.pdf_mark_fingerprint import PdfMarks
-from app.infrastructure.pdf.mark_writeback import pdf_has_marker_stamps, write_marks_into_pdf
-from app.infrastructure.repositories.pdf_mark_state_repository import STATE_FILENAME, PdfMarkStateRepository
+from korrektor.core.domain.models import PdfAnnotation
+from korrektor.core.domain.pdf_mark_fingerprint import PdfMarks
+from korrektor.infrastructure.pdf.mark_writeback import pdf_has_marker_stamps, write_marks_into_pdf
+from korrektor.infrastructure.repositories.pdf_mark_state_repository import STATE_FILENAME, PdfMarkStateRepository
 
 
 def _pdf(path: Path) -> Path:

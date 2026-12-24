@@ -1,6 +1,6 @@
 """Overview progress (schema v2): Zuschnitt share of regions, correction progress = tasks finished by everybody."""
 
-from app.core.domain.models import (
+from korrektor.core.domain.models import (
     ExamProject,
     PersonTaskCompletion,
     RegionAssignment,
@@ -9,7 +9,7 @@ from app.core.domain.models import (
     TaskDefinition,
     utc_now_iso,
 )
-from app.core.domain.progress import ProgressCalculator
+from korrektor.core.domain.progress import ProgressCalculator
 
 
 def _exam(*, students, regions, tasks, completions=()) -> ExamProject:

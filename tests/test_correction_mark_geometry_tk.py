@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from test_correction_segments_tk import _add_marks, _drag_mark, _saved_mark, correction  # noqa: F401  (fixture)
 
-from app.core.domain.mark_transform import flipped_horizontally, flipped_vertically, rotated
-from app.core.domain.models import PdfAnnotation
+from korrektor.core.domain.mark_transform import flipped_horizontally, flipped_vertically, rotated
+from korrektor.core.domain.models import PdfAnnotation
 
 MARKS = [
     PdfAnnotation("g-sym", "Anna.pdf", 1, "symbol", "✓", "#d62828", 120, 120, task_code="1A", region_id="sup"),
@@ -87,7 +87,7 @@ def test_copy_paste_keeps_rotation_and_mirror_flag(marks):
 
 
 def test_mirror_buttons_refuse_comments(marks, monkeypatch):
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     shown = []
     monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda title, text, **_: shown.append(text))
@@ -103,7 +103,7 @@ def test_mirror_buttons_refuse_comments(marks, monkeypatch):
     [(r"Ableitung $f'(x)=\frac{1}{2}$", False), ("kostet 5$", True), (r"$\frac{1}{$ und $x$", True)],
 )
 def test_inserting_a_comment_explains_bad_formulas_and_inserts_it_literally(correction, monkeypatch, comment, warned):
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     warnings = []
     monkeypatch.setattr(dialog_services.messagebox, "showwarning", lambda title, text, **_: warnings.append(text))

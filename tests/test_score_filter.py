@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.domain.score_filter import (
+from korrektor.core.domain.score_filter import (
     compute_student_value,
     filter_matching_student_ids,
     main_task_sums,

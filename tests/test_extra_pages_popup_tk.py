@@ -10,7 +10,7 @@ from tk_test_support import build_pdf, settle
 
 def _open_popup(window, tmp_path) -> None:
     """Open the popup for a synthetic exam: Anna with Einzelseiten-Bereichen on pages 2 and 3."""
-    from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+    from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 
     folder = tmp_path / "exam"
     folder.mkdir()

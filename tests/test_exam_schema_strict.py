@@ -2,9 +2,9 @@ import copy
 
 import pytest
 
-from app.core.domain.models import ExamProject
-from app.core.domain.schema_migration import migrate_v1_tasks
-from app.core.domain.task_regions import superseiten_page_violations
+from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.schema_migration import migrate_v1_tasks
+from korrektor.core.domain.task_regions import superseiten_page_violations
 
 
 def _base_raw_exam() -> dict[str, object]:

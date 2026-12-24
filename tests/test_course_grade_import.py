@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.domain.course_grade_import import (
+from korrektor.core.domain.course_grade_import import (
     GradeRow,
     GradeTableError,
     assignment_problem,
@@ -13,8 +13,8 @@ from app.core.domain.course_grade_import import (
     name_words,
     parse_grade_table,
 )
-from app.core.domain.course_grades import CourseGradeEntry, CourseGrades
-from app.core.domain.models import ExamProject
+from korrektor.core.domain.course_grades import CourseGradeEntry, CourseGrades
+from korrektor.core.domain.models import ExamProject
 
 
 def test_reads_kartograph_semicolon_file_with_header_as_title():

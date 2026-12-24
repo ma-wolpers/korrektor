@@ -107,7 +107,7 @@ def _iter_repo_gui_python_files() -> list[str]:
 
 
 def _iter_facade_family_files(stem_prefix: str) -> list[str]:
-    """Return every `app/adapters/gui/<stem_prefix>*.py` file, facade included, sorted.
+    """Return every `korrektor/adapters/gui/<stem_prefix>*.py` file, facade included, sorted.
 
     `main_window.py`/`ui_intent_controller.py` are thin facades (see
     `docs/ARCHITEKTUR.md` "Datei-Organisation"): the actual contract
@@ -118,11 +118,11 @@ def _iter_facade_family_files(stem_prefix: str) -> list[str]:
     as mixins are added/split further without needing to track which file
     each snippet currently lives in.
     """
-    gui_dir = ROOT / "app/adapters/gui"
+    gui_dir = ROOT / "korrektor/adapters/gui"
     if not gui_dir.exists():
         return []
     return sorted(
-        f"app/adapters/gui/{path.name}"
+        f"korrektor/adapters/gui/{path.name}"
         for path in gui_dir.glob(f"{stem_prefix}*.py")
     )
 

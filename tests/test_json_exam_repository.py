@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
-from app.core.domain.validation import ExamConflictError, ExamStructureError
-from app.infrastructure.repositories import json_exam_repository as repo_module
-from app.infrastructure.repositories.json_exam_repository import (
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.core.domain.validation import ExamConflictError, ExamStructureError
+from korrektor.infrastructure.repositories import json_exam_repository as repo_module
+from korrektor.infrastructure.repositories.json_exam_repository import (
     EXAM_DATA_FILENAME,
     ExamFolderMissingError,
     JsonExamRepository,

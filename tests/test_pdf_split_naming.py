@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.domain.pdf_split_naming import (
+from korrektor.core.domain.pdf_split_naming import (
     SplitSection,
     build_split_sections,
     find_other_sections_with_name,

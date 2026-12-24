@@ -6,11 +6,11 @@ import fitz
 import pytest
 from form_dialog_fake import FakeForm
 
-from app.adapters.bootstrap.wiring import build_gui_dependencies
-from app.adapters.gui import dialog_services
-from app.adapters.gui import ui_intent_controller_overview as overview_module
-from app.adapters.gui.import_split_session import SplitExamFolder
-from app.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+from korrektor.adapters.gui import dialog_services
+from korrektor.adapters.gui import ui_intent_controller_overview as overview_module
+from korrektor.adapters.gui.import_split_session import SplitExamFolder
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
 
 
 class _FakeApp:

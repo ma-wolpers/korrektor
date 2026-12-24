@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from app.infrastructure.repositories import legacy_exam_migration as migration_module
-from app.infrastructure.repositories.exam_registry import ExamRegistry
-from app.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME, JsonExamRepository
+from korrektor.infrastructure.repositories import legacy_exam_migration as migration_module
+from korrektor.infrastructure.repositories.exam_registry import ExamRegistry
+from korrektor.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME, JsonExamRepository
 
 
 def _raw(exam_id: str, folder: Path, *, name: str = "Mathe", updated_at: str = "2025-01-01T00:00:00.000000Z") -> dict:

@@ -5,10 +5,10 @@ from __future__ import annotations
 import pytest
 from tk_test_support import build_pdf, settle
 
-from app.adapters.gui import dialog_services
-from app.core.domain.course_grades import CourseGrades
-from app.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
-from app.core.domain.models import (
+from korrektor.adapters.gui import dialog_services
+from korrektor.core.domain.course_grades import CourseGrades
+from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
+from korrektor.core.domain.models import (
     ExamProject, PdfAnnotation, PersonTaskCompletion, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso,
 )
 from bw_gui.testing.keys import press_key
@@ -141,7 +141,7 @@ def test_feedback_page_error_keeps_the_status(evaluation, monkeypatch):
     def _boom(*_args, **_kwargs):
         raise OSError("Datei gesperrt")
 
-    monkeypatch.setattr("app.adapters.gui.ui_intent_controller_student_result_pdf_export.append_marked_stats_page", _boom)
+    monkeypatch.setattr("korrektor.adapters.gui.ui_intent_controller_student_result_pdf_export.append_marked_stats_page", _boom)
     evaluation._evaluation_overview_tree.selection_set(["anna", "ben"])
     evaluation._append_evaluation_feedback()
     assert evaluation._evaluation_overview_tree.item("anna", "values")[-1] == ""

@@ -3,7 +3,7 @@ from pathlib import Path
 import fitz
 import pytest
 
-from app.infrastructure.pdf.pdf_document_writer import (
+from korrektor.infrastructure.pdf.pdf_document_writer import (
     KORREKTOR_STATS_PAGE_MARKER,
     append_marked_stats_page,
     flatten_annotations,

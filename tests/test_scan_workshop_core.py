@@ -5,12 +5,12 @@ from pathlib import Path
 import fitz
 import pytest
 
-from app.adapters.gui.scan_workshop_session import PdfEditState, ScanWorkshopSession
-from app.adapters.gui.scan_workshop_texts import page_row
-from app.core.domain.models import StudentExam
-from app.core.domain.page_geometry import PageTransform, normalize_rotation, quarter_turns
-from app.infrastructure.imaging.scan_autocorrect import AutoPagePlan
-from app.infrastructure.pdf.page_editing import PageEdit, render_edited_page, source_transform, write_edited_pdf
+from korrektor.adapters.gui.scan_workshop_session import PdfEditState, ScanWorkshopSession
+from korrektor.adapters.gui.scan_workshop_texts import page_row
+from korrektor.core.domain.models import StudentExam
+from korrektor.core.domain.page_geometry import PageTransform, normalize_rotation, quarter_turns
+from korrektor.infrastructure.imaging.scan_autocorrect import AutoPagePlan
+from korrektor.infrastructure.pdf.page_editing import PageEdit, render_edited_page, source_transform, write_edited_pdf
 
 
 def _student(pdf: str, pages: int, *, stats: bool = False) -> StudentExam:
@@ -262,7 +262,7 @@ def test_set_offset_and_reset_to_unchanged():
 
 
 def test_shift_step_setting_is_clamped():
-    from app.infrastructure.repositories.json_app_settings_repository import clamp_scan_shift_step
+    from korrektor.infrastructure.repositories.json_app_settings_repository import clamp_scan_shift_step
 
     assert clamp_scan_shift_step("0,5") == 0.5 and clamp_scan_shift_step(9) == 5.0 and clamp_scan_shift_step(0) == 0.1
     assert clamp_scan_shift_step("abc") == 0.5

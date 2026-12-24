@@ -1,4 +1,4 @@
-from app.infrastructure.repositories.file_utils import build_pdf_filename_from_name
+from korrektor.infrastructure.repositories.file_utils import build_pdf_filename_from_name
 
 
 def test_build_pdf_filename_replaces_spaces_and_keeps_case() -> None:

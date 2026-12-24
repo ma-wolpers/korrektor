@@ -7,7 +7,7 @@ from blattwerk_fixtures import manifest
 from test_correction_expectations_tk import _close, _open_linked, _with_deductions
 from tk_test_support import settle
 
-from app.adapters.gui import dialog_services
+from korrektor.adapters.gui import dialog_services
 from bw_gui.testing.keys import press_key
 
 _WHOLE = "Aufgabe 1 gesamt (1A-B)"

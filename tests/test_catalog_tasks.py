@@ -7,17 +7,17 @@ from decimal import Decimal
 from blattwerk_fixtures import manifest
 from test_upsert_region_immediate import _reload, _setup, dialogs  # noqa: F401 - fixture
 
-from app.adapters.gui import blattwerk_texts
-from app.core.domain.blattwerk_catalog import BlattwerkLink
-from app.core.domain.catalog_tasks import (
+from korrektor.adapters.gui import blattwerk_texts
+from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
+from korrektor.core.domain.catalog_tasks import (
     CatalogDeviation,
     catalog_deviations,
     checklist_groups,
     reference_codes,
     with_catalog_points,
 )
-from app.core.domain.models import ExamProject, TaskDefinition
-from app.core.domain.task_spec import TaskSpec, expand_main_task_references
+from korrektor.core.domain.models import ExamProject, TaskDefinition
+from korrektor.core.domain.task_spec import TaskSpec, expand_main_task_references
 
 
 def _exam(*tasks: TaskDefinition, linked: bool = True) -> ExamProject:

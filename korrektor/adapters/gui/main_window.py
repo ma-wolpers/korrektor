@@ -1,0 +1,178 @@
+"""Facade module preserving the public MainWindow import path and constants.
+
+Split across `main_window_*.py` mixin files (see docs/ARCHITEKTUR.md and
+the file-size-split plan) to stay under the project's ~300-line-of-code
+convention. Internal mixin files import their own dependencies directly
+from their source modules (e.g. `main_window_types.py`,
+`main_window_constants.py`), never from this facade - this facade exists
+for external callers/tests only (see e.g.
+tests/test_person_area_finished.py, tests/test_extra_sequence.py, which
+import `MainWindow`/`CorrectionTemplate`/`DraftRegion`
+directly from here).
+"""
+
+from __future__ import annotations
+
+from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
+from korrektor.adapters.gui.main_window_constants import (
+    CORRECTION_DEFAULT_COLOR_NAME,
+    CORRECTION_DEFAULT_FONT_SIZE_PT,
+    CORRECTION_MARKER_COLORS,
+    SUPERSYMBOL_OPERATOR_BY_LABEL,
+    SUPERSYMBOL_OPERATOR_LABELS,
+    SUPERSYMBOL_SUM_SCOPE_LABEL,
+)
+
+from korrektor.adapters.gui.main_window_base import MainWindowBase
+from korrektor.adapters.gui.main_window_layout import MainWindowLayoutMixin
+from korrektor.adapters.gui.main_window_dispatch import MainWindowDispatchMixin
+from korrektor.adapters.gui.main_window_supersymbol import MainWindowSupersymbolMixin
+from korrektor.adapters.gui.main_window_correction_markers_export import MainWindowCorrectionMarkersExportMixin
+from korrektor.adapters.gui.main_window_pdf_mark_sync import MainWindowPdfMarkSyncMixin
+from korrektor.adapters.gui.main_window_pdf_mark_background import MainWindowPdfMarkBackgroundMixin
+from korrektor.adapters.gui.main_window_correction_markers_clipboard import MainWindowCorrectionMarkersClipboardMixin
+from korrektor.adapters.gui.main_window_correction_markers_transform import MainWindowCorrectionMarkersTransformMixin
+from korrektor.adapters.gui.main_window_correction_markers import MainWindowCorrectionMarkersMixin
+from korrektor.adapters.gui.main_window_correction_marker_palette import MainWindowCorrectionMarkerPaletteMixin
+from korrektor.adapters.gui.main_window_correction_sync import MainWindowCorrectionSyncMixin
+from korrektor.adapters.gui.main_window_correction_zoom import MainWindowCorrectionZoomMixin
+from korrektor.adapters.gui.main_window_correction_completion import MainWindowCorrectionCompletionMixin
+from korrektor.adapters.gui.main_window_correction_checklist import MainWindowCorrectionChecklistMixin
+from korrektor.adapters.gui.main_window_correction_expectations import MainWindowCorrectionExpectationsMixin
+from korrektor.adapters.gui.main_window_correction_panel import MainWindowCorrectionPanelMixin
+from korrektor.adapters.gui.main_window_correction_form import MainWindowCorrectionFormMixin
+from korrektor.adapters.gui.main_window_correction_keys import MainWindowCorrectionKeysMixin
+from korrektor.adapters.gui.main_window_naming import MainWindowNamingMixin
+from korrektor.adapters.gui.main_window_scan_workshop import MainWindowScanWorkshopMixin
+from korrektor.adapters.gui.main_window_scan_workshop_auto import MainWindowScanWorkshopAutoMixin
+from korrektor.adapters.gui.main_window_scan_workshop_super import MainWindowScanWorkshopSuperMixin
+from korrektor.adapters.gui.main_window_scan_workshop_view import MainWindowScanWorkshopViewMixin
+from korrektor.adapters.gui.main_window_scan_workshop_zoom import MainWindowScanWorkshopZoomMixin
+from korrektor.adapters.gui.main_window_naming_capture import MainWindowNamingCaptureMixin
+from korrektor.adapters.gui.main_window_extra_pages import MainWindowExtraPagesMixin
+from korrektor.adapters.gui.main_window_extra_pages_popup import MainWindowExtraPagesPopupMixin
+from korrektor.adapters.gui.main_window_import_split import MainWindowImportSplitMixin
+from korrektor.adapters.gui.main_window_import_split_view import MainWindowImportSplitViewMixin
+from korrektor.adapters.gui.main_window_import_split_input import MainWindowImportSplitInputMixin
+from korrektor.adapters.gui.main_window_import_split_exam import MainWindowImportSplitExamMixin
+from korrektor.adapters.gui.main_window_import_split_export import MainWindowImportSplitExportMixin
+from korrektor.adapters.gui.main_window_import_split_groups import MainWindowImportSplitGroupsMixin
+from korrektor.adapters.gui.main_window_import_split_order import MainWindowImportSplitOrderMixin
+from korrektor.adapters.gui.main_window_grading_scale import MainWindowGradingScaleMixin
+from korrektor.adapters.gui.main_window_task_categories import MainWindowTaskCategoriesMixin
+from korrektor.adapters.gui.main_window_evaluation import MainWindowEvaluationMixin
+from korrektor.adapters.gui.main_window_evaluation_overview import MainWindowEvaluationOverviewMixin
+from korrektor.adapters.gui.main_window_evaluation_overview_actions import MainWindowEvaluationOverviewActionsMixin
+from korrektor.adapters.gui.main_window_evaluation_person import MainWindowEvaluationPersonMixin
+from korrektor.adapters.gui.main_window_evaluation_statistics import MainWindowEvaluationStatisticsMixin
+from korrektor.adapters.gui.main_window_evaluation_symbols import MainWindowEvaluationSymbolsMixin
+from korrektor.adapters.gui.main_window_evaluation_task import MainWindowEvaluationTaskMixin
+from korrektor.adapters.gui.main_window_batch_export import MainWindowBatchExportMixin
+from korrektor.adapters.gui.main_window_course_grades import MainWindowCourseGradesMixin
+from korrektor.adapters.gui.main_window_reading_canvas import MainWindowReadingCanvasMixin
+from korrektor.adapters.gui.main_window_reading import MainWindowReadingMixin
+from korrektor.adapters.gui.main_window_zuschnitt_navigation import MainWindowZuschnittNavigationMixin
+from korrektor.adapters.gui.main_window_correction_core import MainWindowCorrectionCoreMixin
+from korrektor.adapters.gui.main_window_correction_navigation import MainWindowCorrectionNavigationMixin
+from korrektor.adapters.gui.main_window_correction_segments import MainWindowCorrectionSegmentsMixin
+from korrektor.adapters.gui.main_window_correction_steps import MainWindowCorrectionStepsMixin
+from korrektor.adapters.gui.main_window_correction_results import MainWindowCorrectionResultsMixin
+from korrektor.adapters.gui.main_window_correction_results_view import MainWindowCorrectionResultsViewMixin
+from korrektor.adapters.gui.main_window_region_editor import MainWindowRegionEditorMixin
+from korrektor.adapters.gui.main_window_region_form import MainWindowRegionFormMixin
+from korrektor.adapters.gui.main_window_task_checklist import MainWindowTaskChecklistMixin
+from korrektor.adapters.gui.main_window_page_render import MainWindowPageRenderMixin
+from korrektor.adapters.gui.main_window_region_redraw import MainWindowRegionRedrawMixin
+from korrektor.adapters.gui.main_window_region_specs import MainWindowRegionSpecsMixin
+from korrektor.adapters.gui.zuschnitt_drafts import MainWindowZuschnittDraftsMixin
+from korrektor.adapters.gui.main_window_shortcuts_debug import MainWindowShortcutsDebugMixin
+from korrektor.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
+from korrektor.adapters.gui.main_window_shortcut_table import MainWindowShortcutTableMixin
+from korrektor.adapters.gui.main_window_exam_details import MainWindowExamDetailsMixin
+from korrektor.adapters.gui.main_window_submissions import MainWindowSubmissionsMixin
+from korrektor.adapters.gui.main_window_menu import MainWindowMenuMixin
+from korrektor.adapters.gui.main_window_export_settings import MainWindowExportSettingsMixin
+from korrektor.adapters.gui.main_window_text_font import MainWindowTextFontMixin
+from korrektor.adapters.gui.main_window_overview import MainWindowOverviewMixin
+from korrektor.adapters.gui.main_window_view_state import MainWindowViewStateMixin
+from korrektor.adapters.gui.main_window_view_transitions import MainWindowViewTransitionsMixin
+from korrektor.adapters.gui.main_window_theme import MainWindowThemeMixin
+
+
+class MainWindow(
+    MainWindowLayoutMixin,
+    MainWindowDispatchMixin,
+    MainWindowSupersymbolMixin,
+    MainWindowCorrectionMarkersExportMixin,
+    MainWindowPdfMarkSyncMixin,
+    MainWindowPdfMarkBackgroundMixin,
+    MainWindowCorrectionMarkersClipboardMixin,
+    MainWindowCorrectionMarkersTransformMixin,
+    MainWindowCorrectionMarkersMixin,
+    MainWindowCorrectionMarkerPaletteMixin,
+    MainWindowCorrectionSyncMixin,
+    MainWindowCorrectionZoomMixin,
+    MainWindowCorrectionCompletionMixin,
+    MainWindowCorrectionFormMixin,
+    MainWindowCorrectionExpectationsMixin,
+    MainWindowCorrectionPanelMixin,
+    MainWindowCorrectionChecklistMixin,
+    MainWindowCorrectionKeysMixin,
+    MainWindowNamingMixin,
+    MainWindowScanWorkshopMixin,
+    MainWindowScanWorkshopAutoMixin,
+    MainWindowScanWorkshopSuperMixin,
+    MainWindowScanWorkshopViewMixin,
+    MainWindowScanWorkshopZoomMixin,
+    MainWindowNamingCaptureMixin,
+    MainWindowExtraPagesMixin,
+    MainWindowExtraPagesPopupMixin,
+    MainWindowImportSplitMixin,
+    MainWindowImportSplitViewMixin,
+    MainWindowImportSplitInputMixin,
+    MainWindowImportSplitExamMixin,
+    MainWindowImportSplitExportMixin,
+    MainWindowImportSplitGroupsMixin,
+    MainWindowImportSplitOrderMixin,
+    MainWindowGradingScaleMixin,
+    MainWindowTaskCategoriesMixin,
+    MainWindowEvaluationMixin,
+    MainWindowEvaluationOverviewMixin,
+    MainWindowEvaluationOverviewActionsMixin,
+    MainWindowEvaluationPersonMixin,
+    MainWindowEvaluationTaskMixin,
+    MainWindowEvaluationStatisticsMixin,
+    MainWindowEvaluationSymbolsMixin,
+    MainWindowBatchExportMixin,
+    MainWindowCourseGradesMixin,
+    MainWindowReadingCanvasMixin,
+    MainWindowReadingMixin,
+    MainWindowZuschnittNavigationMixin,
+    MainWindowCorrectionCoreMixin,
+    MainWindowCorrectionNavigationMixin,
+    MainWindowCorrectionSegmentsMixin,
+    MainWindowCorrectionStepsMixin,
+    MainWindowCorrectionResultsMixin,
+    MainWindowCorrectionResultsViewMixin,
+    MainWindowRegionEditorMixin,
+    MainWindowRegionFormMixin,
+    MainWindowTaskChecklistMixin,
+    MainWindowPageRenderMixin,
+    MainWindowRegionRedrawMixin,
+    MainWindowRegionSpecsMixin,
+    MainWindowZuschnittDraftsMixin,
+    MainWindowShortcutsDebugMixin,
+    MainWindowShortcutTableMixin,
+    MainWindowShortcutsMixin,
+    MainWindowMenuMixin,
+    MainWindowTextFontMixin,
+    MainWindowExportSettingsMixin,
+    MainWindowExamDetailsMixin,
+    MainWindowSubmissionsMixin,
+    MainWindowOverviewMixin,
+    MainWindowViewStateMixin,
+    MainWindowViewTransitionsMixin,
+    MainWindowThemeMixin,
+    MainWindowBase,
+):
+    """Tkinter-Desktopanwendung fuer die Klausurkorrektur."""

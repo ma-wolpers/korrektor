@@ -1,6 +1,6 @@
 """Zuschnitt Schritt 2 (Einzelseiten) domain rules: navigation set vs. open pages, "bei allen ohne Bewertung"."""
 
-from app.core.domain.models import (
+from korrektor.core.domain.models import (
     ExamProject,
     RegionAssignment,
     RegionBox,
@@ -9,7 +9,7 @@ from app.core.domain.models import (
     UnscoredPage,
     utc_now_iso,
 )
-from app.core.domain.page_coverage import (
+from korrektor.core.domain.page_coverage import (
     all_pages,
     compute_uncovered_pages,
     single_pages_with_regions,
@@ -19,7 +19,7 @@ from app.core.domain.page_coverage import (
     uncovered_for_all,
     unscored_state_for_all,
 )
-from app.core.domain.progress import ProgressCalculator
+from korrektor.core.domain.progress import ProgressCalculator
 
 
 def _exam(**kwargs) -> ExamProject:

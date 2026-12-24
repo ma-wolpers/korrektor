@@ -11,9 +11,9 @@ from bw_gui.dialogs.export_settings import LOCKED_TARGET_POLICY_KEY, OPEN_AFTER_
 from bw_gui.files import current_export_settings
 from bw_gui.testing.export_settings_check import check_export_settings_offered
 
-from app.adapters.gui.main_window_export_settings import MainWindowExportSettingsMixin
-from app.infrastructure.export_service import EXPORT_KINDS
-from app.infrastructure.repositories.json_app_settings_repository import JsonAppSettingsRepository
+from korrektor.adapters.gui.main_window_export_settings import MainWindowExportSettingsMixin
+from korrektor.infrastructure.export_service import EXPORT_KINDS
+from korrektor.infrastructure.repositories.json_app_settings_repository import JsonAppSettingsRepository
 
 
 def _repo(tmp_path) -> JsonAppSettingsRepository:

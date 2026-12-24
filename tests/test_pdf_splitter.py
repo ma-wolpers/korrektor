@@ -5,8 +5,8 @@ import fitz
 import pytest
 from bw_gui.files import FileAlreadyExistsError, FileLockedError
 
-from app.infrastructure.pdf import pdf_splitter as splitter_module
-from app.infrastructure.pdf.pdf_splitter import SplitWriteError, append_ranges, write_split_outputs
+from korrektor.infrastructure.pdf import pdf_splitter as splitter_module
+from korrektor.infrastructure.pdf.pdf_splitter import SplitWriteError, append_ranges, write_split_outputs
 
 
 @dataclass(frozen=True)

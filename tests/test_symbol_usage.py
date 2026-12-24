@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from app.core.domain.mark_symbols import MARK_SYMBOLS
-from app.core.domain.models import PdfAnnotation
-from app.core.domain.symbol_usage import LEGACY_DESCRIPTION, symbols_for_task, used_symbols
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS
+from korrektor.core.domain.models import PdfAnnotation
+from korrektor.core.domain.symbol_usage import LEGACY_DESCRIPTION, symbols_for_task, used_symbols
 
 PDFS = ["Anna.pdf", "Ben.pdf"]
 

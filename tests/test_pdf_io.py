@@ -8,7 +8,7 @@ import fitz
 import pytest
 from bw_gui.files import FileAlreadyExistsError, FileMissingError, OnExisting
 
-from app.infrastructure.pdf.pdf_io import open_pdf, save_pdf
+from korrektor.infrastructure.pdf.pdf_io import open_pdf, save_pdf
 
 
 def _build_pdf(path: Path, text: str) -> Path:

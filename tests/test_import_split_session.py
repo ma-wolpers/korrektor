@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from app.adapters.gui.import_split_session import ImportSplitSession
-from app.core.domain.models import ExamProject, StudentExam
-from app.infrastructure.pdf.pdf_merger import MergedSourceSpan
+from korrektor.adapters.gui.import_split_session import ImportSplitSession
+from korrektor.core.domain.models import ExamProject, StudentExam
+from korrektor.infrastructure.pdf.pdf_merger import MergedSourceSpan
 
 
 class _FakeDocument:

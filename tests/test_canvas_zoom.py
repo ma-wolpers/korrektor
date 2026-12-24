@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from app.adapters.gui.canvas_zoom import ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT, ZOOM_STEP_PERCENT, handle_canvas_wheel, stepped_zoom_percent
+from korrektor.adapters.gui.canvas_zoom import ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT, ZOOM_STEP_PERCENT, handle_canvas_wheel, stepped_zoom_percent
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.pointer import Axis

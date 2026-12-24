@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from app.core.domain.grading_scale import (
+from korrektor.core.domain.grading_scale import (
     SCALE_TYPE_SCHOOL_1_6,
     STATUS_ACTIVE,
     STATUS_ARCHIVED,
@@ -8,7 +8,7 @@ from app.core.domain.grading_scale import (
     GradingScale,
     GradingScaleUsageEntry,
 )
-from app.infrastructure.repositories.json_grading_scale_repository import JsonGradingScaleRepository
+from korrektor.infrastructure.repositories.json_grading_scale_repository import JsonGradingScaleRepository
 
 
 def _repo(tmp_path: Path) -> JsonGradingScaleRepository:

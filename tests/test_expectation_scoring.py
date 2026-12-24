@@ -9,11 +9,11 @@ import pytest
 from blattwerk_fixtures import manifest
 from test_upsert_region_immediate import _reload, _setup, dialogs  # noqa: F401 - fixture
 
-from app.adapters.gui import ui_intent_controller_checklist as checklist_module
-from app.adapters.gui.ui_intent_controller_checklist import BulkTickResult
-from app.core.domain.blattwerk_catalog import BlattwerkLink, catalog_from_manifest
-from app.core.domain.expectation_scoring import awarded, checklist_problem, is_counted, max_count, with_count
-from app.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, StudentExam, TaskDefinition
+from korrektor.adapters.gui import ui_intent_controller_checklist as checklist_module
+from korrektor.adapters.gui.ui_intent_controller_checklist import BulkTickResult
+from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, catalog_from_manifest
+from korrektor.core.domain.expectation_scoring import awarded, checklist_problem, is_counted, max_count, with_count
+from korrektor.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, StudentExam, TaskDefinition
 
 
 def _task(code):

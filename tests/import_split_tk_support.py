@@ -12,7 +12,7 @@ import pytest
 
 from tk_test_support import build_pdf
 
-from app.adapters.gui import dialog_services
+from korrektor.adapters.gui import dialog_services
 
 
 class DialogRecorder:

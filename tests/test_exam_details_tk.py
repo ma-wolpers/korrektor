@@ -5,8 +5,8 @@ from __future__ import annotations
 from form_dialog_fake import FakeForm
 from tk_test_support import build_pdf, settle
 
-from app.adapters.gui import dialog_services
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.adapters.gui import dialog_services
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
 
 
 def test_rename_folder_of_the_open_exam_and_undo_keeps_it_open(korrektor_window, tmp_path, monkeypatch):

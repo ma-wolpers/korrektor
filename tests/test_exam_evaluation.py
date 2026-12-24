@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.domain.exam_evaluation import (
+from korrektor.core.domain.exam_evaluation import (
     AVERAGE_NO_GRADES,
     AVERAGE_NOT_NUMERIC,
     REASON_BELOW_LOWEST,
@@ -17,9 +17,9 @@ from app.core.domain.exam_evaluation import (
     points_histogram,
     task_rows,
 )
-from app.core.domain.grading_scale import SCALE_TYPE_POINTS_0_15, SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
-from app.core.domain.models import PersonTaskCompletion, TaskCategory, TaskDefinition
-from app.core.domain.student_result import compute_student_result
+from korrektor.core.domain.grading_scale import SCALE_TYPE_POINTS_0_15, SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
+from korrektor.core.domain.models import PersonTaskCompletion, TaskCategory, TaskDefinition
+from korrektor.core.domain.student_result import compute_student_result
 
 TASKS = [TaskDefinition("1A", "1A", 2.0), TaskDefinition("1B", "1B", 8.0)]
 CATEGORIES = [TaskCategory("cat-a", "Algebra"), TaskCategory("cat-b", "Beweise")]

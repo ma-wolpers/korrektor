@@ -6,7 +6,7 @@ import pytest
 from test_correction_segments_tk import correction  # noqa: F401  (fixture)
 from tk_test_support import FOCUS_ONLY
 
-from app.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_KEY
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_KEY
 from bw_gui.testing.keys import press_key
 
 SHIFT, CAPS_LOCK, CONTROL = 0x1, 0x2, 0x4
@@ -193,7 +193,7 @@ def test_rejected_points_report_one_error_and_keep_the_field(correction, monkeyp
     loss saved again and stacked the message, and ``focus_set`` afterwards
     repeated it once more.
     """
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     window = correction
     entry = window._correction_points_entry

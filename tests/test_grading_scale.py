@@ -1,4 +1,4 @@
-from app.core.domain.grading_scale import (
+from korrektor.core.domain.grading_scale import (
     SCALE_TYPE_POINTS_0_15,
     SCALE_TYPE_SCHOOL_1_6,
     STATUS_ACTIVE,
@@ -77,7 +77,7 @@ def test_grading_scale_snapshot_to_dict_from_dict_roundtrip() -> None:
     scale = _scale()
     snapshot = scale.to_snapshot(assigned_at="2026-09-19T10:00:00.000000Z")
 
-    from app.core.domain.grading_scale import GradingScaleSnapshot
+    from korrektor.core.domain.grading_scale import GradingScaleSnapshot
 
     restored = GradingScaleSnapshot.from_dict(snapshot.to_dict())
     assert restored.source_scale_id == snapshot.source_scale_id

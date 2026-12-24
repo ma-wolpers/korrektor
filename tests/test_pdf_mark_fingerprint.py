@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from app.core.domain.models import (
+from korrektor.core.domain.models import (
     ExamProject,
     PdfAnnotation,
     RegionAssignment,
@@ -12,7 +12,7 @@ from app.core.domain.models import (
     StudentExam,
     utc_now_iso,
 )
-from app.core.domain.pdf_mark_fingerprint import marks_fingerprint, pdf_fingerprints
+from korrektor.core.domain.pdf_mark_fingerprint import marks_fingerprint, pdf_fingerprints
 
 
 def _mark(mark_id: str, pdf: str = "Alice.pdf", x: float = 10.0, content: str = "✓") -> PdfAnnotation:

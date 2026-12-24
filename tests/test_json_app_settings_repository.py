@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from app.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, JsonAppSettingsRepository
+from korrektor.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, JsonAppSettingsRepository
 
 
 def test_load_uses_default_exam_index_dir_when_no_settings_file(tmp_path: Path) -> None:

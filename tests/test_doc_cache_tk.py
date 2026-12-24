@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tk_test_support import build_pdf
 
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
 
 
 def _exam_with_abgabe(window, folder, exam_id: str, tag: str):

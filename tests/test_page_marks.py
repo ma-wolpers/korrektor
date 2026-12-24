@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from app.core.domain.live_mark_migration import detach_live_marks
-from app.core.domain.mark_bounds import mark_bounds, mark_is_inside
-from app.core.domain.models import (
+from korrektor.core.domain.live_mark_migration import detach_live_marks
+from korrektor.core.domain.mark_bounds import mark_bounds, mark_is_inside
+from korrektor.core.domain.models import (
     ExamProject,
     LiveValue,
     PdfAnnotation,
@@ -14,7 +14,7 @@ from app.core.domain.models import (
     TaskDefinition,
     utc_now_iso,
 )
-from app.core.domain.task_regions import cleanup_after_region_change
+from korrektor.core.domain.task_regions import cleanup_after_region_change
 
 _PAGE = (0.0, 0.0, 200.0, 300.0)
 

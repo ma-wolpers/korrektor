@@ -1,5 +1,5 @@
-from app.adapters.gui.main_window import MainWindow
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from korrektor.adapters.gui.main_window import MainWindow
+from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 
 
 def _template(page: int) -> RegionAssignment:

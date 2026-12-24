@@ -10,7 +10,7 @@ from pathlib import Path
 
 from bw_gui.testing.tk_usage_guard import RULE, find_offenders, opt_outs
 
-APP_ROOT = Path(__file__).resolve().parents[1] / "app"
+APP_ROOT = Path(__file__).resolve().parents[1] / "korrektor"
 
 
 def test_app_uses_the_bw_gui_event_contracts_only():

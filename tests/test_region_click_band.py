@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.adapters.gui.region_click_band import CLICK_BAND_PT, band_rects
+from korrektor.adapters.gui.region_click_band import CLICK_BAND_PT, band_rects
 
 
 def test_four_strips_without_overlapping_corners():

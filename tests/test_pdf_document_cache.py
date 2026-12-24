@@ -9,7 +9,7 @@ import fitz
 import pytest
 from bw_gui.files import FileMissingError
 
-from app.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
+from korrektor.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
 
 
 def _build_pdf(path: Path, text: str, pages: int = 1) -> Path:
@@ -108,7 +108,7 @@ class _RecordingRunner:
 
 def _no_disk_open(monkeypatch) -> None:
     """Fail if `document` reads the file itself: the preloaded bytes must be used."""
-    from app.infrastructure.pdf import pdf_document_cache
+    from korrektor.infrastructure.pdf import pdf_document_cache
 
     monkeypatch.setattr(pdf_document_cache, "open_pdf", lambda path: pytest.fail(f"read from disk: {path.name}"))
 

@@ -13,10 +13,10 @@ from types import SimpleNamespace
 import fitz
 import pytest
 
-from app.adapters.gui import dialog_services
-from app.adapters.gui import main_window_batch_export as batch_module
-from app.adapters.gui.main_window_pdf_mark_background import IDLE_SECONDS
-from app.core.domain.models import (
+from korrektor.adapters.gui import dialog_services
+from korrektor.adapters.gui import main_window_batch_export as batch_module
+from korrektor.adapters.gui.main_window_pdf_mark_background import IDLE_SECONDS
+from korrektor.core.domain.models import (
     ExamProject,
     PdfAnnotation,
     RegionAssignment,
@@ -25,7 +25,7 @@ from app.core.domain.models import (
     TaskDefinition,
     utc_now_iso,
 )
-from app.infrastructure.pdf.mark_writeback import pdf_has_marker_stamps
+from korrektor.infrastructure.pdf.mark_writeback import pdf_has_marker_stamps
 
 
 class _Clock:

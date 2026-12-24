@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 from bw_gui.files import FileLockedError, FileServiceError
 
-from app.adapters.gui import ui_intent_controller_naming as naming_module
-from app.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.adapters.gui import ui_intent_controller_naming as naming_module
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
 
 
 def _touch(folder: Path, name: str, content: str) -> None:

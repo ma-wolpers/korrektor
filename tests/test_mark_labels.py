@@ -1,8 +1,8 @@
 """Readable mark names for hints: catalog label, older symbol, shortened text, location line."""
 
-from app.core.domain.mark_labels import mark_label, mark_location_line
-from app.core.domain.mark_symbols import SYMBOL_BY_KEY
-from app.core.domain.models import PdfAnnotation
+from korrektor.core.domain.mark_labels import mark_label, mark_location_line
+from korrektor.core.domain.mark_symbols import SYMBOL_BY_KEY
+from korrektor.core.domain.models import PdfAnnotation
 
 
 def _mark(annotation_type: str, content: str, task_code: str = "2C") -> PdfAnnotation:

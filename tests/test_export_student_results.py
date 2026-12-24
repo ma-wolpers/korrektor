@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from app.adapters.bootstrap.wiring import build_gui_dependencies
-from app.adapters.gui.ui_intent_controller import UiIntentController
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 
 
 class _FakeApp:
@@ -147,7 +147,7 @@ def test_export_student_results_continues_after_one_failure(tmp_path: Path, monk
 
 def _errors(monkeypatch) -> list[str]:
     """Collect error message texts instead of showing them."""
-    from app.adapters.gui import dialog_services
+    from korrektor.adapters.gui import dialog_services
 
     errors: list[str] = []
     monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **kwargs: errors.append(text))

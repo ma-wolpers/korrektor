@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from app.core.domain.blattwerk_catalog import Expectation, TextRun
-from app.core.domain.expectation_remap import auto_pairs, questions_for, remap_ticks, suggest, text_key
+from korrektor.core.domain.blattwerk_catalog import Expectation, TextRun
+from korrektor.core.domain.expectation_remap import auto_pairs, questions_for, remap_ticks, suggest, text_key
 
 
 def _e(index: int, plain: str, points: str | None = "1", **kwargs) -> Expectation:

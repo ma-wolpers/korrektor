@@ -14,12 +14,12 @@ import pytest
 from test_correction_segments_tk import _add_marks, correction  # noqa: F401  (fixture)
 from tk_test_support import settle
 
-from app.adapters.gui.main_window_constants import CORRECTION_STEP_RESULTS, CORRECTION_STEP_TASKS
-from app.adapters.gui.main_window_correction_marker_palette import PALETTE_ACTIVE_STYLE, PALETTE_STYLE
-from app.adapters.gui.main_window_correction_panel import panel_state_from_settings
-from app.core.domain.mark_symbols import MARK_SYMBOLS
-from app.core.domain.models import PdfAnnotation
-from app.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings
+from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_RESULTS, CORRECTION_STEP_TASKS
+from korrektor.adapters.gui.main_window_correction_marker_palette import PALETTE_ACTIVE_STYLE, PALETTE_STYLE
+from korrektor.adapters.gui.main_window_correction_panel import panel_state_from_settings
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS
+from korrektor.core.domain.models import PdfAnnotation
+from korrektor.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings
 from bw_gui.widgets import LAYOUT_COLUMNS, LAYOUT_STACK, ModulePanelState
 
 

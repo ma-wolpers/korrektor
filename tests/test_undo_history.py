@@ -1,4 +1,4 @@
-from app.adapters.undo import HistoryAction, UndoHistory
+from korrektor.adapters.undo import HistoryAction, UndoHistory
 
 
 def test_push_undo_redo_cycle() -> None:

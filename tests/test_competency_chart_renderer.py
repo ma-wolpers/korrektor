@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from app.infrastructure.rendering.competency_chart_renderer import (
+from korrektor.infrastructure.rendering.competency_chart_renderer import (
     figure_to_pdf_bytes,
     figure_to_png_bytes,
     percent_axis_top,

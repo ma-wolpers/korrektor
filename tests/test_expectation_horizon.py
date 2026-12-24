@@ -6,8 +6,8 @@ from decimal import Decimal
 
 from blattwerk_fixtures import manifest
 
-from app.core.domain.blattwerk_catalog import Expectation, catalog_from_manifest, points_text
-from app.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, SHARED, horizon_sections, numbered, role_of
+from korrektor.core.domain.blattwerk_catalog import Expectation, catalog_from_manifest, points_text
+from korrektor.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, SHARED, horizon_sections, numbered, role_of
 
 
 def _catalog():

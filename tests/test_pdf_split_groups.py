@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.core.domain.pdf_split_groups import (
+from korrektor.core.domain.pdf_split_groups import (
     MAX_GROUPS,
     assign_group,
     drop_section_start,
@@ -12,7 +12,7 @@ from app.core.domain.pdf_split_groups import (
     plan_grouped_split,
     section_counts,
 )
-from app.core.domain.pdf_split_naming import SplitSection
+from korrektor.core.domain.pdf_split_naming import SplitSection
 
 
 def _sections(*specs: tuple[int, int, str]) -> list[SplitSection]:

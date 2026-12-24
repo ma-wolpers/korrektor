@@ -2,9 +2,9 @@ import json
 import shutil
 from pathlib import Path
 
-from app.core.domain.progress import ProgressCalculator
-from app.core.usecases.list_exams_usecase import ListExamsUseCase
-from app.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME, JsonExamRepository
+from korrektor.core.domain.progress import ProgressCalculator
+from korrektor.core.usecases.list_exams_usecase import ListExamsUseCase
+from korrektor.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME, JsonExamRepository
 
 
 def _valid_raw_exam(exam_id: str, exam_name: str) -> dict[str, object]:

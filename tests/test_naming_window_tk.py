@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from tk_test_support import FOCUS_ONLY, build_pdf, settle
 
-from app.adapters.gui import dialog_services
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.adapters.gui import dialog_services
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
 
 
 def _open_exam(window, tmp_path):

@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from tk_test_support import build_pdf, settle
 
-from app.adapters.gui.main_window_zuschnitt_navigation import cursor_after_resequence, cursor_for_student, cursor_for_student_step
-from app.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from korrektor.adapters.gui.main_window_zuschnitt_navigation import cursor_after_resequence, cursor_for_student, cursor_for_student_step
+from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 from bw_gui.runtime import combobox_selection
 
 

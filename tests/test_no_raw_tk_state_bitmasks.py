@@ -14,5 +14,5 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_app_does_not_interpret_tk_state_bits():
-    offenders = find_offenders(REPO_ROOT / "app")
+    offenders = find_offenders(REPO_ROOT / "korrektor")
     assert offenders == {}, f"{RULE} Fundstellen: {offenders}"

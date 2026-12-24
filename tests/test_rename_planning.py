@@ -1,5 +1,5 @@
-from app.core.domain.models import StudentExam
-from app.core.domain.rename_planning import (
+from korrektor.core.domain.models import StudentExam
+from korrektor.core.domain.rename_planning import (
     find_external_conflicts,
     plan_target_filenames,
     validate_rename_set,

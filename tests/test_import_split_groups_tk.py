@@ -10,8 +10,8 @@ from __future__ import annotations
 from import_split_tk_support import dialogs, open_single, sources, window  # noqa: F401 - fixtures
 from tk_test_support import FOCUS_ONLY, pdf_texts, settle
 
-from app.adapters.gui import dialog_services
-from app.adapters.gui.import_split_session import SplitExamFolder
+from korrektor.adapters.gui import dialog_services
+from korrektor.adapters.gui.import_split_session import SplitExamFolder
 
 
 def _stub_name_prompt(monkeypatch, answers: list[str | None]) -> list[tuple[str, object]]:

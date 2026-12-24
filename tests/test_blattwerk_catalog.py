@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from app.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError, catalog_from_manifest
-from app.core.domain.models import SCHEMA_VERSION, SCORING_CHECKLIST, ExamProject
-from app.infrastructure.blattwerk import blattwerk_bridge
-from app.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge, BlattwerkUnavailable, find_blattwerk, read_manifest
+from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError, catalog_from_manifest
+from korrektor.core.domain.models import SCHEMA_VERSION, SCORING_CHECKLIST, ExamProject
+from korrektor.infrastructure.blattwerk import blattwerk_bridge
+from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge, BlattwerkUnavailable, find_blattwerk, read_manifest
 
 _KORREKTOR_ROOT = Path(__file__).resolve().parents[1]
 from tests.blattwerk_fixtures import KBW, manifest

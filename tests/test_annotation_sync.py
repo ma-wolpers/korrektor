@@ -1,5 +1,5 @@
-from app.core.domain.annotation_sync import build_annotation_clones, normalize_rotation_deg, sync_group_members
-from app.core.domain.models import PdfAnnotation, StudentExam
+from korrektor.core.domain.annotation_sync import build_annotation_clones, normalize_rotation_deg, sync_group_members
+from korrektor.core.domain.models import PdfAnnotation, StudentExam
 
 
 def _student(student_id: str, pdf_filename: str) -> StudentExam:

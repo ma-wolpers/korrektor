@@ -7,9 +7,9 @@ import itertools
 import pytest
 from PIL import Image
 
-from app.core.domain.annotation_sync import MARK_ROTATION_STEP_DEG
-from app.core.domain.mark_transform import Orientation, flipped_horizontally, flipped_vertically, rotated
-from app.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
+from korrektor.core.domain.annotation_sync import MARK_ROTATION_STEP_DEG
+from korrektor.core.domain.mark_transform import Orientation, flipped_horizontally, flipped_vertically, rotated
+from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
 
 GRID = [MARK_ROTATION_STEP_DEG * step for step in range(round(360 / MARK_ROTATION_STEP_DEG))]
 

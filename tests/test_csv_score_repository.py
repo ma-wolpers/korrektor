@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
-from app.infrastructure.repositories.csv_score_repository import CsvScoreRepository
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.infrastructure.repositories.csv_score_repository import CsvScoreRepository
 
 
 def test_csv_is_stored_one_row_per_student(tmp_path: Path) -> None:

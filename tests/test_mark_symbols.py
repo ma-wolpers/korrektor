@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from app.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_CONTENT, SYMBOL_BY_KEY
-from app.infrastructure.rendering.mark_shapes import DRAWN_SHAPES
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_CONTENT, SYMBOL_BY_KEY
+from korrektor.infrastructure.rendering.mark_shapes import DRAWN_SHAPES
 
 from bw_gui.contracts.key_spec import KeySpec, overlaps
 

@@ -5,8 +5,8 @@ from bw_gui.files import FileLockedError
 from import_split_tk_support import dialogs, window  # noqa: F401 - fixtures
 from tk_test_support import build_pdf, pdf_texts, settle
 
-from app.adapters.gui import ui_intent_controller_submissions as submissions_module
-from app.core.domain.models import ExamProject, PdfAnnotation, StudentExam, utc_now_iso
+from korrektor.adapters.gui import ui_intent_controller_submissions as submissions_module
+from korrektor.core.domain.models import ExamProject, PdfAnnotation, StudentExam, utc_now_iso
 
 
 @pytest.fixture

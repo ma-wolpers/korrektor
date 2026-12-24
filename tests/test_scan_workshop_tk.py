@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from tk_test_support import FOCUS_ONLY, build_pdf, pdf_texts, settle
 
-from app.adapters.gui import dialog_services
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
-from app.infrastructure.imaging.scan_autocorrect import AutoPagePlan
+from korrektor.adapters.gui import dialog_services
+from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.infrastructure.imaging.scan_autocorrect import AutoPagePlan
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import combobox_selection
 

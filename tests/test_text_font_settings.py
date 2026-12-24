@@ -12,9 +12,9 @@ from types import SimpleNamespace
 from bw_gui.dialogs import TEXT_FONT_FAMILY_KEY, TEXT_FONT_SIZE_KEY, text_font_settings_fields
 from bw_gui.theming import DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_SIZE, MAX_TEXT_FONT_SIZE
 
-from app.adapters.gui import main_window_text_font as text_font_module
-from app.adapters.gui.main_window_text_font import MainWindowTextFontMixin
-from app.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, JsonAppSettingsRepository
+from korrektor.adapters.gui import main_window_text_font as text_font_module
+from korrektor.adapters.gui.main_window_text_font import MainWindowTextFontMixin
+from korrektor.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, JsonAppSettingsRepository
 
 
 def _repository(tmp_path: Path) -> JsonAppSettingsRepository:

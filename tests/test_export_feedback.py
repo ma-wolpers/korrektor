@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from bw_gui.files import BatchItem, ExportService, apply_export_settings
 
-from app.adapters.gui import dialog_services, export_feedback
-from app.infrastructure.export_service import export_batch_through_service, export_file_through_service
+from korrektor.adapters.gui import dialog_services, export_feedback
+from korrektor.infrastructure.export_service import export_batch_through_service, export_file_through_service
 
 
 @pytest.fixture

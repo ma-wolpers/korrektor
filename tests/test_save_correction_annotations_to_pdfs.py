@@ -25,8 +25,8 @@ from pathlib import Path
 import fitz
 import pytest
 
-from app.adapters.gui import ui_intent_controller as uic_module
-from app.core.domain.models import (
+from korrektor.adapters.gui import ui_intent_controller as uic_module
+from korrektor.core.domain.models import (
     ExamProject,
     PdfAnnotation,
     RegionAssignment,
@@ -157,8 +157,8 @@ def _run_checks(window, pdf_path: Path) -> None:
 @pytest.mark.parametrize("answer", [True, False])
 def test_marks_outside_their_region_are_named_and_deleted_on_request(tmp_path: Path, korrektor_window, monkeypatch, answer) -> None:
     """The hint names person, page, sub-task and symbol; "Ja" deletes them (one undo step), "Nein" keeps them."""
-    from app.adapters.gui import dialog_services
-    from app.core.domain.mark_symbols import SYMBOL_BY_KEY
+    from korrektor.adapters.gui import dialog_services
+    from korrektor.core.domain.mark_symbols import SYMBOL_BY_KEY
 
     exam_folder = tmp_path / "exam"
     exam_folder.mkdir()
@@ -205,9 +205,9 @@ def test_page_marks_are_burnt_in_anywhere_on_their_page(tmp_path: Path, korrekto
     Regression: a grade navigated to another page, or placed beside the region,
     used to be skipped silently because it was bound to the region.
     """
-    from app.adapters.gui import main_window_correction_markers_export as export_module
-    from app.infrastructure.pdf import mark_writeback as writeback_module
-    from app.core.domain.models import LiveValue
+    from korrektor.adapters.gui import main_window_correction_markers_export as export_module
+    from korrektor.infrastructure.pdf import mark_writeback as writeback_module
+    from korrektor.core.domain.models import LiveValue
 
     exam_folder = tmp_path / "exam"
     exam_folder.mkdir()
@@ -247,9 +247,9 @@ def test_page_marks_are_burnt_in_anywhere_on_their_page(tmp_path: Path, korrekto
 
 def test_overwriting_pdfs_burns_in_the_current_points_of_a_superposition(tmp_path: Path, korrektor_window, monkeypatch) -> None:
     """Points changed after "Punkte einfügen": the PDF gets the new value; a value missing now keeps the last one, with a hint."""
-    from app.adapters.gui import main_window_correction_markers_export as export_module
-    from app.infrastructure.pdf import mark_writeback as writeback_module
-    from app.core.domain.models import LiveValue
+    from korrektor.adapters.gui import main_window_correction_markers_export as export_module
+    from korrektor.infrastructure.pdf import mark_writeback as writeback_module
+    from korrektor.core.domain.models import LiveValue
 
     exam_folder = tmp_path / "exam"
     exam_folder.mkdir()

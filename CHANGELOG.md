@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Für Mitentwickler: Der Programmcode heißt jetzt `korrektor/` statt `app/`.** Importe lauten `from korrektor....`. Nach dem Aktualisieren kann ein liegengebliebener Ordner `app/` (nur noch `__pycache__`) gelöscht werden. Start und Nutzung bleiben gleich (`korrektor.py`, `start-korrektor.bat`).
 - **Für Mitentwickler: bw-gui wird jetzt installiert statt gesucht.** Nach dem Aktualisieren einmal `pip install -r requirements.txt` in der `.venv` ausführen (oder `venv-update.bat`); das installiert bw-gui bearbeitbar aus dem Nachbarordner `../bw-gui`. Die lokale `bw_libs`-Kopie ist entfallen. Für die Nutzung ändert sich nichts.
 - **Neue Klausur aus einer Sammel-PDF beginnt in der Scan-Werkstatt.** Nach dem Aufteilen landest du nicht mehr im Zuschnitt, sondern dort, wo du die Seiten sortierst und gerade richtest. Eine neue Klausur aus einem Ordner mit einzelnen Abgaben beginnt weiterhin im Zuschnitt.
 - **Scan-Werkstatt: Urposition wiederherstellen (Alt+0 oder Knopf „Urposition“).** Setzt Drehung und Verschiebung einer Seite zusammen auf null zurück, bei einer erkannten Grundseite für alle Personen. Reihenfolge und Löschmarken bleiben. Strg+0 setzt weiterhin den Zoom zurück.

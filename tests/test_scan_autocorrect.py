@@ -5,8 +5,8 @@ from pathlib import Path
 import fitz
 import pytest
 
-from app.core.domain.scan_page_order import NOTE_BLANK, NOTE_GRID, NOTE_UNMATCHED
-from app.infrastructure.imaging.scan_autocorrect import AutoResult, run_autocorrect
+from korrektor.core.domain.scan_page_order import NOTE_BLANK, NOTE_GRID, NOTE_UNMATCHED
+from korrektor.infrastructure.imaging.scan_autocorrect import AutoResult, run_autocorrect
 from tests.scan_fixtures import blank_image, grid_image, image_pdf, render_gray, scan_image, scribble, template_pdf
 
 _MM = 72.0 / 25.4

@@ -7,10 +7,10 @@ from pathlib import Path
 import fitz
 from PIL import Image
 
-from app.core.domain.mark_symbols import MARK_SYMBOLS
-from app.core.domain.symbol_usage import SymbolUsage
-from app.core.usecases.export_symbol_legend_usecase import ExportSymbolLegendUseCase
-from app.infrastructure.rendering.symbol_legend_renderer import (
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS
+from korrektor.core.domain.symbol_usage import SymbolUsage
+from korrektor.core.usecases.export_symbol_legend_usecase import ExportSymbolLegendUseCase
+from korrektor.infrastructure.rendering.symbol_legend_renderer import (
     ROWS_PER_PAGE,
     MatplotlibSymbolLegendExportRepository,
     write_symbol_legend,

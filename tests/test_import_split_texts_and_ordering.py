@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from app.adapters.gui.import_split_ordering import move_item, natural_sort_paths
-from app.adapters.gui.import_split_texts import (
+from korrektor.adapters.gui.import_split_ordering import move_item, natural_sort_paths
+from korrektor.adapters.gui.import_split_texts import (
     counter_text,
     duplicate_hint,
     discard_warning_text,
@@ -16,9 +16,9 @@ from app.adapters.gui.import_split_texts import (
     split_summary_text,
     write_error_text,
 )
-from app.core.domain.pdf_split_groups import plan_grouped_split
-from app.core.domain.pdf_split_naming import SplitSection, plan_split_files
-from app.infrastructure.pdf.pdf_merger import MergedSourceSpan
+from korrektor.core.domain.pdf_split_groups import plan_grouped_split
+from korrektor.core.domain.pdf_split_naming import SplitSection, plan_split_files
+from korrektor.infrastructure.pdf.pdf_merger import MergedSourceSpan
 
 
 def test_format_page_ranges_german_prose():

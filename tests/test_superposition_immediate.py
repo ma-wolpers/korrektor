@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from app.adapters.bootstrap.wiring import build_gui_dependencies
-from app.adapters.gui import ui_intent_controller as uic_module
-from app.adapters.gui.ui_intent_controller import UiIntentController
-from app.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScale
-from app.core.domain.models import ExamProject, LiveValue, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
+from korrektor.adapters.gui import ui_intent_controller as uic_module
+from korrektor.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScale
+from korrektor.core.domain.models import ExamProject, LiveValue, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 
 
 @pytest.fixture(autouse=True)
@@ -298,7 +298,7 @@ def test_refresh_brings_every_live_text_to_the_current_points_and_keeps_the_rest
 
 
 def test_marks_without_a_live_source_load_from_old_files_unchanged(tmp_path: Path) -> None:
-    from app.core.domain.models import PdfAnnotation
+    from korrektor.core.domain.models import PdfAnnotation
 
     raw = {"annotation_id": "a", "student_pdf": "Alice.pdf", "page_number": 1, "annotation_type": "text", "content": "7", "color_hex": "#000000", "x": 1, "y": 2}
     annotation = PdfAnnotation.from_dict(raw)
