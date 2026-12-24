@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Neue Klausur aus einer Sammel-PDF beginnt in der Scan-Werkstatt.** Nach dem Aufteilen landest du nicht mehr im Zuschnitt, sondern dort, wo du die Seiten sortierst und gerade richtest. Eine neue Klausur aus einem Ordner mit einzelnen Abgaben beginnt weiterhin im Zuschnitt.
 - **Scan-Werkstatt: Urposition wiederherstellen (Alt+0 oder Knopf „Urposition“).** Setzt Drehung und Verschiebung einer Seite zusammen auf null zurück, bei einer erkannten Grundseite für alle Personen. Reihenfolge und Löschmarken bleiben. Strg+0 setzt weiterhin den Zoom zurück.
 - **Scan-Werkstatt: Gleiche Grundseiten gemeinsam bearbeiten.** Hat die Auto-Korrektur die Grundseiten erkannt, gilt jede Änderung an einer Grundseite für dieselbe Grundseite bei allen Personen: umsortieren, drehen, verschieben und löschen. Oben steht, für wie viele Personen das gerade gilt („GS 2 · gilt für 28 Personen“).
   - **Umsortieren nummeriert neu:** Schiebst du Grundseite 3 vor Grundseite 2, wandert sie bei allen mit, und die Nummern in der Spalte „GS“ passen sich an. Zusatzblätter bleiben dabei an ihrem Platz.

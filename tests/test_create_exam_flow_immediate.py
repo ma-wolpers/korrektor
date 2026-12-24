@@ -21,6 +21,7 @@ class _FakeApp:
         self.wizard_starts = wizard_starts
         self.opened_exams: list[object] = []
         self.reading_started = 0
+        self.workshop_started = 0
         self.statuses: list[str] = []
 
     def open_import_split_wizard(self, *, on_split_complete=None) -> bool:
@@ -38,6 +39,9 @@ class _FakeApp:
 
     def start_reading_mode_for_current_exam(self) -> None:
         self.reading_started += 1
+
+    def start_scan_workshop_for_current_exam(self) -> None:
+        self.workshop_started += 1
 
     def sync_current_exam_from_repository(self) -> None:
         pass
@@ -103,7 +107,7 @@ def test_split_choice_opens_wizard_and_callback_creates_exam_with_typed_names(tm
 
     exam = app.opened_exams[0]
     assert sorted(student.display_name for student in exam.students) == ["Abgabe_02", "Anna Müller"]
-    assert exam.exam_name == "Mathe 10a" and app.reading_started == 1
+    assert exam.exam_name == "Mathe 10a" and (app.workshop_started, app.reading_started) == (1, 0)
     assert (exam.school_class, exam.subject) == ("10a", "Mathe")
     title, sections = dialogs["form"].calls[0]
     assert title == "Neue Klausur" and [f.initial for f in sections[0].fields] == ["split", "", "", ""]

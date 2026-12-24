@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from app.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
@@ -98,7 +98,7 @@ class UiIntentControllerOverviewMixin:
                 self._app.set_status("Neue Klausur: PDF-Import nicht gestartet")
 
     def _create_exam_from_split(self, folders: Sequence[SplitExamFolder]) -> None:
-        """Completion callback of the import wizard: one exam per freshly split folder, then open the first.
+        """Completion callback of the import wizard: one exam per freshly split folder, then open the first in the Scan-Werkstatt.
 
         Uses the names typed in the wizard as display names. Name, Klasse
         and Fach of *all* exams are asked in one form (one section per
@@ -127,7 +127,7 @@ class UiIntentControllerOverviewMixin:
             else:
                 created.append(result)
         if created:
-            self._open_created_exam(created[0])
+            self._open_created_exam(created[0], start=self._app.start_scan_workshop_for_current_exam)
         if missing:
             listing = "\n".join(str(folder) for folder in missing)
             messagebox.showinfo(
@@ -160,14 +160,18 @@ class UiIntentControllerOverviewMixin:
         )
         if result is None:
             return False
-        self._open_created_exam(result)
+        self._open_created_exam(result, start=self._app.start_reading_mode_for_current_exam)
         return True
 
-    def _open_created_exam(self, result) -> None:
-        """Refresh the overview and open a just created exam in reading mode."""
+    def _open_created_exam(self, result, *, start: Callable[[], None]) -> None:
+        """Refresh the overview, open a just created exam and enter its first step with ``start``.
+
+        A freshly split Sammel-PDF starts in the Scan-Werkstatt (pages still
+        have to be sorted and straightened), a folder of finished PDFs in the Zuschnitt.
+        """
         self.refresh_exam_overview()
         self._app.open_exam_detail(result.exam, result.exam_file)
-        self._app.start_reading_mode_for_current_exam()
+        start()
 
     def _create_exam_with_history(
         self,

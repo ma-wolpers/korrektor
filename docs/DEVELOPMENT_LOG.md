@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **Nach dem Aufteilen einer Sammel-PDF in die Scan-Werkstatt statt in den Zuschnitt (2026-12-24, Nutzerwunsch).** `_open_created_exam` bekommt den Einstieg als `start`; der Ordner-Weg beginnt weiter im Zuschnitt.
 - **Nachscans über den PDF-Import (2026-12-24, Nutzerwunsch).** Passungs-Check: Der Import kannte nur neue Dateien (`target_folder` + Callback, danach Ordnerabgleich). Jetzt bekommt die Sitzung die Zielklausur (`target_exam`), und die Entscheidung „Nachscan oder neu“ fällt vor dem Schreiben im Domain-Kern. Damit entfallen `target_folder`, der Callback und `display_names` in `AddSubmissionsUseCase`/`plan_new_submissions`; andere PDFs im Ordner werden nicht mehr nebenbei mit übernommen. Kennungskonflikte fallen jetzt auf, bevor Dateien geschrieben sind (vorher blieben sie im Ordner liegen).
   - [intern] Dateitausch + Speichern + Undo aus `apply_scan_workshop_immediate` nach `_swap_pdfs_and_save` gezogen; Werkstatt und Import teilen ihn.
   - [intern] Altfund behoben: Der Guardrail-Check schlug seit `f990529` fehl, weil `_record_roster_change` nicht als History-Helfer eingetragen war.

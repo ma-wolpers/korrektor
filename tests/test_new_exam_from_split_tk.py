@@ -42,7 +42,7 @@ def test_new_exam_from_split_creates_exam_with_typed_names_and_opens_it(korrekto
         assert exam is not None and exam.exam_name == "Mathe 10a"
         assert sorted(student.display_name for student in exam.students) == ["Anna Müller", "Ben"]
         assert sorted(student.pdf_filename for student in exam.students) == ["Anna_Müller.pdf", "Ben.pdf"]
-        assert window._reading_active is True
+        assert window._active_view == "scan_workshop" and window._reading_active is False
     finally:
         window._end_import_split_session()
         window._return_to_overview()
@@ -91,7 +91,7 @@ def test_new_exam_from_split_with_two_klausuren_creates_both_and_opens_the_first
         assert exam is not None and exam.exam_name == "Bio 10a"
         assert [student.display_name for student in exam.students] == ["Anna"]
         assert (tmp_path / "abgaben" / "Bio 10b" / "korrektor_klausur.json").exists()
-        assert window._reading_active is True
+        assert window._active_view == "scan_workshop" and window._reading_active is False
     finally:
         window._end_import_split_session()
         window._return_to_overview()

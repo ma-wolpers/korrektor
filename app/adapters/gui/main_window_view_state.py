@@ -261,3 +261,7 @@ class MainWindowViewStateMixin:
 
     def start_reading_mode_for_current_exam(self) -> None:
         self._start_reading_mode()
+
+    def start_scan_workshop_for_current_exam(self) -> None:
+        """Entry for the controller: the first step after splitting a Sammel-PDF."""
+        self._start_scan_workshop()
