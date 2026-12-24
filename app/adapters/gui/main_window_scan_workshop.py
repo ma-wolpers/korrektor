@@ -7,6 +7,7 @@ from typing import Any
 from app.adapters.gui.dialog_services import choicedialog, messagebox
 from app.adapters.gui.listing_texts import bullet_listing
 from app.adapters.gui.local_keys import ENTER, bind_widget_keys
+from app.adapters.gui.nav_dropdown import NavDropdown
 from app.adapters.gui.scan_workshop_session import ScanWorkshopSession
 from app.adapters.gui.scan_workshop_texts import PAGE_LIST_COLUMNS, scan_key_help_text
 from app.adapters.gui.ui_intents import UiIntent
@@ -38,6 +39,7 @@ class ScanWorkshopView:
     page_tree: Any
     delete_button: Any
     superpage_button: Any
+    slot_dropdown: NavDropdown
     photo: Any = None
     image_box: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)
     scroll_size: tuple[float, float] = (1.0, 1.0)
@@ -127,6 +129,11 @@ class MainWindowScanWorkshopMixin:
             bind_widget_keys(entry, ((ENTER, f"scan.shift_{label}.commit", lambda _event: self._flush_scan_shift()),))
             on_focus_change(entry, on_lost=lambda _change: self._flush_scan_shift())
             shift_entries.append(entry)
+        widgets.Label(shift_row, text="Grundseite:", style="Muted.TLabel").pack(side=ui.LEFT, padx=(20, 6))
+        slot_dropdown = NavDropdown(shift_row, width=6, on_pick=self._on_scan_slot_picked)
+        slot_dropdown.widget.configure(takefocus=False)
+        slot_dropdown.widget.pack(side=ui.LEFT)
+        self._attach_hover_help(slot_dropdown.widget, label="Zu welcher Grundseite die Seite gehört; „keine“: Änderungen gelten nur für diese Seite")
         key_help_var = ui.StringVar(value="")  # filled from the bindings on entering (`_start_scan_workshop`)
         widgets.Label(root, textvariable=key_help_var, style="Muted.TLabel", anchor=ui.W).pack(side=ui.BOTTOM, fill=ui.X, pady=(4, 0))
 
@@ -151,7 +158,7 @@ class MainWindowScanWorkshopMixin:
         self._scan_view = ScanWorkshopView(
             info_var=info_var, pending_var=pending_var, key_help_var=key_help_var, degree_var=degree_var, degree_hint_var=degree_hint_var,
             degree_entry=degree_entry, shift_x_var=shift_x_var, shift_y_var=shift_y_var, shift_entries=shift_entries, canvas=canvas, page_tree=page_tree, delete_button=delete_button,
-            superpage_button=superpage_button,
+            superpage_button=superpage_button, slot_dropdown=slot_dropdown,
         )
 
     def _start_scan_workshop(self) -> None:

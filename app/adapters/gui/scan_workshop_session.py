@@ -166,6 +166,35 @@ class ScanWorkshopSession:
         slot = self.slot_at(pdf, original_page)
         return None if slot is None else self.slot_order.index(slot) + 1
 
+    def can_assign_slot(self) -> bool:
+        """True if the shown page can be given to a Grundseite: single page, person not locked, Grundseiten known."""
+        return bool(self.slot_order) and not self.superpage and not self.is_current_locked()
+
+    def assign_slot(self, slot: int | None) -> int | None:
+        """Say which Grundseite the shown page is (``None`` = keine): from then on it is edited with that group, or alone.
+
+        Only the assignment changes - order, rotation and shift stay as they
+        are - and the page's review note goes, because a person decided. A
+        person has each Grundseite at most once, so another page of the same
+        person that was ``slot`` becomes "keine".
+
+        Returns:
+            The original page number that lost ``slot``, else ``None``.
+        """
+        if not self.can_assign_slot():
+            return None
+        page = self.current_original_page
+        slots = self.slot_of.setdefault(self.current_pdf, {})
+        displaced = next((other for other, own in slots.items() if own == slot and other != page), None)
+        if displaced is not None:
+            del slots[displaced]
+        if slot is None:
+            slots.pop(page, None)
+        else:
+            slots[page] = slot
+        self.notes.get(self.current_pdf, {}).pop(page, None)
+        return displaced
+
     def _slot_pages(self, slot: int) -> list[tuple[str, int]]:
         """``(pdf, original page)`` of a Grundseite for every unlocked person who has it, in exam order."""
         return [(pdf, page) for pdf in self.pdfs if pdf not in self.locked for page, own in self.slot_of.get(pdf, {}).items() if own == slot]

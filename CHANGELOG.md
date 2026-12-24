@@ -4,6 +4,7 @@
 - **Scan-Werkstatt: Gleiche Grundseiten gemeinsam bearbeiten.** Hat die Auto-Korrektur die Grundseiten erkannt, gilt jede Änderung an einer Grundseite für dieselbe Grundseite bei allen Personen: umsortieren, drehen, verschieben und löschen. Oben steht, für wie viele Personen das gerade gilt („GS 2 · gilt für 28 Personen“).
   - **Umsortieren nummeriert neu:** Schiebst du Grundseite 3 vor Grundseite 2, wandert sie bei allen mit, und die Nummern in der Spalte „GS“ passen sich an. Zusatzblätter bleiben dabei an ihrem Platz.
   - **Feine Unterschiede bleiben:** Tippst du bei einer Seite einen Winkel oder eine Verschiebung ein, bekommt sie genau diesen Wert; die anderen ändern sich um denselben Betrag.
+  - **Ausnahmen je Seite:** Mit der Auswahl „Grundseite“ löst du eine Seite aus ihrer Grundseite („keine“); danach wirken Änderungen nur noch auf sie. Genauso ordnest du eine Seite einer Grundseite zu, etwa wenn die Auto-Korrektur sie nicht erkannt hat.
   - Personen mit angehängter Auswertungsseite bleiben unverändert. Die Zuordnung bleibt nach „Änderungen übernehmen“ erhalten, bis du die Werkstatt verlässt.
 - **PDF-Import: Meldung nennt die Taste zum Zurücknehmen.** Drückst du Enter auf einer Seite, auf der schon eine Abgabe beginnt, steht oben jetzt „Hier beginnt bereits eine Abgabe – Shift+Enter nimmt sie zurück.“ Die Tasten selbst sind unverändert.
 - **Abgaben nachträglich hinzufügen oder löschen** (Menü „Klausur“, für die geöffnete oder in der Übersicht gewählte Klausur):

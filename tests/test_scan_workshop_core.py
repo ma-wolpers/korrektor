@@ -438,3 +438,28 @@ def test_grundseiten_survive_applying_with_the_new_page_numbers():
     assert fresh.slot_of == {"a.pdf": {1: 1, 2: 3}, "b.pdf": {1: 1, 2: 3}, "c.pdf": {1: 1, 2: 3}}
     fresh.rotate_by(1.0)
     assert fresh.changed_pdfs() == ["a.pdf", "b.pdf", "c.pdf"]
+
+
+def test_uncoupled_page_is_edited_alone_and_can_be_coupled_again():
+    session = _with_slots()
+    session.notes["a.pdf"] = {2: "unsicher"}
+    assert session.assign_slot(None) is None and session.note_for("a.pdf", 2) == ""
+    session.rotate_by(2.0)
+    assert session.states["a.pdf"].edit_for(2).rotation_deg == 3.0 and not session.states["c.pdf"].is_changed()
+    assert session.states["a.pdf"].order == [2, 1, 3, 4]  # only the assignment changed
+
+    session.position = 4  # the Zusatzblatt becomes GS 3; page 3 loses it (one page per Grundseite)
+    assert session.assign_slot(3) == 3
+    assert _numbers(session, "a.pdf") == [None, 2, None, 3]
+    session.rotate_by(1.0)
+    assert session.states["a.pdf"].edit_for(4).rotation_deg == session.states["b.pdf"].edit_for(2).rotation_deg == 1.0
+
+
+def test_grundseite_cannot_be_assigned_without_auto_correction_locked_or_in_the_superpage():
+    assert not ScanWorkshopSession([_student("a.pdf", 1)]).can_assign_slot()
+    session = _with_slots()
+    session.set_superpage(True)
+    assert not session.can_assign_slot() and session.assign_slot(None) is None and session.slot_at("a.pdf", 2) == 1
+    session.set_superpage(False)
+    session.student_index = 3
+    assert not session.can_assign_slot()

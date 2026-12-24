@@ -4,7 +4,16 @@ from pathlib import Path
 
 import fitz
 
-from app.adapters.gui.scan_workshop_texts import MOVE_PROBLEM_TEXTS, POINTS_PER_CM, format_cm, page_row, slot_scope_text
+from app.adapters.gui.scan_workshop_texts import (
+    MOVE_PROBLEM_TEXTS,
+    NO_SLOT_KEY,
+    POINTS_PER_CM,
+    format_cm,
+    page_row,
+    slot_assigned_text,
+    slot_choices,
+    slot_scope_text,
+)
 from app.infrastructure.pdf.page_editing import render_edited_page, source_transform
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
@@ -138,6 +147,7 @@ class MainWindowScanWorkshopViewMixin:
         finally:
             view.suppress_degree = False
         view.degree_hint_var.set("verschieden - Eingabe gilt für alle" if session.superpage and None in (rotation, shift_x, shift_y) else "")
+        self._refresh_scan_slot_dropdown()
         changed = session.changed_pdfs()
         view.pending_var.set(f"Offene Änderungen: {len(changed)} Person(en)" if changed else "Keine offenen Änderungen")
         info = self._refresh_superpage_labels() if session.superpage else self._refresh_single_page_labels()
@@ -146,6 +156,24 @@ class MainWindowScanWorkshopViewMixin:
         if session.review_count():
             info += f" · Auto-Korrektur: {session.review_count()} Seite(n) prüfen"
         view.info_var.set(info)
+
+    def _refresh_scan_slot_dropdown(self) -> None:
+        """Show the page's Grundseite in the selection; empty and disabled where it cannot be changed (`can_assign_slot`)."""
+        session, dropdown = self._scan_session, self._scan_view.slot_dropdown
+        choices = slot_choices(session.slot_order) if session.can_assign_slot() else []
+        slot = session.slot_at(session.current_pdf, session.current_original_page) if choices else None
+        dropdown.set_items(choices, NO_SLOT_KEY if slot is None else slot)
+
+    def _on_scan_slot_picked(self, key) -> None:
+        """Selection "Grundseite": give the shown page to that Grundseite, or to none (edits then change only this page)."""
+        if not self._scan_active():
+            return
+        session = self._scan_session
+        displaced = session.assign_slot(None if key == NO_SLOT_KEY else key)
+        self._render_scan_workshop()
+        number = session.slot_number(session.current_pdf, session.current_original_page)
+        self._status_var.set(slot_assigned_text(number, displaced))
+        self.root.focus_set()  # arrow keys go back to the pages
 
     def _refresh_single_page_labels(self) -> str:
         """Page list of the current person; returns the info text of the single-page view."""

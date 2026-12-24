@@ -7,7 +7,9 @@ from tk_test_support import FOCUS_ONLY, build_pdf, pdf_texts, settle
 
 from app.adapters.gui import dialog_services
 from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from app.infrastructure.imaging.scan_autocorrect import AutoPagePlan
 from bw_gui.contracts.events import EventResult
+from bw_gui.runtime import combobox_selection
 
 
 def _open_exam(window, tmp_path):
@@ -250,3 +252,38 @@ def test_superpage_overlays_everyone_and_edits_all(scan_window):
     window._toggle_scan_superpage()
     settle(window, 150)
     assert not session.superpage and view.info_var.get().startswith("Anna")
+
+
+def _recognise_two_grundseiten(window):
+    """Give both persons Grundseiten 1 and 2 (their pages 1 and 2), as the Auto-Korrektur would; Anna's page 3 is none."""
+    plans = {
+        "a.pdf": AutoPagePlan(order=[1, 2, 3], edits={}, slot_of={1: 1, 2: 2}, notes={}, missing_slots=[]),
+        "b.pdf": AutoPagePlan(order=[1, 2], edits={}, slot_of={1: 1, 2: 2}, notes={}, missing_slots=[]),
+    }
+    window._scan_session.apply_auto_plan(plans, 2)
+    window._render_scan_workshop()
+    settle(window)
+
+
+def test_grundseite_edits_reach_everyone_until_the_page_is_uncoupled(scan_window):
+    window, folder = scan_window
+    view = window._scan_view
+    assert view.slot_dropdown.keys == ()  # nothing recognised yet
+    _recognise_two_grundseiten(window)
+    session = window._scan_session
+    assert view.slot_dropdown.selected_key == 1 and "GS 1 · gilt für 2 Personen" in view.info_var.get()
+
+    window._scan_move_page(1)
+    assert session.states["a.pdf"].order == [2, 1, 3] and session.states["b.pdf"].order == [2, 1]
+    assert view.slot_dropdown.selected_key == 1 and "GS 2 · gilt für 2 Personen" in view.info_var.get()  # same Grundseite, new number
+
+    dropdown = view.slot_dropdown
+    combobox_selection.set_index(dropdown.widget, dropdown.keys.index(0), notify=True)
+    settle(window)
+    assert "keiner Grundseite" in window._status_var.get() and dropdown.selected_key == 0
+    window._scan_rotate_key(1)
+    assert session.states["a.pdf"].edit_for(1).rotation_deg and not session.states["b.pdf"].edit_for(1).rotation_deg
+
+    assert window._apply_scan_workshop()  # the assignment survives applying, with the new page numbers
+    assert pdf_texts(folder / "b.pdf") == ["B 2", "B 1"]
+    assert window._scan_session.slot_of == {"a.pdf": {1: 2}, "b.pdf": {1: 2, 2: 1}}

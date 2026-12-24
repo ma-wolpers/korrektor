@@ -8,7 +8,7 @@ tooltips). So the line always shows the keys that are really bound.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from app.adapters.gui.ui_intents import UiIntent
 from app.core.domain.scan_page_order import NOTE_BLANK
@@ -93,6 +93,23 @@ def slot_scope_text(number: int, persons: int) -> str:
     if not persons:
         return f"GS {number}"
     return f"GS {number} · gilt für {persons} Person{'' if persons == 1 else 'en'}"
+
+
+NO_SLOT_KEY = 0
+"""Key of the entry "keine" in the Grundseite selection (Grundseiten ids start at 1)."""
+
+
+def slot_choices(slot_order: Sequence[int]) -> list[tuple[int, str]]:
+    """Entries ``(id, label)`` of the Grundseite selection: "keine", then the current numbers in order."""
+    return [(NO_SLOT_KEY, "keine"), *((slot, str(number)) for number, slot in enumerate(slot_order, start=1))]
+
+
+def slot_assigned_text(number: int | None, displaced_page: int | None) -> str:
+    """Status text after the user changed a page's Grundseite; names the page of this person that lost it, if any."""
+    if number is None:
+        return "Seite gehört zu keiner Grundseite mehr - Änderungen gelten nur für sie"
+    text = f"Seite gehört jetzt zu Grundseite {number}"
+    return text if displaced_page is None else f"{text}; die bisherige (Original {displaced_page}) gehört zu keiner mehr"
 
 
 def _common(values: list, fmt) -> str:
