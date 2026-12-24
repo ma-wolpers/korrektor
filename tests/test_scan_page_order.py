@@ -11,6 +11,8 @@ from app.core.domain.scan_page_order import (
     assign_slots,
     consensus_slot_order,
     expected_slots,
+    move_slot,
+    place_slot_page,
     plan_page_order,
 )
 
@@ -77,3 +79,18 @@ def test_a_missing_page_does_not_drag_the_others_in_the_consensus():
     """Person 3 lacks slot 1: their slot 2 sits at place 2 but casts no vote about slot 1 (a median would mix it up)."""
     assignments = [{1: 3, 2: 0, 3: 2, 4: 1}, {1: 0, 2: 1, 3: 2, 4: 3}, {1: 0, 2: 2, 3: 3}, {1: 0, 2: 1, 3: 2, 4: 3}]
     assert consensus_slot_order(assignments, 4, template_order=False) == [0, 1, 2, 3]
+
+
+def test_moving_a_grundseite_reorders_and_every_person_follows():
+    order = move_slot([1, 2, 3], 3, 2, after=False)
+    assert order == [1, 3, 2] and move_slot([1, 2, 3], 1, 2, after=True) == [2, 1, 3]
+    # complete person, person without Grundseite 2, person with a Zusatzblatt (page 9) in between
+    assert place_slot_page([1, 2, 3], {1: 1, 2: 2, 3: 3}, order, 3, after=False) == [1, 3, 2]
+    assert place_slot_page([1, 9, 3], {1: 1, 3: 3}, order, 3, after=False) == [1, 9, 3]  # already right: Zusatzblatt is not jumped over
+    assert place_slot_page([1, 2, 9, 3], {1: 1, 2: 2, 3: 3}, order, 3, after=False) == [1, 3, 2, 9]
+
+
+def test_moving_down_anchors_behind_the_nearest_earlier_grundseite():
+    order = move_slot([1, 2, 3], 1, 2, after=True)
+    assert place_slot_page([1, 2, 9, 3], {1: 1, 2: 2, 3: 3}, order, 1, after=True) == [2, 1, 9, 3]
+    assert place_slot_page([1, 3], {1: 1, 3: 3}, order, 1, after=True) == [1, 3]

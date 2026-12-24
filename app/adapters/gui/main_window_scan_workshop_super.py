@@ -126,7 +126,7 @@ class MainWindowScanWorkshopSuperMixin:
         for position in range(1, session.page_count_shown() + 1):
             pages = [(pdf, session.states[pdf].order[position - 1]) for pdf in unlocked if len(session.states[pdf].order) >= position]
             edits = [session.states[pdf].edit_for(page) for pdf, page in pages]
-            slots = [session.slot_of.get(pdf, {}).get(page) for pdf, page in pages]
+            slots = [session.slot_number(pdf, page) for pdf, page in pages]
             notes = [session.note_for(pdf, page) for pdf, page in pages]
             iid = tree.insert("", ui.END, values=superpage_row(position, edits, slots, notes))
             if position == session.position:

@@ -126,7 +126,7 @@ class MainWindowScanWorkshopAutoMixin:
         if session is None:
             return
         try:
-            changed = session.apply_auto_plan(result.plans)
+            changed = session.apply_auto_plan(result.plans, result.slot_count)
         except ValueError as exc:
             messagebox.showerror("Auto-Korrektur", f"Der Vorschlag ist unvollständig:\n{exc}\n\nEs wurde nichts verändert.")
             return

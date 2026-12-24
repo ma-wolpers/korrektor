@@ -78,6 +78,23 @@ def page_row(position: int, original: int, edit: PageEdit, slot: int | None, not
     return (position, original, "" if slot is None else slot, f"{edit.rotation_deg:g}°", shift, status)
 
 
+MOVE_PROBLEM_TEXTS: dict[str, str] = {
+    "no_target": "Superseite: nicht verschoben - nicht jede Person hat die Zielposition",
+    "mixed_slots": "Superseite: nicht verschoben - hier liegen verschiedene Grundseiten übereinander, bitte in der Einzelseite umsortieren",
+}
+"""Status text per `scan_workshop_session.MoveProblem` (Superseite only; the single page just stops at the end)."""
+
+
+def slot_scope_text(number: int, persons: int) -> str:
+    """Info line part for a Grundseite: which one, and how many persons an edit changes ("GS 2 · gilt für 28 Personen").
+
+    ``persons`` is 0 for a locked person (nothing can be edited): then only the number.
+    """
+    if not persons:
+        return f"GS {number}"
+    return f"GS {number} · gilt für {persons} Person{'' if persons == 1 else 'en'}"
+
+
 def _common(values: list, fmt) -> str:
     """Formatted value if all are equal, "versch." if not, "" for none."""
     distinct = set(values)

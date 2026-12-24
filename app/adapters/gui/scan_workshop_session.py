@@ -11,12 +11,19 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from typing import Literal
 
 from app.core.domain.models import StudentExam
 from app.core.domain.page_geometry import normalize_rotation
-from app.core.domain.scan_page_order import NOTE_BLANK
+from app.core.domain.scan_page_order import NOTE_BLANK, move_slot, place_slot_page
 from app.infrastructure.imaging.scan_autocorrect import AutoPagePlan
 from app.infrastructure.pdf.page_editing import PageEdit
+
+_FIELD_DIGITS = 6
+"""Rounding after adding a field's difference, so the shown page gets the typed value without float dust."""
+
+MoveProblem = Literal["no_target", "mixed_slots"]
+"""Why `ScanWorkshopSession.move_page` refuses: no such position (for everyone), or different Grundseiten in the Superseite."""
 
 
 @dataclass
@@ -60,16 +67,23 @@ class ScanWorkshopSession:
 
     The Auto-Korrektur fills the same pending edits (`apply_auto_plan`) and
     adds review data next to them - ``notes`` (e.g. "unsicher", "leer") and
-    ``slot_of`` (Grundseite number per page), both keyed by pdf and
-    original page. They are hints for checking, never PDF edits, and go
-    away with `discard`.
+    ``slot_of`` (which Grundseite a page is), both keyed by pdf and
+    original page. They are never PDF edits and go away with `discard`.
+
+    Grundseiten: ``slot_of`` holds a fixed id per Grundseite, ``slot_order``
+    the ids in their current order. The *number* shown to the user is the
+    place in that order (`slot_number`), never stored - so moving a
+    Grundseite renumbers all of them by itself. Every edit of a page that
+    is a Grundseite applies to that Grundseite of every unlocked person.
 
     Superseiten-Modus (``superpage``): the view overlays every person's page
     at the current position, and every edit applies to all of them. There
-    is only one set of edit methods - each works on `_targets()`, which is
-    the current page alone, or in the Superseite every unlocked person who
-    has that position. Keys/buttons rotate and shift *relative* (each page
-    keeps its own fine correction); the fields set an absolute value for all.
+    is only one set of edit methods - each works on `_targets()`: the
+    current page with its Grundseiten group, or in the Superseite the page
+    of every unlocked person who has that position. Keys/buttons rotate and
+    shift *relative* (each page keeps its own fine correction). The fields
+    set the shown page to the typed value and move its group along by the
+    same difference; in the Superseite they set an absolute value for all.
     """
 
     def __init__(self, students: Sequence[StudentExam]) -> None:
@@ -82,6 +96,7 @@ class ScanWorkshopSession:
         self.crosshair = (0.5, 0.5)
         self.notes: dict[str, dict[int, str]] = {}
         self.slot_of: dict[str, dict[int, int]] = {}
+        self.slot_order: list[int] = []
         self.superpage = False
 
     @property
@@ -142,39 +157,91 @@ class ScanWorkshopSession:
         """Persons in the Superseite at the current position: unlocked and having that position, in exam order."""
         return [pdf for pdf in self.pdfs if pdf not in self.locked and len(self.states[pdf].order) >= self.position]
 
-    def _targets(self) -> list[str]:
-        """PDFs whose page at the current position an edit changes (see the class docstring)."""
+    def slot_at(self, pdf: str, original_page: int) -> int | None:
+        """Id of the Grundseite that page is, ``None`` if it is none (or no Auto-Korrektur ran)."""
+        return self.slot_of.get(pdf, {}).get(original_page)
+
+    def slot_number(self, pdf: str, original_page: int) -> int | None:
+        """Number shown for that page ("GS k"): the 1-based place of its Grundseite in ``slot_order``."""
+        slot = self.slot_at(pdf, original_page)
+        return None if slot is None else self.slot_order.index(slot) + 1
+
+    def _slot_pages(self, slot: int) -> list[tuple[str, int]]:
+        """``(pdf, original page)`` of a Grundseite for every unlocked person who has it, in exam order."""
+        return [(pdf, page) for pdf in self.pdfs if pdf not in self.locked for page, own in self.slot_of.get(pdf, {}).items() if own == slot]
+
+    def _targets(self) -> list[tuple[str, int]]:
+        """``(pdf, original page)`` of every page an edit changes (see the class docstring); empty for a locked person."""
         if self.superpage:
-            return self.superpage_pdfs()
-        return [] if self.is_current_locked() else [self.current_pdf]
+            return [(pdf, self.states[pdf].order[self.position - 1]) for pdf in self.superpage_pdfs()]
+        if self.is_current_locked():
+            return []
+        slot = self.slot_at(self.current_pdf, self.current_original_page)
+        return [(self.current_pdf, self.current_original_page)] if slot is None else self._slot_pages(slot)
 
     def target_edits(self) -> list[PageEdit]:
-        """Edits of the pages an edit would change now (one, or all of the Superseite)."""
-        return [self.states[pdf].edit_for(self.states[pdf].order[self.position - 1]) for pdf in self._targets()]
+        """Edits of the pages an edit would change now (one, a Grundseite of everyone, or all of the Superseite)."""
+        return [self.states[pdf].edit_for(page) for pdf, page in self._targets()]
 
     def target_common(self, value) -> float | None:
         """``value(edit)`` if it is the same for every target page (fields show it), else ``None`` ("verschieden" or no target)."""
         values = {round(value(edit), 6) for edit in self.target_edits()}
         return values.pop() if len(values) == 1 else None
 
-    def move_page(self, delta: int) -> bool:
-        """Strg+↑/↓: move the page by ``delta`` places (take out, insert); the view follows the page.
+    def move_problem(self, delta: int) -> MoveProblem | None:
+        """Why `move_page` would refuse now; ``None`` if it moves (or if the person is locked, which the view explains)."""
+        return self._plan_move(delta)[1]
 
-        In the Superseite every person's page moves; refused (nothing
-        changes) as soon as one of them does not have the target position.
+    def _plan_move(self, delta: int) -> tuple[tuple[int, int] | None, MoveProblem | None]:
+        """``((slot, neighbour slot), None)`` if a whole Grundseite moves, ``(None, None)`` for a move by position, else the problem.
+
+        A Grundseite moves for everyone only past another Grundseite. Past a
+        page that is none (Zusatzblatt) just the shown page(s) change
+        places, because the order of the Grundseiten stays the same. In the
+        Superseite the pages at one position may be different Grundseiten
+        (someone lacks a page); there is no single right move then.
         """
-        targets = self._targets()
         target = self.position + delta
-        if not targets or any(not 1 <= target <= len(self.states[pdf].order) for pdf in targets):
+        pdfs = self.superpage_pdfs() if self.superpage else [self.current_pdf]
+        reaching = [pdf for pdf in pdfs if 1 <= target <= len(self.states[pdf].order)]
+        here = {self.slot_at(pdf, self.states[pdf].order[self.position - 1]) for pdf in pdfs}
+        there = {self.slot_at(pdf, self.states[pdf].order[target - 1]) for pdf in reaching}
+        if not reaching:
+            return None, "no_target"
+        if here == {None} or there == {None}:
+            return None, None if len(reaching) == len(pdfs) else "no_target"
+        if len(here) > 1 or len(there) > 1:
+            return None, "mixed_slots"
+        return (here.pop(), there.pop()), None
+
+    def move_page(self, delta: int) -> bool:
+        """Strg+↑/↓: move the page by ``delta`` places; the view follows the page.
+
+        Moving a Grundseite past another one moves it for every unlocked
+        person and renumbers the Grundseiten (`move_slot`,
+        `place_slot_page`); any other move changes only the shown page(s).
+        False (nothing changed) for a locked person or if `move_problem` names a reason.
+        """
+        slots, problem = self._plan_move(delta)
+        if problem is not None or not self._targets():
             return False
-        for pdf in targets:
-            order = self.states[pdf].order
-            order.insert(target - 1, order.pop(self.position - 1))
-        self.position = target
+        target = self.position + delta
+        if slots is None:
+            for pdf in self.superpage_pdfs() if self.superpage else [self.current_pdf]:
+                order = self.states[pdf].order
+                order.insert(target - 1, order.pop(self.position - 1))
+            self.position = target
+            return True
+        shown = self.current_original_page if not self.superpage else None
+        self.slot_order = move_slot(self.slot_order, *slots, after=delta > 0)
+        for pdf, page in self._slot_pages(slots[0]):
+            state = self.states[pdf]
+            state.order = place_slot_page(state.order, self.slot_of[pdf], self.slot_order, page, after=delta > 0)
+        self.position = target if shown is None else self.current_state.order.index(shown) + 1
         return True
 
     def toggle_delete(self) -> bool:
-        """Entf: mark/unmark as deleted (stays visible, greyed out, until applied); Superseite: all deleted -> restore all, else delete all."""
+        """Entf: mark/unmark as deleted (stays visible, greyed out, until applied); several pages: all deleted -> restore all, else delete all."""
         delete = not all(edit.deleted for edit in self.target_edits())
         return self._update_edit(lambda edit: replace(edit, deleted=delete))
 
@@ -187,20 +254,32 @@ class ScanWorkshopSession:
         return self.rotate_by(90.0 * direction)
 
     def set_rotation(self, degrees: float) -> bool:
-        """Degree field: set the absolute clockwise rotation of the current page."""
-        return self._update_edit(lambda edit: replace(edit, rotation_deg=normalize_rotation(degrees)))
+        """Degree field: the shown page gets exactly ``degrees``, its Grundseiten group turns along by the difference (Superseite: absolute for all)."""
+        if self.superpage:
+            return self._update_edit(lambda edit: replace(edit, rotation_deg=normalize_rotation(degrees)))
+        difference = degrees - self.current_edit.rotation_deg
+        return self._update_edit(lambda edit: replace(edit, rotation_deg=round(normalize_rotation(edit.rotation_deg + difference), _FIELD_DIGITS)))
 
     def shift_by(self, dx_pt: float, dy_pt: float) -> bool:
         """Strg+Shift+Pfeile or the buttons: move the current page's content (points, right/down positive)."""
         return self._update_edit(lambda edit: replace(edit, offset_x_pt=edit.offset_x_pt + dx_pt, offset_y_pt=edit.offset_y_pt + dy_pt))
 
     def set_offset(self, x_pt: float | None = None, y_pt: float | None = None) -> bool:
-        """Shift fields: set the absolute shift of the current page (``None`` keeps that axis)."""
+        """Shift fields: like `set_rotation` for the shift in points (``None`` keeps that axis)."""
+        if self.superpage:
+            return self._update_edit(
+                lambda edit: replace(
+                    edit,
+                    offset_x_pt=edit.offset_x_pt if x_pt is None else x_pt,
+                    offset_y_pt=edit.offset_y_pt if y_pt is None else y_pt,
+                )
+            )
+        shown = self.current_edit
+        dx = 0.0 if x_pt is None else x_pt - shown.offset_x_pt
+        dy = 0.0 if y_pt is None else y_pt - shown.offset_y_pt
         return self._update_edit(
             lambda edit: replace(
-                edit,
-                offset_x_pt=edit.offset_x_pt if x_pt is None else x_pt,
-                offset_y_pt=edit.offset_y_pt if y_pt is None else y_pt,
+                edit, offset_x_pt=round(edit.offset_x_pt + dx, _FIELD_DIGITS), offset_y_pt=round(edit.offset_y_pt + dy, _FIELD_DIGITS)
             )
         )
 
@@ -218,20 +297,23 @@ class ScanWorkshopSession:
             self.states[pdf] = PdfEditState.fresh(state.page_count)
         self.notes.clear()
         self.slot_of.clear()
+        self.slot_order = []
         self.position = max(1, min(self.position, self.page_count_shown()))
 
-    def apply_auto_plan(self, plans: Mapping[str, AutoPagePlan]) -> list[str]:
+    def apply_auto_plan(self, plans: Mapping[str, AutoPagePlan], slot_count: int) -> list[str]:
         """Replace the pending edits of the analysed persons by the Auto-Korrektur's suggestion; returns those changed.
 
         Locked persons and unknown PDFs are skipped (the caller does not
         analyse them anyway). A plan must list every original page exactly
         once - anything else is refused with ``ValueError`` before any state
         changes, so a faulty plan can never lose or duplicate a page.
+        The plan's Grundseiten numbers 1..``slot_count`` become the fixed ids.
         """
         for pdf, plan in plans.items():
             if pdf in self.states and sorted(plan.order) != list(range(1, self.states[pdf].page_count + 1)):
                 raise ValueError(f"{pdf}: Vorschlag enthält nicht jede Seite genau einmal")
         changed = []
+        self.slot_order = list(range(1, slot_count + 1))
         for pdf, plan in plans.items():
             if pdf not in self.states or pdf in self.locked:
                 continue
@@ -243,6 +325,18 @@ class ScanWorkshopSession:
             changed.append(pdf)
         self.position = max(1, min(self.position, self.page_count_shown()))
         return changed
+
+    def carry_slots_from(self, applied: "ScanWorkshopSession") -> None:
+        """Take over the Grundseiten of a session whose edits were just written to the PDFs.
+
+        Page numbers follow the written files (`PdfEditState.page_mapping`),
+        deleted pages drop out. The review notes are not taken over: with
+        "Änderungen übernehmen" they count as checked.
+        """
+        self.slot_order = list(applied.slot_order)
+        for pdf, slots in applied.slot_of.items():
+            mapping = applied.states[pdf].page_mapping()
+            self.slot_of[pdf] = {mapping[page]: slot for page, slot in slots.items() if mapping[page] is not None}
 
     def note_for(self, pdf: str, original_page: int) -> str:
         """Review hint of the Auto-Korrektur for that page ("" if none)."""
@@ -275,11 +369,10 @@ class ScanWorkshopSession:
         return True
 
     def _update_edit(self, change) -> bool:
-        """Apply ``change`` (old `PageEdit` -> new) to the page at the current position of every target; False if none."""
+        """Apply ``change`` (old `PageEdit` -> new) to every page of `_targets`; False if there is none."""
         targets = self._targets()
-        for pdf in targets:
+        for pdf, page in targets:
             state = self.states[pdf]
-            page = state.order[self.position - 1]
             new_edit = change(state.edit_for(page))
             if new_edit == PageEdit():
                 state.edits.pop(page, None)

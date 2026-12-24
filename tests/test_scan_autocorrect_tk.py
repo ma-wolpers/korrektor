@@ -95,5 +95,5 @@ def test_auto_correction_with_template_and_cancel(auto_window):
     window._start_scan_autocorrect()
     _wait_until_done(window)
     assert window._scan_session.states["a.pdf"].order == [3, 4, 1, 2]
-    assert window._scan_session.slot_of["a.pdf"] == {3: 1, 4: 2, 1: 3}
+    assert [window._scan_session.slot_number("a.pdf", page) for page in (3, 4, 1, 2)] == [1, 2, 3, None]
     assert "aus der Vorlage" in infos[-1]

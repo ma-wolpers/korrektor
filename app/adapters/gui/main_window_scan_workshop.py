@@ -168,14 +168,19 @@ class MainWindowScanWorkshopMixin:
         self._render_scan_workshop()
         self._status_var.set("Scan-Werkstatt aktiv")
 
-    def _new_scan_session_keeping_view(self) -> None:
+    def _new_scan_session_keeping_view(self, *, applied: bool = False) -> None:
         """Fresh session after apply/undo/redo, keeping crosshair, person, page position and the Superseiten-Modus.
 
-        The files changed, so the Superseite raster cache is dropped.
+        The files changed, so the Superseite raster cache is dropped. After
+        an apply (``applied``) the recognised Grundseiten stay, renumbered to
+        the written pages. GRENZE: after undo/redo they are gone (the old
+        page numbers are unknown there) - a new Auto-Korrektur finds them again.
         """
         old = self._scan_session
         session = ScanWorkshopSession(self._current_exam.students)
         if old is not None:
+            if applied:
+                session.carry_slots_from(old)
             session.crosshair = old.crosshair
             session.student_index = min(old.student_index, len(session.pdfs) - 1)
             session.position = old.position
@@ -281,6 +286,6 @@ class MainWindowScanWorkshopMixin:
             return False
         self._current_exam = updated
         self._apply_detail_labels(updated)
-        self._new_scan_session_keeping_view()
+        self._new_scan_session_keeping_view(applied=True)
         self._render_scan_workshop()
         return True

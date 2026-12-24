@@ -280,11 +280,11 @@ def test_auto_plan_replaces_pending_edits_and_keeps_its_hints_until_discard():
     changed = session.apply_auto_plan({
         "a.pdf": _plan([2, 1, 3], {3: PageEdit(deleted=True), 1: PageEdit(rotation_deg=1.5)}, {3: "leer", 1: "unsicher"}, {2: 1, 1: 2}),
         "b.pdf": _plan([1, 2]),
-    })
+    }, 2)
     state = session.states["a.pdf"]
     assert changed == ["a.pdf", "b.pdf"] and state.order == [2, 1, 3]
     assert state.edit_for(1).rotation_deg == 1.5 and state.edit_for(2) == PageEdit() and state.edit_for(3).deleted
-    assert session.note_for("a.pdf", 1) == "unsicher" and session.slot_of["a.pdf"] == {2: 1, 1: 2}
+    assert session.note_for("a.pdf", 1) == "unsicher" and [session.slot_number("a.pdf", page) for page in (1, 2, 3)] == [2, 1, None]
     assert session.review_count() == 1  # the white page is shown as deleted, no extra check
     assert session.go_first_review() and (session.student_index, session.position) == (0, 2)
     session.discard()
@@ -293,10 +293,10 @@ def test_auto_plan_replaces_pending_edits_and_keeps_its_hints_until_discard():
 
 def test_auto_plan_skips_locked_persons_and_refuses_plans_that_lose_a_page():
     session = ScanWorkshopSession([_student("a.pdf", 2), _student("b.pdf", 2, stats=True)])
-    assert session.apply_auto_plan({"a.pdf": _plan([2, 1]), "b.pdf": _plan([2, 1])}) == ["a.pdf"]
+    assert session.apply_auto_plan({"a.pdf": _plan([2, 1]), "b.pdf": _plan([2, 1])}, 0) == ["a.pdf"]
     assert session.states["b.pdf"].order == [1, 2]
     with pytest.raises(ValueError):
-        session.apply_auto_plan({"a.pdf": _plan([1, 1])})
+        session.apply_auto_plan({"a.pdf": _plan([1, 1])}, 0)
     assert session.states["a.pdf"].order == [2, 1]  # nothing changed by the refused plan
 
 
@@ -351,3 +351,90 @@ def test_superpage_delete_toggles_all_together_and_moving_needs_the_target_every
 def test_superpage_needs_an_unlocked_person():
     session = ScanWorkshopSession([_student("c.pdf", 2, stats=True)])
     assert not session.set_superpage(True) and not session.superpage
+
+
+# --- Grundseiten gemeinsam bearbeiten ---------------------------------------------------
+
+
+def _with_slots() -> ScanWorkshopSession:
+    """a: GS 1-3 (scanned as 2, 1, 3) + Zusatzblatt; b: without GS 2; c: complete; d: locked."""
+    session = ScanWorkshopSession([_student("a.pdf", 4), _student("b.pdf", 2), _student("c.pdf", 3), _student("d.pdf", 3, stats=True)])
+    session.apply_auto_plan({
+        "a.pdf": _plan([2, 1, 3, 4], {2: PageEdit(rotation_deg=1.0)}, slots={2: 1, 1: 2, 3: 3}),
+        "b.pdf": _plan([1, 2], slots={1: 1, 2: 3}),
+        "c.pdf": _plan([1, 2, 3], slots={1: 1, 2: 2, 3: 3}),
+    }, 3)
+    return session
+
+
+def _numbers(session, pdf):
+    return [session.slot_number(pdf, page) for page in session.states[pdf].order]
+
+
+def test_edits_of_a_grundseite_apply_to_that_grundseite_of_everyone():
+    session = _with_slots()
+    session.rotate_by(2.0)
+    session.shift_by(5.0, 0.0)
+    assert [session.states[pdf].edit_for(page) for pdf, page in (("a.pdf", 2), ("b.pdf", 1), ("c.pdf", 1))] == [
+        PageEdit(3.0, offset_x_pt=5.0), PageEdit(2.0, offset_x_pt=5.0), PageEdit(2.0, offset_x_pt=5.0)]
+    assert not session.states["d.pdf"].is_changed()
+    session.toggle_delete()
+    assert len(session.target_edits()) == 3 and all(edit.deleted for edit in session.target_edits())
+    session.toggle_delete()
+    assert not any(edit.deleted for edit in session.target_edits())
+
+    session.position = 4  # Zusatzblatt: only this page
+    session.rotate_by(4.0)
+    assert session.states["a.pdf"].edit_for(4).rotation_deg == 4.0 and len(session.target_edits()) == 1
+
+
+def test_field_sets_the_shown_page_and_moves_the_group_by_the_difference():
+    session = _with_slots()
+    session.set_rotation(1.5)  # shown page a: 1.0 -> 1.5
+    session.set_offset(x_pt=3.0)
+    assert session.current_edit == PageEdit(1.5, offset_x_pt=3.0)
+    assert session.states["c.pdf"].edit_for(1) == PageEdit(0.5, offset_x_pt=3.0)
+
+
+def test_moving_a_grundseite_moves_it_for_everyone_and_renumbers():
+    session = _with_slots()
+    session.position = 3  # a: GS 3 past GS 2
+    assert session.move_page(-1) and session.position == 2
+    assert session.states["a.pdf"].order == [2, 3, 1, 4] and session.states["c.pdf"].order == [1, 3, 2]
+    assert session.states["b.pdf"].order == [1, 2]  # has no GS 2: already right
+    assert _numbers(session, "a.pdf") == [1, 2, 3, None] and _numbers(session, "c.pdf") == [1, 2, 3] and _numbers(session, "b.pdf") == [1, 2]
+    assert session.move_page(1) and session.states["c.pdf"].order == [1, 2, 3] and session.position == 3
+
+
+def test_moving_past_a_zusatzblatt_changes_only_this_person():
+    session = _with_slots()
+    session.position = 3
+    assert session.move_page(1) and session.states["a.pdf"].order == [2, 1, 4, 3] and session.position == 4
+    assert session.states["c.pdf"].order == [1, 2, 3] and session.slot_order == [1, 2, 3]
+    assert not session.move_page(1) and session.move_problem(1) == "no_target"
+
+
+def test_superpage_moves_grundseiten_and_refuses_mixed_positions():
+    session = _with_slots()
+    session.set_superpage(True)
+    assert session.move_problem(1) == "mixed_slots" and not session.move_page(1)  # position 2: GS 2 and (b) GS 3
+    session.locked.add("b.pdf")
+    assert session.move_page(1) and session.position == 2
+    assert session.states["a.pdf"].order == [1, 2, 3, 4] and _numbers(session, "c.pdf") == [1, 2, 3] and session.states["c.pdf"].order == [2, 1, 3]
+
+
+def test_locked_person_with_recognised_page_changes_nobody():
+    session = _with_slots()
+    session.locked.add("a.pdf")
+    assert not session.rotate_by(1.0) and not session.move_page(1) and session.target_edits() == []
+
+
+def test_grundseiten_survive_applying_with_the_new_page_numbers():
+    session = _with_slots()
+    session.position = 2
+    session.toggle_delete()  # GS 2 deleted for everyone
+    fresh = ScanWorkshopSession([_student("a.pdf", 3), _student("b.pdf", 2), _student("c.pdf", 2)])
+    fresh.carry_slots_from(session)
+    assert fresh.slot_of == {"a.pdf": {1: 1, 2: 3}, "b.pdf": {1: 1, 2: 3}, "c.pdf": {1: 1, 2: 3}}
+    fresh.rotate_by(1.0)
+    assert fresh.changed_pdfs() == ["a.pdf", "b.pdf", "c.pdf"]

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import fitz
 
-from app.adapters.gui.scan_workshop_texts import POINTS_PER_CM, format_cm, page_row
+from app.adapters.gui.scan_workshop_texts import MOVE_PROBLEM_TEXTS, POINTS_PER_CM, format_cm, page_row, slot_scope_text
 from app.infrastructure.pdf.page_editing import render_edited_page, source_transform
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
@@ -156,6 +156,9 @@ class MainWindowScanWorkshopViewMixin:
             f"Seite {session.position}/{len(state.order)} (Original {session.current_original_page}) · "
             f"Drehung {edit.rotation_deg:+.1f}°"
         )
+        slot = session.slot_number(session.current_pdf, session.current_original_page)
+        if slot is not None:
+            info += f" · {slot_scope_text(slot, len(session.target_edits()))}"
         if edit.is_shifted:
             info += f" · Verschiebung {edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f} cm"
         if edit.deleted:
@@ -164,9 +167,9 @@ class MainWindowScanWorkshopViewMixin:
             info += f" · {_LOCKED_HINT}"
         tree = view.page_tree
         tree.delete(*tree.get_children())
-        pdf, slots = session.current_pdf, session.slot_of.get(session.current_pdf, {})
+        pdf = session.current_pdf
         for position, original in enumerate(state.order, start=1):
-            iid = tree.insert("", ui.END, values=page_row(position, original, state.edit_for(original), slots.get(original), session.note_for(pdf, original)))
+            iid = tree.insert("", ui.END, values=page_row(position, original, state.edit_for(original), session.slot_number(pdf, original), session.note_for(pdf, original)))
             if position == session.position:
                 treeview_selection.set(tree, [iid], notify=True)
                 tree.see(iid)
@@ -196,13 +199,14 @@ class MainWindowScanWorkshopViewMixin:
             self._scan_after(self._scan_session.go_page(delta))
 
     def _scan_move_page(self, delta: int) -> None:
-        """Strg+↑/↓ and buttons: move the current page one position up/down (pop/insert, it stays selected)."""
+        """Strg+↑/↓ and buttons: move the current page one position up/down (a Grundseite for everyone); it stays selected."""
         if not self._scan_active():
             return
-        moved = self._scan_session.move_page(delta)
-        self._scan_after(moved, locked_message=True)
-        if not moved and self._scan_session.superpage:
-            self._status_var.set("Superseite: nicht verschoben - nicht jede Person hat die Zielposition")
+        session = self._scan_session
+        problem = session.move_problem(delta)
+        self._scan_after(session.move_page(delta), locked_message=True)
+        if problem is not None and session.superpage:
+            self._status_var.set(MOVE_PROBLEM_TEXTS[problem])
 
     def _scan_toggle_delete(self) -> None:
         """Entf and button: mark the current page as deleted, or restore it."""

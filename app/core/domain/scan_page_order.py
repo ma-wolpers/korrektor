@@ -15,6 +15,9 @@ without images, so the rules are easy to read and to test:
 3. `plan_page_order`: Grundseiten in that order, then pages without
    Grundseite in their original order, white pages last (deleted).
 
+4. Later re-sorting by hand (`move_slot`, `place_slot_page`): one Grundseite
+   gets another place in the order, and every person's page follows it.
+
 Page numbers are the original 1-based numbers within the person's PDF (the
 key of the Scan-Werkstatt page model); slots are 0-based indices.
 """
@@ -180,6 +183,49 @@ def plan_page_order(
         notes=notes,
         missing_slots=[slot for slot in slot_order if slot in set(expected_slots) and slot not in taken],
     )
+
+
+def move_slot(slot_order: Sequence[int], slot: int, target: int, *, after: bool) -> list[int]:
+    """New order of the Grundseiten after ``slot`` was moved directly before (or ``after``) ``target``.
+
+    Example: ``move_slot([1, 2, 3], 3, 1, after=False)`` -> ``[3, 1, 2]``.
+    """
+    rest = [other for other in slot_order if other != slot]
+    rest.insert(rest.index(target) + int(after), slot)
+    return rest
+
+
+def place_slot_page(order: Sequence[int], slot_of: Mapping[int, int], slot_order: Sequence[int], page: int, *, after: bool) -> list[int]:
+    """Page order of one person after the Grundseite of ``page`` got a new place in ``slot_order``.
+
+    Only ``page`` moves; Zusatzblätter and hand-made deviations of the other
+    pages stay where they are. A page that already stands right (behind all
+    earlier, before all later Grundseiten this person has) does not move, so
+    a person without the page it was moved past keeps the order untouched.
+
+    Args:
+        order: The person's original page numbers in their current order.
+        slot_of: Grundseite per original page of that person (must contain ``page``).
+        slot_order: The *new* order of all Grundseiten.
+        page: The page to place.
+        after: Direction of the move: ``True`` (down) anchors directly behind the
+            nearest earlier Grundseite, ``False`` (up) directly before the nearest
+            later one; the other anchor is used if that one is missing.
+    """
+    rank = {slot: index for index, slot in enumerate(slot_order)}
+    own = rank[slot_of[page]]
+    place = list(order).index(page)
+    rest = [other for other in order if other != page]
+    ranked = [(rank[slot_of[other]], index) for index, other in enumerate(rest) if other in slot_of]
+    earlier = [item for item in ranked if item[0] < own]
+    later = [item for item in ranked if item[0] > own]
+    if all(index < place for _, index in earlier) and all(index >= place for _, index in later):
+        return list(order)
+    behind_earlier = max(earlier)[1] + 1 if earlier else None
+    before_later = min(later)[1] if later else None
+    first, second = (behind_earlier, before_later) if after else (before_later, behind_earlier)
+    rest.insert(first if first is not None else second, page)
+    return rest
 
 
 def expected_slots(assignments: Sequence[Mapping[int, int]], slot_count: int) -> list[int]:
