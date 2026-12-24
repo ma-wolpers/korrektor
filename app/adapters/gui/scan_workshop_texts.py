@@ -24,6 +24,7 @@ SCAN_KEY_GROUPS: tuple[tuple[tuple[str, ...], str], ...] = (
     ((UiIntent.SCAN_ROTATE_CCW, UiIntent.SCAN_ROTATE_CW), "drehen"),
     ((UiIntent.SCAN_ROTATE_90_CCW, UiIntent.SCAN_ROTATE_90_CW), "90°"),
     ((UiIntent.SCAN_SHIFT_LEFT, UiIntent.SCAN_SHIFT_RIGHT, UiIntent.SCAN_SHIFT_UP, UiIntent.SCAN_SHIFT_DOWN), "verschieben"),
+    ((UiIntent.SCAN_RESET_POSITION,), "Urposition"),
     ((UiIntent.SCAN_SUPERPAGE_TOGGLE,), "Superseite"),
     ((UiIntent.CORRECTION_ZOOM_IN, UiIntent.CORRECTION_ZOOM_OUT, UiIntent.CORRECTION_ZOOM_RESET), "Zoom"),
 )

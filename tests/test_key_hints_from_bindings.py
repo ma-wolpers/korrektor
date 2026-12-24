@@ -86,7 +86,7 @@ def test_scan_workshop_key_line_is_built_from_the_registry(korrektor_window):
     assert scan_key_help_text(registry.shortcut_for_intent) == (
         "Links/Rechts: Person · Hoch/Runter: Seite · Strg+Hoch/Runter: umsortieren · Entf: löschen · "
         "Strg+Links/Rechts: drehen · Shift+Links/Rechts: 90° · Strg+Shift+Pfeile: verschieben · "
-        "Strg+U: Superseite · Strg++/-/0: Zoom · Mausrad: scrollen · Klick: Fadenkreuz"
+        "Alt+0: Urposition · Strg+U: Superseite · Strg++/-/0: Zoom · Mausrad: scrollen · Klick: Fadenkreuz"
     )
     unbound = {UiIntent.DETAIL_DELETE, UiIntent.SCAN_ROTATE_CW}
     text = scan_key_help_text(lambda intent: None if intent in unbound else registry.shortcut_for_intent(intent))

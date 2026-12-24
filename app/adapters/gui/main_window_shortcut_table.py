@@ -102,6 +102,10 @@ class MainWindowShortcutTableMixin:
         ):
             b(_k(notation), lambda _e, steps=steps: self._scan_shift_key(*steps), binding_id=binding_id,
               intent=intent, modes=(UI_MODE_PREVIEW,))
+        # Not Ctrl+0 (zoom), Ctrl+Shift+0 (is Ctrl+= on a German keyboard, zoom in) or
+        # Ctrl+Alt+0 (AltGr, arrives as "}" without modifiers).
+        b(_k("Alt+0"), lambda _e: self._scan_reset_position_key(), binding_id="scan.reset_position",
+          intent=UiIntent.SCAN_RESET_POSITION, modes=(UI_MODE_PREVIEW,))
         b(_k("Ctrl+U"), self._toggle_scan_superpage, binding_id="scan.superpage_toggle",
           intent=UiIntent.SCAN_SUPERPAGE_TOGGLE, modes=(UI_MODE_PREVIEW,))
         # Entf was a raw, ungated bind_all; GLOBAL keeps it active in every mode and

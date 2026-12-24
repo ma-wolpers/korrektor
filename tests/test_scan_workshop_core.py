@@ -463,3 +463,14 @@ def test_grundseite_cannot_be_assigned_without_auto_correction_locked_or_in_the_
     session.set_superpage(False)
     session.student_index = 3
     assert not session.can_assign_slot()
+
+
+def test_urposition_resets_rotation_and_shift_of_the_group_but_not_order_and_deletion():
+    session = _with_slots()
+    session.rotate_by(2.0)
+    session.shift_by(3.0, 4.0)
+    session.toggle_delete()
+    session.reset_position()
+    assert all(edit == PageEdit(deleted=True) for edit in session.target_edits()) and len(session.target_edits()) == 3
+    session.toggle_delete()
+    assert session.states["c.pdf"].edits == {} and session.states["a.pdf"].order == [2, 1, 3, 4]

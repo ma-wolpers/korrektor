@@ -38,6 +38,7 @@ class UiIntent:
     SCAN_SHIFT_RIGHT = "scan.shift_right"
     SCAN_SHIFT_UP = "scan.shift_up"
     SCAN_SHIFT_DOWN = "scan.shift_down"
+    SCAN_RESET_POSITION = "scan.reset_position"
     SCAN_SUPERPAGE_TOGGLE = "scan.superpage_toggle"
     NAMING_PREV_PERSON = "naming.prev_person"
     NAMING_NEXT_PERSON = "naming.next_person"

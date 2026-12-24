@@ -312,6 +312,10 @@ class ScanWorkshopSession:
             )
         )
 
+    def reset_position(self) -> bool:
+        """Alt+0 "Urposition": rotation and shift back to zero, i.e. the page as it lies in the saved PDF; order and deletion stay."""
+        return self._update_edit(lambda edit: PageEdit(deleted=edit.deleted))
+
     def set_crosshair(self, fraction_x: float, fraction_y: float) -> None:
         """Place the crosshair (fractions of the page, clamped to 0..1)."""
         self.crosshair = (min(max(fraction_x, 0.0), 1.0), min(max(fraction_y, 0.0), 1.0))

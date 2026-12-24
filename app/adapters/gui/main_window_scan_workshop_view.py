@@ -256,6 +256,13 @@ class MainWindowScanWorkshopViewMixin:
         self._scan_after(self._scan_session.shift_by(dx_steps * step, dy_steps * step), locked_message=True)
         return EventResult.HANDLED
 
+    def _scan_reset_position_key(self):
+        """Alt+0 and the button "Urposition": undo rotation and shift of the page (and its Grundseite); ``HANDLED`` only when handled."""
+        if not self._scan_active():
+            return None
+        self._scan_after(self._scan_session.reset_position(), locked_message=True)
+        return EventResult.HANDLED
+
     def _on_shift_arrow_key(self, direction: int, event):
         """Shift+←/→: 90° in the Scan-Werkstatt; elsewhere, or while typing in a field, the plain ←/→ behaviour."""
         if self._scan_active() and not self._is_editable_widget(self.root.focus_get()):

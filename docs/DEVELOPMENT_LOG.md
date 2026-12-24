@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **Scan-Werkstatt: Urposition mit Alt+0 (2026-12-24, Nutzerwunsch, Taste gemeinsam gewählt).** Strg+0 blieb Zoom; Strg+Shift+0 (Tk: `equal`, gleicher Keycode wie 0, gemessen) und Strg+Alt+0 (AltGr) sind auf deutscher Tastatur nicht nutzbar.
 - **Scan-Werkstatt: Seiten entkoppeln und neu koppeln (2026-12-24, Nutzerentscheidung statt eines globalen Umschalters).** `assign_slot` ändert nur `slot_of`; damit greifen alle Bearbeitungen über `_targets()` ohne Sonderfall.
 - **Scan-Werkstatt: Grundseiten gemeinsam bearbeiten (2026-12-24, Nutzerwunsch).** Passungs-Check: Die Bearbeitungen passten (alles läuft über `_targets()`, das jetzt `(pdf, Originalseite)` liefert), das Umsortieren nicht - `slot_of` speicherte die fertige Nummer und wäre nach jedem Umsortieren falsch gewesen. Darum feste Kennungen + `slot_order`, die Nummer wird berechnet. Nutzerentscheidung: auch Löschen gilt für alle; Ausnahmen über Entkoppeln/Neukoppeln je Seite statt über einen globalen Umschalter. Felder wirken in der Einzelseite als Differenz, weil ein absoluter Wert die Feindrehung der anderen überschrieben hätte.
 - **PDF-Import: Enter auf einer schon geteilten Seite nennt die Taste zum Zurücknehmen (2026-12-24, Nutzerrückmeldung).** `import_split_texts.already_split_text(UNMARK_KEY)` baut den Hinweis aus der Bindung (wie `key_help_text`). Nutzerentscheidung: Enter schaltet bewusst nicht um, weil `unmark_section_of` den getippten Namen der Abgabe verwirft.

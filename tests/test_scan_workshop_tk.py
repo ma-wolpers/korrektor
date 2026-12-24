@@ -287,3 +287,20 @@ def test_grundseite_edits_reach_everyone_until_the_page_is_uncoupled(scan_window
     assert window._apply_scan_workshop()  # the assignment survives applying, with the new page numbers
     assert pdf_texts(folder / "b.pdf") == ["B 2", "B 1"]
     assert window._scan_session.slot_of == {"a.pdf": {1: 2}, "b.pdf": {1: 2, 2: 1}}
+
+
+@FOCUS_ONLY
+def test_alt_0_restores_the_position_and_ctrl_0_only_the_zoom(scan_window):
+    window, _folder = scan_window
+    canvas, view, session = window._scan_view.canvas, window._scan_view, window._scan_session
+    window._scan_rotate_key(1)
+    window._scan_shift_key(1, 1)
+    window._on_ctrl_plus_key(None)
+    canvas.focus_force()
+    settle(window)
+    canvas.event_generate("<Control-Key-0>")
+    settle(window)
+    assert view.zoom_percent == 100 and session.current_edit.rotation_deg and session.current_edit.is_shifted
+    canvas.event_generate("<Alt-Key-0>")
+    settle(window)
+    assert not session.changed_pdfs() and view.degree_var.get() == "0"
