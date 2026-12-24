@@ -2,15 +2,20 @@ from __future__ import annotations
 
 from matplotlib.figure import Figure
 
+from app.core.domain.report_sections import (
+    ALL_REPORT_SECTIONS,
+    SECTION_CATEGORIES,
+    SECTION_CHART,
+    SECTION_COURSE_GRADE,
+    SECTION_SUMMARY,
+    SECTION_TASKS,
+)
 from app.core.domain.student_result import (
     StudentResult,
     category_competency_percentages,
     task_competency_percentages,
 )
 from app.infrastructure.rendering.competency_chart_renderer import draw_bar, draw_radar
-
-ALL_REPORT_SECTIONS: frozenset[str] = frozenset({"summary", "course_grade", "tasks", "categories", "chart"})
-"""Bausteine der Feedbackseite; ``course_grade`` = eingelesene Note (z. B. Trendnote), nur wenn die Person eine hat."""
 
 
 def _headline_parts(result: StudentResult, sections: frozenset[str]) -> list[str]:
@@ -24,12 +29,12 @@ def _headline_parts(result: StudentResult, sections: frozenset[str]) -> list[str
         sections: Gewählte Bausteine.
     """
     parts: list[str] = []
-    if "summary" in sections:
+    if SECTION_SUMMARY in sections:
         total_text = f"Gesamt: {_format_points(result.total_achieved_points, result.total_max_points)}"
         if result.grade_label is not None:
             total_text += f"  |  Note: {result.grade_label} ({result.grade_percentage:g}%)"
         parts.append(total_text)
-    if "course_grade" in sections and result.course_grade is not None:
+    if SECTION_COURSE_GRADE in sections and result.course_grade is not None:
         parts.append(f"{result.course_grade.label}: {result.course_grade.value}")
     return parts
 
@@ -59,7 +64,8 @@ def render_student_result_report(
     layout (`Figure.add_axes` placement) and the text/table panels.
 
     `sections` (zentraler Exportmodus, Korrektor-Wunschliste) picks which
-    blocks to include - default is all (`ALL_REPORT_SECTIONS`), identical to
+    blocks to include (keys and order: `core/domain/report_sections`) - default
+    is all (`ALL_REPORT_SECTIONS`), identical to
     the original fixed layout when the person has no eingelesene Note.
     ``summary`` and ``course_grade`` share the headline (`_headline_parts`);
     ``course_grade`` adds nothing for a person without such a grade.
@@ -77,9 +83,9 @@ def render_student_result_report(
     fig.suptitle(result.display_name, fontsize=16, fontweight="bold")
 
     headline = _headline_parts(result, sections)
-    show_tasks = "tasks" in sections
-    show_categories = "categories" in sections
-    show_chart = "chart" in sections
+    show_tasks = SECTION_TASKS in sections
+    show_categories = SECTION_CATEGORIES in sections
+    show_chart = SECTION_CHART in sections
 
     cursor = 0.95  # upper bound of the still-free vertical space, below the title
 

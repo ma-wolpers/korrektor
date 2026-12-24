@@ -4,6 +4,7 @@ from pathlib import Path
 
 from app.adapters.gui.dialog_services import filedialog, messagebox
 from app.adapters.gui.main_window_constants import COMPETENCY_CHART_SCOPE_LABELS, COMPETENCY_CHART_TYPE_LABELS
+from app.core.domain.report_sections import REPORT_SECTIONS, SECTION_COURSE_GRADE, ReportSection
 from app.infrastructure.repositories.file_utils import render_filename_template, sanitize_filename_stem
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
@@ -13,13 +14,6 @@ from bw_gui.dialogs import ScrollablePopupWindow
 from bw_gui.runtime import listbox_selection, on_listbox_select, ui, widgets
 from bw_gui.widgets import Checkbox
 
-_SECTION_LABELS: tuple[tuple[str, str], ...] = (
-    ("summary", "Gesamt/Note"),
-    ("course_grade", "Eingelesene Note"),
-    ("tasks", "Pro Aufgabe"),
-    ("categories", "Pro Kategorie"),
-    ("chart", "Kompetenzgrad-Diagramm"),
-)
 _DEFAULT_FILENAME_TEMPLATE = "{Name}_{Klasse}_{Fach}_{Nr}"
 
 
@@ -79,10 +73,10 @@ class MainWindowBatchExportMixin:
         sections_frame.pack(fill=ui.X, pady=(12, 0))
         widgets.Label(sections_frame, text="Auswertungs-Bausteine", style="Muted.TLabel").pack(anchor=ui.W)
         self._batch_export_section_vars = {}
-        for key, label in _SECTION_LABELS:
+        for section in REPORT_SECTIONS:
             var = ui.BooleanVar(value=True)
-            self._batch_export_section_vars[key] = var
-            Checkbox(sections_frame, text=self._batch_export_section_text(key, label), variable=var).pack(anchor=ui.W)
+            self._batch_export_section_vars[section.key] = var
+            Checkbox(sections_frame, text=self._batch_export_section_text(section), variable=var).pack(anchor=ui.W)
 
         chart_controls = widgets.Frame(body, style="Surface.TFrame")
         chart_controls.pack(fill=ui.X, pady=(8, 0))
@@ -136,17 +130,17 @@ class MainWindowBatchExportMixin:
 
         self._batch_export_popup = popup
 
-    def _batch_export_section_text(self, key: str, label: str) -> str:
+    def _batch_export_section_text(self, section: ReportSection) -> str:
         """Checkbox text of a section; the eingelesene Note names its label, or says that none was read in.
 
         Args:
-            key: Section key (`ALL_REPORT_SECTIONS`).
-            label: Fixed display label from `_SECTION_LABELS`.
+            section: Baustein from `report_sections.REPORT_SECTIONS` (key and fixed name).
         """
-        if key != "course_grade":
-            return label
+        if section.key != SECTION_COURSE_GRADE:
+            return section.label
         grades = self._current_exam.course_grades if self._current_exam is not None else None
-        return f"{label} ({grades.label})" if grades is not None else f"{label} (keine eingelesen)"
+        suffix = grades.label if grades is not None else "keine eingelesen"
+        return f"{section.label} ({suffix})"
 
     def _update_batch_export_preview(self) -> None:
         """Show the resulting filename for the first selected person, using the live template/folder settings."""

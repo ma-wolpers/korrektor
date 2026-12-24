@@ -4,12 +4,10 @@ from pathlib import Path
 from app.core.domain.course_grades import CourseGradeEntry
 from app.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
 from app.core.domain.models import TaskCategory, TaskDefinition
+from app.core.domain.report_sections import ALL_REPORT_SECTIONS, REPORT_SECTIONS, SECTION_COURSE_GRADE
 from app.core.domain.student_result import compute_student_result
 from app.infrastructure.rendering.competency_chart_renderer import save_figure
-from app.infrastructure.rendering.student_result_report_renderer import (
-    ALL_REPORT_SECTIONS,
-    render_student_result_report,
-)
+from app.infrastructure.rendering.student_result_report_renderer import render_student_result_report
 
 
 def _result():
@@ -181,7 +179,7 @@ def _headline_text(fig) -> str:
 def test_course_grade_joins_the_headline() -> None:
     result = replace(_result(), course_grade=CourseGradeEntry("Trendnote", "2-"))
     assert _headline_text(render_student_result_report(result)).endswith("  |  Trendnote: 2-")
-    without = render_student_result_report(result, sections=ALL_REPORT_SECTIONS - {"course_grade"})
+    without = render_student_result_report(result, sections=ALL_REPORT_SECTIONS - {SECTION_COURSE_GRADE})
     assert "Trendnote" not in _headline_text(without)
 
 
@@ -190,3 +188,10 @@ def test_course_grade_alone_still_gets_a_headline() -> None:
     fig = render_student_result_report(result, sections=frozenset({"course_grade"}))
     assert len(fig.axes) == 1 and _headline_text(fig) == "Endnote: 1"
     assert render_student_result_report(_result(), sections=frozenset({"course_grade"})).axes == []
+
+
+def test_report_sections_are_one_ordered_source():
+    keys = [section.key for section in REPORT_SECTIONS]
+    assert keys == ["summary", "course_grade", "tasks", "categories", "chart"]
+    assert len(set(keys)) == len(keys) and ALL_REPORT_SECTIONS == frozenset(keys)
+    assert all(section.label for section in REPORT_SECTIONS)
