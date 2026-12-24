@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **PDF-Import: Meldung nennt die Taste zum Zurücknehmen.** Drückst du Enter auf einer Seite, auf der schon eine Abgabe beginnt, steht oben jetzt „Hier beginnt bereits eine Abgabe – Shift+Enter nimmt sie zurück.“ Die Tasten selbst sind unverändert.
 - **Abgaben nachträglich hinzufügen oder löschen** (Menü „Klausur“, für die geöffnete oder in der Übersicht gewählte Klausur):
   - **„Neue Abgaben aus dem Ordner übernehmen…“**: PDFs, die du später in den Klausurordner gelegt hast, werden nach einer Rückfrage mit Dateiliste zu neuen Personen. Hätten zwei Dateien denselben Namen (z. B. `Anna Müller.pdf` und `Anna_Müller.pdf`), wird nichts übernommen, und die Meldung nennt die Dateien.
   - **„Sammel-PDF in diese Klausur aufteilen…“**: Der PDF-Import teilt eine Sammel-PDF direkt in den Klausurordner auf, ohne nach einem Zielordner zu fragen. Danach sind die neuen Abgaben gleich in der Klausur, mit den Namen aus dem Import. Alle Abschnitte müssen dabei zu einer Klausur gehören. Vorhandene Dateien werden nie überschrieben.

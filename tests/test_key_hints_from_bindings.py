@@ -12,7 +12,7 @@ from pathlib import Path
 from app.adapters.gui.local_keys import ENTER, PAGE_NEXT_KEY, PAGE_PREV_KEY
 from app.adapters.gui.main_window_correction_keys import CTRL_SPACE, SPACE
 from app.adapters.gui.main_window_import_split_groups import GROUP_KEYS, GROUP_NEXT_KEY, GROUP_PREV_KEY, GROUP_RENAME_KEY
-from app.adapters.gui.import_split_texts import key_help_text
+from app.adapters.gui.import_split_texts import already_split_text, key_help_text
 from app.adapters.gui.main_window_import_split_input import (
     MARK_KEY,
     SCROLL_DOWN_KEY,
@@ -91,6 +91,10 @@ def test_scan_workshop_key_line_is_built_from_the_registry(korrektor_window):
     unbound = {UiIntent.DETAIL_DELETE, UiIntent.SCAN_ROTATE_CW}
     text = scan_key_help_text(lambda intent: None if intent in unbound else registry.shortcut_for_intent(intent))
     assert "löschen" not in text and "Strg+Links: drehen" in text  # unbound keys are left out, never invented
+
+
+def test_already_split_note_names_the_bound_undo_key():
+    assert already_split_text(UNMARK_KEY) == "Hier beginnt bereits eine Abgabe – Shift+Enter nimmt sie zurück."
 
 
 def test_wizard_key_line_is_built_from_the_bound_keys():

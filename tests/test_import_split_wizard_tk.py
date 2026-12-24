@@ -19,6 +19,16 @@ from app.adapters.gui.import_split_session import SplitExamFolder
 from app.infrastructure.pdf.pdf_splitter import SplitWriteError
 
 
+def test_enter_on_a_split_page_keeps_it_and_names_the_undo_key(window, dialogs, sources):
+    session, view = open_single(window, dialogs, sources["scan2"])
+    session.go_to_page(2)
+    window._mark_import_split_boundary()
+    view.name_entry.insert(0, "Ben")
+    window._mark_import_split_boundary()
+    assert session.boundaries == {2} and view.name_entry.get() == "Ben"
+    assert view.info_var.get().endswith("Shift+Enter nimmt sie zurück.")
+
+
 def test_problem_source_rejects_whole_selection(window, dialogs, sources):
     dialogs.files = (str(sources["scan10"]), str(sources["locked"]), str(sources["scan2"]))
 

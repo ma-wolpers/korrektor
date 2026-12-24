@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.adapters.gui.import_split_texts import already_split_text
 from app.adapters.gui.local_keys import PAGE_NEXT_KEY, PAGE_PREV_KEY, bind_popup_table
 from app.adapters.gui.ui_intents import UiIntent
 from bw_gui.contracts.key_spec import KeySpec
@@ -77,7 +78,11 @@ class MainWindowImportSplitInputMixin:
         self._focus_import_split_name_field()
 
     def _mark_import_split_boundary(self) -> None:
-        """Enter / checkbox on: a new Abgabe starts on the current page, with an empty name."""
+        """Enter / checkbox on: a new Abgabe starts on the current page, with an empty name.
+
+        On a page that already starts one, nothing changes and a note names the undo
+        key. Enter deliberately does not toggle: undoing drops the section's typed name.
+        """
         session = self._import_split_session
         if session is None:
             return
@@ -87,7 +92,7 @@ class MainWindowImportSplitInputMixin:
         elif page == 1:
             self._flash_import_split_info("Seite 1 beginnt immer die erste Abgabe.")
         else:
-            self._flash_import_split_info("Hier beginnt bereits eine Abgabe.")
+            self._flash_import_split_info(already_split_text(UNMARK_KEY))
         self._focus_import_split_name_field()
 
     def _unmark_import_split_boundary(self) -> None:

@@ -43,6 +43,17 @@ def key_help_text(
     )
 
 
+def already_split_text(unmark: KeySpec) -> str:
+    """Note after Enter on a page that already starts an Abgabe: names the key that undoes the split.
+
+    Args:
+        unmark: The bound undo key; its name is taken from the binding, never written as text.
+
+    Example: ``"Hier beginnt bereits eine Abgabe – Shift+Enter nimmt sie zurück."``.
+    """
+    return f"Hier beginnt bereits eine Abgabe – {humanize_shortcut(unmark)} nimmt sie zurück."
+
+
 def format_range(start: int, end: int) -> str:
     """``(4, 7)`` -> ``"4-7"``, ``(9, 9)`` -> ``"9"``."""
     return str(start) if start == end else f"{start}-{end}"
