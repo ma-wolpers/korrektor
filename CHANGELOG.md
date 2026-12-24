@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Abgaben nachträglich hinzufügen oder löschen** (Menü „Klausur“, für die geöffnete oder in der Übersicht gewählte Klausur):
+  - **„Neue Abgaben aus dem Ordner übernehmen…“**: PDFs, die du später in den Klausurordner gelegt hast, werden nach einer Rückfrage mit Dateiliste zu neuen Personen. Hätten zwei Dateien denselben Namen (z. B. `Anna Müller.pdf` und `Anna_Müller.pdf`), wird nichts übernommen, und die Meldung nennt die Dateien.
+  - **„Sammel-PDF in diese Klausur aufteilen…“**: Der PDF-Import teilt eine Sammel-PDF direkt in den Klausurordner auf, ohne nach einem Zielordner zu fragen. Danach sind die neuen Abgaben gleich in der Klausur, mit den Namen aus dem Import. Alle Abschnitte müssen dabei zu einer Klausur gehören. Vorhandene Dateien werden nie überschrieben.
+  - **„Leere Abgaben löschen…“**: Du hakst ab, welche Abgaben weg sollen. Angeboten werden nur unbewertete Abgaben. Bewertete stehen darunter mit dem Grund (Punkte, Abhakeliste, Kommentare, Fertig-Status, Markierungen, Auswertungsseite). Eine zweite Warnung nennt alle Personen und Dateien, bevor die **PDF-Dateien endgültig gelöscht** werden. Strg+Z holt sie zurück, solange Korrektor offen ist.
+  - Die Standardseiten werden danach neu bestimmt (kleinste Seitenzahl aller Abgaben).
 - **Zuschnitt: Bereiche dürfen erst einmal ohne Aufgaben liegen bleiben.** Ziehst du einen Rahmen und klickst gleich weiter (nächster Rahmen, andere Seite, Escape), meldet der Korrektor nicht mehr „Ungültige Eingabe“. Der Bereich bleibt als offener Entwurf (in der Liste mit `*`), bis du Aufgaben einträgst.
   - **„Zuschnitt abschließen“ erinnert daran:** Solange noch offene Bereiche da sind, schließt es nicht ab und nennt sie alle, z. B. „Superseite S. 2: Bereich C“ oder „Einzelseite Mia, S. 5: Bereich F“. Aufgaben, die du gerade getippt hast, werden vorher noch gespeichert.
   - **„Bereich neu ziehen“ geht jetzt auch für offene Bereiche.** Die nächste gezogene Box ersetzt den ausgewählten Rahmen; Name und schon getippte Aufgaben bleiben.

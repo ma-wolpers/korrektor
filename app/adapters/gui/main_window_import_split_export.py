@@ -113,10 +113,24 @@ class MainWindowImportSplitExportMixin:
         subfolders the target folder itself may contain anything. A Klausur
         of only trash pages writes nothing and is not checked.
 
+        Splitting into an open exam (``session.target_folder`` set): no dialog,
+        the files go straight into that folder; more than one Klausur is
+        refused. Existing file names are refused by `write_split_outputs`
+        (`FileAlreadyExistsError`), so no submission is ever overwritten.
+
         Returns ``None`` when the user cancels or a folder is rejected (the
         rejection is reported; the wizard stays open).
         """
         view = self._import_split_view
+        session = self._import_split_session
+        if session is not None and session.target_folder is not None:
+            if len(plan.written_groups) > 1:
+                self._report_import_split_error(
+                    "Nur eine Klausur möglich",
+                    "Die Abgaben kommen in die geöffnete Klausur - bitte alle Abschnitte derselben Klausur zuordnen.",
+                )
+                return None
+            return session.target_folder
         raw = filedialog.askdirectory(
             title="Zielordner für die aufgeteilten PDFs wählen", parent=view.popup if view is not None else None
         )

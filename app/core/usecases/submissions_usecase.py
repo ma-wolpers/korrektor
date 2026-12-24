@@ -12,8 +12,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from bw_gui.files import atomic_write_bytes, delete_file, read_bytes
-
 from app.core.domain.models import ExamProject, StudentExam
 from app.core.domain.submission_roster import add_submissions, evaluation_traces, plan_new_submissions, remove_submissions
 from app.core.ports.repositories import ExamRepository, PdfScanRepository, ScoreRepository
@@ -90,8 +88,8 @@ class DeleteSubmissionsUseCase:
     def execute(self, exam: ExamProject, student_ids: Iterable[str]) -> RosterChange:
         """Delete the chosen persons and their PDFs, then save; roll back on any failure.
 
-        Order: check again (scores may have changed since the dialog) -> read
-        all PDF bytes -> save the exam -> delete the files. If a file cannot be
+        Order: check again (scores may have changed since the dialog) -> save the
+        exam -> read and delete the PDFs (`delete_files_with_snapshot`). If a file cannot be
         deleted, already deleted files are written back and the old exam
         payload is restored before the error is re-raised.
 
@@ -107,28 +105,11 @@ class DeleteSubmissionsUseCase:
         exam_file = self._exam_repo.exam_file_for_folder(folder)
         before = exam.to_dict()
         removed = remove_submissions(exam, ids)
-        pdfs = {folder / s.pdf_filename: read_bytes(folder / s.pdf_filename) for s in removed if (folder / s.pdf_filename).exists()}
         self._exam_repo.save_exam(exam)
-        deleted: dict[Path, bytes] = {}
         try:
-            for path, content in pdfs.items():
-                delete_file(path)
-                deleted[path] = content
+            pdfs = self._exam_repo.delete_files_with_snapshot([folder / s.pdf_filename for s in removed])
         except Exception:
-            restore_pdfs(deleted)
             self._exam_repo.write_exam_payload(exam_file, before)
             raise
         saved = self._exam_repo.load_exam(exam_file)
         return RosterChange(saved, removed, before, saved.to_dict(), pdfs)
-
-
-def restore_pdfs(pdfs: Mapping[Path, bytes]) -> None:
-    """Write deleted PDFs back byte for byte (undo of a deletion)."""
-    for path, content in pdfs.items():
-        atomic_write_bytes(path, content)
-
-
-def delete_pdfs(pdfs: Iterable[Path]) -> None:
-    """Delete PDFs again (redo of a deletion); missing files are fine."""
-    for path in pdfs:
-        delete_file(path, missing_ok=True)

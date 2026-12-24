@@ -14,8 +14,6 @@ from app.core.usecases.submissions_usecase import (
     DeleteSubmissionsUseCase,
     SubmissionConflictError,
     SubmissionEvaluatedError,
-    delete_pdfs,
-    restore_pdfs,
 )
 from app.infrastructure.repositories.csv_score_repository import CsvScoreRepository
 from app.infrastructure.repositories.json_exam_repository import JsonExamRepository
@@ -94,11 +92,11 @@ def test_delete_removes_pdf_and_undo_restores_it_byte_identical(setup) -> None:
     change = DeleteSubmissionsUseCase(repo, CsvScoreRepository()).execute(exam, ["bob"])
     assert not (folder / "Bob.pdf").exists()
     assert [s.student_id for s in change.exam.students] == ["alice"]
-    restore_pdfs(change.deleted_pdfs)
+    repo.restore_files(change.deleted_pdfs)
     repo.write_exam_payload(repo.exam_file_for_folder(folder), change.before_payload)
     assert (folder / "Bob.pdf").read_bytes() == original
     assert len(repo.load_exam(repo.exam_file_for_folder(folder)).students) == 2
-    delete_pdfs(change.deleted_pdfs)
+    repo.delete_files_with_snapshot(list(change.deleted_pdfs))
     assert not (folder / "Bob.pdf").exists()
 
 

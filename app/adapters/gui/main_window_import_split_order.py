@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from app.adapters.gui.dialog_services import messagebox
 from app.adapters.gui.import_split_ordering import move_item
 from app.adapters.gui.import_split_session import ImportSplitPending, SplitCompleteCallback
@@ -33,10 +35,10 @@ class MainWindowImportSplitOrderMixin:
     """
 
     def _open_import_split_order_popup(
-        self, infos: list[PdfSourceInfo], on_split_complete: SplitCompleteCallback | None
+        self, infos: list[PdfSourceInfo], on_split_complete: SplitCompleteCallback | None, target_folder: Path | None = None
     ) -> bool:
         """Show the order dialog for ``infos`` (initially in natural filename order); True if it opened."""
-        pending = ImportSplitPending(infos=list(infos), on_split_complete=on_split_complete)
+        pending = ImportSplitPending(infos=list(infos), on_split_complete=on_split_complete, target_folder=target_folder)
         self._import_split_pending = pending
         try:
             self._build_import_split_order_popup(pending)
@@ -137,8 +139,9 @@ class MainWindowImportSplitOrderMixin:
             return
         paths = [info.path for info in pending.infos]
         callback = pending.on_split_complete
+        target_folder = pending.target_folder
         self._end_import_split_pending()
-        self._start_import_split_session(paths, callback)
+        self._start_import_split_session(paths, callback, target_folder)
 
     def _end_import_split_pending(self) -> None:
         """Single, idempotent end of the order dialog: clear the pending state, unregister, destroy."""

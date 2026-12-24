@@ -137,6 +137,10 @@ class MainWindowMenuMixin:
             SharedMenuItem(type="command", label="Aus Blattwerk neu einlesen", command=self._menu_reload_blattwerk),
             SharedMenuItem(type="command", label="Namen erfassen & umbenennen…", command=self.open_naming_window),
             SharedMenuItem(type="command", label="Noten aus CSV einlesen…", command=self._import_course_grades),
+            SharedMenuItem(type="separator"),
+            SharedMenuItem(type="command", label="Neue Abgaben aus dem Ordner übernehmen…", command=self._menu_add_submissions_from_folder),
+            SharedMenuItem(type="command", label="Sammel-PDF in diese Klausur aufteilen…", command=self._menu_split_into_exam),
+            SharedMenuItem(type="command", label="Leere Abgaben löschen…", command=self._menu_delete_submissions),
         )
 
     def _menu_items_mode(self):

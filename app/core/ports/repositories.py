@@ -35,6 +35,14 @@ class ExamRepository(Protocol):
         """Write a full exam snapshot (undo/redo or rollback) atomically."""
         ...
 
+    def delete_files_with_snapshot(self, paths: list[Path]) -> dict[Path, bytes]:
+        """Delete files (all or nothing) and return their bytes for undo."""
+        ...
+
+    def restore_files(self, snapshot: dict[Path, bytes]) -> None:
+        """Write deleted files back byte for byte."""
+        ...
+
 
 class ScoreRepository(Protocol):
     def save_score(

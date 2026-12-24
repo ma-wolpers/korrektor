@@ -169,3 +169,11 @@ def test_klausur_changes_count_as_user_input():
     renamed = _session()
     renamed.rename_group(0, "Bio")
     assert renamed.has_user_input() is True
+
+
+def test_split_into_existing_exam_is_not_a_new_exam():
+    """``target_folder`` (Sammel-PDF in eine offene Klausur): callback bound, but no new-exam folder checks."""
+    session = ImportSplitSession(_FakeDocument(3), [], on_split_complete=lambda _folders: None, target_folder=Path("exam"))
+
+    assert session.creates_exam is False
+    assert session.target_folder == Path("exam")

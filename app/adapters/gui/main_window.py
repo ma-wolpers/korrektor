@@ -88,6 +88,7 @@ from app.adapters.gui.main_window_shortcuts_debug import MainWindowShortcutsDebu
 from app.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
 from app.adapters.gui.main_window_shortcut_table import MainWindowShortcutTableMixin
 from app.adapters.gui.main_window_exam_details import MainWindowExamDetailsMixin
+from app.adapters.gui.main_window_submissions import MainWindowSubmissionsMixin
 from app.adapters.gui.main_window_menu import MainWindowMenuMixin
 from app.adapters.gui.main_window_export_settings import MainWindowExportSettingsMixin
 from app.adapters.gui.main_window_text_font import MainWindowTextFontMixin
@@ -165,6 +166,7 @@ class MainWindow(
     MainWindowTextFontMixin,
     MainWindowExportSettingsMixin,
     MainWindowExamDetailsMixin,
+    MainWindowSubmissionsMixin,
     MainWindowOverviewMixin,
     MainWindowViewStateMixin,
     MainWindowViewTransitionsMixin,

@@ -277,6 +277,30 @@ class JsonExamRepository(ExamRepository):
         if snapshot.registered:
             self._registry.register(snapshot.exam_id, snapshot.exam_file.parent)
 
+    def delete_files_with_snapshot(self, paths: list[Path]) -> dict[Path, bytes]:
+        """Delete ``paths`` (e.g. submission PDFs) and return their exact bytes for undo.
+
+        All files are read first; if a deletion fails, the already deleted
+        ones are written back and the error is re-raised. Missing files are
+        skipped (not in the result).
+        """
+        snapshot = {path: read_bytes(path) for path in paths if path.exists()}
+        deleted: dict[Path, bytes] = {}
+        try:
+            for path, content in snapshot.items():
+                delete_file(path)
+                deleted[path] = content
+        except Exception:
+            self.restore_files(deleted)
+            raise
+        return snapshot
+
+    @staticmethod
+    def restore_files(snapshot: dict[Path, bytes]) -> None:
+        """Write files of `delete_files_with_snapshot` back byte for byte (undo / rollback)."""
+        for path, content in snapshot.items():
+            atomic_write_bytes(path, content)
+
     def migrate_legacy_index(self) -> LegacyMigrationReport:
         """Move legacy ``<exam_id>.json`` files of the old central storage into their exam folders."""
         return migrate_legacy_index(self._index_root, self._registry, self.exam_file_for_folder, self.read_exam_header)

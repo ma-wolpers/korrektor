@@ -19,6 +19,7 @@ from app.adapters.gui.ui_intent_controller_checklist import UiIntentControllerCh
 from app.adapters.gui.ui_intent_controller_completion import UiIntentControllerCompletionMixin
 from app.adapters.gui.ui_intent_controller_course_grades import UiIntentControllerCourseGradesMixin
 from app.adapters.gui.ui_intent_controller_exam_details import UiIntentControllerExamDetailsMixin
+from app.adapters.gui.ui_intent_controller_submissions import UiIntentControllerSubmissionsMixin
 from app.adapters.gui.ui_intent_controller_exam_evaluation import UiIntentControllerExamEvaluationMixin
 from app.adapters.gui.ui_intent_controller_exam_storage import UiIntentControllerExamStorageMixin
 from app.adapters.gui.ui_intent_controller_grading_scale import UiIntentControllerGradingScaleMixin
@@ -60,6 +61,7 @@ class UiIntentController(
     UiIntentControllerOverviewMixin,
     UiIntentControllerExamStorageMixin,
     UiIntentControllerExamDetailsMixin,
+    UiIntentControllerSubmissionsMixin,
     UiIntentControllerHistoryMixin,
     UiIntentControllerBase,
 ):
