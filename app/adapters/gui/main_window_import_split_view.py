@@ -9,6 +9,7 @@ from app.adapters.gui.import_split_session import ImportSplitSession
 from app.adapters.gui.import_split_texts import (
     counter_text,
     duplicate_hint,
+    existing_person_hint,
     format_range,
     invalid_name_hint,
     key_help_text,
@@ -96,7 +97,10 @@ class MainWindowImportSplitViewMixin:
     def _build_import_split_view(self, session: ImportSplitSession) -> None:
         """Create the wizard window for ``session`` and store it as ``self._import_split_view``."""
         popup = ui.Toplevel(self.root)
-        popup.title("Neue Klausur: PDF aufteilen" if session.creates_exam else "PDF importieren & aufteilen")
+        if session.target_exam is not None:
+            popup.title(f"In „{session.target_exam.exam_name}“ aufteilen")
+        else:
+            popup.title("Neue Klausur: PDF aufteilen" if session.creates_exam else "PDF importieren & aufteilen")
         popup.transient(self.root)
         self._register_popup_window(popup)
 
@@ -277,14 +281,17 @@ class MainWindowImportSplitViewMixin:
         )
 
     def _update_import_split_hint(self, sections: list[SplitSection], current: SplitSection) -> None:
-        """Live hint under the name field: duplicate name (within the same Klausur) or invalid filename (wish 3b)."""
+        """Live hint under the name field: already in the target exam, duplicate name (within the same Klausur) or invalid filename."""
         view = self._import_split_view
         session = self._import_split_session
         name = current.name
         group = session.group_index_for_page(current.start_page)
         same_group = [section for section in sections if session.group_index_for_page(section.start_page) == group]
         others = find_other_sections_with_name(same_group, name, exclude_start_page=current.start_page)
-        if others:
+        persons = session.persons_named(name)
+        if persons:
+            view.hint_var.set(existing_person_hint(persons))
+        elif others:
             view.hint_var.set(duplicate_hint(others))
         elif name and build_pdf_filename_from_name(name) is None:
             view.hint_var.set(invalid_name_hint())
@@ -306,7 +313,7 @@ class MainWindowImportSplitViewMixin:
                     format_range(section.start_page, section.end_page),
                     session.group_index_for_page(section.start_page) + 1,
                     section.name or "—",
-                    section_status(section, plan),
+                    section_status(section, plan, in_exam=bool(session.persons_named(section.name))),
                 ),
             )
             view.tree_start_by_iid[iid] = section.start_page

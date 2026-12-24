@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.adapters.gui.import_split_session import ImportSplitSession
+from app.core.domain.models import ExamProject, StudentExam
 from app.infrastructure.pdf.pdf_merger import MergedSourceSpan
 
 
@@ -172,8 +173,10 @@ def test_klausur_changes_count_as_user_input():
 
 
 def test_split_into_existing_exam_is_not_a_new_exam():
-    """``target_folder`` (Sammel-PDF in eine offene Klausur): callback bound, but no new-exam folder checks."""
-    session = ImportSplitSession(_FakeDocument(3), [], on_split_complete=lambda _folders: None, target_folder=Path("exam"))
+    """``target_exam`` (Sammel-PDF in eine offene Klausur): no new exam, and its persons are recognised by name."""
+    anna = StudentExam(student_id="anna", display_name="Anna Müller", pdf_filename="Anna_Müller.pdf", page_count=2)
+    exam = ExamProject(exam_id="e", exam_name="Mathe", folder_path="exam", created_at="", updated_at="", standard_page_count=2, students=[anna])
+    session = ImportSplitSession(_FakeDocument(3), [], target_exam=exam)
 
     assert session.creates_exam is False
-    assert session.target_folder == Path("exam")
+    assert session.persons_named("anna  müller") == [anna] and session.persons_named("Ben") == []

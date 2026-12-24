@@ -7,13 +7,13 @@ each deleted PDF (kept in memory for the session history only).
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from app.core.domain.models import ExamProject, StudentExam
-from app.core.domain.submission_roster import add_submissions, evaluation_traces, plan_new_submissions, remove_submissions
+from app.core.domain.submission_roster import AddPlan, add_submissions, evaluation_traces, plan_new_submissions, remove_submissions
 from app.core.ports.repositories import ExamRepository, PdfScanRepository, ScoreRepository
 
 
@@ -50,18 +50,18 @@ class AddSubmissionsUseCase:
         self._exam_repo = exam_repo
         self._pdf_scan_repo = pdf_scan_repo
 
-    def pending(self, exam: ExamProject, display_names: Mapping[str, str] | None = None):
+    def pending(self, exam: ExamProject) -> AddPlan:
         """Plan only (for the confirmation question): see `plan_new_submissions`."""
-        return plan_new_submissions(exam, self._pdf_scan_repo.scan_exam_folder(Path(exam.folder_path)), display_names)
+        return plan_new_submissions(exam, self._pdf_scan_repo.scan_exam_folder(Path(exam.folder_path)))
 
-    def execute(self, exam: ExamProject, display_names: Mapping[str, str] | None = None) -> RosterChange | None:
+    def execute(self, exam: ExamProject) -> RosterChange | None:
         """Add all new folder PDFs and save; ``None`` when there is nothing new.
 
         Raises:
             SubmissionConflictError: A new file collides with an existing id -
                 then nothing is added (all or nothing).
         """
-        plan = self.pending(exam, display_names)
+        plan = self.pending(exam)
         if plan.conflicts:
             raise SubmissionConflictError("\n".join(plan.conflicts))
         if not plan.new_students:

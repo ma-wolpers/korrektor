@@ -6,7 +6,7 @@ import pytest
 from bw_gui.files import FileAlreadyExistsError, FileLockedError
 
 from app.infrastructure.pdf import pdf_splitter as splitter_module
-from app.infrastructure.pdf.pdf_splitter import SplitWriteError, write_split_outputs
+from app.infrastructure.pdf.pdf_splitter import SplitWriteError, append_ranges, write_split_outputs
 
 
 @dataclass(frozen=True)
@@ -224,3 +224,21 @@ def test_rollback_removes_created_subfolders_but_keeps_existing_ones(
 
     assert sorted(path.name for path in output_dir.iterdir()) == ["10a"]
     assert list((output_dir / "10a").iterdir()) == []
+
+
+def test_append_ranges_keeps_the_original_pages_with_their_marks(source, tmp_path):
+    original = tmp_path / "Anna.pdf"
+    _build_pdf(original, page_count=2)
+    marked = fitz.open(original)
+    marked[0].add_freetext_annot(fitz.Rect(10, 40, 90, 60), "mark")
+    marked.saveIncr()
+    marked.close()
+    before = original.read_bytes()
+
+    assert append_ranges(source, ((3, 3), (5, 6)), original, tmp_path / "new.pdf") == 5
+
+    result = fitz.open(tmp_path / "new.pdf")
+    texts = [page.get_text().strip().splitlines()[0] for page in result]
+    assert texts == ["page 1", "page 2", "page 3", "page 5", "page 6"] and len(list(result[0].annots())) == 1
+    result.close()
+    assert original.read_bytes() == before

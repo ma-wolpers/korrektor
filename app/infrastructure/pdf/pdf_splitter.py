@@ -14,7 +14,7 @@ from bw_gui.files import (
     ensure_dir,
 )
 
-from app.infrastructure.pdf.pdf_io import save_pdf
+from app.infrastructure.pdf.pdf_io import open_pdf, save_pdf
 from app.infrastructure.pdf.pdf_sources import close_quietly
 
 
@@ -103,12 +103,28 @@ def write_split_outputs(
             save_pdf(new_document, destination, on_existing=OnExisting.REFUSE)
         except Exception as exc:
             close_quietly(new_document)
-            leftovers = _remove_files(written)
+            leftovers = remove_files(written)
             _remove_empty_folders(created_folders)
             raise SplitWriteError(exc, leftovers) from exc
         close_quietly(new_document)
         written.append(destination)
     return written
+
+
+def append_ranges(source_document: fitz.Document, page_ranges: Sequence[tuple[int, int]], original: Path, target: Path) -> int:
+    """Write ``original`` plus ``page_ranges`` of ``source_document`` at its end to ``target``; return the new page count.
+
+    ``original`` is only read (the caller swaps ``target`` in,
+    `pdf_replacement`). Its pages stay exactly as they are, burnt-in marks
+    included; the ranges follow the conventions of `write_split_outputs`.
+    """
+    document = open_pdf(original)
+    try:
+        _copy_ranges(document, source_document, page_ranges)
+        save_pdf(document, target)
+        return document.page_count
+    finally:
+        close_quietly(document)
 
 
 def _copy_ranges(target: fitz.Document, source: fitz.Document, page_ranges: Sequence[tuple[int, int]]) -> None:
@@ -155,7 +171,7 @@ def _validate_outputs(page_count: int, outputs: Sequence[SplitOutputSpec]) -> No
                 raise ValueError(f"Ungültiger Seitenbereich {start}-{end} für {output.filename} (1..{page_count}).")
 
 
-def _remove_files(paths: list[Path]) -> list[Path]:
+def remove_files(paths: list[Path]) -> list[Path]:
     """Delete ``paths`` where present; return the ones that still exist afterwards."""
     leftovers: list[Path] = []
     for path in paths:

@@ -128,6 +128,13 @@ class ScanWorkshopSession:
         self.position = min(self.position, len(self.current_state.order))
         return True
 
+    def show(self, pdf: str, original_page: int) -> None:
+        """Show an original page of a person (single page); a page beyond the PDF shows its last one."""
+        self.set_superpage(False)
+        self.student_index = self.pdfs.index(pdf)
+        order = self.current_state.order
+        self.position = order.index(original_page) + 1 if original_page in order else len(order)
+
     def page_count_shown(self) -> int:
         """Positions the view can show: the current PDF's pages, in the Superseite the longest unlocked PDF."""
         if self.superpage:

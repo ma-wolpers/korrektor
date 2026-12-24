@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from app.adapters.gui.dialog_services import messagebox
 from app.adapters.gui.import_split_ordering import move_item
 from app.adapters.gui.import_split_session import ImportSplitPending, SplitCompleteCallback
 from app.adapters.gui.local_keys import bind_popup_table
 from app.adapters.gui.ui_intents import UiIntent
+from app.core.domain.models import ExamProject
 from app.infrastructure.pdf.pdf_sources import PdfSourceInfo
 from bw_gui.contracts.key_spec import KeySpec
 
@@ -35,10 +34,10 @@ class MainWindowImportSplitOrderMixin:
     """
 
     def _open_import_split_order_popup(
-        self, infos: list[PdfSourceInfo], on_split_complete: SplitCompleteCallback | None, target_folder: Path | None = None
+        self, infos: list[PdfSourceInfo], on_split_complete: SplitCompleteCallback | None, target_exam: ExamProject | None = None
     ) -> bool:
         """Show the order dialog for ``infos`` (initially in natural filename order); True if it opened."""
-        pending = ImportSplitPending(infos=list(infos), on_split_complete=on_split_complete, target_folder=target_folder)
+        pending = ImportSplitPending(infos=list(infos), on_split_complete=on_split_complete, target_exam=target_exam)
         self._import_split_pending = pending
         try:
             self._build_import_split_order_popup(pending)
@@ -139,9 +138,9 @@ class MainWindowImportSplitOrderMixin:
             return
         paths = [info.path for info in pending.infos]
         callback = pending.on_split_complete
-        target_folder = pending.target_folder
+        target_exam = pending.target_exam
         self._end_import_split_pending()
-        self._start_import_split_session(paths, callback, target_folder)
+        self._start_import_split_session(paths, callback, target_exam)
 
     def _end_import_split_pending(self) -> None:
         """Single, idempotent end of the order dialog: clear the pending state, unregister, destroy."""

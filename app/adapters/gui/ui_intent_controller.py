@@ -28,6 +28,7 @@ from app.adapters.gui.ui_intent_controller_history import UiIntentControllerHist
 from app.adapters.gui.ui_intent_controller_naming import UiIntentControllerNamingMixin
 from app.adapters.gui.ui_intent_controller_overview import UiIntentControllerOverviewMixin
 from app.adapters.gui.ui_intent_controller_page_coverage import UiIntentControllerPageCoverageMixin
+from app.adapters.gui.ui_intent_controller_pdf_replacement import UiIntentControllerPdfReplacementMixin
 from app.adapters.gui.ui_intent_controller_scan_workshop import UiIntentControllerScanWorkshopMixin
 from app.adapters.gui.ui_intent_controller_regions import UiIntentControllerRegionsMixin
 from app.adapters.gui.ui_intent_controller_scoring import UiIntentControllerScoringMixin
@@ -57,6 +58,7 @@ class UiIntentController(
     UiIntentControllerRegionsMixin,
     UiIntentControllerPageCoverageMixin,
     UiIntentControllerScanWorkshopMixin,
+    UiIntentControllerPdfReplacementMixin,
     UiIntentControllerScoringMixin,
     UiIntentControllerOverviewMixin,
     UiIntentControllerExamStorageMixin,

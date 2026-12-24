@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import TypeVar
 
 from bw_gui.files import FileAlreadyExistsError
 
@@ -18,9 +20,13 @@ from app.core.domain.pdf_split_naming import SplitSection
 from app.infrastructure.pdf.pdf_splitter import SplitWriteError, write_split_outputs
 from app.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME
 
+_T = TypeVar("_T")
+
 
 class MainWindowImportSplitExportMixin:
     """"Aufteilen…": plan, confirm, write and hand over the result of the PDF import wizard.
+
+    With an existing exam as target the rest runs in `MainWindowImportSplitExamMixin`.
 
     Error contract (V5): every expected failure is reported with a message,
     the wizard stays open with unchanged splits and names, and the rollback
@@ -55,6 +61,9 @@ class MainWindowImportSplitExportMixin:
         if not plan.files:
             self._report_import_split_error("Nichts zu speichern", NOTHING_TO_WRITE_TEXT)
             return
+        if session.target_exam is not None:
+            self._run_import_split_into_exam(plan)
+            return
         if plan.discarded_sections and not messagebox.askyesno(
             "Seiten ohne Namen verwerfen?", discard_warning_text(plan), parent=view.popup
         ):
@@ -66,21 +75,8 @@ class MainWindowImportSplitExportMixin:
             self._focus_import_split_name_field()
             return
 
-        view.info_var.set("Aufteilen läuft…")
-        view.popup.update_idletasks()
-        try:
-            created = write_split_outputs(session.document, plan.files, output_dir)
-        except FileAlreadyExistsError as exc:
-            self._report_import_split_error("Aufteilen nicht möglich", str(exc))
-            return
-        except SplitWriteError as exc:
-            self._report_import_split_error("Aufteilen fehlgeschlagen", write_error_text(exc.cause, exc.leftover_files))
-            return
-        except ValueError as exc:
-            self._report_import_split_error("Aufteilen nicht möglich", f"Interner Fehler bei der Dateinamenplanung:\n{exc}")
-            return
-        except Exception as exc:
-            self._report_import_split_error("Aufteilen fehlgeschlagen", str(exc))
+        created = self._write_import_split(lambda: write_split_outputs(session.document, plan.files, output_dir))
+        if created is None:
             return
 
         callback = session.on_split_complete
@@ -105,6 +101,23 @@ class MainWindowImportSplitExportMixin:
                 "Du kannst den Ordner später über 'Neue Klausur' → 'Ordner mit einzelnen Abgaben' öffnen.",
             )
 
+    def _write_import_split(self, write: Callable[[], _T]) -> _T | None:
+        """Run ``write`` with a progress text; report every failure (error contract above) and return ``None`` then."""
+        view = self._import_split_view
+        view.info_var.set("Aufteilen läuft…")
+        view.popup.update_idletasks()
+        try:
+            return write()
+        except FileAlreadyExistsError as exc:
+            self._report_import_split_error("Aufteilen nicht möglich", str(exc))
+        except SplitWriteError as exc:
+            self._report_import_split_error("Aufteilen fehlgeschlagen", write_error_text(exc.cause, exc.leftover_files))
+        except ValueError as exc:
+            self._report_import_split_error("Aufteilen nicht möglich", f"Interner Fehler bei der Dateinamenplanung:\n{exc}")
+        except Exception as exc:
+            self._report_import_split_error("Aufteilen fehlgeschlagen", str(exc))
+        return None
+
     def _ask_import_split_output_dir(self, plan: GroupedSplitPlan, *, creates_exam: bool) -> Path | None:
         """Ask for the target folder; in the "Neue Klausur" flow no exam folder may hold PDFs or exam data yet.
 
@@ -113,24 +126,10 @@ class MainWindowImportSplitExportMixin:
         subfolders the target folder itself may contain anything. A Klausur
         of only trash pages writes nothing and is not checked.
 
-        Splitting into an open exam (``session.target_folder`` set): no dialog,
-        the files go straight into that folder; more than one Klausur is
-        refused. Existing file names are refused by `write_split_outputs`
-        (`FileAlreadyExistsError`), so no submission is ever overwritten.
-
         Returns ``None`` when the user cancels or a folder is rejected (the
         rejection is reported; the wizard stays open).
         """
         view = self._import_split_view
-        session = self._import_split_session
-        if session is not None and session.target_folder is not None:
-            if len(plan.written_groups) > 1:
-                self._report_import_split_error(
-                    "Nur eine Klausur möglich",
-                    "Die Abgaben kommen in die geöffnete Klausur - bitte alle Abschnitte derselben Klausur zuordnen.",
-                )
-                return None
-            return session.target_folder
         raw = filedialog.askdirectory(
             title="Zielordner für die aufgeteilten PDFs wählen", parent=view.popup if view is not None else None
         )

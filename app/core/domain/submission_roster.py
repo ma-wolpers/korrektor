@@ -63,28 +63,25 @@ class AddPlan:
 def plan_new_submissions(
     exam: ExamProject,
     scan_entries: Iterable[tuple[str, int]],
-    display_names: Mapping[str, str] | None = None,
 ) -> AddPlan:
     """Find the folder PDFs that are not yet a person of ``exam``.
 
     Args:
         exam: The open exam.
         scan_entries: ``(pdf_filename, page_count)`` of every PDF in the folder.
-        display_names: Optional names from the import wizard per file name.
 
     Returns:
         An `AddPlan`. A file whose id is already taken (by an existing person or
         another new file, e.g. ``Anna Müller.pdf`` vs. ``Anna_Müller.pdf``) is a
         conflict - it is never renamed or suffixed silently.
     """
-    names = display_names or {}
     known_files = {student.pdf_filename for student in exam.students}
     owner_by_id = {student.student_id: student.pdf_filename for student in exam.students}
     plan = AddPlan()
     for pdf_filename, page_count in scan_entries:
         if pdf_filename in known_files:
             continue
-        student = build_student(pdf_filename, page_count, names.get(pdf_filename, ""))
+        student = build_student(pdf_filename, page_count)
         owner = owner_by_id.get(student.student_id)
         if owner is not None:
             plan.conflicts.append(f"{pdf_filename}: gleiche Kennung wie {owner}")

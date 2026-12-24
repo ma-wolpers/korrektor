@@ -159,6 +159,12 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     # `_save_exam_with_tick_scores` (ui_intent_controller_blattwerk.py),
     # tracked here and calling `_record_exam_payload_action` or
     # `_record_score_action` (exam + recomputed points as one step).
+    # Replaced student PDFs (`apply_scan_workshop_immediate`,
+    # `import_split_into_exam_immediate`) go through `_swap_pdfs_and_save`
+    # (ui_intent_controller_pdf_replacement.py), tracked here and calling
+    # `_record_history_action` directly. Changes of the person list alone
+    # (`add_submissions_immediate`, `delete_submissions_immediate`) go
+    # through `_record_roster_change`, tracked the same way.
     baseline_mutators = {
         "create_exam",
         "_create_exam_from_folder",
@@ -168,6 +174,8 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_save_person_ticks",
         "_record_score_action",
         "_save_exam_with_tick_scores",
+        "_swap_pdfs_and_save",
+        "_record_roster_change",
         "delete_selected_exam",
         "update_exam_index_dir",
         "finish_reading_mode",
@@ -185,6 +193,8 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_save_person_ticks",
         "_record_score_action",
         "_save_exam_with_tick_scores",
+        "_swap_pdfs_and_save",
+        "_record_roster_change",
     }
 
     for rel_path in controller_files:

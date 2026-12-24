@@ -9,10 +9,8 @@ always ends with an extra warning, because the PDF files are deleted for good.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from pathlib import Path
 
 from app.adapters.gui.dialog_services import messagebox
-from app.adapters.gui.import_split_session import SplitExamFolder
 from app.core.domain.models import ExamProject
 
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
@@ -32,11 +30,15 @@ class MainWindowSubmissionsMixin:
         """The exam to change, or ``None`` (no controller, pending Scan-Werkstatt edits, nothing chosen)."""
         if self._controller is None:
             return None
+        return None if self._scan_edits_pending(title) else self._exam_for_menu_action()
+
+    def _scan_edits_pending(self, title: str, **options) -> bool:
+        """True (after saying so) while the Scan-Werkstatt has open changes: they refer to the present pages and persons."""
         session = self._scan_session
-        if session is not None and session.changed_pdfs():
-            messagebox.showinfo(title, _PENDING_EDITS_TEXT)
-            return None
-        return self._exam_for_menu_action()
+        if session is None or not session.changed_pdfs():
+            return False
+        messagebox.showinfo(title, _PENDING_EDITS_TEXT, **options)
+        return True
 
     def _menu_add_submissions_from_folder(self) -> None:
         """"Neue Abgaben aus dem Ordner übernehmen…": list the new PDFs (and conflicts), confirm, add."""
@@ -65,16 +67,9 @@ class MainWindowSubmissionsMixin:
             self._controller.add_submissions_immediate(exam=exam)
 
     def _menu_split_into_exam(self) -> None:
-        """"Sammel-PDF in diese Klausur aufteilen…": the import wizard writes straight into the exam folder."""
+        """"Sammel-PDF in diese Klausur aufteilen…": the import wizard with this exam as target (new submissions and Nachscans)."""
         exam = self._submission_exam("Sammel-PDF aufteilen")
-        if exam is None:
-            return
-
-        def added(folders: Sequence[SplitExamFolder]) -> None:
-            names = {name: shown for folder in folders for name, shown in folder.display_name_by_filename.items()}
-            self._controller.add_submissions_immediate(exam=exam, display_names=names)
-
-        if not self.open_import_split_wizard(on_split_complete=added, target_folder=Path(exam.folder_path)):
+        if exam is not None and not self.open_import_split_wizard(target_exam=exam):
             self.set_status("PDF-Import nicht gestartet")
 
     def _menu_delete_submissions(self) -> None:

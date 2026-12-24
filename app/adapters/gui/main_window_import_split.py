@@ -7,6 +7,7 @@ from app.adapters.gui.dialog_services import filedialog, messagebox
 from app.adapters.gui.import_split_ordering import natural_sort_paths
 from app.adapters.gui.import_split_session import ImportSplitSession, SplitCompleteCallback
 from app.adapters.gui.import_split_texts import ALREADY_RUNNING_TEXT, source_problems_text
+from app.core.domain.models import ExamProject
 from app.infrastructure.pdf.pdf_merger import PdfImportError, open_merged_pdf
 from app.infrastructure.pdf.pdf_sources import inspect_pdf_sources
 
@@ -30,7 +31,7 @@ class MainWindowImportSplitMixin:
     """
 
     def open_import_split_wizard(
-        self, *, on_split_complete: SplitCompleteCallback | None = None, target_folder: Path | None = None
+        self, *, on_split_complete: SplitCompleteCallback | None = None, target_exam: ExamProject | None = None
     ) -> bool:
         """Start a PDF import; return True if an import is now running (order dialog or wizard).
 
@@ -45,7 +46,7 @@ class MainWindowImportSplitMixin:
                 with ``(output_dir, {filename: display_name})`` after a
                 successful split ("Neue Klausur" flow). ``None`` for the
                 standalone wizard from the "Datei" menu.
-            target_folder: Existing exam folder to split into (see `ImportSplitSession`).
+            target_exam: Existing exam to split into (see `ImportSplitSession`).
         """
         self._heal_stale_import_split_state()
         if self._import_split_pending is not None or self._import_split_session is not None:
@@ -64,11 +65,11 @@ class MainWindowImportSplitMixin:
             messagebox.showerror("PDF-Import nicht möglich", source_problems_text(problems))
             return False
         if len(infos) > 1:
-            return self._open_import_split_order_popup(infos, on_split_complete, target_folder)
-        return self._start_import_split_session([infos[0].path], on_split_complete, target_folder)
+            return self._open_import_split_order_popup(infos, on_split_complete, target_exam)
+        return self._start_import_split_session([infos[0].path], on_split_complete, target_exam)
 
     def _start_import_split_session(
-        self, paths: Sequence[Path], on_split_complete: SplitCompleteCallback | None, target_folder: Path | None = None
+        self, paths: Sequence[Path], on_split_complete: SplitCompleteCallback | None, target_exam: ExamProject | None = None
     ) -> bool:
         """Merge ``paths`` (in this order), create the session and open the wizard window.
 
@@ -89,7 +90,7 @@ class MainWindowImportSplitMixin:
             self.set_status("PDF-Import abgebrochen")
             return False
 
-        self._import_split_session = ImportSplitSession(document, spans, on_split_complete, target_folder)
+        self._import_split_session = ImportSplitSession(document, spans, on_split_complete, target_exam)
         try:
             self._build_import_split_view(self._import_split_session)
             self._refresh_import_split_view(page_changed=True)

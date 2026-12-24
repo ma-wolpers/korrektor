@@ -54,6 +54,7 @@ from app.adapters.gui.main_window_extra_pages_popup import MainWindowExtraPagesP
 from app.adapters.gui.main_window_import_split import MainWindowImportSplitMixin
 from app.adapters.gui.main_window_import_split_view import MainWindowImportSplitViewMixin
 from app.adapters.gui.main_window_import_split_input import MainWindowImportSplitInputMixin
+from app.adapters.gui.main_window_import_split_exam import MainWindowImportSplitExamMixin
 from app.adapters.gui.main_window_import_split_export import MainWindowImportSplitExportMixin
 from app.adapters.gui.main_window_import_split_groups import MainWindowImportSplitGroupsMixin
 from app.adapters.gui.main_window_import_split_order import MainWindowImportSplitOrderMixin
@@ -129,6 +130,7 @@ class MainWindow(
     MainWindowImportSplitMixin,
     MainWindowImportSplitViewMixin,
     MainWindowImportSplitInputMixin,
+    MainWindowImportSplitExamMixin,
     MainWindowImportSplitExportMixin,
     MainWindowImportSplitGroupsMixin,
     MainWindowImportSplitOrderMixin,

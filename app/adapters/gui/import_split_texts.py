@@ -12,6 +12,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from app.adapters.gui.listing_texts import bullet_listing
+from app.core.domain.exam_import_plan import ExamImportPlan
+from app.core.domain.models import StudentExam
 from app.core.domain.pdf_split_groups import MAX_GROUPS, GroupedSplitPlan, GroupNameProblem
 from app.core.domain.pdf_split_naming import SplitFilePlan, SplitSection
 from app.infrastructure.pdf.pdf_merger import MergedSourceSpan
@@ -100,6 +102,16 @@ def invalid_name_hint() -> str:
     return "⚠ Ergibt keinen gültigen Dateinamen – bitte ändern, sonst lässt sich nicht aufteilen"
 
 
+def existing_person_hint(persons: Sequence[StudentExam]) -> str:
+    """Live hint when the typed name is already in the target exam: append, or why that will be refused (single line)."""
+    if len(persons) > 1:
+        return f"⚠ Passt auf mehrere Abgaben ({', '.join(person.pdf_filename for person in persons)}) – bitte genauer benennen"
+    person = persons[0]
+    if person.stats_report_appended:
+        return f"⚠ {person.display_name} hat eine Auswertungsseite – zuerst entfernen, dann nachscannen"
+    return f"{person.display_name} ist schon in der Klausur – Seiten werden angehängt"
+
+
 def counter_text(section_count: int, plan: SplitFilePlan | GroupedSplitPlan, *, exam_count: int = 1) -> str:
     """Navigation bar summary, e.g. ``"5 Abgaben · 2 Klausuren · 2 verworfen · 1 Name doppelt"``.
 
@@ -120,12 +132,14 @@ def counter_text(section_count: int, plan: SplitFilePlan | GroupedSplitPlan, *, 
     return " · ".join(parts)
 
 
-def section_status(section: SplitSection, plan: SplitFilePlan | GroupedSplitPlan) -> str:
-    """Status column of the section list: verworfen (no name) / ungültig / zusammengeführt / empty."""
+def section_status(section: SplitSection, plan: SplitFilePlan | GroupedSplitPlan, *, in_exam: bool = False) -> str:
+    """Status column of the section list: verworfen (no name) / ungültig / angehängt (``in_exam``: Nachscan) / zusammengeführt / empty."""
     if section in plan.discarded_sections:
         return "verworfen"
     if section in plan.invalid_name_sections:
         return "ungültig"
+    if in_exam:
+        return "angehängt"
     if any(section in group for group in plan.merged_groups):
         return "zusammengeführt"
     return ""
@@ -165,6 +179,28 @@ def discard_warning_text(plan: SplitFilePlan | GroupedSplitPlan) -> str:
         + bullet_listing(lines, _MAX_LISTED)
         + "\n\nNur den Namen vergessen? Dann „Nein“ wählen und den Namen eintragen.\n\nVerwerfen und aufteilen?"
     )
+
+
+SINGLE_EXAM_ONLY_TEXT = "Die Abgaben kommen in die geöffnete Klausur - bitte alle Abschnitte derselben Klausur zuordnen."
+
+
+def exam_import_question(exam_name: str, import_plan: ExamImportPlan, plan: GroupedSplitPlan) -> str:
+    """The one question before a split into an existing exam: Nachscans, new submissions and dropped pages.
+
+    A mistyped name shows up here as a "neue Abgabe" that should have been a Nachscan.
+    """
+    blocks = [
+        ("An vorhandene Abgaben angehängt", [f"{a.student.display_name}: {format_page_ranges(a.page_ranges)}" for a in import_plan.appends]),
+        ("Neue Abgaben", [f"{new.display_name}: {format_page_ranges(new.page_ranges)}" for new in import_plan.new_files]),
+        ("Ohne Namen, werden verworfen", [_section_line(section, plan) for section in plan.discarded_sections]),
+    ]
+    text = f"In „{exam_name}“ übernehmen?"
+    for heading, lines in blocks:
+        if lines:
+            text += f"\n\n{heading} ({len(lines)}):\n{bullet_listing(lines, _MAX_LISTED)}"
+    if import_plan.appends:
+        text += "\n\nDie bisherigen PDFs werden im Klausurordner unter .korrektor_originale gesichert."
+    return text
 
 
 def invalid_names_text(plan: SplitFilePlan | GroupedSplitPlan) -> str:

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.core.domain.exam_import_plan import find_students
+from app.core.domain.models import ExamProject, StudentExam
 from app.core.domain.pdf_split_groups import (
     GroupedSplitPlan,
     GroupNameProblem,
@@ -67,16 +69,17 @@ class ImportSplitSession:
         document: Any,
         source_spans: list[MergedSourceSpan],
         on_split_complete: SplitCompleteCallback | None = None,
-        target_folder: Path | None = None,
+        target_exam: ExamProject | None = None,
     ) -> None:
         """Take ownership of ``document`` (the merged PDF) and start on page 1.
 
         Args:
             document: Open ``fitz.Document``; closed by `close()`.
             source_spans: Where each source PDF ended up (for the origin display).
-            target_folder: Folder of an existing exam to split into ("Sammel-PDF in diese
-                Klausur aufteilen"): no folder dialog, exactly one Klausur, files land
-                directly in it. ``None`` = ask for a target folder as before.
+            target_exam: Existing exam to split into ("Sammel-PDF in diese Klausur
+                aufteilen"): no folder dialog, exactly one Klausur; names already in it
+                are Nachscans. As opened with the wizard - for hints only, writing loads
+                it again. ``None`` = ask for a target folder.
             on_split_complete: Bound for the whole session; ``None`` for the
                 standalone wizard from the "Datei" menu.
         """
@@ -84,7 +87,7 @@ class ImportSplitSession:
         self.page_count = int(document.page_count)
         self.source_spans = list(source_spans)
         self.on_split_complete = on_split_complete
-        self.target_folder = target_folder
+        self.target_exam = target_exam
         self.current_page = 1
         self.boundaries: set[int] = set()
         self.names: dict[int, str] = {}
@@ -94,8 +97,12 @@ class ImportSplitSession:
 
     @property
     def creates_exam(self) -> bool:
-        """True when this import was started from "Neue Klausur" (a callback is bound, no existing exam folder)."""
-        return self.on_split_complete is not None and self.target_folder is None
+        """True when this import was started from "Neue Klausur" (a callback is bound)."""
+        return self.on_split_complete is not None
+
+    def persons_named(self, name: str) -> list[StudentExam]:
+        """Persons of the target exam a typed name means (`find_students`); empty without a target exam."""
+        return [] if self.target_exam is None else find_students(self.target_exam.students, name)
 
     def sections(self) -> list[SplitSection]:
         """Return the current sections in document order (names stripped, see `build_split_sections`)."""
@@ -252,7 +259,7 @@ class ImportSplitPending:
 
     infos: list[PdfSourceInfo]
     on_split_complete: SplitCompleteCallback | None = None
-    target_folder: Path | None = None
+    target_exam: ExamProject | None = None
     popup: Any = None
     listbox: Any = None
     binder: Any = None

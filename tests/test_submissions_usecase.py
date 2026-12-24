@@ -42,11 +42,11 @@ def setup(tmp_path: Path):
     return folder, repo, scan, exam
 
 
-def test_add_takes_only_new_pdfs_with_wizard_names_and_recomputes_standard_pages(setup) -> None:
+def test_add_takes_only_new_pdfs_and_recomputes_standard_pages(setup) -> None:
     folder, repo, scan, exam = setup
     _pdf(folder / "Cem_Yilmaz.pdf", 1)
-    change = AddSubmissionsUseCase(repo, scan).execute(exam, {"Cem_Yilmaz.pdf": "Cem Yılmaz"})
-    assert [s.display_name for s in change.students] == ["Cem Yılmaz"]
+    change = AddSubmissionsUseCase(repo, scan).execute(exam)
+    assert [s.display_name for s in change.students] == ["Cem_Yilmaz"]
     assert [s.student_id for s in change.exam.students] == ["alice", "bob", "cem-yilmaz"]
     assert change.exam.standard_page_count == 1
     assert AddSubmissionsUseCase(repo, scan).execute(change.exam) is None
