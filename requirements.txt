@@ -1,6 +1,6 @@
-PyMuPDF>=1.24.2
-matplotlib>=3.8
-numpy>=2.0
-Pillow>=10.0
-# bw-gui (gemeinsames GUI-Toolkit) als bearbeitbares Paket aus dem Nachbar-Checkout.
+# Laufzeit-Abhängigkeiten stehen ausschließlich in pyproject.toml (eine Quelle,
+# wie bei Mappenblick); diese Datei installiert nur Nachbar-Checkouts und das
+# Programm selbst, jeweils bearbeitbar.
+# bw-gui (gemeinsames GUI-Toolkit) aus dem Nachbar-Checkout.
 -e ../bw-gui
+-e .

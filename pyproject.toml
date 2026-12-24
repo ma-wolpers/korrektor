@@ -1,6 +1,8 @@
-# Paketbeschreibung für `pip install -e ../korrektor` (z. B. aus Schulpilot).
-# Abhängigkeiten stehen ausschließlich in requirements.txt (eine Quelle);
-# die Version kommt aus korrektor/app_info.py (VERSION).
+# Einzige Quelle für Paketdaten und Laufzeit-Abhängigkeiten (wie bei Mappenblick).
+# requirements.txt installiert nur bw-gui und dieses Programm bearbeitbar (-e .),
+# Schulpilot bindet es per `-e ../korrektor` ein. Nachbar-Repos (bw-gui) stehen
+# bewusst nicht hier: pip würde sie sonst auf PyPI suchen.
+# Die Version kommt aus korrektor/app_info.py (VERSION).
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -9,6 +11,12 @@ build-backend = "setuptools.build_meta"
 name = "korrektor"
 description = "Korrektor: Klausuren am Bildschirm korrigieren und auswerten"
 requires-python = ">=3.11"
+dependencies = [
+    "PyMuPDF>=1.24.2",
+    "matplotlib>=3.8",
+    "numpy>=2.0",
+    "Pillow>=10.0",
+]
 dynamic = ["version"]
 
 [tool.setuptools.dynamic]
