@@ -8,6 +8,7 @@ from bw_gui.runtime import AppShellConfig
 from app.adapters.undo import UndoHistory
 from app.core.domain.progress import ProgressCalculator
 from app.core.usecases.create_exam_usecase import CreateExamUseCase
+from app.core.usecases.submissions_usecase import AddSubmissionsUseCase, DeleteSubmissionsUseCase
 from app.core.usecases.adopt_exam_usecase import AdoptExamUseCase
 from app.core.usecases.export_scores_usecase import ExportScoresUseCase
 from app.core.usecases.export_student_result_usecase import ExportStudentResultUseCase
@@ -34,6 +35,8 @@ from app.infrastructure.rendering.matplotlib_student_result_export_repository im
 class GuiDependencies:
     list_exams_usecase: ListExamsUseCase
     create_exam_usecase: CreateExamUseCase
+    add_submissions_usecase: AddSubmissionsUseCase
+    delete_submissions_usecase: DeleteSubmissionsUseCase
     adopt_exam_usecase: AdoptExamUseCase
     load_exam_usecase: LoadExamUseCase
     save_score_usecase: SaveScoreUseCase
@@ -81,6 +84,8 @@ def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
     return GuiDependencies(
         list_exams_usecase=ListExamsUseCase(exam_repo=exam_repo, progress_calculator=progress),
         create_exam_usecase=CreateExamUseCase(exam_repo=exam_repo, pdf_scan_repo=scan_repo),
+        add_submissions_usecase=AddSubmissionsUseCase(exam_repo=exam_repo, pdf_scan_repo=scan_repo),
+        delete_submissions_usecase=DeleteSubmissionsUseCase(exam_repo=exam_repo, score_repo=score_repo),
         adopt_exam_usecase=AdoptExamUseCase(exam_repo=exam_repo),
         load_exam_usecase=LoadExamUseCase(exam_repo=exam_repo),
         save_score_usecase=SaveScoreUseCase(score_repo=score_repo),

@@ -6,7 +6,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.core.domain.blattwerk_catalog import BlattwerkLink
-from app.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from app.core.domain.models import ExamProject, utc_now_iso
+from app.core.domain.submission_roster import build_student, standard_page_count_for
 from app.core.ports.repositories import ExamRepository, PdfScanRepository
 from app.infrastructure.repositories.file_utils import slugify
 
@@ -66,23 +67,13 @@ class CreateExamUseCase:
         if not scan_entries:
             raise ValueError("Im gewählten Ordner wurden keine PDFs gefunden.")
 
-        standard_page_count = min(page_count for _, page_count in scan_entries)
-        created = utc_now_iso()
-
-        students: list[StudentExam] = []
         display_names = display_name_by_filename or {}
-        for pdf_filename, page_count in scan_entries:
-            stem = Path(pdf_filename).stem
-            display_name = display_names.get(pdf_filename, "").strip() or stem
-            student_id = slugify(stem)
-            students.append(
-                StudentExam(
-                    student_id=student_id,
-                    display_name=display_name,
-                    pdf_filename=pdf_filename,
-                    page_count=page_count,
-                )
-            )
+        students = [
+            build_student(pdf_filename, page_count, display_names.get(pdf_filename, ""))
+            for pdf_filename, page_count in scan_entries
+        ]
+        standard_page_count = standard_page_count_for(students)
+        created = utc_now_iso()
 
         effective_name = exam_name.strip() if exam_name else folder_path.name
         exam = ExamProject(

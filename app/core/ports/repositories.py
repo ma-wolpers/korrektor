@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from app.core.domain.grading_scale import GradingScale, GradingScaleUsageEntry
 from app.core.domain.models import ExamProject
@@ -29,6 +29,10 @@ class ExamRepository(Protocol):
         ...
 
     def delete_exam(self, exam_file: Path) -> None:
+        ...
+
+    def write_exam_payload(self, exam_file: Path, payload: dict[str, Any]) -> None:
+        """Write a full exam snapshot (undo/redo or rollback) atomically."""
         ...
 
 
