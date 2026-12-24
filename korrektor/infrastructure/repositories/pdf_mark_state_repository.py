@@ -20,7 +20,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from bw_gui.files import atomic_write_json, read_json_or_default
+from bw_gui.files import FileMissingError, atomic_write_json, file_entry, query, read_json_or_default
 
 from korrektor.core.domain.pdf_mark_fingerprint import PdfMarks
 from korrektor.infrastructure.pdf.mark_writeback import pdf_has_marker_stamps
@@ -39,8 +39,16 @@ class WrittenMarks:
 
 
 def _stat(path: Path) -> tuple[int, int]:
-    stat = path.stat()
-    return stat.st_mtime_ns, stat.st_size
+    """``(mtime_ns, size)`` of an existing PDF (callers checked it or just wrote it).
+
+    Raises:
+        FileMissingError: The PDF is gone.
+        FileServiceError: It cannot be examined.
+    """
+    entry = file_entry(path)
+    if entry is None:
+        raise FileMissingError(f"PDF nicht gefunden: {path.name}", path=path)
+    return entry.mtime_ns, entry.size
 
 
 def _has_stamps_or_unreadable(path: Path) -> bool:
@@ -92,7 +100,7 @@ class PdfMarkStateRepository:
         clean: dict[str, tuple[str, Sequence[str]]] = {}
         for pdf, marks in wanted.items():
             path = folder / pdf
-            if not path.is_file():
+            if not query.is_file(path):
                 continue
             entry = entries.get(pdf)
             if entry is not None and entry.fingerprint == marks.fingerprint and (entry.mtime_ns, entry.size) == _stat(path):

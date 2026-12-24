@@ -19,6 +19,10 @@ class ExamRepository(Protocol):
     def exam_file_for_folder(self, folder: Path) -> Path:
         ...
 
+    def exam_file_exists(self, exam_file: Path) -> bool:
+        """Whether the exam data file exists, also when it is unreadable or broken (never overwrite it)."""
+        ...
+
     def read_exam_header(self, exam_file: Path) -> dict[str, str] | None:
         ...
 

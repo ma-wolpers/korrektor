@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bw_gui.files import configure_app
+from bw_gui.files import configure_app, query
 
 from korrektor.adapters.bootstrap.wiring import AppDependencies, build_gui_dependencies
 from korrektor.adapters.gui.main_window import MainWindow
@@ -20,7 +20,7 @@ def run(program_root: Path) -> None:
             never derives it from its own ``__file__``. It anchors the portable
             data-folder lookup, the default exam index and the Blattwerk sibling.
     """
-    base_dir = program_root.resolve()
+    base_dir = query.real_path(program_root)
     configure_app(APP_INFO.name, EXPORT_KINDS)  # file layer first; the window applies the export settings
 
     deps: AppDependencies = build_gui_dependencies(base_dir=base_dir)

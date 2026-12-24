@@ -32,6 +32,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from bw_gui.files import FileServiceError, file_entry
 from bw_gui.runtime import ui, user_idle_ms
 
 from korrektor.adapters.gui.main_window_pdf_mark_sync import pdf_status_text
@@ -114,9 +115,10 @@ class MainWindowPdfMarkBackgroundMixin:
         """``(exam_id, updated_at, score file mtime_ns)`` - changes with every saved change that can alter a PDF."""
         exam = self._current_exam
         try:
-            scores_mtime = (Path(exam.folder_path) / SCORES_FILENAME).stat().st_mtime_ns
-        except OSError:
-            scores_mtime = None
+            scores = file_entry(Path(exam.folder_path) / SCORES_FILENAME)  # None: no scores yet
+        except FileServiceError:
+            scores = None
+        scores_mtime = scores.mtime_ns if scores is not None else None
         return exam.exam_id, exam.updated_at, scores_mtime
 
     def _pdf_sync_busy(self) -> bool:
@@ -138,7 +140,7 @@ class MainWindowPdfMarkBackgroundMixin:
         """
         if self._current_exam is None or self._controller is None:
             return
-        if not self.deps.exam_repository.exam_file_for(self._current_exam).exists():
+        if file_entry(self.deps.exam_repository.exam_file_for(self._current_exam)) is None:
             return
         try:
             result = self._write_pending_pdfs()

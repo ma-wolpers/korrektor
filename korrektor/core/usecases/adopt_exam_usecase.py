@@ -43,10 +43,12 @@ class AdoptExamUseCase:
         self._exam_repo = exam_repo
 
     def analyze(self, folder: Path) -> AdoptionAnalysis | None:
-        """Classify ``folder``; ``None`` if it holds no (readable) exam data file."""
+        """Classify ``folder``; ``None`` if it holds no (readable) exam data file.
+
+        ``read_exam_header`` gives ``None`` for a missing file as well, so there is no
+        separate existence question (read with a default instead of "exists, then read").
+        """
         exam_file = self._exam_repo.exam_file_for_folder(folder)
-        if not exam_file.exists():
-            return None
         header = self._exam_repo.read_exam_header(exam_file)
         if not header or not header.get("exam_id"):
             return None
@@ -58,7 +60,7 @@ class AdoptExamUseCase:
             situation = "same"
         else:
             other_file = self._exam_repo.exam_file_for_folder(registered)
-            other_header = self._exam_repo.read_exam_header(other_file) if other_file.exists() else None
+            other_header = self._exam_repo.read_exam_header(other_file)  # None if missing
             situation = "copy" if (other_header or {}).get("exam_id") == exam_id else "moved"
         return AdoptionAnalysis(
             exam_file=exam_file,

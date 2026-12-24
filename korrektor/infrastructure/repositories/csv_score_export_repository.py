@@ -4,7 +4,7 @@ import csv
 import io
 from pathlib import Path
 
-from bw_gui.files import atomic_write_bytes, read_bytes
+from bw_gui.files import atomic_write_bytes, query, read_bytes
 
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.ports.repositories import ScoreExportRepository
@@ -54,7 +54,7 @@ class CsvScoreExportRepository(ScoreExportRepository):
     @staticmethod
     def _read_scores(csv_path: Path) -> dict[str, dict[str, str]]:
         """Rows of the exam's score file by ``student_id`` (empty if it does not exist)."""
-        if not csv_path.exists():
+        if not query.exists(csv_path):
             return {}
         reader = csv.DictReader(io.StringIO(read_bytes(csv_path).decode("utf-8"), newline=""))
         return {

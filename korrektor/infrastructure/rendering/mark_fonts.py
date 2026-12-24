@@ -17,6 +17,8 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
+from bw_gui.files import query
+
 import matplotlib
 from matplotlib.ft2font import FT2Font
 
@@ -26,7 +28,7 @@ FALLBACK_FONT_PATH = os.path.join(matplotlib.get_data_path(), "fonts", "ttf", "D
 
 def _existing(path: Path) -> str | None:
     """``str(path)`` if the font file exists, else ``None``."""
-    return str(path) if path.is_file() else None
+    return str(path) if query.is_file(path) else None
 
 
 TEXT_FONT_PATH = _existing(_WINDOWS_FONTS / "seguisb.ttf") or FALLBACK_FONT_PATH

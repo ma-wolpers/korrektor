@@ -12,6 +12,7 @@ from bw_gui.files import (
     delete_file,
     ensure_dir,
     move,
+    query,
     read_bytes,
     read_json,
 )
@@ -85,14 +86,19 @@ class JsonExamRepository(ExamRepository):
 
     def set_index_root(self, index_root: Path) -> None:
         """Switch to another index directory (the registry file there is used from now on)."""
-        normalized = ensure_dir(index_root.resolve())
+        normalized = ensure_dir(query.real_path(index_root))
         self._index_root = normalized
         self._registry = ExamRegistry(normalized)
 
     @staticmethod
     def exam_file_for_folder(folder: Path) -> Path:
         """Return the exam data file of ``folder`` (whether or not it exists)."""
-        return folder.resolve() / EXAM_DATA_FILENAME
+        return query.real_path(folder) / EXAM_DATA_FILENAME
+
+    @staticmethod
+    def exam_file_exists(exam_file: Path) -> bool:
+        """See `ExamRepository.exam_file_exists` (the file layer answers, the core never asks the disk)."""
+        return query.exists(exam_file)
 
     def exam_file_for(self, exam: ExamProject) -> Path:
         """Return the data file of ``exam`` (its folder is the one it was loaded from / created in)."""
@@ -131,14 +137,14 @@ class JsonExamRepository(ExamRepository):
         too: the core only knows ``ValueError`` (port contract), as before the
         switch, when ``json`` raised ``JSONDecodeError``.
         """
-        if not exam_file.exists():
+        if not query.exists(exam_file):
             raise ExamFolderMissingError(f"Ordner oder Klausurdatei nicht gefunden: {exam_file.parent}")
         try:
             raw = read_json(exam_file)
         except FileParseError as exc:
             raise ValueError(f"{_label(exam_file)}: {exc}") from exc
         raw = detach_live_marks(migrate_v1_tasks(migrate_legacy_area_code_references(raw)))
-        raw["folder_path"] = str(exam_file.parent.resolve())
+        raw["folder_path"] = str(query.real_path(exam_file.parent))
         try:
             exam = ExamProject.from_dict(raw)
         except ValueError as exc:
@@ -185,7 +191,7 @@ class JsonExamRepository(ExamRepository):
         (contract: never a stale absolute path).
         """
         data = dict(payload)
-        data["folder_path"] = str(exam_file.parent.resolve())
+        data["folder_path"] = str(query.real_path(exam_file.parent))
         atomic_write_json(exam_file, data)
         exam_id = str(data.get("exam_id", "")).strip()
         if exam_id:
@@ -207,8 +213,8 @@ class JsonExamRepository(ExamRepository):
         Returns:
             The exam data file at the new place.
         """
-        source = folder.resolve()
-        if target.exists() and not same_directory(source, target):
+        source = query.real_path(folder)
+        if query.exists(target) and not same_directory(source, target):
             raise FileAlreadyExistsError(f"Es gibt dort schon einen Ordner „{target.name}“.", path=target)
         header = self.read_exam_header(self.exam_file_for_folder(source))
         move(source, target)
@@ -255,7 +261,7 @@ class JsonExamRepository(ExamRepository):
             exam_file=exam_file,
             exam_id=exam_id,
             exam_bytes=read_bytes(exam_file),
-            scores_bytes=read_bytes(scores_file) if scores_file.exists() else None,
+            scores_bytes=read_bytes(scores_file) if query.exists(scores_file) else None,
             registered=bool(exam_id) and self._registry.folder_for(exam_id) is not None,
         )
         try:
@@ -284,7 +290,7 @@ class JsonExamRepository(ExamRepository):
         ones are written back and the error is re-raised. Missing files are
         skipped (not in the result).
         """
-        snapshot = {path: read_bytes(path) for path in paths if path.exists()}
+        snapshot = {path: read_bytes(path) for path in paths if query.exists(path)}
         deleted: dict[Path, bytes] = {}
         try:
             for path, content in snapshot.items():
@@ -308,7 +314,7 @@ class JsonExamRepository(ExamRepository):
     @staticmethod
     def _read_on_disk_updated_at(target: Path) -> str | None:
         """``updated_at`` of the file on disk, or ``None`` (missing, unreadable or broken: no conflict check)."""
-        if not target.exists():
+        if not query.exists(target):
             return None
         try:
             raw = read_json(target)

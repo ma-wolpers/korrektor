@@ -27,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
-from bw_gui.files import FileServiceError, OnExisting, delete_file, move, read_bytes
+from bw_gui.files import FileServiceError, OnExisting, delete_file, move, query, read_bytes
 
 BACKUP_DIR_NAME = ".korrektor_originale"
 
@@ -138,7 +138,7 @@ def _swap_all(records: list[ReplacementRecord], *, live_hash: str, after: Callab
     """Hash-check every live file first, then do all moves and ``after()``; any error moves the finished ones back (leftovers reported)."""
     for record in records:
         expected = record.edited_hash if live_hash == "edited" else record.original_hash
-        if not record.target.exists() or file_hash(record.target) != expected:
+        if not query.exists(record.target) or file_hash(record.target) != expected:
             raise ScanWorkshopApplyError(
                 RuntimeError(f"{record.target.name} wurde seitdem verändert - Rückgängig/Wiederholen abgebrochen."), []
             )

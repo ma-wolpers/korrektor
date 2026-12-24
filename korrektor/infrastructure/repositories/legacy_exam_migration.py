@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from bw_gui.files import OnExisting, atomic_write_json, copy_file, move, read_json
+from bw_gui.files import OnExisting, atomic_write_json, copy_file, find_files, move, query, read_json
 
 from korrektor.infrastructure.repositories.exam_registry import REGISTRY_FILENAME, ExamRegistry
 
@@ -57,7 +57,7 @@ def migrate_legacy_index(
     Crash-atomicity is not guaranteed beyond this per-step idempotence.
     """
     report = LegacyMigrationReport()
-    for legacy_file in sorted(index_root.glob("*.json")):
+    for legacy_file in find_files(index_root, "*.json"):
         if legacy_file.name == REGISTRY_FILENAME:
             continue
         _migrate_one(legacy_file, registry, exam_file_for_folder, read_header, report)
@@ -78,12 +78,12 @@ def _migrate_one(legacy_file, registry, exam_file_for_folder, read_header, repor
     except Exception:
         report.unreadable.append(legacy_file.name)
         return
-    if not exam_id or not folder.is_dir():
+    if not exam_id or not query.is_dir(folder):
         report.missing_folders.append(str(folder))
         return
 
     target = exam_file_for_folder(folder)
-    existing = read_header(target) if target.exists() else None
+    existing = read_header(target) if query.exists(target) else None
     legacy_updated_at = str(payload.get("updated_at", "")).strip()
     if existing is not None and existing.get("exam_id") != exam_id:
         report.conflicts.append(f"{folder.name} enthält bereits eine andere Klausur")
@@ -104,7 +104,7 @@ def _unique_path(path: Path) -> Path:
     """Return ``path`` or the first free ``path_2``, ``path_3``, ... (never overwrite a backup)."""
     candidate = path
     counter = 2
-    while candidate.exists():
+    while query.exists(candidate):
         candidate = path.with_name(f"{path.name}_{counter}")
         counter += 1
     return candidate

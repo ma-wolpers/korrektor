@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import fitz
-from bw_gui.files import BatchItem, BroadExpectedError
+from bw_gui.files import BatchItem, BroadExpectedError, query
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.export_feedback import (
@@ -223,7 +222,7 @@ class UiIntentControllerBatchExportMixin:
                 return None
 
             source_path = Path(exam.folder_path) / student.pdf_filename
-            if not source_path.exists():
+            if not query.exists(source_path):
                 messagebox.showerror("Export nicht möglich", f"Datei fehlt: {student.pdf_filename}")
                 return None
 
@@ -267,12 +266,12 @@ class UiIntentControllerBatchExportMixin:
         not exist yet cannot be a working PDF.
         """
         working_pdfs = [Path(exam.folder_path) / student.pdf_filename for student in exam.students]
-        existing_pdfs = [path for path in working_pdfs if path.exists()]
+        existing_pdfs = [path for path in working_pdfs if query.exists(path)]
         hits = [
             str(target.destination_path)
             for target in targets
-            if target.destination_path.exists()
-            and any(os.path.samefile(target.destination_path, path) for path in existing_pdfs)
+            if query.exists(target.destination_path)
+            and any(query.same_file(target.destination_path, path) for path in existing_pdfs)
         ]
         if hits:
             return "Der Export darf keine Klausur-PDF überschreiben: " + ", ".join(hits)

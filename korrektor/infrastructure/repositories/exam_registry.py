@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from bw_gui.files import FileServiceError, OnExisting, atomic_write_json, move, read_json
+from bw_gui.files import FileServiceError, OnExisting, atomic_write_json, move, query, read_json
 
 REGISTRY_FILENAME = "known_exams.json"
 
@@ -35,12 +35,12 @@ class ExamRegistry:
 
     def entries(self) -> dict[str, Path]:
         """Return ``{exam_id: resolved folder}`` for every registered exam."""
-        if not self._file.exists():
+        if not query.exists(self._file):
             return {}
         try:
             raw = read_json(self._file)
             return {
-                str(item["exam_id"]): Path(str(item["folder"])).resolve()
+                str(item["exam_id"]): query.real_path(Path(str(item["folder"])))
                 for item in raw.get("exams", [])
                 if str(item.get("exam_id", "")).strip() and str(item.get("folder", "")).strip()
             }
@@ -54,13 +54,13 @@ class ExamRegistry:
 
     def exam_id_for_folder(self, folder: Path) -> str | None:
         """Return the ``exam_id`` registered for ``folder`` (compared resolved), or ``None``."""
-        resolved = folder.resolve()
+        resolved = query.real_path(folder)
         return next((exam_id for exam_id, known in self.entries().items() if known == resolved), None)
 
     def register(self, exam_id: str, folder: Path) -> None:
         """Map ``exam_id`` to ``folder`` (set semantics: re-registering is a no-op, a new folder replaces the old)."""
         entries = self.entries()
-        resolved = folder.resolve()
+        resolved = query.real_path(folder)
         if entries.get(exam_id) == resolved:
             return
         entries[exam_id] = resolved
@@ -76,7 +76,7 @@ class ExamRegistry:
 
     def replace_all(self, entries: dict[str, Path]) -> None:
         """Set the complete registry state (used by undo/redo, which store full states, not diffs)."""
-        self._write({exam_id: folder.resolve() for exam_id, folder in entries.items()})
+        self._write({exam_id: query.real_path(folder) for exam_id, folder in entries.items()})
 
     def _write(self, entries: dict[str, Path]) -> None:
         payload = {

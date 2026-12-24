@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from bw_gui.files import query
+
 from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError, catalog_from_manifest
 from korrektor.core.domain.models import utc_now_iso
 from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge, BlattwerkUnavailable
@@ -57,7 +59,7 @@ class BlattwerkLinkReader:
             return None
         if Path(source).suffix.lower() != KBW_SUFFIX:
             return WRONG_TYPE_TEXT
-        if not Path(source).is_file():
+        if not query.is_file(source):
             return MISSING_TEXT
         try:
             self._links[source] = read_link(source, self._blattwerk)

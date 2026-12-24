@@ -21,6 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from bw_gui.files import query
+
 from korrektor.core.domain.live_text import with_current_live_texts
 from korrektor.core.domain.models import ExamProject, PdfAnnotation
 from korrektor.core.domain.pdf_mark_fingerprint import PdfMarks, pdf_fingerprints
@@ -95,7 +97,7 @@ class MainWindowPdfMarkSyncMixin:
         result = PdfWriteRound()
         exam, result.stale_live_marks = self._pdf_target_exam(save=True)
         wanted = pdf_fingerprints(exam)
-        missing = [pdf for pdf, marks in wanted.items() if marks.mark_count and not (self._pdf_folder() / pdf).is_file()]
+        missing = [pdf for pdf, marks in wanted.items() if marks.mark_count and not query.is_file(self._pdf_folder() / pdf)]
         result.failures.extend(f"Datei fehlt: {pdf}" for pdf in missing)
         for pdf in self._pending_pdfs(wanted):
             try:

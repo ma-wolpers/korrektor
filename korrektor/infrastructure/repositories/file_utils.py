@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from bw_gui.files import FileServiceError, query
+
 
 def slugify(value: str) -> str:
     safe = "".join(ch.lower() if ch.isalnum() else "-" for ch in value.strip())
@@ -49,10 +51,14 @@ def sanitize_filename_stem(name: str, *, replace_spaces_with: str | None = "_") 
 
 
 def same_directory(first: Path, second: Path) -> bool:
-    """True when both paths name the same existing folder (e.g. differ only in letter case on Windows)."""
+    """True when both paths name the same existing folder (e.g. differ only in letter case on Windows).
+
+    A missing path is ``False`` (``query.same_file``); a path that cannot be examined counts
+    as "not the same" too, so a case-only rename never treats a foreign folder as its own.
+    """
     try:
-        return first.samefile(second)
-    except OSError:
+        return query.same_file(first, second)
+    except FileServiceError:
         return False
 
 

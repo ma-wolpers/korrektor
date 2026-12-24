@@ -23,6 +23,7 @@ from korrektor.adapters.gui.import_split_texts import group_name_problem_text
 from korrektor.core.domain.exam_details import ExamDetails
 from korrektor.core.domain.folder_names import folder_name_for
 from korrektor.infrastructure.repositories.file_utils import same_directory
+from bw_gui.files import query
 from bw_gui.dialogs import FileBrowse, FormField, FormSection
 
 NAME_REQUIRED_TEXT = "Bitte einen Namen für die Klausur eingeben."
@@ -112,7 +113,7 @@ def ask_exam_details_with_folder(
 
     def _target_taken(values: Mapping[str, str]) -> tuple[str, str] | None:
         target = folder.with_name(values[_FOLDER].strip())
-        if target.name != folder.name and target.exists() and not same_directory(target, folder):
+        if target.name != folder.name and query.exists(target) and not same_directory(target, folder):
             return _FOLDER, FOLDER_EXISTS_TEXT
         return None
 

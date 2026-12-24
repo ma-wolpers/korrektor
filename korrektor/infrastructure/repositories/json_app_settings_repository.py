@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from bw_gui.files import AppPaths, atomic_write_json, ensure_dir, read_json_or_default
+from bw_gui.files import AppPaths, atomic_write_json, ensure_dir, query, read_json_or_default
 
 
 @dataclass(slots=True, frozen=True)
@@ -87,8 +87,8 @@ def clamp_scan_rotation_step(value: object) -> float:
 
 class JsonAppSettingsRepository:
     def __init__(self, *, app_name: str, base_dir: Path, default_exam_index_dir: Path) -> None:
-        self._base_dir = base_dir.resolve()
-        self._default_exam_index_dir = default_exam_index_dir.resolve()
+        self._base_dir = query.real_path(base_dir)
+        self._default_exam_index_dir = query.real_path(default_exam_index_dir)
         app_paths = AppPaths.discover(app_name, start_dir=self._base_dir)
         self._settings_file = app_paths.data_dir / "settings.json"
 
@@ -105,9 +105,9 @@ class JsonAppSettingsRepository:
 
         candidate = Path(normalized_raw).expanduser()
         if not candidate.is_absolute():
-            candidate = (self._base_dir / candidate).resolve()
+            candidate = query.real_path(self._base_dir / candidate)
         else:
-            candidate = candidate.resolve()
+            candidate = query.real_path(candidate)
 
         return ensure_dir(candidate)
 
@@ -165,7 +165,7 @@ class JsonAppSettingsRepository:
         Callers that change only some values pass ``dataclasses.replace(load(), ...)``
         (see `save_exam_index_dir`), so a value they do not know is never dropped.
         """
-        normalized = ensure_dir(settings.exam_index_dir.resolve())
+        normalized = ensure_dir(query.real_path(settings.exam_index_dir))
         color = settings.default_annotation_color.strip()
         if not (color.startswith("#") and len(color) == 7):
             color = "#d62828"

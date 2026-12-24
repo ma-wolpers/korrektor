@@ -9,6 +9,7 @@ from korrektor.adapters.gui.local_keys import PAGE_NEXT_KEY, PAGE_PREV_KEY, bind
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.page_coverage import single_pages_with_regions
 
+from bw_gui.files import query
 from bw_gui.runtime import ui, widgets
 from bw_gui.theming import theme_canvas
 from bw_gui.widgets import ScrollableImagePreview
@@ -46,7 +47,7 @@ class MainWindowExtraPagesPopupMixin:
             return
 
         pdf_path = Path(self._current_exam.folder_path) / student.pdf_filename
-        if not pdf_path.exists():
+        if not query.exists(pdf_path):
             messagebox.showerror("Fehler", f"Datei fehlt: {student.pdf_filename}")
             return
 

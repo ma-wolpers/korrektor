@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
 
-from bw_gui.files import FileAlreadyExistsError
+from bw_gui.files import FileAlreadyExistsError, list_entries, query
 
 from korrektor.adapters.gui.dialog_services import filedialog, messagebox
 from korrektor.adapters.gui.import_split_session import SplitExamFolder
@@ -139,7 +139,7 @@ class MainWindowImportSplitExportMixin:
         if not creates_exam:
             return output_dir
         exam_folders = [output_dir / group.folder for group in plan.written_groups]
-        with_exam = [folder for folder in exam_folders if (folder / EXAM_DATA_FILENAME).exists()]
+        with_exam = [folder for folder in exam_folders if query.exists(folder / EXAM_DATA_FILENAME)]
         if with_exam:
             self._report_import_split_error(
                 "Ordner enthält bereits eine Klausur",
@@ -181,6 +181,6 @@ def _folder_list(folders: list[Path]) -> str:
 
 def _folder_contains_pdfs(folder: Path) -> bool:
     """True if ``folder`` exists and already holds a ``.pdf`` file (any letter case)."""
-    if not folder.is_dir():
+    if not query.is_dir(folder):
         return False
-    return any(child.is_file() and child.suffix.lower() == ".pdf" for child in folder.iterdir())
+    return any(not entry.is_dir and entry.path.suffix.lower() == ".pdf" for entry in list_entries(folder))

@@ -4,7 +4,7 @@ import csv
 import io
 from pathlib import Path
 
-from bw_gui.files import read_bytes
+from bw_gui.files import query, read_bytes
 
 from korrektor.adapters.gui.dialog_services import filedialog, messagebox
 from korrektor.adapters.gui.export_feedback import show_export_result
@@ -147,7 +147,7 @@ class UiIntentControllerScoringMixin:
     def load_saved_points(self, *, exam: ExamProject, student_id: str, task_code: str) -> str | None:
         """The stored points text of one person and task, or ``None`` (no file, no value, unreadable)."""
         score_file = Path(exam.folder_path) / SCORES_FILENAME
-        if not score_file.exists():
+        if not query.exists(score_file):
             return None
 
         points_col = f"{task_code.strip()}_points"

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from korrektor.app_info import APP_INFO, AppInfo
+from bw_gui.files import query
 from bw_gui.runtime import AppShellConfig
 from korrektor.adapters.undo import UndoHistory
 from korrektor.core.domain.progress import ProgressCalculator
@@ -61,7 +62,7 @@ AppDependencies = GuiDependencies
 
 
 def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
-    default_index_root = (base_dir / ".korrektor_index").resolve()
+    default_index_root = query.real_path(base_dir / ".korrektor_index")
     settings_repository = JsonAppSettingsRepository(
         app_name=APP_INFO.appdata_folder,
         base_dir=base_dir,

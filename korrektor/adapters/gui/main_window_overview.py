@@ -9,6 +9,7 @@ from korrektor.adapters.gui.view_models import ExamOverviewRow
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.progress import ProgressCalculator
 
+from bw_gui.files import query
 from bw_gui.runtime import bind_click, treeview_selection, ui, widgets
 
 
@@ -192,9 +193,9 @@ class MainWindowOverviewMixin:
 
         repo = self.deps.exam_repository
         exam_file = repo.exam_file_for(self._current_exam)
-        if not exam_file.exists():
+        if not query.exists(exam_file):
             exam_file = repo.exam_file_for_id(self._current_exam.exam_id)
-        if exam_file is None or not exam_file.exists():
+        if exam_file is None or not query.exists(exam_file):
             self._return_to_overview(ask=False)
             return
 
@@ -231,7 +232,7 @@ class MainWindowOverviewMixin:
             return
 
         exam_file = self.deps.exam_repository.exam_file_for(self._current_exam)
-        if not exam_file.exists():
+        if not query.exists(exam_file):
             self._return_to_overview(ask=False)
             return
 

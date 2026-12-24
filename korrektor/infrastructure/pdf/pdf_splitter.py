@@ -12,6 +12,7 @@ from bw_gui.files import (
     delete_empty_dir,
     delete_file,
     ensure_dir,
+    query,
 )
 
 from korrektor.infrastructure.pdf.pdf_io import open_pdf, save_pdf
@@ -83,7 +84,7 @@ def write_split_outputs(
     ensure_dir(output_dir)
     destinations = [output_dir / output.filename for output in outputs]
 
-    colliding = [output.filename for output, path in zip(outputs, destinations) if path.exists()]
+    colliding = [output.filename for output, path in zip(outputs, destinations) if query.exists(path)]
     if colliding:
         raise FileAlreadyExistsError(
             "Diese Datei(en) existieren bereits im Zielordner und würden überschrieben: " + ", ".join(colliding),
@@ -95,7 +96,7 @@ def write_split_outputs(
     for destination, output in zip(destinations, outputs):
         new_document = None
         try:
-            if not destination.parent.exists():
+            if not query.exists(destination.parent):
                 ensure_dir(destination.parent)
                 created_folders.append(destination.parent)
             new_document = fitz.open()
@@ -179,7 +180,7 @@ def remove_files(paths: list[Path]) -> list[Path]:
             delete_file(path, missing_ok=True)
         except FileServiceError:
             pass
-        if path.exists():
+        if query.exists(path):
             leftovers.append(path)
     return leftovers
 

@@ -26,6 +26,7 @@ from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError
 from korrektor.core.domain.blattwerk_sync import apply_catalog, catalog_changes, tick_scores, unlink, with_answers
 from korrektor.core.domain.models import ExamProject
 from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkUnavailable
+from bw_gui.files import query
 from bw_gui.dialogs import ChoiceOption
 
 _TAKE, _KEEP, _APPLY = "take", "keep", "apply"
@@ -117,7 +118,7 @@ class UiIntentControllerBlattwerkMixin:
             messagebox.showinfo(texts.RELOAD_TITLE, texts.NO_LINK_TEXT)
             return None
         source = exam.blattwerk.source
-        if not Path(source).is_file():
+        if not query.is_file(source):
             messagebox.showerror(texts.RELOAD_TITLE, f"Die Blattwerk-Klausur fehlt:\n{source}\n\nEinen anderen Pfad wählst du unter Klausur → Klausurdaten bearbeiten….")
             return None
         try:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bw_gui.files import atomic_write_bytes, delete_file, read_bytes
+from bw_gui.files import atomic_write_bytes, delete_file, query, read_bytes
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.undo import HistoryAction
 
@@ -88,7 +88,7 @@ class UiIntentControllerHistoryMixin:
     @staticmethod
     def _read_bytes_or_none(path: Path) -> bytes | None:
         """Exact content of ``path`` for an undo snapshot, ``None`` if there is no such file."""
-        if not path.exists():
+        if not query.exists(path):
             return None
         return read_bytes(path)
 

@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from bw_gui.files import ExternalProgramError, ProgramTimeoutError, run_program
+from bw_gui.files import ExternalProgramError, ProgramTimeoutError, query, run_program
 
 CLI_MODULE = "app.cli.exam_manifest_cli"
 _CLI_FILE = Path("app") / "cli" / "exam_manifest_cli.py"
@@ -41,7 +41,7 @@ class BlattwerkUnavailable(RuntimeError):
 def find_blattwerk(program_root: Path) -> Path | None:
     """The Blattwerk repo next to ``program_root`` (or one level higher), if it has the manifest CLI."""
     for candidate in (program_root.parent / "blattwerk", program_root.parent.parent / "blattwerk"):
-        if (candidate / _CLI_FILE).is_file():
+        if query.is_file(candidate / _CLI_FILE):
             return candidate
     return None
 
@@ -49,7 +49,7 @@ def find_blattwerk(program_root: Path) -> Path | None:
 def blattwerk_python(root: Path) -> Path | None:
     """Python of Blattwerk's own ``.venv`` (Windows or POSIX layout), if present."""
     for relative in (Path(".venv") / "Scripts" / "python.exe", Path(".venv") / "bin" / "python"):
-        if (root / relative).is_file():
+        if query.is_file(root / relative):
             return root / relative
     return None
 

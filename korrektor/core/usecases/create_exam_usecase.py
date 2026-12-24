@@ -55,7 +55,7 @@ class CreateExamUseCase:
                 (``korrektor_klausur.json`` - never overwritten), or it contains no PDF.
         """
         exam_file = self._exam_repo.exam_file_for_folder(folder_path)
-        if exam_file.exists():
+        if self._exam_repo.exam_file_exists(exam_file):
             header = self._exam_repo.read_exam_header(exam_file) or {}
             existing_name = header.get("exam_name") or "(unbekannt)"
             raise ValueError(

@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
+from bw_gui.files import query
+
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.models import ExamProject, StudentExam
 from korrektor.infrastructure.pdf.pdf_document_writer import (
@@ -54,7 +56,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
                 messagebox.showerror("Unbekannte Person", f"Unbekannte Person-ID: {student_id}")
                 return None
             pdf_path = Path(exam.folder_path) / student.pdf_filename
-            if not pdf_path.exists():
+            if not query.exists(pdf_path):
                 messagebox.showerror("Statistikseite nicht möglich", f"Datei fehlt: {student.pdf_filename}")
                 return None
             resolved.append((student, pdf_path))

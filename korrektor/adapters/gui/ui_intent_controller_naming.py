@@ -4,7 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
-from bw_gui.files import FileServiceError, move
+from bw_gui.files import FileServiceError, find_files, move
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.models import ExamProject
@@ -76,7 +76,7 @@ class UiIntentControllerNamingMixin:
         (the raw entered name, unmodified) change.
         """
         folder = Path(exam.folder_path)
-        actual_pdf_filenames = {path.name for path in folder.glob("*.pdf")}
+        actual_pdf_filenames = {path.name for path in find_files(folder, "*.pdf")}
 
         set_errors = validate_rename_set(exam.students, actual_pdf_filenames)
         if set_errors:

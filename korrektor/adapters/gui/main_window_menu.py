@@ -9,6 +9,7 @@ from korrektor.adapters.gui.main_window_constants import CORRECTION_DEFAULT_COLO
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.app_info import APP_INFO
 from korrektor.infrastructure.repositories.json_app_settings_repository import clamp_scan_rotation_step, clamp_scan_shift_step
+from bw_gui.files import query
 from bw_gui.dialogs import SettingsDialogSpec as SharedSettingsDialogSpec
 from bw_gui.dialogs import SettingsFieldSpec as SharedSettingsFieldSpec
 from bw_gui.dialogs import SettingsSectionSpec as SharedSettingsSectionSpec
@@ -300,7 +301,7 @@ class MainWindowMenuMixin:
         self._take_export_settings_from_payload(payload)
 
         try:
-            current_index_dir = Path(self._exam_index_dir_value).resolve()
+            current_index_dir = query.real_path(Path(self._exam_index_dir_value))
             # replace() on the stored settings: values this dialog does not own (e.g. the
             # correction panel arrangement) are kept instead of being reset to defaults.
             persisted_settings = self.deps.settings_repository.save(

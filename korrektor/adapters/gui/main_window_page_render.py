@@ -8,6 +8,7 @@ import fitz
 from korrektor.core.domain.models import StudentExam
 from korrektor.infrastructure.imaging.page_raster import array_to_pixmap, dark_wins, pixmap_to_array
 
+from bw_gui.files import query
 from bw_gui.runtime import ui
 
 
@@ -55,7 +56,7 @@ class MainWindowPageRenderMixin:
             if page_number > student.page_count:
                 continue
             pdf_path = Path(self._current_exam.folder_path) / student.pdf_filename
-            if not pdf_path.exists():
+            if not query.exists(pdf_path):
                 continue
 
             try:
@@ -118,7 +119,7 @@ class MainWindowPageRenderMixin:
             return
 
         pdf_path = Path(self._current_exam.folder_path) / student.pdf_filename
-        if not pdf_path.exists():
+        if not query.exists(pdf_path):
             self._reading_info_var.set(f"Datei fehlt: {student.pdf_filename}")
             self._reading_canvas.delete("all")
             return
