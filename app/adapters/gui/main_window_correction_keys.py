@@ -32,9 +32,6 @@ from app.adapters.gui.main_window_correction_marker_palette import shortcut_disp
 from app.adapters.gui.ui_intents import UiIntent
 from app.core.domain.mark_symbols import MARK_SYMBOLS
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.key_spec import KeySpec
 from bw_gui.contracts.keybinding import UI_MODE_PREVIEW

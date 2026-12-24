@@ -35,9 +35,6 @@ from app.core.domain.blattwerk_catalog import CatalogTask
 from app.core.domain.expectation_scoring import checklist_problem
 from app.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, ExamProject
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.contracts.events import EventResult
 
 POINTS_KEYS_HINT = "Tasten 1–9, 0: Punkte eintippen."

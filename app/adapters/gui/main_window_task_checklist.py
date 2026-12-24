@@ -5,9 +5,6 @@ from app.adapters.gui.evaluation_format import task_label
 from app.core.domain.catalog_tasks import ChecklistEntry, ChecklistGroup, catalog_deviations, checklist_groups
 from app.core.domain.task_spec import TaskSpec, task_sort_key
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import on_key, ui, widgets
 from bw_gui.widgets import Checkbox
 

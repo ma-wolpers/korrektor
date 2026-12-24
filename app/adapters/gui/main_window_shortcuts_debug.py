@@ -3,9 +3,6 @@ from __future__ import annotations
 from app.adapters.gui.ui_intents import UiIntent
 from bw_gui.contracts.keybinding import UI_MODE_DIALOG, UI_MODE_EDITOR, UI_MODE_GLOBAL, UI_MODE_OFFLINE, UI_MODE_PREVIEW
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Switch
 

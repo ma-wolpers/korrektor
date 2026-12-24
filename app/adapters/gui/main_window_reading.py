@@ -7,9 +7,6 @@ from app.adapters.gui.ui_intents import UiIntent
 from app.core.domain.models import StudentExam
 from app.core.domain.task_regions import next_free_label, shared_page_limit
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Switch
 

@@ -10,9 +10,6 @@ from app.core.domain.mark_bounds import point_in_box
 from app.core.domain.models import ExamProject, PdfAnnotation, TaskDefinition
 from app.core.domain.task_regions import regions_for_task, tasks_of_region
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui
 
 _HEADER_HEIGHT = 20.0

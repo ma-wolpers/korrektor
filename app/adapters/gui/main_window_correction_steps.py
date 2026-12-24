@@ -17,9 +17,6 @@ from __future__ import annotations
 from app.adapters.gui.main_window_constants import CORRECTION_STEP_RESULTS, CORRECTION_STEP_TASKS
 from app.adapters.gui.main_window_correction_panel import MODULE_GRADE, MODULE_RESULTS, MODULE_SUPERSYMBOL
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 
 _TITLES = {

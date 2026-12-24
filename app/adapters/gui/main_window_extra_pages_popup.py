@@ -9,9 +9,6 @@ from app.adapters.gui.local_keys import PAGE_NEXT_KEY, PAGE_PREV_KEY, bind_popup
 from app.adapters.gui.ui_intents import UiIntent
 from app.core.domain.page_coverage import single_pages_with_regions
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 from bw_gui.theming import theme_canvas
 from bw_gui.widgets import ScrollableImagePreview

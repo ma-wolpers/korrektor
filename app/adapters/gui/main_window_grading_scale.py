@@ -4,9 +4,6 @@ from app.adapters.gui.main_window_grading_scale_actions import MainWindowGrading
 from app.adapters.gui.main_window_constants import GRADING_SCALE_TYPE_LABEL_BY_VALUE, GRADING_SCALE_TYPE_LABELS
 from app.core.domain.grading_scale import STATUS_ACTIVE, STATUS_ARCHIVED
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.dialogs import ScrollablePopupWindow
 from bw_gui.runtime import on_treeview_select, ui, widgets
 

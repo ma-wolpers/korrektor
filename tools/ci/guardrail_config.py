@@ -20,9 +20,6 @@ GUARDRAIL_RELEVANT_PATHS = {
     "docs/DEVELOPMENT_LOG.md",
     "docs/GUI_MIGRATION_BACKLOG.md",
     "CHANGELOG.md",
-    "bw_libs/ui_contract/keybinding.py",
-    "bw_libs/ui_contract/hsm.py",
-    "bw_libs/ui_contract/laufkern.py",
     "tools/ci/check_ai_guardrails.py",
     "tools/ci/guardrail_checks.py",
     "tools/ci/guardrail_config.py",
@@ -111,7 +108,6 @@ SHORTCUT_COVERAGE_SOFT_CHECKS = (
 )
 CHANGELOG_RELEVANT_PREFIXES = (
     "app/adapters/gui/",
-    "bw_libs/",
 )
 CHANGELOG_CODEV_RELEVANT_PATHS = {
     "AGENTS.md",
@@ -119,13 +115,9 @@ CHANGELOG_CODEV_RELEVANT_PATHS = {
     ".github/pull_request_template.md",
     "tools/ci/check_ai_guardrails.py",
     "docs/GUI_MIGRATION_BACKLOG.md",
-    "bw_libs/ui_contract/keybinding.py",
-    "bw_libs/ui_contract/hsm.py",
-    "bw_libs/ui_contract/laufkern.py",
     "app/adapters/undo/history.py",
 }
-LAUFKERN_BRIDGE_PATH = "bw_libs/ui_contract/laufkern.py"
-LAUFKERN_FALLBACK_SCAN_ROOTS = ("app", "bw_libs")
+LAUFKERN_FALLBACK_SCAN_ROOTS = ("app",)
 FUTURE_GUI_SEARCH_ROOTS = (
     "app/adapters/gui",
     "app/ui",
@@ -138,14 +130,13 @@ FUTURE_GUI_ENTRY_FILE_NAMES = {
 }
 FUTURE_GUI_ENTRY_BASELINES: set[str] = set()
 FUTURE_GUI_REQUIRED_SHARED_SNIPPETS = (
-    "ensure_bw_gui_on_path()",
     "from bw_gui.runtime import",
     "from bw_gui.menu import",
     "open_tabbed_settings_dialog",
     "compose_hover_text",
     "HoverTooltip",
 )
-GUI_CONTRACT_SCAN_ROOTS = (*FUTURE_GUI_SEARCH_ROOTS, "bw_libs")
+GUI_CONTRACT_SCAN_ROOTS = FUTURE_GUI_SEARCH_ROOTS
 UI_BASECLASS_MODULE_ALIASES = {"ui", "widgets", "tui"}
 LEGACY_UI_BASECLASS_ALLOWLIST: set[str] = set()
 SHARED_PRIMITIVE_CLASS_NAMES = {"TkRootHost", "ScrollablePopupWindow", "WrappedTextField", "ScrollableFrame"}

@@ -22,9 +22,6 @@ from app.adapters.gui.scan_workshop_texts import superpage_row
 from app.infrastructure.imaging.page_raster import array_to_pixmap, dark_wins, fit_to_shape, rasterize_page, transform_raster
 from app.infrastructure.pdf.page_editing import edit_transform
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import treeview_selection, ui
 

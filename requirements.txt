@@ -2,3 +2,5 @@ PyMuPDF>=1.24.2
 matplotlib>=3.8
 numpy>=2.0
 Pillow>=10.0
+# bw-gui (gemeinsames GUI-Toolkit) als bearbeitbares Paket aus dem Nachbar-Checkout.
+-e ../bw-gui

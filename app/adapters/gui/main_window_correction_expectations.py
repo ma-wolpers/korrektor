@@ -29,9 +29,6 @@ from app.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, Horiz
 from app.core.domain.expectation_scoring import is_counted, max_count
 from app.core.domain.models import SCORING_CHECKLIST
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Checkbox, CountBox, Switch, TextRun, ZoomableDocText, insert_runs
 

@@ -13,6 +13,7 @@ from guardrail_config import (
     GUI_MIGRATION_BACKLOG_PATH,
     LAUFKERN_FALLBACK_SCAN_ROOTS,
     LEGACY_UI_BASECLASS_ALLOWLIST,
+    ROOT,
     SHARED_PRIMITIVE_CLASS_ALLOWLIST,
     SHARED_PRIMITIVE_CLASS_NAMES,
 )
@@ -343,23 +344,23 @@ def _check_laufkern_fallback_sunset(errors: list[str]) -> None:
             )
 
 
-def _check_ui_contract_bridge_decommission(errors: list[str]) -> None:
-    """Phase-I decommission gate: ui_contract bridges stay thin shared re-export shims."""
+def _check_shared_contracts_come_from_bw_gui(errors: list[str]) -> None:
+    """Shared UI contracts come straight from the installed bw-gui, never from a local bridge.
 
-    required_imports = {
-        "bw_libs/ui_contract/keybinding.py": "from bw_gui.contracts.keybinding import",
-        "bw_libs/ui_contract/hsm.py": "from bw_gui.contracts.hsm import",
-        "bw_libs/ui_contract/laufkern.py": "from bw_gui.laufkern import",
-    }
-    forbidden_local_markers = {
-        "bw_libs/ui_contract/keybinding.py": ("class KeyBindingDefinition", "class KeybindingRegistry"),
-        "bw_libs/ui_contract/hsm.py": ("class HsmContract", "def build_ui_hsm_contract"),
-        "bw_libs/ui_contract/laufkern.py": ("class LaufKernManifest", "def aggregate_completion("),
-    }
+    Until 2026-12 every program kept a ``bw_libs`` copy: a path bootstrap
+    (``ensure_bw_gui_on_path``) plus thin re-export shims for the keybinding,
+    HSM and LaufKern contracts. bw-gui is now installed editable from the
+    sibling checkout (``-e ../bw-gui`` in ``requirements.txt``), so the copy is
+    gone. Several programs share one process in Schulpilot, where diverging
+    ``bw_libs`` copies would shadow each other; this gate keeps the copy from
+    coming back. ``tools/ci`` itself is not scanned (it names the markers).
+    """
 
-    for rel_path, import_marker in required_imports.items():
-        source = _read(rel_path).lstrip("\ufeff")
-        _require_substring(source, "ensure_bw_gui_on_path", rel_path, errors)
-        _require_substring(source, import_marker, rel_path, errors)
-        for forbidden in forbidden_local_markers[rel_path]:
-            _forbid_substring(source, forbidden, rel_path, errors)
+    if (ROOT / "bw_libs").exists():
+        errors.append("bw_libs/: removed for good; import shared contracts from bw_gui directly")
+    scanned = [*_iter_python_files_under(("app", "tests")), "korrektor.py"]
+    for rel_path in scanned:
+        source = _read(rel_path)
+        for marker in ("bw_libs", "ensure_bw_gui_on_path"):
+            if marker in source:
+                errors.append(f"{rel_path}: '{marker}' is gone; bw-gui is an installed package (-e ../bw-gui)")

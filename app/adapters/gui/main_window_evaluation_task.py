@@ -17,9 +17,6 @@ from app.adapters.gui.main_window_correction_marker_palette import palette_icon_
 from app.core.domain.exam_evaluation import finished_pairs, points_histogram, task_rows
 from app.infrastructure.rendering.competency_chart_renderer import figure_to_png_bytes, render_count_bar_chart
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import bind_click, ui, widgets

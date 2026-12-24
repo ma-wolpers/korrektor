@@ -6,9 +6,6 @@ from app.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS
 from app.adapters.gui.ui_intents import UiIntent
 from app.core.domain.models import ExamProject
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 
 

@@ -2,9 +2,6 @@ from __future__ import annotations
 
 from app.adapters.gui.local_keys import ENTER, ESCAPE, bind_widget_keys
 from app.adapters.gui.main_window_correction_panel import MODULE_GRADE
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import on_focus_change, ui, widgets
 
 

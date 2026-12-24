@@ -3,9 +3,6 @@ from __future__ import annotations
 from app.adapters.gui.dialog_services import messagebox, simpledialog
 from app.core.domain.models import ExamProject
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.dialogs import ScrollablePopupWindow
 from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import DragDropController

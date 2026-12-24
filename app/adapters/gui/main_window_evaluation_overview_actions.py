@@ -24,9 +24,6 @@ from pathlib import Path
 from app.adapters.gui.dialog_services import filedialog, messagebox
 from app.adapters.gui.main_window_constants import COMPETENCY_CHART_SCOPE_LABELS, COMPETENCY_CHART_TYPE_LABELS
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import treeview_selection, ui, widgets
 
 EXPORT_FORMATS: dict[str, str] = {"PNG": "png", "JPG": "jpg", "PDF": "pdf"}

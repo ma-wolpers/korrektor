@@ -5,8 +5,8 @@ cannot be imported here. Instead its own Python environment runs its CLI
 ``python -m app.cli.exam_manifest_cli --file <kbw>`` (contract: Blattwerk
 `app/core/exam_manifest.py`) and this module reads the JSON from stdout.
 
-Blattwerk is found like bw-gui (`bw_libs/shared_gui_core.py`): as the sibling
-folder ``<parent>/blattwerk`` of this program, else one level higher - never a
+Blattwerk is found as the sibling folder ``<parent>/blattwerk`` of this
+program, else one level higher - never a
 machine-specific path. The program folder comes from the start script
 (``korrektor.py`` → `app.run` → wiring → `BlattwerkBridge`), not from this
 module's own location. A valid installation has the CLI module and a

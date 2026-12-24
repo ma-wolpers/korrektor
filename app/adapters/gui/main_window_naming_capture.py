@@ -5,9 +5,6 @@ import fitz
 from app.adapters.gui.dialog_services import messagebox
 from app.core.domain.models import StudentExam
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui
 
 _MARGIN = 16

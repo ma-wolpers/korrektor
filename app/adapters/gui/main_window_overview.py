@@ -9,9 +9,6 @@ from app.adapters.gui.view_models import ExamOverviewRow
 from app.core.domain.models import ExamProject
 from app.core.domain.progress import ProgressCalculator
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import bind_click, treeview_selection, ui, widgets
 
 

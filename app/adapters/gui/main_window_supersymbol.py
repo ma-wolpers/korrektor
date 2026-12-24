@@ -7,9 +7,6 @@ from app.adapters.gui.main_window_correction_panel import MODULE_SUPERSYMBOL
 from app.core.domain.models import StudentExam
 from app.core.domain.score_filter import filter_matching_student_ids
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import on_combobox_select, ui, widgets
 from app.adapters.gui.main_window_supersymbol_criterion import MainWindowSupersymbolCriterionMixin
 from app.adapters.gui.main_window_supersymbol_scope import MainWindowSupersymbolScopeMixin

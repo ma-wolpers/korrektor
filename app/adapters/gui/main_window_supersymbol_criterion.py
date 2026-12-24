@@ -30,9 +30,6 @@ from app.core.domain.expectation_horizon import numbered
 from app.core.domain.expectation_scoring import is_counted
 from app.core.domain.score_filter import FilterOperator, compute_student_value, tick_count_values
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import on_combobox_select, ui, widgets
 
 POINTS, TICK, COUNT = "points", "tick", "count"

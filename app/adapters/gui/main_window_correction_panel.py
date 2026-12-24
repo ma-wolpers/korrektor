@@ -21,9 +21,6 @@ from __future__ import annotations
 
 from app.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import widgets
 from bw_gui.widgets import LAYOUT_STACK, ModulePanel, ModulePanelState
 

@@ -6,9 +6,6 @@ from app.adapters.gui.zuschnitt_drafts import one_line_tasks
 from app.core.domain.task_regions import tasks_of_region
 from app.core.domain.task_spec import format_task_specs
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import on_focus_change, on_text_modified, on_treeview_select, treeview_selection, ui, widgets
 
 

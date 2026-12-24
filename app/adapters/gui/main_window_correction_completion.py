@@ -7,9 +7,6 @@ from app.adapters.gui.main_window_correction_keys import CTRL_SPACE, SPACE
 from app.adapters.gui.main_window_types import CorrectionTemplate
 from app.core.domain.score_filter import compute_student_value
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import FlowFrame, Switch
 

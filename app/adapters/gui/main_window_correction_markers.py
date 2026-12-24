@@ -8,9 +8,6 @@ from app.adapters.gui.main_window_constants import (
 from app.core.domain.annotation_move import move_annotations
 from app.core.domain.annotation_sync import normalize_rotation_deg
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import bind_drag, bind_wheel, ui, widgets

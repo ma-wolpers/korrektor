@@ -11,9 +11,6 @@ from app.core.domain.mark_transform import Orientation, flipped_horizontally, fl
 from app.core.domain.models import PdfAnnotation
 from app.infrastructure.rendering.mark_renderer import validate_mark_text
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 from bw_gui.theming import set_button_icon
 from bw_gui.widgets import FlowFrame

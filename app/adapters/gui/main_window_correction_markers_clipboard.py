@@ -10,9 +10,6 @@ from app.core.domain.mark_bounds import mark_bounds
 from app.core.domain.models import PdfAnnotation
 from app.infrastructure.rendering.mark_renderer import MarkStyle, render_mark
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui
 
 

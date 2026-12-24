@@ -22,9 +22,6 @@ from app.adapters.gui.dialog_services import filedialog, messagebox
 from app.core.domain.course_grade_import import GradeTable, assignment_problem, match_grade_rows
 from app.core.domain.course_grades import CourseGrades
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.dialogs import ScrollablePopupWindow
 from bw_gui.runtime import on_combobox_select, ui, widgets
 

@@ -23,9 +23,6 @@ import fitz
 from app.adapters.gui.main_window_correction_segments import PREVIEW_TARGET_WIDTH
 from app.core.domain.models import StudentExam
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui
 
 

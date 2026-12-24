@@ -13,12 +13,9 @@ from collections.abc import Sequence
 from app.adapters.gui.dialog_services import messagebox
 from app.core.domain.models import ExamProject
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
-from bw_gui.dialogs import ScrollablePopupWindow  # noqa: E402
-from bw_gui.runtime import ui, widgets  # noqa: E402
-from bw_gui.widgets import CheckList  # noqa: E402
+from bw_gui.dialogs import ScrollablePopupWindow
+from bw_gui.runtime import ui, widgets
+from bw_gui.widgets import CheckList
 
 _PENDING_EDITS_TEXT = "Bitte zuerst die offenen Änderungen der Scan-Werkstatt übernehmen oder verwerfen."
 

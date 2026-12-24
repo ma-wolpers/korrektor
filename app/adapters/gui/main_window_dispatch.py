@@ -4,9 +4,6 @@ from app.adapters.gui.canvas_zoom import ZOOM_STEP_PERCENT
 from app.core.domain.models import StudentExam
 from bw_gui.contracts.hsm import ESCAPE_CLOSE_POPUP, ESCAPE_EXIT_INLINE_EDITOR, ESCAPE_POP_PARENT
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import topmost_window, ui, widgets
 

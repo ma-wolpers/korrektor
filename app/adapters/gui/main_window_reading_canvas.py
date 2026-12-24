@@ -6,9 +6,6 @@ from app.adapters.gui.canvas_zoom import handle_canvas_wheel
 from app.adapters.gui.main_window_types import DraftRegion
 from app.adapters.gui.region_click_band import draw_click_band
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import bind_canvas_item, bind_drag, bind_wheel, ui, widgets
 from bw_gui.theming import theme_canvas
 from bw_gui.widgets import ScrollableFrame

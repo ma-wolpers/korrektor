@@ -55,7 +55,7 @@ def _check_development_log_updated(staged: set[str], errors: list[str]) -> None:
         return
 
     requires_log = any(
-        path.startswith("app/") or path.startswith("bw_libs/") or path == "docs/ARCHITEKTUR.md"
+        path.startswith("app/") or path == "docs/ARCHITEKTUR.md"
         for path in normalized
     )
     if requires_log:

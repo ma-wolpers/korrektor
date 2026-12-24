@@ -14,9 +14,6 @@ from app.adapters.gui.ui_intents import UiIntent
 from bw_gui.dialogs import ChoiceOption
 from bw_gui.theming import set_button_icon, theme_canvas
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import bind_click, bind_wheel, on_focus_change, on_key, on_resize, on_treeview_select, ui, widgets
 
 _MAX_LISTED = 15

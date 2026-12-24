@@ -33,9 +33,6 @@ from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.key_spec import KeySpec
 from bw_gui.contracts.keybinding import UI_MODE_DIALOG, UI_MODE_EDITOR
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import WidgetShortcutBinder, WindowShortcutBinder
 
 ENTER = KeySpec.parse("Enter (tolerate: Shift)")

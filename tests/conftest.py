@@ -1,19 +1,15 @@
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
-
 # Tk-Testfenster geben den OS-Vordergrund sofort an das Fenster des Entwicklers
 # zurück (keine "geklauten" Tastendrücke während eines Testlaufs); mit
 # TK_FOCUS_TESTS=1 deaktiviert. Siehe bw-gui docs/KEYBINDING_CONTRACT.md.
-from bw_gui.testing.background_windows import pytest_configure, pytest_unconfigure  # noqa: E402,F401
-from bw_gui.testing.external_open import RecordingOpener, block_real_external_open  # noqa: E402,F401
-from bw_gui.files import configure_app  # noqa: E402
-from bw_gui.files.context import reset_app_context  # noqa: E402
+from bw_gui.testing.background_windows import pytest_configure, pytest_unconfigure  # noqa: F401
+from bw_gui.testing.external_open import RecordingOpener, block_real_external_open  # noqa: F401
+from bw_gui.files import configure_app
+from bw_gui.files.context import reset_app_context
 
 
-import pytest  # noqa: E402
+import pytest
 
-from app.infrastructure.export_service import EXPORT_KINDS  # noqa: E402
+from app.infrastructure.export_service import EXPORT_KINDS
 
 _DIALOG_METHODS = {
     "messagebox": ("showerror", "showwarning", "showinfo", "askyesno", "askyesnocancel", "askretrycancel"),

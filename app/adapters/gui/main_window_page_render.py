@@ -8,9 +8,6 @@ import fitz
 from app.core.domain.models import StudentExam
 from app.infrastructure.imaging.page_raster import array_to_pixmap, dark_wins, pixmap_to_array
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui
 
 

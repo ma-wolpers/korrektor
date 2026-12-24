@@ -16,9 +16,6 @@ from app.adapters.gui.scan_workshop_texts import (
 )
 from app.infrastructure.pdf.page_editing import render_edited_page, source_transform
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import treeview_selection, ui
 

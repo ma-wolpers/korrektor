@@ -8,9 +8,6 @@ from app.adapters.gui.dialog_services import messagebox
 from app.adapters.gui.main_window_constants import GRADING_SCALE_TYPE_BY_LABEL, GRADING_SCALE_TYPE_LABELS
 from app.core.domain.grading_scale import GradeThreshold, GradingScale
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import treeview_selection, ui
 
 

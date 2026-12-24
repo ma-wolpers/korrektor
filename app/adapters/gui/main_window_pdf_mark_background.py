@@ -32,9 +32,6 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, user_idle_ms
 
 from app.adapters.gui.main_window_pdf_mark_sync import pdf_status_text

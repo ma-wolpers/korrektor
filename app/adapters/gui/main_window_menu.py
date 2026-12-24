@@ -18,9 +18,6 @@ from bw_gui.shortcuts import compose_hover_text, compose_hover_text_for_intent, 
 from bw_gui.shortcuts.label_formatter import ShortcutHint
 from bw_gui.widgets import HoverTooltip as SharedHoverTooltip
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui
 
 

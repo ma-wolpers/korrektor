@@ -1,7 +1,7 @@
 """Korrektor's minimum bw-gui capabilities (contract V9 of the PDF import).
 
-Korrektor resolves bw-gui from the sibling workspace via
-`bw_libs.shared_gui_core.ensure_bw_gui_on_path` (no pinned version). If an
+Korrektor installs bw-gui editable from the sibling checkout
+(``-e ../bw-gui`` in ``requirements.txt``, no pinned version). If an
 older bw-gui is picked up - e.g. the stale, untracked fallback copy
 ``korrektor/bw-gui/`` - these imports fail loudly here instead of the app
 only failing when the import wizard or "Neue Klausur" is used.

@@ -12,9 +12,6 @@ import base64
 
 from app.adapters.gui.main_window_correction_marker_palette import palette_icon_png
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 
 

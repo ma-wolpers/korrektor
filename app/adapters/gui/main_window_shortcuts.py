@@ -12,9 +12,6 @@ from bw_gui.contracts.keybinding import (
 )
 from bw_gui.laufkern import aggregate_completion, emit_tracking_artifact, verify_manifest, verify_reachability
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ApplicationShortcutBinder, ui, widgets
 from bw_gui.runtime.overlay_stack import OverlayCategory, blocking, register_overlay
 

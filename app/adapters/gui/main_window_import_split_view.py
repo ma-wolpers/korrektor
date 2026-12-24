@@ -32,9 +32,6 @@ from bw_gui.runtime.screen_placement import work_area_for
 from bw_gui.theming import theme_canvas
 from bw_gui.widgets import Checkbox, ScrollableImagePreview
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import on_destroy, on_resize, on_treeview_select, treeview_selection, ui, widgets
 
 _SECTION_LIST_WIDTH = 270

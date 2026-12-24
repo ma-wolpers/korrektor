@@ -21,9 +21,6 @@ from __future__ import annotations
 
 from app.adapters.gui import evaluation_format as fmt
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import bind_click, on_treeview_select, treeview_selection, ui, widgets

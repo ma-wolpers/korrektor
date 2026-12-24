@@ -13,9 +13,6 @@ from app.core.domain.models import ExamProject
 from bw_gui.contracts.key_spec import KeySpec
 from bw_gui.theming import theme_canvas
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import bind_drag, on_destroy, on_focus_change, on_resize, ui, widgets
 
 _STAGE_REGION = "region"

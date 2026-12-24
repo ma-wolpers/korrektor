@@ -16,9 +16,6 @@ from bw_gui.contracts.hsm import build_ui_hsm_contract
 from bw_gui.contracts.keybinding import KeybindingRegistry
 from bw_gui.dialogs import ScrollablePopupWindow
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import BwBaseWindow, ui, widgets
 from bw_gui.widgets import Switch
 from bw_gui.menu import section_spec

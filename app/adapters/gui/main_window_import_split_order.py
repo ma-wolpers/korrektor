@@ -9,9 +9,6 @@ from app.core.domain.models import ExamProject
 from app.infrastructure.pdf.pdf_sources import PdfSourceInfo
 from bw_gui.contracts.key_spec import KeySpec
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import listbox_selection, on_destroy, ui, widgets
 
 

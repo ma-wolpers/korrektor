@@ -18,9 +18,6 @@ from app.adapters.gui.main_window_constants import RESULTS_KIND_BY_LABEL, SUPERP
 from app.core.domain.annotation_move import clamp_into_box
 from app.core.domain.model_students import LIVE_GRADE, LIVE_POINTS, LiveValue
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import on_combobox_select, ui, widgets
 from bw_gui.widgets import Checkbox, Switch
 

@@ -18,9 +18,6 @@ from app.adapters.gui.main_window_correction_panel import MODULE_MARKS
 from app.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_KEY
 from app.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import on_combobox_select, ui, widgets
 from bw_gui.widgets import FlowFrame
 

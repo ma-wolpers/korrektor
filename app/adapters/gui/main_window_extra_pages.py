@@ -15,9 +15,6 @@ from app.core.domain.page_coverage import (
     uncovered_for_all,
 )
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Switch
 

@@ -23,18 +23,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
+from bw_gui.dialogs import ScrollablePopupWindow
+from bw_gui.menu.custom_menu_bar import CustomMenuBar
+from bw_gui.menu.menu_types import MenuItem
+from bw_gui.runtime import create_root, topmost_window, ui, widgets
+from bw_gui.runtime.overlay_stack import unregistered_visible_toplevels
+from bw_gui.testing.tk_root import create_tk_root
+from bw_gui.widgets import HoverTooltip
 
-ensure_bw_gui_on_path()
-from bw_gui.dialogs import ScrollablePopupWindow  # noqa: E402
-from bw_gui.menu.custom_menu_bar import CustomMenuBar  # noqa: E402
-from bw_gui.menu.menu_types import MenuItem  # noqa: E402
-from bw_gui.runtime import create_root, topmost_window, ui, widgets  # noqa: E402
-from bw_gui.runtime.overlay_stack import unregistered_visible_toplevels  # noqa: E402
-from bw_gui.testing.tk_root import create_tk_root  # noqa: E402
-from bw_gui.widgets import HoverTooltip  # noqa: E402
-
-from app.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin  # noqa: E402
+from app.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
 
 
 class _FormerRegistry:

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Für Mitentwickler: bw-gui wird jetzt installiert statt gesucht.** Nach dem Aktualisieren einmal `pip install -r requirements.txt` in der `.venv` ausführen (oder `venv-update.bat`); das installiert bw-gui bearbeitbar aus dem Nachbarordner `../bw-gui`. Die lokale `bw_libs`-Kopie ist entfallen. Für die Nutzung ändert sich nichts.
 - **Neue Klausur aus einer Sammel-PDF beginnt in der Scan-Werkstatt.** Nach dem Aufteilen landest du nicht mehr im Zuschnitt, sondern dort, wo du die Seiten sortierst und gerade richtest. Eine neue Klausur aus einem Ordner mit einzelnen Abgaben beginnt weiterhin im Zuschnitt.
 - **Scan-Werkstatt: Urposition wiederherstellen (Alt+0 oder Knopf „Urposition“).** Setzt Drehung und Verschiebung einer Seite zusammen auf null zurück, bei einer erkannten Grundseite für alle Personen. Reihenfolge und Löschmarken bleiben. Strg+0 setzt weiterhin den Zoom zurück.
 - **Scan-Werkstatt: Gleiche Grundseiten gemeinsam bearbeiten.** Hat die Auto-Korrektur die Grundseiten erkannt, gilt jede Änderung an einer Grundseite für dieselbe Grundseite bei allen Personen: umsortieren, drehen, verschieben und löschen. Oben steht, für wie viele Personen das gerade gilt („GS 2 · gilt für 28 Personen“).

@@ -18,9 +18,6 @@ from app.core.domain.pdf_split_naming import SplitSection
 from bw_gui.contracts.key_spec import KeySpec
 from bw_gui.shortcuts import humanize_shortcut
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
 from bw_gui.runtime import ui, widgets
 
 _k = KeySpec.parse
