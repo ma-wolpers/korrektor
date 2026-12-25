@@ -1,4 +1,4 @@
-"""Synthetic exam scans for the Scan-Werkstatt Auto-Korrektur tests (no real student data).
+"""Synthetic exam scans for the Scan-Werkstatt Auto-Justierung tests (no real student data).
 
 `template_pdf` draws a small exam (vector PDF): every page has the same
 header and a "Seite k von n" footer, but its own body - boxes, task text,
@@ -9,7 +9,7 @@ optionally turned upside down. `image_pdf` stores such scans as an
 image-only PDF, exactly the kind of file a scanner produces.
 
 Angles: ``tilt_deg`` turns the scanned content counter-clockwise (Pillow
-convention), so the correction the Auto-Korrektur has to find is
+convention), so the correction the Auto-Justierung has to find is
 ``rotation_deg = +tilt_deg`` (clockwise positive, Scan-Werkstatt
 convention). Shifts are in mm, right/down positive; the correcting
 offset is the negative shift.

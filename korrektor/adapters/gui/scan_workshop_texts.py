@@ -59,7 +59,7 @@ PAGE_LIST_COLUMNS: tuple[tuple[str, str, int], ...] = (
     ("shift", "Versch. cm", 70),
     ("status", "Status", 110),
 )
-"""Page list of the Scan-Werkstatt: column id, heading, width (``GS`` = Grundseite of the Auto-Korrektur)."""
+"""Page list of the Scan-Werkstatt: column id, heading, width (``GS`` = Grundseite of the Auto-Justierung)."""
 
 
 def format_cm(points: float) -> str:
@@ -71,7 +71,7 @@ def page_row(position: int, original: PageKey, edit: PageEdit, slot: int | None,
     """Values of one page-list row, in `PAGE_LIST_COLUMNS` order.
 
     Status joins the pending state ("gelöscht"/"geändert") and the
-    Auto-Korrektur hint ("unsicher", "keine Grundseite", ...), e.g.
+    Auto-Justierung hint ("unsicher", "keine Grundseite", ...), e.g.
     "geändert · unsicher"; a white page's "leer" is already said by "gelöscht".
     A gap has no original number and nothing to turn: "fehlt im Scan".
     """

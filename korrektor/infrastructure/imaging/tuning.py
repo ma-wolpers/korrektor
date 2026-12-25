@@ -1,4 +1,4 @@
-"""Tuning constants of the Scan-Werkstatt Auto-Korrektur - the one place for every threshold.
+"""Tuning constants of the Scan-Werkstatt Auto-Justierung - the one place for every threshold.
 
 All raster measures refer to the analysis raster (`ANALYSIS_DPI`); lengths
 given in mm are converted where they are used. Calibrated on the synthetic

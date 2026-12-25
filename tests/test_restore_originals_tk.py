@@ -85,7 +85,7 @@ def test_the_button_row_fits_into_the_smallest_window(scan_window):  # noqa: F81
 
     right = window.root.winfo_rootx() + window.root.winfo_width()
     row = {button.cget("text"): button for button in buttons(window._scan_workshop_view)}
-    for text in ("Zurück zur Klausur", "Auto-Korrektur…", "Originale wiederherstellen…", "Verwerfen", "Änderungen übernehmen"):
+    for text in ("Zurück zur Klausur", "Auto-Justierung…", "Originale wiederherstellen…", "Verwerfen", "Änderungen übernehmen"):
         button = row[text]
         assert button.winfo_ismapped() and button.winfo_width() >= button.winfo_reqwidth(), text
         assert button.winfo_rootx() + button.winfo_width() <= right, text

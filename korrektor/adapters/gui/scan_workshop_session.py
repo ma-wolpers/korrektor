@@ -19,7 +19,7 @@ from korrektor.adapters.undo import UndoHistory
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.page_geometry import normalize_rotation
 from korrektor.core.domain.scan_page_order import NOTE_BLANK, MissingPage, PageKey, move_slot, place_slot_page
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoPagePlan
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoPagePlan
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 
 _FIELD_DIGITS = 6
@@ -43,7 +43,7 @@ class ScanWorkshopSession:
     The crosshair is a fraction of the shown page (start: center) and stays
     where it was set across pages and students until the next click.
 
-    The Auto-Korrektur fills the same pending edits (`apply_auto_plan`) and
+    The Auto-Justierung fills the same pending edits (`apply_auto_plan`) and
     adds review data next to them - ``notes`` (e.g. "unsicher", "leer") and
     ``slot_of`` (which Grundseite a page is), both keyed by pdf and
     original page. They are never PDF edits and go away with `discard`.
@@ -170,7 +170,7 @@ class ScanWorkshopSession:
         return [(pdf, page) for pdf, found in at_position for page in real_pages(found)]
 
     def slot_at(self, pdf: str, original_page: PageKey) -> int | None:
-        """Id of the Grundseite that page is, ``None`` if it is none (or no Auto-Korrektur ran)."""
+        """Id of the Grundseite that page is, ``None`` if it is none (or no Auto-Justierung ran)."""
         return self.slot_of.get(pdf, {}).get(original_page)
 
     def slot_number(self, pdf: str, original_page: PageKey) -> int | None:
@@ -405,7 +405,7 @@ class ScanWorkshopSession:
 
     @undo_step("Verwerfen")
     def discard(self) -> None:
-        """Drop every pending edit and the Auto-Korrektur hints (crosshair and position stay)."""
+        """Drop every pending edit and the Auto-Justierung hints (crosshair and position stay)."""
         for pdf, state in self.states.items():
             self.states[pdf] = state.unchanged()
         self.notes.clear()
@@ -413,9 +413,9 @@ class ScanWorkshopSession:
         self.slot_order = []
         self.position = max(1, min(self.position, self.page_count_shown()))
 
-    @undo_step("Auto-Korrektur")
+    @undo_step("Auto-Justierung")
     def apply_auto_plan(self, plans: Mapping[str, AutoPagePlan], slot_count: int) -> list[str]:
-        """Replace the pending edits of the analysed persons by the Auto-Korrektur's suggestion; returns those changed.
+        """Replace the pending edits of the analysed persons by the Auto-Justierung's suggestion; returns those changed.
 
         Locked persons and unknown PDFs are skipped (the caller does not
         analyse them anyway). A plan must list every original page exactly
@@ -453,11 +453,11 @@ class ScanWorkshopSession:
             self.slot_of[pdf] = {new: slots[old] for old, new in zip(kept, self.states[pdf].order) if old in slots}
 
     def note_for(self, pdf: str, original_page: PageKey) -> str:
-        """Review hint of the Auto-Korrektur for that page ("" if none)."""
+        """Review hint of the Auto-Justierung for that page ("" if none)."""
         return self.notes.get(pdf, {}).get(original_page, "")
 
     def _review_pages(self) -> list[tuple[int, int]]:
-        """``(student index, position)`` of every page the Auto-Korrektur asks to check, in exam order.
+        """``(student index, position)`` of every page the Auto-Justierung asks to check, in exam order.
 
         Every hint counts except a plain white page ("leer"): that one is
         already shown as deleted and needs no extra look.

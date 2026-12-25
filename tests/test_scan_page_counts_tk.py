@@ -10,7 +10,7 @@ from tk_test_support import build_pdf, pdf_texts, settle
 from korrektor.adapters.gui import dialog_services
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.submission_roster import adopt_page_counts
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoPagePlan
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoPagePlan
 from korrektor.infrastructure.pdf.page_counts import page_count_mismatches
 from korrektor.infrastructure.pdf.pdf_document_writer import append_marked_stats_page
 
@@ -77,7 +77,7 @@ def test_cancelling_locks_only_this_person(mismatch):
     window._scan_go_student(1)
     window._scan_rotate_key(1)
     assert window._scan_session.changed_pdfs() == ["b.pdf"]
-    window._start_scan_autocorrect()  # the question names who is left out; None = cancelled
+    window._start_scan_auto_adjust()  # the question names who is left out; None = cancelled
     assert "• Anna: PDF passt nicht zur Klausur" in seen["asked"][-1]
 
 

@@ -143,7 +143,7 @@ def test_keys_in_the_fields(workshop):
 def test_leaving_a_field_untouched_is_no_step(workshop):
     window, _folder, _asked, _answers = workshop
     session = window._scan_session
-    session.rotate_by(1.23456789)  # like the Auto-Korrektur: more digits than the fields show
+    session.rotate_by(1.23456789)  # like the Auto-Justierung: more digits than the fields show
     session.shift_by(1.23456789, 9.87654321)
     window._render_scan_workshop()
     before, label = ScanEditSnapshot.of(session), session.history.peek_undo_action()
@@ -174,4 +174,4 @@ def test_nothing_is_undone_while_the_auto_correction_runs(workshop, monkeypatch)
     with monkeypatch.context() as running:
         running.setattr(window, "_scan_auto_run", object())
         _press(window, "Ctrl+Z")
-    assert window._scan_session.changed_pdfs() == ["a.pdf"] and "Auto-Korrektur läuft" in window._status_var.get()
+    assert window._scan_session.changed_pdfs() == ["a.pdf"] and "Auto-Justierung läuft" in window._status_var.get()

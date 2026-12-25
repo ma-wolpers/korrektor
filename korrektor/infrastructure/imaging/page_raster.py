@@ -7,7 +7,7 @@ points sits at pixel coordinate ``(x·scale, y·scale)`` - the same convention
 in `rasterize_page` and `transform_raster`.
 
 `transform_raster` applies a `PageTransform` through its one affine formula
-(`PageTransform.affine`), so the Auto-Korrektur analysis and the Superseite
+(`PageTransform.affine`), so the Auto-Justierung analysis and the Superseite
 overlay of the Scan-Werkstatt place content exactly where
 `render_edited_page`/`write_edited_pdf` and the mark re-mapping put it.
 """

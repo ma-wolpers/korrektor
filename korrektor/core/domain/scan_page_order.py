@@ -1,8 +1,8 @@
-"""Auto-Korrektur of the Scan-Werkstatt: which page of a submission is which Grundseite, and the new order (pure).
+"""Auto-Justierung of the Scan-Werkstatt: which page of a submission is which Grundseite, and the new order (pure).
 
 A *Grundseite* (slot) is one page of the exam as printed - a page of the
 chosen template PDF, or, without a template, a page at least two persons
-have in common. The image analysis (`infrastructure/imaging/scan_autocorrect.py`)
+have in common. The image analysis (`infrastructure/imaging/scan_auto_adjust.py`)
 reduces every scanned page to a `PageFinding`: white? unwritten grid sheet?
 how similar to each Grundseite, and is its print really there? Everything after that is decided here,
 without images, so the rules are easy to read and to test:

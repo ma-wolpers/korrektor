@@ -7,7 +7,7 @@ from tk_test_support import FOCUS_ONLY, build_pdf, pdf_texts, settle
 
 from korrektor.adapters.gui import dialog_services
 from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoPagePlan
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoPagePlan
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import combobox_selection
 
@@ -285,7 +285,7 @@ def test_superpage_overlays_everyone_and_edits_all(scan_window):
 
 
 def _recognise_two_grundseiten(window):
-    """Give both persons Grundseiten 1 and 2 (their pages 1 and 2), as the Auto-Korrektur would; Anna's page 3 is none."""
+    """Give both persons Grundseiten 1 and 2 (their pages 1 and 2), as the Auto-Justierung would; Anna's page 3 is none."""
     plans = {
         "a.pdf": AutoPagePlan(order=[1, 2, 3], edits={}, slot_of={1: 1, 2: 2}, notes={}),
         "b.pdf": AutoPagePlan(order=[1, 2], edits={}, slot_of={1: 1, 2: 2}, notes={}),

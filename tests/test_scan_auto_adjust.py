@@ -1,4 +1,4 @@
-"""Auto-Korrektur end to end on synthetic scans: order, rotation, shift, deletion and review notes."""
+"""Auto-Justierung end to end on synthetic scans: order, rotation, shift, deletion and review notes."""
 
 from pathlib import Path
 
@@ -6,7 +6,7 @@ import fitz
 import pytest
 
 from korrektor.core.domain.scan_page_order import NOTE_BLANK, NOTE_GRID, NOTE_UNMATCHED, MissingPage
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoResult, run_autocorrect
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, run_auto_adjust
 from tests.scan_fixtures import blank_image, grid_image, image_pdf, render_gray, scan_image, scribble, template_pdf
 
 _MM = 72.0 / 25.4
@@ -42,7 +42,7 @@ def scans(tmp_path_factory) -> tuple[Path, dict[str, Path]]:
 
 
 def _run(paths: dict[str, Path], template: Path | None) -> AutoResult:
-    generator = run_autocorrect(list(paths.items()), template=template)
+    generator = run_auto_adjust(list(paths.items()), template=template)
     steps = 0
     try:
         while True:

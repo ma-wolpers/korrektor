@@ -1,6 +1,6 @@
-"""Auto-Korrektur of the Scan-Werkstatt: suggest order, rotation, shift and deletion for every page.
+"""Auto-Justierung of the Scan-Werkstatt: suggest order, rotation, shift and deletion for every page.
 
-`run_autocorrect` is a generator so the GUI can run it in small steps in
+`run_auto_adjust` is a generator so the GUI can run it in small steps in
 the Tk loop (PyMuPDF must stay on the UI thread): every ``next()`` does
 about one page of work and yields a `Progress`; the `AutoResult` comes as
 the generator's return value. Nothing is written - the result only fills
@@ -213,7 +213,7 @@ def _discover(pages: dict[str, list[ScannedPage]], done: int, whole: int) -> Gen
         yield Progress(done + settled, whole, "Grundseiten suchen")
 
 
-def run_autocorrect(sources: Sequence[tuple[str, Path]], *, template: Path | None = None) -> Generator[Progress, None, AutoResult]:
+def run_auto_adjust(sources: Sequence[tuple[str, Path]], *, template: Path | None = None) -> Generator[Progress, None, AutoResult]:
     """Analyse the PDFs ``sources`` (``(name, path)`` per person) and return suggestions; yields progress per page."""
     units = 3 if template is not None else 4
     pages = yield from _read_pages(sources, units)

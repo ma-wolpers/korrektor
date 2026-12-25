@@ -10,7 +10,7 @@ from korrektor.core.domain.scan_page_order import NOTE_UNMATCHED, MatchThreshold
 from korrektor.infrastructure.imaging import tuning
 from korrektor.infrastructure.imaging.page_raster import rasterize_page
 from korrektor.infrastructure.imaging.print_check import print_pattern, print_presence, scan_ink
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoResult, run_autocorrect
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, run_auto_adjust
 from korrektor.infrastructure.imaging.scan_pages import SCALE, Reference
 from tests.scan_fixtures import grid_image, image_pdf, render_gray, scan_image, template_pdf, write_lines
 
@@ -19,7 +19,7 @@ _LIMITS = MatchThresholds(0.35, 0.5, 0.08)
 
 def _run(paths: dict[str, Path], template: Path) -> AutoResult:
     """Run the analysis to its end and return the result."""
-    generator = run_autocorrect(list(paths.items()), template=template)
+    generator = run_auto_adjust(list(paths.items()), template=template)
     try:
         while True:
             next(generator)

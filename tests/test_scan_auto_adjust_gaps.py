@@ -1,4 +1,4 @@
-"""Auto-Korrektur on incomplete scans: random halves of an exam, with and without template, extra sheets, twin pages."""
+"""Auto-Justierung on incomplete scans: random halves of an exam, with and without template, extra sheets, twin pages."""
 
 from __future__ import annotations
 
@@ -10,14 +10,14 @@ import pytest
 
 from korrektor.adapters.gui.main_window_scan_workshop_auto import scan_auto_summary
 from korrektor.core.domain.scan_page_order import NOTE_UNMATCHED, MissingPage
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoResult, run_autocorrect
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, run_auto_adjust
 from tests.scan_fixtures import blank_image, grid_image, image_pdf, render_gray, scan_image, scribble, template_pdf
 
 _PAGES = 6
 
 
 def _run(paths: dict[str, Path], template: Path | None = None) -> AutoResult:
-    generator = run_autocorrect(list(paths.items()), template=template)
+    generator = run_auto_adjust(list(paths.items()), template=template)
     last = 0
     try:
         while True:

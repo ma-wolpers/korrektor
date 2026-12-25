@@ -71,7 +71,7 @@ class MainWindowScanWorkshopMixin:
         actions = widgets.Frame(root, style="Surface.TFrame")
         actions.pack(side=ui.BOTTOM, fill=ui.X, pady=(6, 0))
         widgets.Button(actions, text="Zurück zur Klausur", style="Action.Tinted.TButton", command=self._leave_scan_workshop).pack(side=ui.LEFT)
-        widgets.Button(actions, text="Auto-Korrektur…", style="TButton", command=self._start_scan_autocorrect).pack(side=ui.LEFT, padx=(8, 0))
+        widgets.Button(actions, text="Auto-Justierung…", style="TButton", command=self._start_scan_auto_adjust).pack(side=ui.LEFT, padx=(8, 0))
         widgets.Button(actions, text="Originale wiederherstellen…", style="TButton", command=self._restore_scan_originals).pack(side=ui.LEFT, padx=(8, 0))
         widgets.Button(actions, text="Änderungen übernehmen", style="Action.Primary.TButton", command=self._apply_scan_workshop).pack(side=ui.RIGHT)
         widgets.Button(actions, text="Verwerfen", style="TButton", command=self._discard_scan_workshop).pack(side=ui.RIGHT, padx=(0, 8))
@@ -192,7 +192,7 @@ class MainWindowScanWorkshopMixin:
         The files changed, so the Superseite raster cache is dropped. After
         an apply (``applied``) the recognised Grundseiten stay, renumbered to
         the written pages. GRENZE: after undo/redo they are gone (the old
-        page numbers are unknown there) - a new Auto-Korrektur finds them again.
+        page numbers are unknown there) - a new Auto-Justierung finds them again.
         """
         old = self._scan_session
         session = self._checked_scan_session()
@@ -214,8 +214,8 @@ class MainWindowScanWorkshopMixin:
             self._render_scan_workshop()
 
     def _leave_scan_workshop(self) -> None:
-        """Esc and "Zurück zur Klausur": back to the exam (`_confirm_leave_scan_workshop`); a running Auto-Korrektur is only cancelled, the view stays."""
-        if self._cancel_scan_autocorrect() or not self._confirm_leave_scan_workshop():
+        """Esc and "Zurück zur Klausur": back to the exam (`_confirm_leave_scan_workshop`); a running Auto-Justierung is only cancelled, the view stays."""
+        if self._cancel_scan_auto_adjust() or not self._confirm_leave_scan_workshop():
             return
         self._show_detail_mode()
         self._status_var.set("Scan-Werkstatt verlassen")
@@ -243,7 +243,7 @@ class MainWindowScanWorkshopMixin:
         second question after the first (user rule). If planning fails, the
         error is shown and only "Verwerfen" stays available.
         """
-        self._cancel_scan_autocorrect()
+        self._cancel_scan_auto_adjust()
         session = self._scan_session
         if session is not None and session.changed_pdfs():
             planned = self._plan_scan_workshop_apply()
@@ -264,8 +264,8 @@ class MainWindowScanWorkshopMixin:
         return True
 
     def _end_scan_session(self) -> None:
-        """The one way to drop the Werkstatt session (leave, close exam, release files): a running Auto-Korrektur stops first."""
-        self._cancel_scan_autocorrect()
+        """The one way to drop the Werkstatt session (leave, close exam, release files): a running Auto-Justierung stops first."""
+        self._cancel_scan_auto_adjust()
         self._scan_session = None
         if self._scan_view is not None:
             self._scan_view.super_cache.clear()

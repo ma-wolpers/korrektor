@@ -180,7 +180,7 @@ class MainWindowScanWorkshopViewMixin:
         if view.zoom_percent != 100:
             info += f" · Zoom {view.zoom_percent} %"
         if session.review_count():
-            info += f" · Auto-Korrektur: {session.review_count()} Seite(n) prüfen"
+            info += f" · Auto-Justierung: {session.review_count()} Seite(n) prüfen"
         view.info_var.set(info)
 
     def _refresh_scan_slot_dropdown(self) -> None:
@@ -228,7 +228,7 @@ class MainWindowScanWorkshopViewMixin:
     # --- actions (buttons, keys) -----------------------------------------------------
 
     def _scan_active(self) -> bool:
-        """True while the Scan-Werkstatt view is shown with a session and no Auto-Korrektur runs (guards every edit and key)."""
+        """True while the Scan-Werkstatt view is shown with a session and no Auto-Justierung runs (guards every edit and key)."""
         return self._active_view == "scan_workshop" and self._scan_session is not None and not self._scan_auto_running()
 
     def _scan_after(self, changed: bool, locked_message: bool = False) -> None:

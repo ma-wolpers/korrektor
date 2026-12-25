@@ -1,4 +1,4 @@
-"""Real-Tk test of the Scan-Werkstatt Auto-Korrektur (synthetic scans only)."""
+"""Real-Tk test of the Scan-Werkstatt Auto-Justierung (synthetic scans only)."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def auto_window(korrektor_window, tmp_path, monkeypatch):
     window._start_scan_workshop()
     settle(window, 150)
     yield window, template, infos, monkeypatch
-    window._cancel_scan_autocorrect()
+    window._cancel_scan_auto_adjust()
     if window._scan_session is not None:
         window._scan_session.discard()
     window._leave_scan_workshop()
@@ -67,7 +67,7 @@ def _wait_until_done(window, seconds: float = 30.0) -> None:
 def test_auto_correction_without_template_fills_the_pending_edits(auto_window):
     window, _template, infos, monkeypatch = auto_window
     monkeypatch.setattr(dialog_services.choicedialog, "askchoice", lambda *a, **k: "none")
-    window._start_scan_autocorrect()
+    window._start_scan_auto_adjust()
     assert window._scan_auto_running()
     window._scan_rotate_key(1)  # edits are ignored while the analysis runs
     _wait_until_done(window)
@@ -87,12 +87,12 @@ def test_auto_correction_with_template_and_cancel(auto_window):
     monkeypatch.setattr(dialog_services.choicedialog, "askchoice", lambda *a, **k: "template")
     monkeypatch.setattr(dialog_services.filedialog, "askopenfilename", lambda **_k: str(template))
 
-    window._start_scan_autocorrect()
+    window._start_scan_auto_adjust()
     window._leave_scan_workshop()  # Esc / "Zurück": only cancels, the view stays
     assert not window._scan_auto_running() and window._active_view == "scan_workshop"
     assert not window._scan_session.changed_pdfs() and "abgebrochen" in window._status_var.get()
 
-    window._start_scan_autocorrect()
+    window._start_scan_auto_adjust()
     _wait_until_done(window)
     assert window._scan_session.states["a.pdf"].order == [3, 4, 1, 2]
     assert [window._scan_session.slot_number("a.pdf", page) for page in (3, 4, 1, 2)] == [1, 2, 3, None]

@@ -1,4 +1,4 @@
-"""Per-page steps of the Auto-Korrektur: read and measure a page, turn it, compare it, align it.
+"""Per-page steps of the Auto-Justierung: read and measure a page, turn it, compare it, align it.
 
 A `ScannedPage` keeps the analysis raster of one original page together
 with what was measured on it (white? deskew angle) and, once decided, the

@@ -34,7 +34,7 @@ class MainWindowScanWorkshopUndoMixin:
             history=session.history,
             reaches=lambda action: action.scan_exam_id == exam.exam_id and not session.changed_pdfs(),
             place="in der Scan-Werkstatt",
-            blocked_text="Auto-Korrektur läuft - Rückgängig geht erst danach (Esc bricht ab)" if self._scan_auto_running() else None,
+            blocked_text="Auto-Justierung läuft - Rückgängig geht erst danach (Esc bricht ab)" if self._scan_auto_running() else None,
         )
 
     def refresh_scan_edits(self) -> None:

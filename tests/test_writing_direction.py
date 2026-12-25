@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from korrektor.core.domain.scan_page_order import NOTE_TURNED, NOTE_UNMATCHED, PageFinding, SlotAssignment, plan_page_order
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoResult, run_autocorrect
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, run_auto_adjust
 from korrektor.infrastructure.imaging.writing_direction import is_upside_down, uprightness
 from tests.scan_fixtures import blank_image, grid_image, image_pdf, scan_image, template_pdf, write_lines
 
@@ -19,7 +19,7 @@ def _small(image: Image.Image) -> np.ndarray:
 
 def _run(path: Path, template: Path | None = None) -> AutoResult:
     """Analyse one person's PDF."""
-    generator = run_autocorrect([("a.pdf", path)], template=template)
+    generator = run_auto_adjust([("a.pdf", path)], template=template)
     try:
         while True:
             next(generator)

@@ -1,6 +1,6 @@
-"""Scan-Werkstatt: the "Auto-Korrektur…" button - ask once, run the analysis in slices, fill the pending edits.
+"""Scan-Werkstatt: the "Auto-Justierung…" button - ask once, run the analysis in slices, fill the pending edits.
 
-The analysis (`run_autocorrect`) is a generator that must run on the UI
+The analysis (`run_auto_adjust`) is a generator that must run on the UI
 thread (PyMuPDF is not thread-safe). `_scan_auto_tick` advances it for up to
 `_SLICE_SECONDS` per Tk ``after`` tick and shows the progress in the status
 line, so the window stays responsive. While it runs, every Werkstatt edit
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from korrektor.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoResult, Progress, run_autocorrect
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, Progress, run_auto_adjust
 from bw_gui.dialogs import ChoiceOption
 
 _SLICE_SECONDS = 0.05
@@ -27,27 +27,27 @@ _MAX_LISTED = 10
 
 @dataclass
 class ScanAutoRun:
-    """A running Auto-Korrektur: the generator and the pending Tk ``after`` id."""
+    """A running Auto-Justierung: the generator and the pending Tk ``after`` id."""
 
     generator: Generator[Progress, None, AutoResult]
     after_id: str | None = None
 
 
 class MainWindowScanWorkshopAutoMixin:
-    """Auto-Korrektur of the Scan-Werkstatt (button in the action bar)."""
+    """Auto-Justierung of the Scan-Werkstatt (button in the action bar)."""
 
     def _scan_auto_running(self) -> bool:
-        """True while an Auto-Korrektur is being computed."""
+        """True while an Auto-Justierung is being computed."""
         return self._scan_auto_run is not None
 
-    def _start_scan_autocorrect(self) -> None:
+    def _start_scan_auto_adjust(self) -> None:
         """Ask once (with/without template, names what gets replaced), then start the analysis in slices."""
         session = self._scan_session
         if session is None or self._scan_auto_running():
             return
         persons = [pdf for pdf in session.pdfs if pdf not in session.locked]
         if not persons:
-            messagebox.showinfo("Auto-Korrektur", "Alle Personen sind gesperrt:\n" + bullet_listing(session.lock_lines()))
+            messagebox.showinfo("Auto-Justierung", "Alle Personen sind gesperrt:\n" + bullet_listing(session.lock_lines()))
             return
         text = (
             "Korrektor erkennt die Grundseiten, sortiert sie, dreht sie gerade (auch über Kopf), legt sie deckungsgleich "
@@ -61,7 +61,7 @@ class MainWindowScanWorkshopAutoMixin:
         if session.locked:
             text += "\n\nGesperrt sind und unverändert bleiben:\n" + bullet_listing(session.lock_lines())
         choice = choicedialog.askchoice(
-            "Auto-Korrektur",
+            "Auto-Justierung",
             text,
             (
                 ChoiceOption("template", "Mit Vorlage-PDF…", "Danach wählst du die leere Klausur-PDF."),
@@ -81,8 +81,8 @@ class MainWindowScanWorkshopAutoMixin:
                 return
             template = Path(raw)
         folder = Path(self._current_exam.folder_path)
-        self._scan_auto_run = ScanAutoRun(run_autocorrect([(pdf, folder / pdf) for pdf in persons], template=template))
-        self._status_var.set("Auto-Korrektur startet … (Esc bricht ab)")
+        self._scan_auto_run = ScanAutoRun(run_auto_adjust([(pdf, folder / pdf) for pdf in persons], template=template))
+        self._status_var.set("Auto-Justierung startet … (Esc bricht ab)")
         self._scan_auto_tick()
 
     def _scan_auto_tick(self) -> None:
@@ -98,20 +98,20 @@ class MainWindowScanWorkshopAutoMixin:
                 progress = next(run.generator)
         except StopIteration as stop:
             self._scan_auto_run = None
-            self._finish_scan_autocorrect(stop.value)
+            self._finish_scan_auto_adjust(stop.value)
             return
         except Exception as exc:
             self._scan_auto_run = None
-            messagebox.showerror("Auto-Korrektur", f"Die Auto-Korrektur ist fehlgeschlagen:\n{exc}\n\nEs wurde nichts verändert.")
-            self._status_var.set("Auto-Korrektur fehlgeschlagen - nichts verändert")
+            messagebox.showerror("Auto-Justierung", f"Die Auto-Justierung ist fehlgeschlagen:\n{exc}\n\nEs wurde nichts verändert.")
+            self._status_var.set("Auto-Justierung fehlgeschlagen - nichts verändert")
             return
         if progress is not None:
             percent = round(100 * progress.done / max(progress.total, 1))
-            self._status_var.set(f"Auto-Korrektur: {progress.phase} … {percent} % (Esc bricht ab)")
+            self._status_var.set(f"Auto-Justierung: {progress.phase} … {percent} % (Esc bricht ab)")
         run.after_id = self._scan_view.canvas.after(1, self._scan_auto_tick)
 
-    def _cancel_scan_autocorrect(self) -> bool:
-        """Stop a running Auto-Korrektur (nothing changes); True if one was running."""
+    def _cancel_scan_auto_adjust(self) -> bool:
+        """Stop a running Auto-Justierung (nothing changes); True if one was running."""
         run = self._scan_auto_run
         if run is None:
             return False
@@ -119,10 +119,10 @@ class MainWindowScanWorkshopAutoMixin:
         if run.after_id is not None:
             self._scan_view.canvas.after_cancel(run.after_id)
         run.generator.close()
-        self._status_var.set("Auto-Korrektur abgebrochen - nichts verändert")
+        self._status_var.set("Auto-Justierung abgebrochen - nichts verändert")
         return True
 
-    def _finish_scan_autocorrect(self, result: AutoResult) -> None:
+    def _finish_scan_auto_adjust(self, result: AutoResult) -> None:
         """Fill the pending edits, jump to the first page to check, and summarise in one message."""
         session = self._scan_session
         if session is None:
@@ -130,13 +130,13 @@ class MainWindowScanWorkshopAutoMixin:
         try:
             changed = session.apply_auto_plan(result.plans, result.slot_count)
         except ValueError as exc:
-            messagebox.showerror("Auto-Korrektur", f"{exc}\n\nEs wurde nichts verändert. Bitte die Scan-Werkstatt verlassen und neu öffnen.")
-            self._status_var.set("Auto-Korrektur abgebrochen - nichts verändert")
+            messagebox.showerror("Auto-Justierung", f"{exc}\n\nEs wurde nichts verändert. Bitte die Scan-Werkstatt verlassen und neu öffnen.")
+            self._status_var.set("Auto-Justierung abgebrochen - nichts verändert")
             return
         session.go_first_review()
         self._render_scan_workshop()
-        self._status_var.set(f"Auto-Korrektur: {len(changed)} Person(en) vorbelegt - bitte prüfen, dann „Änderungen übernehmen“")
-        messagebox.showinfo("Auto-Korrektur", scan_auto_summary(result, session.display_names, session.review_count()))
+        self._status_var.set(f"Auto-Justierung: {len(changed)} Person(en) vorbelegt - bitte prüfen, dann „Änderungen übernehmen“")
+        messagebox.showinfo("Auto-Justierung", scan_auto_summary(result, session.display_names, session.review_count()))
 
 
 def scan_auto_summary(result: AutoResult, display_names: dict[str, str], review_count: int) -> str:

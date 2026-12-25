@@ -1,4 +1,4 @@
-"""Auto-Korrektur without a template: find the Grundseiten among the submissions themselves.
+"""Auto-Justierung without a template: find the Grundseiten among the submissions themselves.
 
 No submission has to be complete. Every page is a possible *seed*: if a page
 of another person clearly shows the same print (`tuning.MATCH_SAME_PAGE_SCORE`),

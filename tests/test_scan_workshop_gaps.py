@@ -7,7 +7,7 @@ from korrektor.adapters.gui.scan_workshop_state import PdfEditState
 from korrektor.adapters.gui.scan_workshop_texts import page_row, slot_assigned_text, superpage_row
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.scan_page_order import MissingPage
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoPagePlan
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoPagePlan
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 
 
@@ -25,7 +25,7 @@ def _shown(session, pdf: str) -> list[int | None]:
 
 
 def _with_slots(*orders: list[int], count: int = 3) -> ScanWorkshopSession:
-    """Session after an Auto-Korrektur: person i has Grundseiten ``orders[i]`` on pages 1, 2, ..."""
+    """Session after an Auto-Justierung: person i has Grundseiten ``orders[i]`` on pages 1, 2, ..."""
     session = _session(*(len(order) for order in orders))
     session.apply_auto_plan(
         {f"p{i}.pdf": AutoPagePlan(list(range(1, len(slots) + 1)), {}, dict(enumerate(slots, start=1)), {}) for i, slots in enumerate(orders)}, count

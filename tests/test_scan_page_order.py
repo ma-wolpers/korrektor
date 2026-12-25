@@ -1,4 +1,4 @@
-"""Auto-Korrektur page order (pure domain): slot assignment, Grundseiten order, final order and review notes."""
+"""Auto-Justierung page order (pure domain): slot assignment, Grundseiten order, final order and review notes."""
 
 from korrektor.core.domain.scan_page_order import (
     NOTE_BLANK,

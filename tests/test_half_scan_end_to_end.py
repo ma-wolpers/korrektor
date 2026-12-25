@@ -1,4 +1,4 @@
-"""The whole way of an incomplete scan, without windows: Auto-Korrektur -> apply -> regions -> points -> grade -> PDF -> Nachscan -> undo.
+"""The whole way of an incomplete scan, without windows: Auto-Justierung -> apply -> regions -> points -> grade -> PDF -> Nachscan -> undo.
 
 Synthetic exam of four pages with one task of 10 points each. Anna is
 complete, Ben lacks pages 2 and 4 and brings page 2 later (Nachscan).
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import fitz
 import pytest
-from test_scan_autocorrect_gaps import _run, _scan
+from test_scan_auto_adjust_gaps import _run, _scan
 from test_scan_workshop_apply import _apply, _FakeApp, dialogs  # noqa: F401  (fixture)
 
 from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
@@ -52,8 +52,8 @@ def half_exam(tmp_path):
     return controller, deps.exam_repository, deps.exam_repository.load_exam(exam_file), exam_file, template
 
 
-def _autocorrect(controller, exam, template):
-    """Run the Auto-Korrektur over the exam's PDFs and apply its suggestion."""
+def _auto_adjust(controller, exam, template):
+    """Run the Auto-Justierung over the exam's PDFs and apply its suggestion."""
     folder = Path(exam.folder_path)
     result = _run({student.pdf_filename: folder / student.pdf_filename for student in exam.students}, template)
     return _apply(controller, exam, lambda session: session.apply_auto_plan(result.plans, result.slot_count))
@@ -72,7 +72,7 @@ def test_from_a_half_scan_to_the_grade_and_back(half_exam, tmp_path, dialogs):  
     controller, repository, exam, exam_file, template = half_exam
     folder = tmp_path / "exam"
 
-    exam = _autocorrect(controller, exam, template)
+    exam = _auto_adjust(controller, exam, template)
     ben = exam.students[1]
     assert (ben.missing_pages, ben.pdf_page_count, ben.pages()) == ((2, 4), 2, [1, 3])
     assert exam.students[0].missing_pages == () and exam.standard_page_count == 4
@@ -105,7 +105,7 @@ def test_from_a_half_scan_to_the_grade_and_back(half_exam, tmp_path, dialogs):  
     waiting = controller.compute_exam_evaluation_for_exam(exam=exam, scores=scores)
     assert waiting.grade_reasons == {"b": REASON_PAGES_OPEN}  # the new page is not assigned to anything yet
 
-    exam = _autocorrect(controller, exam, template)
+    exam = _auto_adjust(controller, exam, template)
     ben = exam.students[1]
     assert (ben.missing_pages, ben.pdf_page_count) == ((4,), 3)
     assert [mark.page_number for mark in exam.pdf_annotations if mark.student_pdf == "b.pdf"] == [3] and ben.pdf_page(3) == 3

@@ -10,7 +10,7 @@ from korrektor.adapters.gui.scan_workshop_state import PdfEditState
 from korrektor.adapters.gui.scan_workshop_texts import page_row
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.page_geometry import PageTransform, normalize_rotation, quarter_turns
-from korrektor.infrastructure.imaging.scan_autocorrect import AutoPagePlan
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoPagePlan
 from korrektor.infrastructure.pdf.page_editing import PageEdit, render_edited_page, source_transform, write_edited_pdf
 
 
@@ -269,7 +269,7 @@ def test_shift_step_setting_is_clamped():
     assert clamp_scan_shift_step("abc") == 0.5
 
 
-# --- Auto-Korrektur in the session ------------------------------------------------------
+# --- Auto-Justierung in the session ------------------------------------------------------
 
 def _plan(order, edits=None, notes=None, slots=None) -> AutoPagePlan:
     return AutoPagePlan(order=order, edits=edits or {}, slot_of=slots or {}, notes=notes or {})
