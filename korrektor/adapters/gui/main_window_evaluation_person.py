@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from korrektor.adapters.gui import evaluation_format as fmt
 from korrektor.adapters.gui.main_window_constants import COMPETENCY_CHART_SCOPE_LABELS, COMPETENCY_CHART_TYPE_LABELS
+from korrektor.core.domain.report_sections import absence_note
 from korrektor.core.domain.student_result import category_competency_percentages, task_competency_percentages
 from korrektor.infrastructure.rendering.competency_chart_renderer import figure_to_png_bytes, render_bar_chart, render_radar_chart
 
@@ -80,15 +81,17 @@ class MainWindowEvaluationPersonMixin:
             grade = f" | Note: {result.grade_label} ({result.grade_percentage:g} %)"
         else:
             grade = f" | Note: – ({self._evaluation_data.grade_reasons.get(result.student_id, '')})"
-        self._evaluation_person_summary_var.set(f"Gesamt: {fmt.points(result.total_achieved_points, result.total_max_points)}{grade}")
+        total = fmt.points(result.total_achieved_points, result.total_max_points, is_absent=result.all_absent)
+        absence = absence_note(result.absent_codes, result.pages_missing)
+        self._evaluation_person_summary_var.set(f"Gesamt: {total}{grade}" + (f"\n{absence}" if absence else ""))
         tasks_tree = self._evaluation_person_tasks_tree
         tasks_tree.delete(*tasks_tree.get_children())
         for task in result.task_results:
-            tasks_tree.insert("", ui.END, text=task.task_code, values=(task.category_name, fmt.task_points(task.achieved_points, task.max_points, task.is_bonus)))
+            tasks_tree.insert("", ui.END, text=task.task_code, values=(task.category_name, fmt.task_points(task.achieved_points, task.max_points, task.is_bonus, is_absent=task.is_absent)))
         categories_tree = self._evaluation_person_categories_tree
         categories_tree.delete(*categories_tree.get_children())
         for category in result.category_results:
-            categories_tree.insert("", ui.END, text=category.name, values=(fmt.points(category.achieved_points, category.max_points),))
+            categories_tree.insert("", ui.END, text=category.name, values=(fmt.points(category.achieved_points, category.max_points, is_absent=category.is_absent),))
         self._refresh_evaluation_person_chart()
 
     def _refresh_evaluation_person_chart(self) -> None:

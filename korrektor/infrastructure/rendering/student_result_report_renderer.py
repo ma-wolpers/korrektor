@@ -3,12 +3,14 @@ from __future__ import annotations
 from matplotlib.figure import Figure
 
 from korrektor.core.domain.report_sections import (
+    ABSENT_TEXT,
     ALL_REPORT_SECTIONS,
     SECTION_CATEGORIES,
     SECTION_CHART,
     SECTION_COURSE_GRADE,
     SECTION_SUMMARY,
     SECTION_TASKS,
+    absence_note,
 )
 from korrektor.core.domain.student_result import (
     StudentResult,
@@ -30,7 +32,7 @@ def _headline_parts(result: StudentResult, sections: frozenset[str]) -> list[str
     """
     parts: list[str] = []
     if SECTION_SUMMARY in sections:
-        total_text = f"Gesamt: {_format_points(result.total_achieved_points, result.total_max_points)}"
+        total_text = f"Gesamt: {_format_points(result.total_achieved_points, result.total_max_points, is_absent=result.all_absent)}"
         if result.grade_label is not None:
             total_text += f"  |  Note: {result.grade_label} ({result.grade_percentage:g}%)"
         parts.append(total_text)
@@ -39,8 +41,10 @@ def _headline_parts(result: StudentResult, sections: frozenset[str]) -> list[str
     return parts
 
 
-def _format_points(achieved: float | None, max_points: float, is_bonus: bool = False) -> str:
-    """"1 / 2", "- / 2" while unscored; a bonus task gets " (Bonus)" (its maximum is not in the total)."""
+def _format_points(achieved: float | None, max_points: float, is_bonus: bool = False, *, is_absent: bool = False) -> str:
+    """"1 / 2", "- / 2" while unscored, "entfällt" if the page is missing; a bonus task gets " (Bonus)" (its maximum is not in the total)."""
+    if is_absent:
+        return ABSENT_TEXT
     text = f"- / {max_points:g}" if achieved is None else f"{achieved:g} / {max_points:g}"
     return text + (" (Bonus)" if is_bonus else "")
 
@@ -94,6 +98,9 @@ def render_student_result_report(
         summary_axes = fig.add_axes((0.06, cursor - height, 0.88, height))
         summary_axes.axis("off")
         summary_axes.text(0.0, 0.5, "  |  ".join(headline), fontsize=12, va="center")
+        absence = absence_note(result.absent_codes, result.pages_missing) if SECTION_SUMMARY in sections else ""
+        if absence:
+            summary_axes.text(0.0, -0.05, absence, fontsize=9, va="center", wrap=True)
         cursor -= height + 0.05
 
     if show_tasks or show_categories:
@@ -115,7 +122,7 @@ def render_student_result_report(
             if result.task_results:
                 task_axes.table(
                     cellText=[
-                        [task.task_code, task.category_name, _format_points(task.achieved_points, task.max_points, task.is_bonus)]
+                        [task.task_code, task.category_name, _format_points(task.achieved_points, task.max_points, task.is_bonus, is_absent=task.is_absent)]
                         for task in result.task_results
                     ],
                     colLabels=["Aufgabe", "Kategorie", "Punkte"],
@@ -128,7 +135,7 @@ def render_student_result_report(
             if result.category_results:
                 category_axes.table(
                     cellText=[
-                        [category.name, _format_points(category.achieved_points, category.max_points)]
+                        [category.name, _format_points(category.achieved_points, category.max_points, is_absent=category.is_absent)]
                         for category in result.category_results
                     ],
                     colLabels=["Kategorie", "Punkte"],

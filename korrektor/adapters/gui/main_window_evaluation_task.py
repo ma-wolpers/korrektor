@@ -80,7 +80,7 @@ class MainWindowEvaluationTaskMixin:
         tree.delete(*tree.get_children())
         for row in rows:
             tree.insert("", ui.END, iid=row.student_id, values=(
-                row.display_name, fmt.points(row.achieved_points, row.max_points), fmt.percent(row.percent), "✓" if row.finished else ""))
+                row.display_name, fmt.points(row.achieved_points, row.max_points, is_absent=row.is_absent), fmt.percent(row.percent), "✓" if row.finished else ""))
         tree.configure(height=max(1, len(rows)))
         figure = render_count_bar_chart(points_histogram(rows), xlabel="Punkte", ylabel="Personen")
         self._evaluation_photos["task_chart"] = ui.PhotoImage(data=figure_to_png_bytes(figure))

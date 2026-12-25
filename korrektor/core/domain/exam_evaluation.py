@@ -6,8 +6,9 @@ category or grade differently.
 
 Contracts (see ``docs/ARCHITEKTUR.md`` "Auswertung"):
 
-* **Population** is always every person of the exam (``exam.students``); every person has
-  a PDF. ``total_count`` = number of persons.
+* **Population** is every person of the exam (``exam.students``); per task only those who
+  have it: a task whose page is missing in someone's scan ("entfällt", ``TaskResult.is_absent``)
+  counts for that person neither in ``total_count`` nor in ``finished_count``.
 * **Scored** means a value exists in the score CSV (``TaskResult.achieved_points is not None``);
   **0 points are scored**. A missing value is "unscored" and never becomes 0.
 * **Finished** ("fertig korrigiert") is a separate fact (``PersonTaskCompletion``); a task
@@ -27,18 +28,22 @@ from korrektor.core.domain.models import PersonTaskCompletion, TaskDefinition
 from korrektor.core.domain.student_result import StudentResult, category_competency_percentages
 
 REASON_NO_SCALE = "kein Notenschlüssel"
+REASON_ALL_ABSENT = "keine Aufgabe im Scan"
+REASON_PAGES_OPEN = "Seiten noch nicht zugeordnet"
 REASON_INCOMPLETE = "unvollständig bewertet"
 REASON_NO_REQUIRED = "keine Pflichtaufgaben (nur Bonus)"
 REASON_BELOW_LOWEST = "unter der niedrigsten Stufe"
 AVERAGE_NOT_NUMERIC = "Notenlabels nicht rein numerisch"
 AVERAGE_NO_GRADES = "noch keine Noten"
+_REASONS = (REASON_NO_SCALE, REASON_ALL_ABSENT, REASON_PAGES_OPEN, REASON_INCOMPLETE, REASON_NO_REQUIRED, REASON_BELOW_LOWEST)
+"""Every reason for a missing grade, in the order they are checked and listed."""
 _NUMERIC_LABEL = re.compile(r"^\d+([.,]\d+)?$")
 _NUMERIC_SCALE_TYPES = frozenset({SCALE_TYPE_SCHOOL_1_6, SCALE_TYPE_POINTS_0_15})
 
 
 @dataclass(frozen=True)
 class TaskStatistics:
-    """Statistics of one task over all persons (see module contracts)."""
+    """Statistics of one task over the persons who have it (see module contracts)."""
 
     task_code: str
     max_points: float
@@ -57,9 +62,8 @@ class GradeDistribution:
     """Grade counts in scale order plus why persons have no grade.
 
     ``rows``: every threshold label of the snapshot (highest ``min_percent`` first), also
-    with 0 persons; empty without a snapshot. ``ungraded``: ``(reason, count)`` for the
-    reasons ``REASON_NO_SCALE``, ``REASON_INCOMPLETE``, ``REASON_NO_REQUIRED``, ``REASON_BELOW_LOWEST`` (only
-    non-zero ones, in that order). ``graded_count + sum(ungraded) == total_count``.
+    with 0 persons; empty without a snapshot. ``ungraded``: ``(reason, count)`` for
+    `_REASONS` (only non-zero ones, in that order). ``graded_count + sum(ungraded) == total_count``.
     ``average_grade`` is set only for numeric scales (see ``grade_distribution``);
     otherwise ``average_note`` says why.
     """
@@ -81,6 +85,7 @@ class TaskRow:
     max_points: float
     percent: float | None
     finished: bool
+    is_absent: bool = False
 
 
 @dataclass(frozen=True)
@@ -105,20 +110,21 @@ def task_statistics(
     """One ``TaskStatistics`` per task, in the order of ``tasks`` (``exam.tasks``)."""
     statistics = []
     for task in tasks:
-        values = [
-            item.achieved_points
+        having = [
+            (result.student_id, item.achieved_points)
             for result in results
             for item in result.task_results
-            if item.task_code == task.code and item.achieved_points is not None
+            if item.task_code == task.code and not item.is_absent
         ]
+        values = [achieved for _student_id, achieved in having if achieved is not None]
         average = sum(values) / len(values) if values else None
         statistics.append(
             TaskStatistics(
                 task_code=task.code,
                 max_points=float(task.max_points),
                 scored_count=len(values),
-                total_count=len(results),
-                finished_count=sum(1 for result in results if (result.student_id, task.code) in finished),
+                total_count=len(having),
+                finished_count=sum(1 for student_id, _achieved in having if (student_id, task.code) in finished),
                 average=average,
                 average_percent=(average / task.max_points * 100.0) if average is not None and task.max_points > 0 else None,
                 minimum=min(values) if values else None,
@@ -135,6 +141,10 @@ def grade_reason(result: StudentResult, snapshot: GradingScaleSnapshot | None) -
         return None
     if snapshot is None:
         return REASON_NO_SCALE
+    if result.all_absent:
+        return REASON_ALL_ABSENT
+    if result.pages_open:
+        return REASON_PAGES_OPEN
     if result.total_achieved_points is None:
         return REASON_INCOMPLETE
     if result.total_max_points <= 0:
@@ -150,7 +160,7 @@ def grade_distribution(results: Sequence[StudentResult], snapshot: GradingScaleS
     **and** at least one person is graded. No further guessing (e.g. "2+" is not 2).
     """
     reasons = Counter(reason for result in results if (reason := grade_reason(result, snapshot)) is not None)
-    ungraded = [(reason, reasons[reason]) for reason in (REASON_NO_SCALE, REASON_INCOMPLETE, REASON_NO_REQUIRED, REASON_BELOW_LOWEST) if reasons[reason]]
+    ungraded = [(reason, reasons[reason]) for reason in _REASONS if reasons[reason]]
     graded = [result.grade_label for result in results if result.grade_label is not None]
     if snapshot is None:
         return GradeDistribution(ungraded=ungraded, average_note=AVERAGE_NO_GRADES)
@@ -193,7 +203,7 @@ def task_rows(results: Sequence[StudentResult], finished: set[tuple[str, str]], 
         percent = (item.achieved_points / item.max_points * 100.0) if item.achieved_points is not None and item.max_points > 0 else None
         rows.append(
             TaskRow(result.student_id, result.display_name, item.achieved_points, item.max_points, percent,
-                    (result.student_id, task_code) in finished)
+                    (result.student_id, task_code) in finished, item.is_absent)
         )
     return rows
 

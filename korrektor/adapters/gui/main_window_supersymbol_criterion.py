@@ -29,6 +29,7 @@ from korrektor.core.domain.blattwerk_catalog import Expectation
 from korrektor.core.domain.expectation_horizon import numbered
 from korrektor.core.domain.expectation_scoring import is_counted
 from korrektor.core.domain.score_filter import FilterOperator, compute_student_value, tick_count_values
+from korrektor.core.domain.task_regions import absent_tasks
 
 from bw_gui.runtime import on_combobox_select, ui, widgets
 
@@ -161,7 +162,8 @@ class MainWindowSupersymbolCriterionMixin:
     def _supersymbol_condition(self, task_codes: list[str]) -> Condition | None:
         """``(value per person, operator, target)`` of the filter, or ``None`` after telling what is wrong.
 
-        Points: the sum of ``task_codes`` (`compute_student_value`). An
+        Points: the sum of those ``task_codes`` the person has (`compute_student_value`,
+        `absent_tasks`: a missing page does not exclude them from "Aufgabe 2 gesamt"). An
         expectation: how often it is ticked (`tick_count_values`) - a box as
         "abgehakt" (``>= 1``) / "nicht abgehakt" (``== 0``), a deduction per
         mistake with the typed whole number. People without a value are never
@@ -190,4 +192,9 @@ class MainWindowSupersymbolCriterionMixin:
             messagebox.showerror("Ungültiger Wert", "Bitte eine Zahl als Filterwert eingeben.")
             return None
         scores = self._controller.load_scores_for_exam(exam=exam)
-        return {sid: compute_student_value(scores.get(sid, {}), task_codes) for sid in student_ids}, operator, target_value
+        values: dict[str, float | None] = {}
+        for student in exam.students:
+            points = scores.get(student.student_id, {})
+            absent = absent_tasks(exam, student, points)
+            values[student.student_id] = compute_student_value(points, [code for code in task_codes if code not in absent])
+        return values, operator, target_value

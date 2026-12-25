@@ -5,10 +5,13 @@ from typing import Sequence
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.models import StudentExam
+from korrektor.core.domain.submission_roster import uneven_page_counts
 from korrektor.core.domain.task_regions import next_free_label, shared_page_problem
 
 from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Switch
+
+UNEVEN_PAGES_HINT = "ungleiche Seitenzahlen: Fehlt bei jemandem eine Seite, trag sie zuerst in der Scan-Werkstatt ein"
 
 
 class MainWindowReadingMixin:
@@ -82,7 +85,7 @@ class MainWindowReadingMixin:
         self._show_view("reading")
         self._refresh_region_editor()
         self._render_current_reading_page()
-        self._status_var.set("Zuschnitt aktiv")
+        self._status_var.set("Zuschnitt aktiv" + (f" - {UNEVEN_PAGES_HINT}" if uneven_page_counts(self._current_exam.students) else ""))
 
     def _change_reading_page(self, delta: int) -> None:
         """↑/↓ and "▲ Seite"/"Seite ▼" in Schritt 1: previous/next page (no wrap-around).

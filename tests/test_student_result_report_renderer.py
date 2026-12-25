@@ -5,6 +5,7 @@ from korrektor.core.domain.course_grades import CourseGradeEntry
 from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
 from korrektor.core.domain.models import TaskCategory, TaskDefinition
 from korrektor.core.domain.report_sections import ALL_REPORT_SECTIONS, REPORT_SECTIONS, SECTION_COURSE_GRADE
+from korrektor.core.domain.student_absence import NOTHING_ABSENT
 from korrektor.core.domain.student_result import compute_student_result
 from korrektor.infrastructure.rendering.competency_chart_renderer import save_figure
 from korrektor.infrastructure.rendering.student_result_report_renderer import render_student_result_report
@@ -34,6 +35,7 @@ def _result():
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg"},
         grading_scale_snapshot=snapshot,
         course_grade=None,
+        absence=NOTHING_ABSENT,
     )
 
 
@@ -94,6 +96,7 @@ def test_render_student_result_report_handles_no_categories_no_grade() -> None:
         category_assignments={},
         grading_scale_snapshot=None,
         course_grade=None,
+        absence=NOTHING_ABSENT,
     )
 
     fig = render_student_result_report(result)
@@ -165,6 +168,7 @@ def test_report_marks_bonus_tasks_in_the_points_column() -> None:
         category_assignments={},
         grading_scale_snapshot=None,
         course_grade=None,
+        absence=NOTHING_ABSENT,
     )
     table = render_student_result_report(result).axes[1].tables[0]
     points = {table[row, 0].get_text().get_text(): table[row, 2].get_text().get_text() for row in range(1, 3)}

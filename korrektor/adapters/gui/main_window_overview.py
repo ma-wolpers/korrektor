@@ -263,7 +263,9 @@ class MainWindowOverviewMixin:
         extras = [f"Klasse: {exam.school_class}"] * bool(exam.school_class) + [f"Fach: {exam.subject}"] * bool(exam.subject)
         self._detail_name.set(" · ".join([f"Name: {exam.exam_name}", *extras]))
         self._detail_pages.set(f"Standardseiten: {exam.standard_page_count}")
-        self._detail_students.set(f"Schüler:innen: {len(exam.students)}")
+        incomplete = sum(bool(student.missing_pages) for student in exam.students)
+        missing = f" (bei {incomplete} {'Person' if incomplete == 1 else 'Personen'} fehlen Seiten)" if incomplete else ""
+        self._detail_students.set(f"Schüler:innen: {len(exam.students)}{missing}")
         self._detail_regions.set(f"Fertig korrigiert {progress.corrected_task_count}/{progress.total_task_count} Aufgaben")
         flags = []
         if progress.has_unassigned_extra_pages:

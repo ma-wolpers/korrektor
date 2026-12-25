@@ -39,7 +39,7 @@ class MainWindowEvaluationOverviewMixin:
             parent, style="Muted.TLabel", justify=ui.LEFT,
             text="Klick auf einen Namen: Auswertung der Person · Klick auf eine Aufgabe: Auswertung der Aufgabe\n"
                  "Strg- bzw. Umschalt-Klick wählt mehrere Personen für Feedbackseite und Export aus.\n"
-                 "„–“ = noch nicht bewertet · „+“ vor dem Maximum = Bonusaufgabe (zählt nicht zur möglichen Gesamtpunktzahl).",
+                 "„–“ = noch nicht bewertet · „entfällt“ = Seite fehlt im Scan, zählt nicht mit · „+“ vor dem Maximum = Bonusaufgabe (zählt nicht zur möglichen Gesamtpunktzahl).",
         ).pack(anchor=ui.W)
         table = widgets.Frame(parent)
         table.pack(fill=ui.X, pady=(6, 0))
@@ -91,8 +91,8 @@ class MainWindowEvaluationOverviewMixin:
         for result in data.results:
             values = (
                 result.display_name,
-                *(fmt.number(task.achieved_points) for task in result.task_results),
-                fmt.points(result.total_achieved_points, result.total_max_points),
+                *(fmt.number(task.achieved_points, is_absent=task.is_absent) for task in result.task_results),
+                fmt.points(result.total_achieved_points, result.total_max_points, is_absent=result.all_absent),
                 result.grade_label or fmt.UNSCORED,
                 result.course_grade.value if result.course_grade is not None else "",
                 "✓" if appended.get(result.student_id) else "",

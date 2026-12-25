@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Die Auswertung rechnet nur mit den Seiten, die da sind.** Fehlt jemandem die Seite zu einer Aufgabe, zählt sie weder bei den Punkten noch beim Maximum: 24 von 30 Punkten sind 80 %, auch wenn die ganze Klausur 40 hat. Kategorien, Klassenschnitt und eingefügte Werte (Punkte, Prozent, Note) rechnen genauso. In den Tabellen steht dann „entfällt“, auf der Feedbackseite zusätzlich „Ohne Aufgabe 4a (Seite fehlt im Scan)“.
+  - Das gilt für jede Aufgabe, zu der eine Person keinen Bereich hat, also auch für eine, die nur bei anderen auf einer Einzelseite liegt.
+  - Hat die Person noch Seiten, die keiner Aufgabe zugeordnet sind, gibt es keine Note („Seiten noch nicht zugeordnet“). So führt ein vergessener Zuschnitt nicht zu einer zu guten Note.
+  - Die Klausuransicht zeigt, bei wie vielen Personen Seiten fehlen. Der Zuschnitt weist auf ungleiche Seitenzahlen hin.
 - **Die Korrektur überspringt Personen, denen die Seite zur Aufgabe fehlt.** Mit ←/→ kommst du nur noch zu Personen, die die Aufgabe haben; die Statuszeile nennt die übersprungenen. „Alle fertig“ und der Fortschritt zählen ebenso. In der Auswahl „Abgabe“ stehen sie weiter mit „(Seite fehlt)“: Trägst du dort Punkte ein, zählt die Aufgabe für sie wieder normal.
   - Steht eine Aufgabe auf zwei Seiten und eine davon fehlt, korrigierst du wie gewohnt; oben steht, welche Seite fehlt.
   - „Namen erfassen“ zeigt die erste vorhandene Seite, wenn die Seite mit dem Namensfeld fehlt.

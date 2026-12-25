@@ -8,6 +8,7 @@ from bw_gui.files import BatchItem
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.export_feedback import batch_rejection_text, failed_item_texts, warn_if_not_opened, written_owners
 from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.student_absence import student_absence
 from korrektor.core.domain.student_result import StudentResult, compute_student_result
 from korrektor.infrastructure.export_service import export_batch_through_service
 from korrektor.infrastructure.repositories.file_utils import sanitize_filename_stem
@@ -30,15 +31,17 @@ class UiIntentControllerStudentResultMixin:
         if student is None:
             return None
         all_tasks = list(exam.tasks)
+        points = scores.get(student_id, {})
         return compute_student_result(
             student_id=student.student_id,
             display_name=student.display_name,
-            scores_by_task=scores.get(student_id, {}),
+            scores_by_task=points,
             all_tasks=all_tasks,
             categories=exam.task_categories,
             category_assignments=exam.task_category_assignments,
             grading_scale_snapshot=exam.grading_scale_snapshot,
             course_grade=exam.course_grades.entry_for(student_id) if exam.course_grades is not None else None,
+            absence=student_absence(exam, student, points),
         )
 
     def export_student_results(

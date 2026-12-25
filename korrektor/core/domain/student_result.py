@@ -6,6 +6,7 @@ from korrektor.core.domain.course_grades import CourseGradeEntry
 from korrektor.core.domain.grading import GradingError, resolve_grade
 from korrektor.core.domain.grading_scale import GradingScaleSnapshot
 from korrektor.core.domain.models import TaskCategory, TaskDefinition
+from korrektor.core.domain.student_absence import StudentAbsence
 
 
 @dataclass(slots=True)
@@ -23,6 +24,8 @@ class TaskResult:
     """
     is_bonus: bool = False
     """Bonus task (`TaskDefinition.is_bonus`): its `max_points` stay out of every sum's maximum, see `_summarize`."""
+    is_absent: bool = False
+    """"entfällt": the person's scan has no page with this task; it is in no sum at all (`StudentAbsence`)."""
 
 
 @dataclass(slots=True)
@@ -36,12 +39,14 @@ class CategoryResult:
     a category total is only meaningful once every task in it has a value,
     same "no silent 0" rule as `TaskResult`. Bonus tasks count like the total
     (`_summarize`), so a category may exceed 100 % or have ``max_points == 0``.
+    ``is_absent``: the person has none of its tasks.
     """
 
     category_id: str | None
     name: str
     max_points: float
     achieved_points: float | None
+    is_absent: bool = False
 
 
 @dataclass(slots=True)
@@ -58,6 +63,20 @@ class StudentResult:
     grade_percentage: float | None = None
     course_grade: CourseGradeEntry | None = None
     """Eingelesene Note der Person (z. B. Trendnote), unverändert durchgereicht; ``None`` ohne Note."""
+    pages_missing: bool = False
+    """The person's scan lacks at least one page."""
+    pages_open: bool = False
+    """Tasks seem absent while pages are still unassigned: no grade until that is decided."""
+
+    @property
+    def absent_codes(self) -> list[str]:
+        """Tasks that do not count for this person, in task order."""
+        return [task.task_code for task in self.task_results if task.is_absent]
+
+    @property
+    def all_absent(self) -> bool:
+        """True if the person has none of the exam's tasks."""
+        return _none_present(self.task_results)
 
 
 def task_competency_percentages(result: StudentResult) -> list[tuple[str, float]]:
@@ -88,13 +107,24 @@ def category_competency_percentages(result: StudentResult) -> list[tuple[str, fl
     ]
 
 
+def _none_present(task_results: list[TaskResult]) -> bool:
+    """True if the person has none of these (at least one) tasks."""
+    return bool(task_results) and all(task.is_absent for task in task_results)
+
+
 def _summarize(task_results: list[TaskResult]) -> tuple[float, float | None]:
     """``(max, achieved)`` of a group of tasks - the one sum rule for the total and every category.
 
     ``max`` leaves out bonus tasks, ``achieved`` includes them, so a person may reach
     more than 100 %. ``achieved`` is ``None`` as soon as any task - bonus included -
     is unscored (a bonus task not worked on is scored 0, never silently skipped).
+    Absent tasks count for neither: 24 points of the 30 on the pages there are are
+    80 %, whatever the missing pages would have given (user decision 2026-12-25).
+    With only absent tasks there is nothing to sum: ``(0, None)``.
     """
+    if _none_present(task_results):
+        return 0.0, None
+    task_results = [task for task in task_results if not task.is_absent]
     max_points = sum(task.max_points for task in task_results if not task.is_bonus)
     if any(task.achieved_points is None for task in task_results):
         return max_points, None
@@ -111,6 +141,7 @@ def compute_student_result(
     category_assignments: dict[str, str],
     grading_scale_snapshot: GradingScaleSnapshot | None,
     course_grade: CourseGradeEntry | None,
+    absence: StudentAbsence,
 ) -> StudentResult:
     """Assemble one student's complete Auswertung from already-loaded, primitive inputs.
 
@@ -129,7 +160,10 @@ def compute_student_result(
     missing simply leaves `grade_label`/`grade_percentage` as `None`,
     never a silent fallback grade. `course_grade` (eingelesene Note, z. B. aus
     Kartograph) is not computed here, only passed through to the result so
-    every Feedbackseite path reads it from the same place.
+    every Feedbackseite path reads it from the same place. ``absence`` names the
+    tasks this person's scan does not contain; they are left out of every sum.
+    While a page is still unassigned such a task may simply not be cut out
+    yet, then there is no grade (it would be too good).
     """
     category_name_by_id = {category.category_id: category.name for category in categories}
     task_results = [
@@ -139,9 +173,11 @@ def compute_student_result(
             achieved_points=scores_by_task.get(task.code),
             category_name=category_name_by_id.get(category_assignments.get(task.code), "Unkategorisiert"),
             is_bonus=task.is_bonus,
+            is_absent=task.code in absence.tasks,
         )
         for task in all_tasks
     ]
+    undecided = absence.undecided([task.code for task in all_tasks])
 
     buckets: dict[str | None, list[TaskResult]] = {}
     for task_result in task_results:
@@ -155,20 +191,20 @@ def compute_student_result(
             continue
         max_points, achieved_points = _summarize(bucket)
         category_results.append(
-            CategoryResult(category_id=category.category_id, name=category.name, max_points=max_points, achieved_points=achieved_points)
+            CategoryResult(category.category_id, category.name, max_points, achieved_points, is_absent=_none_present(bucket))
         )
     uncategorized_bucket = buckets.get(None)
     if uncategorized_bucket:
         max_points, achieved_points = _summarize(uncategorized_bucket)
         category_results.append(
-            CategoryResult(category_id=None, name="Unkategorisiert", max_points=max_points, achieved_points=achieved_points)
+            CategoryResult(None, "Unkategorisiert", max_points, achieved_points, is_absent=_none_present(uncategorized_bucket))
         )
 
     total_max_points, total_achieved_points = _summarize(task_results)
 
     grade_label: str | None = None
     grade_percentage: float | None = None
-    if grading_scale_snapshot is not None and total_achieved_points is not None and total_max_points > 0:
+    if not undecided and grading_scale_snapshot is not None and total_achieved_points is not None and total_max_points > 0:
         try:
             result = resolve_grade(total_achieved_points, total_max_points, grading_scale_snapshot)
         except GradingError:
@@ -187,4 +223,6 @@ def compute_student_result(
         grade_label=grade_label,
         grade_percentage=grade_percentage,
         course_grade=course_grade,
+        pages_missing=absence.pages_missing,
+        pages_open=undecided,
     )

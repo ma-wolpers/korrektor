@@ -47,3 +47,18 @@ REPORT_SECTIONS: tuple[ReportSection, ...] = (
 
 ALL_REPORT_SECTIONS: frozenset[str] = frozenset(section.key for section in REPORT_SECTIONS)
 """Schlüssel aller Bausteine: Vorgabe für „Feedbackseite anhängen“ und den Einzelexport (alles zeigen)."""
+
+ABSENT_TEXT = "entfällt"
+"""Statt der Punkte, wenn die Seite mit der Aufgabe im Scan fehlt (Feedbackseite und Fenster „Auswertung“)."""
+
+
+def absence_note(codes: list[str], pages_missing: bool) -> str:
+    """Satz unter der Gesamtzeile: „Ohne Aufgabe 2A, 2B (Seite fehlt im Scan)“; leer, wenn nichts entfällt.
+
+    Args:
+        codes: Aufgaben, die bei der Person nicht zählen (``StudentResult.absent_codes``).
+        pages_missing: Ob im Scan Seiten fehlen; sonst gab es für die Person nur keinen Bereich.
+    """
+    if not codes:
+        return ""
+    return f"Ohne Aufgabe {', '.join(codes)}" + (" (Seite fehlt im Scan)" if pages_missing else "")

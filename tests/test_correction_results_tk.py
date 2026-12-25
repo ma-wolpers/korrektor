@@ -123,10 +123,22 @@ def test_a_missing_value_or_scale_inserts_nothing_and_names_the_reason(results):
     assert not _click_pdf(window, 500.0, 700.0)
     assert "Notenschlüssel" in window.errors[-1]
 
-    _choose(window, "Prozent")  # Ben has no points for 2A
+    window.deps.score_repository.delete_score(exam=window._current_exam, student_id="ben", task_code="1B")
+    _choose(window, "Prozent")
     assert not _click_pdf(window, 500.0, 700.0)
-    assert "Ben" in window.errors[-1] and "2A" in window.errors[-1]
+    assert "Ben" in window.errors[-1] and "1B" in window.errors[-1]
     assert window._current_exam.pdf_annotations == []
+
+
+def test_a_task_the_person_does_not_have_is_left_out_of_their_value(results):
+    """2A lies only on Anna's page 2: Ben's percentage comes from 1A and 1B alone, and his 2A value is a dash."""
+    window = results
+    _choose(window, "Prozent")
+    assert _click_pdf(window, 500.0, 700.0)
+    _choose(window, "Punkte", "2A")
+    assert _click_pdf(window, 500.0, 750.0)
+    texts = {(mark.student_pdf, round(mark.y)): mark.content for mark in window._current_exam.pdf_annotations}
+    assert texts == {("Anna.pdf", 700): "75 %", ("Ben.pdf", 700): "50 %", ("Anna.pdf", 750): "3", ("Ben.pdf", 750): "–"}
 
 
 def test_dragging_an_inserted_value_moves_it_for_everyone(results):

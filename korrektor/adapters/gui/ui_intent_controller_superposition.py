@@ -7,6 +7,7 @@ from korrektor.core.domain.annotation_sync import build_scored_annotation_clones
 from korrektor.core.domain.live_text import live_text, with_current_live_texts
 from korrektor.core.domain.model_students import LIVE_GRADE, LIVE_PERCENT, LIVE_POINTS, LiveValue
 from korrektor.core.domain.models import ExamProject, PdfAnnotation
+from korrektor.core.domain.student_absence import student_absence
 
 _DESCRIPTION_BY_KIND = {LIVE_POINTS: "Punkte eingefügt", LIVE_PERCENT: "Prozent eingefügt", LIVE_GRADE: "Note eingefügt"}
 
@@ -41,11 +42,13 @@ class UiIntentControllerSuperpositionMixin:
         scores = self._deps.score_repository.load_scores(exam=exam)
         contents: dict[str, str] = {}
         for student in target_students:
+            points = scores.get(student.student_id, {})
             result = live_text(
                 value,
                 tasks=exam.tasks,
-                scores_by_task=scores.get(student.student_id, {}),
+                scores_by_task=points,
                 grading_scale_snapshot=exam.grading_scale_snapshot,
+                absence=student_absence(exam, student, points),
             )
             if result.text is None:
                 messagebox.showerror(

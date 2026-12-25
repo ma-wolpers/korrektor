@@ -46,6 +46,16 @@ def standard_page_count_for(students: Iterable[StudentExam]) -> int:
     return min(counts) if counts else 0
 
 
+def uneven_page_counts(students: Iterable[StudentExam]) -> bool:
+    """True if the PDFs differ in length and nobody has said yet that pages are missing.
+
+    Often just an extra sheet, but a missing page looks the same and would put
+    all later pages of that person on the wrong place.
+    """
+    students = list(students)
+    return len({student.pdf_page_count for student in students}) > 1 and not any(student.missing_pages for student in students)
+
+
 @dataclass(slots=True)
 class AddPlan:
     """Result of `plan_new_submissions`.
