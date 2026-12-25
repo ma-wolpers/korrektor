@@ -10,7 +10,7 @@ class HistoryAction:
 
     `context` tells the caller *how the UI should be refreshed* after this
     action is undone/redone - it is not a general classification of history
-    action kinds, only a two-way switch:
+    action kinds, only a three-way switch:
     - "content": the currently open exam's identity is unchanged, only its
       content mutated (annotations, scores, regions, ...). The caller should
       reload the exam data in place and keep the active mode/view/selection
@@ -18,6 +18,8 @@ class HistoryAction:
     - "lifecycle": the exam's identity itself changed (created/deleted) or
       the index directory changed - the previous full-navigation-reset
       refresh (back to the overview/detail hub) is still correct here.
+    - "scan_edits": only pending edits of the open Scan-Werkstatt changed, no
+      file. Nothing is reloaded, the Werkstatt is just drawn again.
     Defaults to "content" because that is the common case: every mutation on
     an already-open exam.
     """

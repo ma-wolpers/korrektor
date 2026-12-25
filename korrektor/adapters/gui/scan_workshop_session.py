@@ -13,7 +13,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Literal
 
+from korrektor.adapters.gui.scan_workshop_history import undo_step
 from korrektor.adapters.gui.scan_workshop_state import PdfEditState, real_pages
+from korrektor.adapters.undo import UndoHistory
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.page_geometry import normalize_rotation
 from korrektor.core.domain.scan_page_order import NOTE_BLANK, MissingPage, PageKey, move_slot, place_slot_page
@@ -65,6 +67,11 @@ class ScanWorkshopSession:
     dropped with a deleted Grundseite like a page, but there is nothing to turn
     or shift on it. `insert_missing` enters one, Entf on it takes it out again,
     giving a page to its Grundseite fills it (`assign_slot`).
+
+    Undo: every editing method is an `undo_step`, recorded in ``history``. A new
+    editing method needs that decorator, or Strg+Z would skip it.
+    GRENZE: The steps end with the session. After "Änderungen übernehmen" the
+    pages have new numbers, so only the whole apply can be undone (app-wide history).
     """
 
     def __init__(self, students: Sequence[StudentExam], blocked: Mapping[str, str] | None = None) -> None:
@@ -79,6 +86,7 @@ class ScanWorkshopSession:
         self.slot_of: dict[str, dict[PageKey, int]] = {}
         self.slot_order: list[int] = []
         self.superpage = False
+        self.history = UndoHistory()
 
     @property
     def current_pdf(self) -> str:
@@ -174,6 +182,7 @@ class ScanWorkshopSession:
         """True if the shown page can be given to a Grundseite: single page, person not locked, Grundseiten known."""
         return bool(self.slot_order) and not self.superpage and not self.is_current_locked()
 
+    @undo_step("Grundseite zuordnen")
     def assign_slot(self, slot: int | None) -> PageKey | None:
         """Say which Grundseite the shown page is (``None`` = keine): from then on it is edited with that group, or alone.
 
@@ -258,6 +267,7 @@ class ScanWorkshopSession:
             return None, "mixed_slots"
         return (here.pop(), there.pop()), None
 
+    @undo_step("Umsortieren")
     def move_page(self, delta: int) -> bool:
         """Strg+↑/↓: move the page by ``delta`` places; the view follows the page.
 
@@ -284,6 +294,7 @@ class ScanWorkshopSession:
         self.position = target if shown is None else self.current_state.order.index(shown) + 1
         return True
 
+    @undo_step("Löschen/Wiederherstellen")
     def toggle_delete(self) -> bool:
         """Entf: mark/unmark as deleted (stays visible, greyed out, until applied); several pages: all deleted -> restore all, else delete all.
 
@@ -299,6 +310,7 @@ class ScanWorkshopSession:
             self._set_edit(pdf, page, replace(self.states[pdf].edit_for(page), deleted=delete))
         return bool(group)
 
+    @undo_step("Fehlende Seite eintragen")
     def insert_missing(self) -> bool:
         """Einfg: enter a missing page before the shown one; the view then shows the gap.
 
@@ -336,6 +348,7 @@ class ScanWorkshopSession:
         self.position = max(1, min(self.position, self.page_count_shown()))
         return bool(pdfs)
 
+    @undo_step("Drehung")
     def rotate_by(self, degrees: float) -> bool:
         """Strg+←/→ (fine step) or the ±buttons: add a clockwise rotation."""
         return self._update_edit(lambda edit: replace(edit, rotation_deg=normalize_rotation(edit.rotation_deg + degrees)))
@@ -344,6 +357,7 @@ class ScanWorkshopSession:
         """Shift+←/→: rotate by 90° (``direction`` +1 clockwise, -1 counter-clockwise)."""
         return self.rotate_by(90.0 * direction)
 
+    @undo_step("Drehung")
     def set_rotation(self, degrees: float) -> bool:
         """Degree field: the shown page gets exactly ``degrees``, its Grundseiten group turns along by the difference (Superseite: absolute for all)."""
         if self.superpage:
@@ -351,10 +365,12 @@ class ScanWorkshopSession:
         difference = degrees - self.current_edit.rotation_deg
         return self._update_edit(lambda edit: replace(edit, rotation_deg=round(normalize_rotation(edit.rotation_deg + difference), _FIELD_DIGITS)))
 
+    @undo_step("Verschiebung")
     def shift_by(self, dx_pt: float, dy_pt: float) -> bool:
         """Strg+Shift+Pfeile or the buttons: move the current page's content (points, right/down positive)."""
         return self._update_edit(lambda edit: replace(edit, offset_x_pt=edit.offset_x_pt + dx_pt, offset_y_pt=edit.offset_y_pt + dy_pt))
 
+    @undo_step("Verschiebung")
     def set_offset(self, x_pt: float | None = None, y_pt: float | None = None) -> bool:
         """Shift fields: like `set_rotation` for the shift in points (``None`` keeps that axis)."""
         if self.superpage:
@@ -374,6 +390,7 @@ class ScanWorkshopSession:
             )
         )
 
+    @undo_step("Urposition")
     def reset_position(self) -> bool:
         """Alt+0 "Urposition": rotation and shift back to zero, i.e. the page as it lies in the saved PDF; order and deletion stay."""
         return self._update_edit(lambda edit: PageEdit(deleted=edit.deleted))
@@ -386,6 +403,7 @@ class ScanWorkshopSession:
         """Students with pending edits, in exam order."""
         return [pdf for pdf in self.pdfs if self.states[pdf].is_changed()]
 
+    @undo_step("Verwerfen")
     def discard(self) -> None:
         """Drop every pending edit and the Auto-Korrektur hints (crosshair and position stay)."""
         for pdf, state in self.states.items():
@@ -395,6 +413,7 @@ class ScanWorkshopSession:
         self.slot_order = []
         self.position = max(1, min(self.position, self.page_count_shown()))
 
+    @undo_step("Auto-Korrektur")
     def apply_auto_plan(self, plans: Mapping[str, AutoPagePlan], slot_count: int) -> list[str]:
         """Replace the pending edits of the analysed persons by the Auto-Korrektur's suggestion; returns those changed.
 
