@@ -68,7 +68,7 @@ def test_exam_round_trips_link_ticks_and_mode_and_old_files_load_unchanged():
 
 def _fake_blattwerk(tmp_path: Path, script: str) -> Path:
     """A folder that looks like Blattwerk: its CLI module is ``script`` (run with this test's Python)."""
-    cli = tmp_path / "blattwerk" / "app" / "cli"
+    cli = tmp_path / "blattwerk" / "blattwerk" / "cli"
     cli.mkdir(parents=True)
     (cli.parent / "__init__.py").write_text("", encoding="utf-8")
     (cli / "__init__.py").write_text("", encoding="utf-8")

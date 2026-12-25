@@ -2,7 +2,7 @@
 
 Blattwerk (Nachbar-Repo) ist die einzige Quelle für Nummerierung, Punkte und
 Erwartungen; es liefert sie als versioniertes JSON ("Klausur-Manifest",
-Vertrag in Blattwerk `app/core/exam_manifest.py`), gelesen von
+Vertrag in Blattwerk `blattwerk/core/exam_manifest.py`), gelesen von
 `infrastructure/blattwerk/blattwerk_bridge.py`. Dieses Modul prüft den
 Vertrag und macht daraus unveränderliche Werte; es berechnet nichts nach.
 

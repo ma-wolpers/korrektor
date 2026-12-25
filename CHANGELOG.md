@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Blattwerk-Klausuren brauchen ein aktuelles Blattwerk.** Blattwerks Programmcode heißt jetzt `blattwerk/` statt `app/`; der Korrektor ruft es entsprechend auf. Meldet „Blattwerk-Klausur“ „Blattwerk wurde nicht gefunden“, bitte auch Blattwerk aktualisieren. Gespeicherte Kataloge funktionieren unverändert.
 - **Für Mitentwickler: auch Datei-Abfragen nur über `bw_gui.files`.** `exists`, `resolve()`, `samefile`, `stat()`, `glob` laufen über `bw_gui.files.query` (`exists`, `real_path`, `same_file`, `file_entry`, `find_files`); der Kern fragt über `ExamRepository.exam_file_exists`. `tests/test_no_raw_file_io.py` prüft jetzt Etappe A und B. Für die Nutzung ändert sich nichts.
 - **Für Mitentwickler: Der Programmcode heißt jetzt `korrektor/` statt `app/`.** Importe lauten `from korrektor....`. Nach dem Aktualisieren kann ein liegengebliebener Ordner `app/` (nur noch `__pycache__`) gelöscht werden. Start und Nutzung bleiben gleich (`korrektor.py`, `start-korrektor.bat`).
 - **Für Mitentwickler: bw-gui wird jetzt installiert statt gesucht.** Nach dem Aktualisieren einmal `pip install -r requirements.txt` in der `.venv` ausführen (oder `venv-update.bat`); das installiert bw-gui bearbeitbar aus dem Nachbarordner `../bw-gui` und den Korrektor selbst (`-e .`; die Abhängigkeiten stehen jetzt in `pyproject.toml`). Die lokale `bw_libs`-Kopie ist entfallen. Für die Nutzung ändert sich nichts.

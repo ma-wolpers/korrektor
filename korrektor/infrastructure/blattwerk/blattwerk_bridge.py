@@ -2,8 +2,8 @@
 
 Blattwerk lives in its own repo and Python environment and is not installed
 here, so it is not imported. Instead its own Python environment runs its CLI
-``python -m app.cli.exam_manifest_cli --file <kbw>`` (contract: Blattwerk
-`app/core/exam_manifest.py`) and this module reads the JSON from stdout.
+``python -m blattwerk.cli.exam_manifest_cli --file <kbw>`` (contract: Blattwerk
+`blattwerk/core/exam_manifest.py`; Blattwerk's package was ``app`` before Schulpilot Stufe 0.4) and this module reads the JSON from stdout.
 
 Blattwerk is found as the sibling folder ``<parent>/blattwerk`` of this
 program, else one level higher - never a
@@ -25,8 +25,8 @@ from typing import Any
 
 from bw_gui.files import ExternalProgramError, ProgramTimeoutError, query, run_program
 
-CLI_MODULE = "app.cli.exam_manifest_cli"
-_CLI_FILE = Path("app") / "cli" / "exam_manifest_cli.py"
+CLI_MODULE = "blattwerk.cli.exam_manifest_cli"
+_CLI_FILE = Path("blattwerk") / "cli" / "exam_manifest_cli.py"
 TIMEOUT_SECONDS = 60
 NOT_FOUND_TEXT = (
     "Blattwerk wurde nicht gefunden. Der Korrektor erwartet es als Nachbarordner „blattwerk“ "
