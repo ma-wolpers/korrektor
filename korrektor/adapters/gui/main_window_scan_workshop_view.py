@@ -190,7 +190,6 @@ class MainWindowScanWorkshopViewMixin:
         self._render_scan_workshop()
         number = session.slot_number(session.current_pdf, session.current_page)
         self._status_var.set(slot_assigned_text(number, displaced))
-        self.root.focus_set()  # arrow keys go back to the pages
 
     def _refresh_single_page_labels(self) -> str:
         """Page list of the current person; returns the info text of the single-page view."""

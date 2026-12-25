@@ -6,8 +6,8 @@ walks ``_extra_sequence`` (``[(student_index, page)]``, sorted by student, then 
 with ``_extra_cursor``. The dropdowns (``NavDropdown``) only show that state; their
 keys are stable identities - ``student_id``, the 1-based page number, and in Schritt 2
 ``(student_id, page)`` - never list positions or label text. Each pick moves the
-cursor through the same functions as the buttons and arrow keys, then hands the
-keyboard focus back to the window (a focused combobox counts as an input field and
+cursor through the same functions as the buttons and arrow keys; ``NavDropdown`` hands
+the keyboard focus back to the window (a focused combobox counts as an input field and
 would swallow ←/→).
 
 Both steps move like the Korrektur and the Scan-Werkstatt: ←/→, ◄/► and the
@@ -218,12 +218,10 @@ class MainWindowZuschnittNavigationMixin:
                     self._reading_student_cursor, self._reading_page = walk[cursor_for_student(walk, index, self._reading_page)]
                     self._render_current_reading_page()
                     break
-        self.root.focus_set()
 
     def _on_reading_page_picked(self, page: Hashable) -> None:
         """Schritt-1 page pick (1-based page number)."""
         self._change_reading_page(int(page) - self._reading_page)
-        self.root.focus_set()
 
     # -- Schritt 2 ------------------------------------------------------------------
 
@@ -280,7 +278,6 @@ class MainWindowZuschnittNavigationMixin:
                     if cursor is not None:
                         self._go_to_extra_cursor(cursor)
                     break
-        self.root.focus_set()
 
     def _on_extra_page_picked(self, key: Hashable) -> None:
         """Schritt-2 page pick, key ``(student_id, page)``."""
@@ -290,4 +287,3 @@ class MainWindowZuschnittNavigationMixin:
                 if entry_page == page and self._current_exam.students[index].student_id == student_id:
                     self._go_to_extra_cursor(cursor)
                     break
-        self.root.focus_set()
