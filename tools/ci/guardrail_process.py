@@ -10,6 +10,7 @@ import os
 
 from guardrail_config import (
     CHANGELOG_CODEV_RELEVANT_PATHS,
+    CHANGELOG_OPT_OUT_MARKER,
     CHANGELOG_RELEVANT_PREFIXES,
     GUARDRAIL_RELEVANT_PATHS,
     PROCESS_GUIDANCE_RULES,
@@ -64,21 +65,35 @@ def _check_development_log_updated(staged: set[str], errors: list[str]) -> None:
         )
 
 
-def _check_changelog_updated(staged: set[str], errors: list[str]) -> None:
-    normalized = {path.replace("\\", "/") for path in staged}
-    if not normalized:
-        return
+def _check_changelog_updated(
+    staged: set[str], errors: list[str], dev_log_added_lines: list[str] | None = None
+) -> None:
+    """Require changelog updates for user- or co-developer-relevant changes, unless marked internal.
 
-    if "CHANGELOG.md" in normalized:
+    A purely internal change (refactor, tooling, tests) passes without a changelog entry when
+    the lines it adds to ``docs/DEVELOPMENT_LOG.md`` contain ``CHANGELOG_OPT_OUT_MARKER``
+    ("Kein CHANGELOG-Eintrag"); the same rule holds in every program of the family.
+
+    Args:
+        staged: Staged file paths to inspect.
+        errors: Error list to append to.
+        dev_log_added_lines: Lines the staged change adds to the development log.
+    """
+    normalized = {path.replace("\\", "/") for path in staged}
+    if not normalized or "CHANGELOG.md" in normalized:
         return
 
     requires_changelog = any(
         path.startswith(prefix) for path in normalized for prefix in CHANGELOG_RELEVANT_PREFIXES
     ) or any(path in CHANGELOG_CODEV_RELEVANT_PATHS for path in normalized)
-    if requires_changelog:
-        errors.append(
-            "CHANGELOG.md missing update: user- or co-developer-relevant changes require a changelog entry"
-        )
+    if not requires_changelog:
+        return
+    if any(CHANGELOG_OPT_OUT_MARKER in line for line in dev_log_added_lines or ()):
+        return
+    errors.append(
+        "CHANGELOG.md missing update: user- or co-developer-relevant changes require a changelog entry "
+        f"(purely internal changes: add '{CHANGELOG_OPT_OUT_MARKER}' to the staged DEVELOPMENT_LOG entry)"
+    )
 
 
 def _is_ci_environment() -> bool:

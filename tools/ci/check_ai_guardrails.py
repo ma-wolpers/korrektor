@@ -8,7 +8,7 @@ Die Module liegen neben diesem Skript; Python nimmt dessen Ordner beim Skriptsta
 """
 from __future__ import annotations
 
-from guardrail_support import _read, _repo_root, _require_substring, _staged_files
+from guardrail_support import _read, _repo_root, _require_substring, _staged_added_lines, _staged_files
 from guardrail_process import (
     _check_changelog_updated,
     _check_development_log_updated,
@@ -50,7 +50,7 @@ def main() -> int:
     _require_substring(architecture, "Schichten", "docs/ARCHITEKTUR.md", errors)
 
     _check_development_log_updated(staged, errors)
-    _check_changelog_updated(staged, errors)
+    _check_changelog_updated(staged, errors, _staged_added_lines(repo_root, "docs/DEVELOPMENT_LOG.md"))
     _check_runtime_shortcut_integration(errors)
     _check_undo_redo_contracts(errors)
     _check_shared_ui_contracts(errors)

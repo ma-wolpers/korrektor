@@ -19,6 +19,7 @@ Verbindliche Regeln:
 
 3. Public-Kommunikation
 - Nutzerrelevante Aenderungen werden in `CHANGELOG.md` gepflegt.
+- Rein interne Aenderungen (Refactor, Tooling, Tests) bekommen keinen Changelog-Eintrag; ihr Eintrag in `docs/DEVELOPMENT_LOG.md` enthaelt dann den Satz `Kein CHANGELOG-Eintrag` (vom Guardrail geprueft, gleiche Regel in allen Programmen).
 - PRs verwenden die Checkliste in `.github/pull_request_template.md`.
 
 4. Zentrale UI-Steuerung

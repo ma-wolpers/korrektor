@@ -106,6 +106,11 @@ SHORTCUT_COVERAGE_SOFT_CHECKS = (
         "shortcut_markers": ("intent=UiIntent.DEBUG_RUNTIME_OFFLINE",),
     },
 )
+# Rein interne Commits (Refactor, Tooling, Tests) brauchen keinen CHANGELOG-Eintrag, wenn ihr
+# neu gestagter Eintrag in docs/DEVELOPMENT_LOG.md diesen Satz enthaelt. Gleiche Regel in allen
+# Programmen der Familie (Vorbild Blattwerk); der CHANGELOG enthaelt nur Nutzerrelevantes.
+CHANGELOG_OPT_OUT_MARKER = "Kein CHANGELOG-Eintrag"
+
 CHANGELOG_RELEVANT_PREFIXES = (
     "korrektor/adapters/gui/",
 )
