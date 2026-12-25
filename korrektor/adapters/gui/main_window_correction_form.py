@@ -57,7 +57,7 @@ class MainWindowCorrectionFormMixin:
         insert_comment_button = widgets.Button(
             correction_form,
             text="Einfügen",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._insert_current_comment_into_preview_center,
         )
         insert_comment_button.grid(row=2, column=2, padx=(8, 0), sticky=ui.E)

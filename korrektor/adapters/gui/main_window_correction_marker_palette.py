@@ -21,7 +21,7 @@ from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_m
 from bw_gui.runtime import on_combobox_select, ui, widgets
 from bw_gui.widgets import FlowFrame
 
-PALETTE_STYLE = "SecondaryAction.TButton"
+PALETTE_STYLE = "TButton"
 # The icon carries the marker colour, so the chosen symbol gets an accent frame on a
 # soft tint (bw-gui ``SelectedTile.TButton``), not a full accent fill that would
 # swallow the icon (pink on terracotta).

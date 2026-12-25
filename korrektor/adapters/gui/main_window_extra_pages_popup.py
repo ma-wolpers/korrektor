@@ -76,7 +76,7 @@ class MainWindowExtraPagesPopupMixin:
             popup_prev_button = widgets.Button(
                 nav,
                 text="◄",
-                style="SecondaryAction.TButton",
+                style="TButton",
                 command=lambda: self._change_extra_popup_page(-1),
             )
             popup_prev_button.pack(side=ui.LEFT)
@@ -85,7 +85,7 @@ class MainWindowExtraPagesPopupMixin:
             popup_next_button = widgets.Button(
                 nav,
                 text="►",
-                style="SecondaryAction.TButton",
+                style="TButton",
                 command=lambda: self._change_extra_popup_page(1),
             )
             popup_next_button.pack(side=ui.LEFT, padx=(8, 0))
@@ -94,7 +94,7 @@ class MainWindowExtraPagesPopupMixin:
             popup_close_button = widgets.Button(
                 nav,
                 text="Schließen",
-                style="SecondaryAction.TButton",
+                style="TButton",
                 command=self._close_extra_popup,
             )
             popup_close_button.pack(side=ui.RIGHT)

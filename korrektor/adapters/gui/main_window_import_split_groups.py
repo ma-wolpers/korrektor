@@ -76,7 +76,7 @@ class MainWindowImportSplitGroupsMixin:
         caption = widgets.Label(frame, text="Klausur:", anchor=ui.W)
         caption.pack(side=ui.LEFT)
         prev_button = widgets.Button(
-            frame, text="◄", style="SecondaryAction.TButton", takefocus=False,
+            frame, text="◄", style="TButton", takefocus=False,
             command=lambda: self._step_import_split_group(-1),
         )
         prev_button.pack(side=ui.LEFT, padx=(8, 0))
@@ -87,7 +87,7 @@ class MainWindowImportSplitGroupsMixin:
         first, last = humanize_shortcut(GROUP_KEYS[0]), humanize_shortcut(GROUP_KEYS[-1])
         self._attach_hover_help(current, label=f"Ab dieser Abgabe direkt Klausur 1 bis {MAX_GROUPS} zuordnen: {first} … {last}")
         next_button = widgets.Button(
-            frame, text="►", style="SecondaryAction.TButton", takefocus=False,
+            frame, text="►", style="TButton", takefocus=False,
             command=lambda: self._step_import_split_group(1),
         )
         next_button.pack(side=ui.LEFT)
@@ -95,7 +95,7 @@ class MainWindowImportSplitGroupsMixin:
             next_button, label="Nächste Klausur ab dieser Abgabe (nach der letzten: neue Klausur)", shortcut=GROUP_NEXT_KEY
         )
         rename_button = widgets.Button(
-            frame, text="Umbenennen…", style="SecondaryAction.TButton", takefocus=False,
+            frame, text="Umbenennen…", style="TButton", takefocus=False,
             command=self._rename_import_split_group,
         )
         rename_button.pack(side=ui.LEFT, padx=(8, 0))

@@ -70,24 +70,24 @@ class MainWindowScanWorkshopMixin:
 
         actions = widgets.Frame(root, style="Surface.TFrame")
         actions.pack(side=ui.BOTTOM, fill=ui.X, pady=(6, 0))
-        widgets.Button(actions, text="Zurück zur Klausur", style="SecondaryAction.TButton", command=self._leave_scan_workshop).pack(side=ui.LEFT)
-        widgets.Button(actions, text="Auto-Korrektur…", style="SecondaryAction.TButton", command=self._start_scan_autocorrect).pack(side=ui.LEFT, padx=(8, 0))
-        widgets.Button(actions, text="Originale wiederherstellen…", style="SecondaryAction.TButton", command=self._restore_scan_originals).pack(side=ui.LEFT, padx=(8, 0))
-        widgets.Button(actions, text="Änderungen übernehmen", style="PrimaryAction.TButton", command=self._apply_scan_workshop).pack(side=ui.RIGHT)
-        widgets.Button(actions, text="Verwerfen", style="SecondaryAction.TButton", command=self._discard_scan_workshop).pack(side=ui.RIGHT, padx=(0, 8))
+        widgets.Button(actions, text="Zurück zur Klausur", style="Action.Tinted.TButton", command=self._leave_scan_workshop).pack(side=ui.LEFT)
+        widgets.Button(actions, text="Auto-Korrektur…", style="TButton", command=self._start_scan_autocorrect).pack(side=ui.LEFT, padx=(8, 0))
+        widgets.Button(actions, text="Originale wiederherstellen…", style="TButton", command=self._restore_scan_originals).pack(side=ui.LEFT, padx=(8, 0))
+        widgets.Button(actions, text="Änderungen übernehmen", style="Action.Primary.TButton", command=self._apply_scan_workshop).pack(side=ui.RIGHT)
+        widgets.Button(actions, text="Verwerfen", style="TButton", command=self._discard_scan_workshop).pack(side=ui.RIGHT, padx=(0, 8))
         widgets.Label(actions, textvariable=pending_var, style="Status.TLabel", anchor=ui.W).pack(side=ui.LEFT, fill=ui.X, expand=True, padx=12)
 
         tools = widgets.Frame(root, style="Surface.TFrame")
         tools.pack(side=ui.BOTTOM, fill=ui.X, pady=(6, 0))
-        superpage_button = widgets.Button(tools, text="Superseite", style="SecondaryAction.TButton", command=self._toggle_scan_superpage, takefocus=False)
+        superpage_button = widgets.Button(tools, text="Superseite", style="TButton", command=self._toggle_scan_superpage, takefocus=False)
         superpage_button.pack(side=ui.LEFT, padx=(0, 12))
         for text, command in (
             ("◄ Person", lambda: self._scan_go_student(-1)), ("Person ►", lambda: self._scan_go_student(1)),
             ("▲ Seite", lambda: self._scan_go_page(-1)), ("Seite ▼", lambda: self._scan_go_page(1)),
             ("Seite nach oben", lambda: self._scan_move_page(-1)), ("Seite nach unten", lambda: self._scan_move_page(1)),
         ):
-            widgets.Button(tools, text=text, style="SecondaryAction.TButton", command=command, takefocus=False).pack(side=ui.LEFT, padx=(0, 6))
-        delete_button = widgets.Button(tools, text="Seite löschen", style="SecondaryAction.TButton", command=self._scan_toggle_delete, takefocus=False)
+            widgets.Button(tools, text=text, style="TButton", command=command, takefocus=False).pack(side=ui.LEFT, padx=(0, 6))
+        delete_button = widgets.Button(tools, text="Seite löschen", style="TButton", command=self._scan_toggle_delete, takefocus=False)
         delete_button.pack(side=ui.LEFT, padx=(6, 6))
         # Rotate buttons: drawn icons (↺ ↻ are missing from Segoe UI, bw-gui
         # ICON_CONTRACT); the quarter turns keep "90°" next to the icon. The tooltip
@@ -98,7 +98,7 @@ class MainWindowScanWorkshopMixin:
             ("rotate_left", "90°", "Seite um 90° nach links drehen", UiIntent.SCAN_ROTATE_90_CCW, lambda: self._scan_rotate_quarter_key(-1)),
             ("rotate_right", "90°", "Seite um 90° nach rechts drehen", UiIntent.SCAN_ROTATE_90_CW, lambda: self._scan_rotate_quarter_key(1)),
         ):
-            rotate_button = widgets.Button(tools, text=text, style="SecondaryAction.TButton", command=command, takefocus=False)
+            rotate_button = widgets.Button(tools, text=text, style="TButton", command=command, takefocus=False)
             set_button_icon(rotate_button, icon, text_beside=bool(text))
             rotate_button.pack(side=ui.LEFT, padx=(0, 4))
             self._attach_hover_help(rotate_button, label=label, intent=intent)
@@ -114,7 +114,7 @@ class MainWindowScanWorkshopMixin:
         shift_row.pack(side=ui.BOTTOM, fill=ui.X, pady=(6, 0))
         widgets.Label(shift_row, text="Inhalt verschieben:", style="Muted.TLabel").pack(side=ui.LEFT, padx=(0, 6))
         for text, steps in (("←", (-1, 0)), ("→", (1, 0)), ("↑", (0, -1)), ("↓", (0, 1))):
-            widgets.Button(shift_row, text=text, style="SecondaryAction.TButton", width=3, takefocus=False,
+            widgets.Button(shift_row, text=text, style="TButton", width=3, takefocus=False,
                            command=lambda steps=steps: self._scan_shift_key(*steps)).pack(side=ui.LEFT, padx=(0, 4))
         shift_x_var, shift_y_var = ui.StringVar(value="0"), ui.StringVar(value="0")
         shift_entries = []
@@ -127,14 +127,14 @@ class MainWindowScanWorkshopMixin:
             bind_widget_keys(entry, ((ENTER, f"scan.shift_{label}.commit", lambda _event: self._flush_scan_shift()),))
             on_focus_change(entry, on_lost=lambda _change: self._flush_scan_shift())
             shift_entries.append(entry)
-        reset_button = widgets.Button(shift_row, text="Urposition", style="SecondaryAction.TButton", command=self._scan_reset_position_key, takefocus=False)
+        reset_button = widgets.Button(shift_row, text="Urposition", style="TButton", command=self._scan_reset_position_key, takefocus=False)
         reset_button.pack(side=ui.LEFT, padx=(12, 0))
         self._attach_hover_help(reset_button, label="Drehung und Verschiebung zurücksetzen", intent=UiIntent.SCAN_RESET_POSITION)
         widgets.Label(shift_row, text="Grundseite:", style="Muted.TLabel").pack(side=ui.LEFT, padx=(20, 6))
         slot_dropdown = NavDropdown(shift_row, width=6, on_pick=self._on_scan_slot_picked)
         slot_dropdown.widget.configure(takefocus=False)
         slot_dropdown.widget.pack(side=ui.LEFT)
-        missing_button = widgets.Button(shift_row, text="Fehlende Seite", style="SecondaryAction.TButton", command=self._scan_insert_missing, takefocus=False)
+        missing_button = widgets.Button(shift_row, text="Fehlende Seite", style="TButton", command=self._scan_insert_missing, takefocus=False)
         missing_button.pack(side=ui.LEFT, padx=(20, 0))
         self._attach_hover_help(missing_button, label="Vor dieser Seite fehlt im Scan eine: Lücke einfügen", intent=UiIntent.SCAN_INSERT_MISSING)
         self._attach_hover_help(slot_dropdown.widget, label="Zu welcher Grundseite die Seite gehört; „keine“: Änderungen gelten nur für diese Seite")

@@ -102,7 +102,7 @@ class MainWindowZuschnittNavigationMixin:
             ("▲ Seite", -1, "Vorherige Seite", UiIntent.DETAIL_NAVIGATE_UP, (0, 0)),
             ("Seite ▼", 1, "Nächste Seite", UiIntent.DETAIL_NAVIGATE_DOWN, (8, 0)),
         ):
-            button = widgets.Button(parent, text=text, style="SecondaryAction.TButton", command=lambda d=delta: self._change_zuschnitt_page(d))
+            button = widgets.Button(parent, text=text, style="TButton", command=lambda d=delta: self._change_zuschnitt_page(d))
             button.pack(side=ui.LEFT, padx=padx)
             self._attach_hover_help(button, label=label, intent=intent)
         widgets.Label(parent, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
@@ -122,7 +122,7 @@ class MainWindowZuschnittNavigationMixin:
         working after a click. The hover help shows the key bound to ``intent``.
         """
         button = widgets.Button(
-            parent, text=text, width=3, style="SecondaryAction.TButton",
+            parent, text=text, width=3, style="TButton",
             command=lambda: self._change_zuschnitt_abgabe(delta), takefocus=False,
         )
         self._attach_hover_help(button, label=label, intent=intent)

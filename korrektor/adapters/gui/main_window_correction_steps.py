@@ -32,7 +32,7 @@ class MainWindowCorrectionStepsMixin:
     def _build_correction_step_button(self, parent: widgets.Frame) -> None:
         """The step switch in the correction action row (right side, left of the zoom buttons)."""
         self._correction_step_button = widgets.Button(
-            parent, text=_BUTTON_TEXTS[CORRECTION_STEP_TASKS], style="SecondaryAction.TButton", command=self._toggle_correction_step
+            parent, text=_BUTTON_TEXTS[CORRECTION_STEP_TASKS], style="TButton", command=self._toggle_correction_step
         )
         self._correction_step_button.pack(side=ui.RIGHT, padx=(0, 12))
         self._attach_hover_help(

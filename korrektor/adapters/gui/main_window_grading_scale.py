@@ -119,12 +119,12 @@ class MainWindowGradingScaleMixin(MainWindowGradingScaleActionsMixin):
         actions_row1 = widgets.Frame(form_panel, style="Surface.TFrame")
         actions_row1.pack(fill=ui.X, pady=(10, 0))
         widgets.Button(
-            actions_row1, text="Neu", style="SecondaryAction.TButton", command=self._clear_grading_scale_form
+            actions_row1, text="Neu", style="TButton", command=self._clear_grading_scale_form
         ).pack(side=ui.LEFT)
         widgets.Button(
             actions_row1,
             text="Speichern",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._save_grading_scale_from_form,
         ).pack(side=ui.LEFT, padx=(8, 0))
 
@@ -133,20 +133,20 @@ class MainWindowGradingScaleMixin(MainWindowGradingScaleActionsMixin):
         self._gs_archive_button = widgets.Button(
             actions_row2,
             text="Archivieren",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._archive_selected_grading_scale,
         )
         self._gs_archive_button.pack(side=ui.LEFT)
         self._gs_reactivate_button = widgets.Button(
             actions_row2,
             text="Reaktivieren",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._reactivate_selected_grading_scale,
         )
         self._gs_delete_button = widgets.Button(
             actions_row2,
             text="Löschen",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._delete_selected_grading_scale,
         )
         self._gs_delete_button.pack(side=ui.LEFT, padx=(8, 0))
@@ -166,7 +166,7 @@ class MainWindowGradingScaleMixin(MainWindowGradingScaleActionsMixin):
         export_button = widgets.Button(
             transfer_buttons,
             text="Exportieren...",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._export_grading_scales,
         )
         export_button.pack(side=ui.LEFT)
@@ -174,13 +174,13 @@ class MainWindowGradingScaleMixin(MainWindowGradingScaleActionsMixin):
         import_button = widgets.Button(
             transfer_buttons,
             text="Importieren...",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._import_grading_scales,
         )
         import_button.pack(side=ui.LEFT, padx=(8, 0))
         self._attach_hover_help(import_button, label="Notenschlüssel aus einer zuvor exportierten Datei übernehmen")
 
-        widgets.Button(form_panel, text="Schließen", style="SecondaryAction.TButton", command=self._close_grading_scale_popup).pack(
+        widgets.Button(form_panel, text="Schließen", style="Dialog.TButton", command=self._close_grading_scale_popup).pack(
             anchor=ui.E, pady=(14, 0)
         )
 

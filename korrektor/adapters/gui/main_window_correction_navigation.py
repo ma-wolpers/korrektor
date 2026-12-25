@@ -60,7 +60,7 @@ class MainWindowCorrectionNavigationMixin:
     def _student_step_button(self, text: str, delta: int, label: str, intent: str) -> widgets.Button:
         """A small ◄/► button beside the person dropdown: same move as ←/→ (saves first, `_change_correction_student`)."""
         button = widgets.Button(
-            self._correction_student_nav_frame, text=text, width=3, style="SecondaryAction.TButton",
+            self._correction_student_nav_frame, text=text, width=3, style="TButton",
             command=lambda: self._change_correction_student(delta), takefocus=False,
         )
         self._attach_hover_help(button, label=label, intent=intent)

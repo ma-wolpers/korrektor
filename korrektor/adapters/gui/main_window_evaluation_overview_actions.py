@@ -36,9 +36,9 @@ class MainWindowEvaluationOverviewActionsMixin:
         """Rows: selection · chart for page/export · feedback page · eingelesene Note · file export."""
         selection_row = widgets.Frame(parent)
         selection_row.pack(fill=ui.X, pady=(8, 0))
-        widgets.Button(selection_row, text="Alle auswählen", style="SecondaryAction.TButton",
+        widgets.Button(selection_row, text="Alle auswählen", style="TButton",
                        command=self._select_all_evaluation_rows).pack(side=ui.LEFT)
-        widgets.Button(selection_row, text="Auswahl aufheben", style="SecondaryAction.TButton",
+        widgets.Button(selection_row, text="Auswahl aufheben", style="TButton",
                        command=lambda: treeview_selection.clear(self._evaluation_overview_tree)).pack(side=ui.LEFT, padx=(8, 0))
 
         chart_row = widgets.Frame(parent)
@@ -50,22 +50,22 @@ class MainWindowEvaluationOverviewActionsMixin:
 
         page_row = widgets.Frame(parent)
         page_row.pack(fill=ui.X, pady=(8, 0))
-        append = widgets.Button(page_row, text="Feedbackseite anhängen/aktualisieren", style="SecondaryAction.TButton",
+        append = widgets.Button(page_row, text="Feedbackseite anhängen/aktualisieren", style="TButton",
                                 command=self._append_evaluation_feedback)
         append.pack(side=ui.LEFT)
         self._attach_hover_help(append, label="Hängt die Auswertungsseite an die PDFs der ausgewählten Personen an "
                                               "(eine schon vorhandene wird ersetzt)")
-        widgets.Button(page_row, text="Feedbackseite entfernen", style="SecondaryAction.TButton",
+        widgets.Button(page_row, text="Feedbackseite entfernen", style="TButton",
                        command=self._remove_evaluation_feedback).pack(side=ui.LEFT, padx=(8, 0))
 
         grades_row = widgets.Frame(parent)
         grades_row.pack(fill=ui.X, pady=(8, 0))
-        import_button = widgets.Button(grades_row, text="Noten aus CSV einlesen…", style="SecondaryAction.TButton",
+        import_button = widgets.Button(grades_row, text="Noten aus CSV einlesen…", style="TButton",
                                        command=lambda: self._import_course_grades(from_evaluation=True))
         import_button.pack(side=ui.LEFT)
         self._attach_hover_help(import_button, label="Liest z. B. die Trendnote aus einer Kartograph-CSV ein; sie steht "
                                                      "dann auf der Feedbackseite (gilt für alle Personen der Klausur)")
-        widgets.Button(grades_row, text="Eingelesene Noten entfernen", style="SecondaryAction.TButton",
+        widgets.Button(grades_row, text="Eingelesene Noten entfernen", style="TButton",
                        command=self._remove_course_grades).pack(side=ui.LEFT, padx=(8, 0))
 
         export_row = widgets.Frame(parent)
@@ -73,9 +73,9 @@ class MainWindowEvaluationOverviewActionsMixin:
         self._evaluation_export_format_var = ui.StringVar(value="PNG")
         widgets.Combobox(export_row, textvariable=self._evaluation_export_format_var, state="readonly", width=6,
                          values=tuple(EXPORT_FORMATS)).pack(side=ui.LEFT)
-        widgets.Button(export_row, text="Exportieren…", style="SecondaryAction.TButton",
+        widgets.Button(export_row, text="Exportieren…", style="TButton",
                        command=self._export_evaluation_selection).pack(side=ui.LEFT, padx=(8, 0))
-        widgets.Button(export_row, text="Sammelexport…", style="SecondaryAction.TButton",
+        widgets.Button(export_row, text="Sammelexport…", style="TButton",
                        command=self._open_batch_export_from_evaluation).pack(side=ui.LEFT, padx=(8, 0))
 
     def _select_all_evaluation_rows(self) -> None:

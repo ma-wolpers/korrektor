@@ -22,10 +22,10 @@ class MainWindowEvaluationSymbolsMixin:
         """Back button, intro text and the row container."""
         nav = widgets.Frame(parent)
         nav.pack(fill=ui.X)
-        widgets.Button(nav, text="← Übersicht", style="SecondaryAction.TButton",
+        widgets.Button(nav, text="← Übersicht", style="Action.Tinted.TButton",
                        command=lambda: self._show_evaluation_view("overview")).pack(side=ui.LEFT)
         self._evaluation_legend_button = widgets.Button(
-            nav, text="Symbol-Legende exportieren…", style="SecondaryAction.TButton", command=self._export_evaluation_legend
+            nav, text="Symbol-Legende exportieren…", style="TButton", command=self._export_evaluation_legend
         )
         self._evaluation_legend_button.pack(side=ui.LEFT, padx=(12, 0))
         self._attach_hover_help(self._evaluation_legend_button,

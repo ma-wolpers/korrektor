@@ -107,7 +107,7 @@ class MainWindowRegionEditorMixin:
         self._save_region_button = widgets.Button(
             self._region_actions,
             text="Speichern",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._commit_reading_fields_if_possible,
         )
         self._save_region_button.pack(side=ui.LEFT)
@@ -116,7 +116,7 @@ class MainWindowRegionEditorMixin:
         self._delete_region_button = widgets.Button(
             self._region_actions,
             text="Löschen",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._delete_selected_region,
         )
         self._delete_region_button.pack(side=ui.LEFT, padx=(8, 0))
@@ -125,7 +125,7 @@ class MainWindowRegionEditorMixin:
         redraw_region_button = widgets.Button(
             self._region_actions,
             text="Bereich neu ziehen",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._arm_redraw_selected_region,
         )
         redraw_region_button.pack(side=ui.LEFT, padx=(8, 0))

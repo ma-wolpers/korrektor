@@ -22,7 +22,7 @@ class MainWindowViewStateMixin:
         back_button = widgets.Button(
             detail_actions,
             text="Zur Übersicht",
-            style="SecondaryAction.TButton",
+            style="Action.Tinted.TButton",
             command=self._return_to_overview,
         )
         back_button.pack(side=ui.LEFT)
@@ -31,7 +31,7 @@ class MainWindowViewStateMixin:
         scan_workshop_button = widgets.Button(
             detail_actions,
             text="Scan-Werkstatt",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._start_scan_workshop,
         )
         scan_workshop_button.pack(side=ui.LEFT, padx=(8, 0))
@@ -40,7 +40,7 @@ class MainWindowViewStateMixin:
         mode_reading_button = widgets.Button(
             detail_actions,
             text="Zuschnitt",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._start_reading_mode,
         )
         mode_reading_button.pack(side=ui.LEFT, padx=(8, 0))
@@ -49,7 +49,7 @@ class MainWindowViewStateMixin:
         mode_correction_button = widgets.Button(
             detail_actions,
             text="Korrektur",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._start_correction_mode,
         )
         mode_correction_button.pack(side=ui.LEFT, padx=(8, 0))
@@ -58,7 +58,7 @@ class MainWindowViewStateMixin:
         export_detail_button = widgets.Button(
             detail_actions,
             text="Export",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._menu_export_scores,
         )
         export_detail_button.pack(side=ui.RIGHT)
@@ -67,7 +67,7 @@ class MainWindowViewStateMixin:
         grading_scale_manage_button = widgets.Button(
             detail_actions,
             text="Notenschlüssel",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._open_grading_scale_management_popup,
         )
         grading_scale_manage_button.pack(side=ui.RIGHT, padx=(0, 8))
@@ -76,7 +76,7 @@ class MainWindowViewStateMixin:
         task_category_button = widgets.Button(
             detail_actions,
             text="Kategorien",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._open_task_category_popup,
         )
         task_category_button.pack(side=ui.RIGHT, padx=(0, 8))
@@ -85,7 +85,7 @@ class MainWindowViewStateMixin:
         student_result_button = widgets.Button(
             detail_actions,
             text="Auswertung",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._open_evaluation_popup,
         )
         student_result_button.pack(side=ui.RIGHT, padx=(0, 8))
@@ -94,7 +94,7 @@ class MainWindowViewStateMixin:
         batch_export_button = widgets.Button(
             detail_actions,
             text="Sammelexport",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._open_batch_export_popup,
         )
         batch_export_button.pack(side=ui.RIGHT, padx=(0, 8))
@@ -135,7 +135,7 @@ class MainWindowViewStateMixin:
         assign_grading_scale_button = widgets.Button(
             grading_scale_row,
             text="Zuordnen",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._assign_selected_grading_scale_to_current_exam,
         )
         assign_grading_scale_button.pack(side=ui.LEFT, padx=(6, 0))
@@ -164,7 +164,7 @@ class MainWindowViewStateMixin:
         start_correction_button = widgets.Button(
             correction_header,
             text="Korrektur starten",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._start_correction_mode,
         )
         start_correction_button.pack(side=ui.LEFT)
@@ -173,7 +173,7 @@ class MainWindowViewStateMixin:
         stop_correction_button = widgets.Button(
             correction_header,
             text="Modus beenden",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._stop_correction_mode,
         )
         stop_correction_button.pack(side=ui.LEFT, padx=(8, 0))
@@ -182,7 +182,7 @@ class MainWindowViewStateMixin:
         show_extras_button = widgets.Button(
             correction_header,
             text="Einzelseiten ansehen",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._toggle_extra_pages_popup_for_current,
         )
         show_extras_button.pack(side=ui.RIGHT)
@@ -221,7 +221,7 @@ class MainWindowViewStateMixin:
         prev_student_button = widgets.Button(
             nav,
             text="◄ Person",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=lambda: self._move_student(-1),
         )
         prev_student_button.pack(side=ui.LEFT)
@@ -230,7 +230,7 @@ class MainWindowViewStateMixin:
         next_student_button = widgets.Button(
             nav,
             text="Person ►",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=lambda: self._move_student(1),
         )
         next_student_button.pack(side=ui.LEFT, padx=(8, 0))

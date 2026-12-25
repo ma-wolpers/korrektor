@@ -31,7 +31,7 @@ class MainWindowOverviewMixin:
         create_exam_button = widgets.Button(
             overview_actions,
             text="Neue Klausur",
-            style="PrimaryAction.TButton",
+            style="Action.Primary.TButton",
             command=lambda: self._controller and self._controller.create_exam(),
         )
         create_exam_button.pack(side=ui.LEFT)
@@ -40,7 +40,7 @@ class MainWindowOverviewMixin:
         open_exam_button = widgets.Button(
             overview_actions,
             text="Klausur öffnen",
-            style="SecondaryAction.TButton",
+            style="Action.Tinted.TButton",
             command=lambda: self._controller and self._controller.open_selected_exam(),
         )
         open_exam_button.pack(side=ui.LEFT, padx=(10, 0))
@@ -49,7 +49,7 @@ class MainWindowOverviewMixin:
         delete_exam_button = widgets.Button(
             overview_actions,
             text="Klausur löschen",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=lambda: self._controller and self._controller.delete_selected_exam(),
         )
         delete_exam_button.pack(side=ui.LEFT, padx=(10, 0))

@@ -53,7 +53,7 @@ class MainWindowCorrectionMarkersTransformMixin:
         self._selection_buttons: list[widgets.Button] = []
         for text, icon, label, command in specs:
             button = row.add(widgets.Button(
-                row, text=text, style="SecondaryAction.TButton", width=4 if len(text) <= 2 else None, command=command, takefocus=False
+                row, text=text, style="TButton", width=4 if len(text) <= 2 else None, command=command, takefocus=False
             ))
             if icon is not None:
                 set_button_icon(button, icon)

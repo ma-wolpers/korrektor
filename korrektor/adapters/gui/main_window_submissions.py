@@ -102,8 +102,8 @@ class MainWindowSubmissionsMixin:
 
         buttons = widgets.Frame(body)
         buttons.pack(fill=ui.X, pady=(14, 0))
-        widgets.Button(buttons, text="Abbrechen", style="SecondaryAction.TButton", command=popup._request_close).pack(side=ui.RIGHT)
-        widgets.Button(buttons, text="Löschen…", style="SecondaryAction.TButton", command=delete).pack(side=ui.RIGHT, padx=(0, 8))
+        widgets.Button(buttons, text="Abbrechen", style="Dialog.TButton", command=popup._request_close).pack(side=ui.RIGHT)
+        widgets.Button(buttons, text="Löschen…", style="Dialog.TButton", command=delete).pack(side=ui.RIGHT, padx=(0, 8))
 
     @staticmethod
     def _confirm_submission_delete(exam: ExamProject, student_ids: Sequence[str], *, parent) -> bool:

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Knöpfe kompakter und ruhiger, wie in allen Programmen.** Normale Knöpfe sind kleiner und schlicht; Knopfzeilen (z. B. „Neue Klausur · Klausur öffnen · Klausur löschen“ oder die Leiste der Klausuransicht) stechen nicht mehr hervor. Leicht getönt sind nur einzelne Knöpfe, die etwas öffnen oder zurückführen: „Klausur öffnen“, „Zurück zur Klausur“, „← Übersicht“, „Zur Übersicht“. Blau bleiben die Hauptaktionen („Neue Klausur“, „Zuschnitt abschließen“, „Änderungen übernehmen“). Die Abschlussknöpfe von Fenstern (Schließen, Abbrechen, Übernehmen, Weiter, Alle umbenennen) bleiben etwas größer.
 - **Strg+Z wirkt in der Scan-Werkstatt jetzt auf die Werkstatt.** Bisher nahm es den letzten Schritt der ganzen Klausur zurück. Bei einer neuen Klausur war das ihr Anlegen: Du standest wieder in der Übersicht, und alle offenen Änderungen waren weg.
   - Strg+Z nimmt Schritt für Schritt zurück, was du in der Werkstatt gemacht hast: Drehen, Verschieben, Umsortieren, Löschen, fehlende Seiten, Grundseiten, die ganze Auto-Korrektur und auch „Verwerfen“. Strg+Y wiederholt es. Die Ansicht springt dabei zur betroffenen Seite.
   - Das geht auch, während der Cursor im Grad- oder cm-Feld steht.

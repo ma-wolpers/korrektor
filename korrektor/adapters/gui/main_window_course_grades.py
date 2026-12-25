@@ -114,9 +114,9 @@ class MainWindowCourseGradesMixin:
 
         buttons = widgets.Frame(body)
         buttons.pack(fill=ui.X, pady=(14, 0))
-        widgets.Button(buttons, text="Abbrechen", style="SecondaryAction.TButton",
+        widgets.Button(buttons, text="Abbrechen", style="Dialog.TButton",
                        command=popup._request_close).pack(side=ui.RIGHT)
-        widgets.Button(buttons, text="Übernehmen", style="SecondaryAction.TButton", command=apply).pack(side=ui.RIGHT, padx=(0, 8))
+        widgets.Button(buttons, text="Übernehmen", style="Dialog.TButton", command=apply).pack(side=ui.RIGHT, padx=(0, 8))
         self._course_grade_popup = popup
 
     @staticmethod

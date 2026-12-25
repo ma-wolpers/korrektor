@@ -25,7 +25,7 @@ class MainWindowReadingMixin:
         back_to_detail_button = widgets.Button(
             reading_nav,
             text="Zurück zur Klausur",
-            style="SecondaryAction.TButton",
+            style="Action.Tinted.TButton",
             command=self._leave_reading_view,
         )
         back_to_detail_button.pack(side=ui.LEFT)
@@ -34,7 +34,7 @@ class MainWindowReadingMixin:
         self._finish_reading_button = widgets.Button(
             reading_nav,
             text="Zuschnitt abschließen",
-            style="PrimaryAction.TButton",
+            style="Action.Primary.TButton",
             command=self._finish_reading_mode,
         )
         self._finish_reading_button.pack(side=ui.RIGHT)
@@ -43,7 +43,7 @@ class MainWindowReadingMixin:
         self._zuschnitt_step_button = widgets.Button(
             reading_nav,
             text="Schritt 2: Einzelseiten ►",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._toggle_zuschnitt_step,
         )
         self._zuschnitt_step_button.pack(side=ui.RIGHT, padx=(0, 8))

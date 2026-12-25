@@ -56,7 +56,7 @@ class MainWindowEvaluationMixin:
         header = widgets.Frame(popup.content, padding=(10, 10, 10, 0))
         header.pack(fill=ui.X)
         for text, view in (("Übersicht", "overview"), ("Symbole", "symbols")):
-            widgets.Button(header, text=text, style="SecondaryAction.TButton",
+            widgets.Button(header, text=text, style="TButton",
                            command=lambda view=view: self._show_evaluation_view(view)).pack(side=ui.LEFT, padx=(0, 8))
         self._evaluation_title_var = ui.StringVar(value="")
         widgets.Label(header, textvariable=self._evaluation_title_var, style="Muted.TLabel").pack(side=ui.LEFT, padx=(8, 0))

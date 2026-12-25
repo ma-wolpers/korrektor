@@ -111,13 +111,13 @@ class MainWindowImportSplitViewMixin:
         split_button = widgets.Button(
             actions,
             text="Aufteilen & Klausur anlegen…" if session.creates_exam else "Aufteilen…",
-            style="PrimaryAction.TButton",
+            style="Dialog.Action.Primary.TButton",
             command=self._run_import_split,
             takefocus=False,
         )
         split_button.pack(side=ui.LEFT)
         close_button = widgets.Button(
-            actions, text="Schließen", style="SecondaryAction.TButton", command=self._request_close_import_split, takefocus=False
+            actions, text="Schließen", style="Dialog.TButton", command=self._request_close_import_split, takefocus=False
         )
         close_button.pack(side=ui.RIGHT)
         key_help = key_help_text(
@@ -147,13 +147,13 @@ class MainWindowImportSplitViewMixin:
         nav = widgets.Frame(popup, padding=(10, 6, 10, 2))
         nav.pack(side=ui.BOTTOM, fill=ui.X)
         prev_button = widgets.Button(
-            nav, text="◄", style="SecondaryAction.TButton", takefocus=False,
+            nav, text="◄", style="TButton", takefocus=False,
             command=lambda: self._step_import_split_page(-1),
         )
         prev_button.pack(side=ui.LEFT)
         self._attach_hover_help(prev_button, label="Vorherige Seite", shortcut=PAGE_PREV_KEY)
         next_button = widgets.Button(
-            nav, text="►", style="SecondaryAction.TButton", takefocus=False,
+            nav, text="►", style="TButton", takefocus=False,
             command=lambda: self._step_import_split_page(1),
         )
         next_button.pack(side=ui.LEFT, padx=(8, 0))

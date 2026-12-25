@@ -51,7 +51,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         self._supersymbol_preview_button = widgets.Button(
             supersymbol_row3,
             text="Vorschau anzeigen",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._start_supersymbol_filter,
         )
         self._supersymbol_preview_button.pack(side=ui.LEFT)
@@ -62,7 +62,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         self._supersymbol_cancel_button = widgets.Button(
             supersymbol_row3,
             text="Abbrechen",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._cancel_supersymbol_filter,
         )
         self._supersymbol_cancel_button.pack(side=ui.LEFT, padx=(8, 0))

@@ -55,7 +55,7 @@ class MainWindowShortcutsDebugMixin:
         refresh_button = widgets.Button(
             toolbar,
             text="Aktualisieren",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._refresh_shortcut_runtime_debug_dialog,
         )
         refresh_button.pack(side=ui.LEFT, padx=(8, 0))

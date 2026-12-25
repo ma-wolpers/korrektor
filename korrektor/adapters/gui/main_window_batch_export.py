@@ -117,12 +117,12 @@ class MainWindowBatchExportMixin:
         )
 
         self._batch_export_export_button = widgets.Button(
-            body, text="Exportieren...", style="SecondaryAction.TButton", command=self._run_batch_export
+            body, text="Exportieren...", style="Dialog.TButton", command=self._run_batch_export
         )
         self._batch_export_export_button.pack(anchor=ui.E, pady=(14, 0))
 
         widgets.Button(
-            body, text="Schließen", style="SecondaryAction.TButton", command=self._close_batch_export_popup
+            body, text="Schließen", style="Dialog.TButton", command=self._close_batch_export_popup
         ).pack(anchor=ui.E, pady=(6, 0))
 
         self._batch_export_popup = popup

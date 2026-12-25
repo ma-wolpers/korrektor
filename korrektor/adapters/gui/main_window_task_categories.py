@@ -59,12 +59,12 @@ class MainWindowTaskCategoriesMixin:
         add_category_button = widgets.Button(
             categories_panel,
             text="+ Kategorie",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._add_task_category,
         )
         add_category_button.pack(anchor=ui.W, pady=(6, 0))
 
-        widgets.Button(body, text="Schließen", style="SecondaryAction.TButton", command=self._close_task_category_popup).pack(
+        widgets.Button(body, text="Schließen", style="Dialog.TButton", command=self._close_task_category_popup).pack(
             anchor=ui.E, pady=(10, 0)
         )
 
@@ -124,10 +124,10 @@ class MainWindowTaskCategoriesMixin:
 
         actions = widgets.Frame(box, style="Surface.TFrame")
         actions.pack(side=ui.RIGHT)
-        widgets.Button(actions, text="▲", width=2, style="SecondaryAction.TButton", command=lambda: self._move_task_category(category_id, -1)).pack(side=ui.LEFT)
-        widgets.Button(actions, text="▼", width=2, style="SecondaryAction.TButton", command=lambda: self._move_task_category(category_id, 1)).pack(side=ui.LEFT, padx=(2, 0))
-        widgets.Button(actions, text="Umbenennen", style="SecondaryAction.TButton", command=lambda: self._rename_task_category(category_id)).pack(side=ui.LEFT, padx=(6, 0))
-        widgets.Button(actions, text="Löschen", style="SecondaryAction.TButton", command=lambda: self._delete_task_category(category_id)).pack(side=ui.LEFT, padx=(6, 0))
+        widgets.Button(actions, text="▲", width=2, style="TButton", command=lambda: self._move_task_category(category_id, -1)).pack(side=ui.LEFT)
+        widgets.Button(actions, text="▼", width=2, style="TButton", command=lambda: self._move_task_category(category_id, 1)).pack(side=ui.LEFT, padx=(2, 0))
+        widgets.Button(actions, text="Umbenennen", style="TButton", command=lambda: self._rename_task_category(category_id)).pack(side=ui.LEFT, padx=(6, 0))
+        widgets.Button(actions, text="Löschen", style="TButton", command=lambda: self._delete_task_category(category_id)).pack(side=ui.LEFT, padx=(6, 0))
 
         self._task_category_drag_drop.register_target(
             box, on_drop=lambda task_code: self._on_task_dropped(task_code, category_id)

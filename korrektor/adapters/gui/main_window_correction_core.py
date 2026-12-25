@@ -28,7 +28,7 @@ class MainWindowCorrectionCoreMixin:
         correction_back_button = widgets.Button(
             correction_actions,
             text="Zurück zur Klausur",
-            style="SecondaryAction.TButton",
+            style="Action.Tinted.TButton",
             command=self._stop_correction_mode,
         )
         correction_back_button.pack(side=ui.LEFT)
@@ -42,7 +42,7 @@ class MainWindowCorrectionCoreMixin:
         reset_correction_zoom_button = widgets.Button(
             correction_zoom_actions,
             text="100%",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._reset_correction_zoom,
         )
         reset_correction_zoom_button.pack(side=ui.RIGHT)
@@ -51,7 +51,7 @@ class MainWindowCorrectionCoreMixin:
         zoom_in_correction_button = widgets.Button(
             correction_zoom_actions,
             text="+",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=lambda: self._change_correction_zoom(ZOOM_STEP_PERCENT),
             width=3,
         )
@@ -61,7 +61,7 @@ class MainWindowCorrectionCoreMixin:
         zoom_out_correction_button = widgets.Button(
             correction_zoom_actions,
             text="-",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=lambda: self._change_correction_zoom(-ZOOM_STEP_PERCENT),
             width=3,
         )
@@ -72,7 +72,7 @@ class MainWindowCorrectionCoreMixin:
         save_comments_button = widgets.Button(
             correction_actions,
             text="PDFs jetzt schreiben",
-            style="SecondaryAction.TButton",
+            style="TButton",
             command=self._save_correction_annotations_to_pdfs,
         )
         save_comments_button.pack(side=ui.RIGHT, padx=(0, 12))

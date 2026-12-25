@@ -65,10 +65,10 @@ class MainWindowImportSplitOrderMixin:
         row.pack(fill=ui.BOTH, expand=True, pady=(8, 0))
         moves = widgets.Frame(row)
         moves.pack(side=ui.RIGHT, fill=ui.Y, padx=(8, 0))
-        widgets.Button(moves, text="▲", style="SecondaryAction.TButton", command=lambda: self._move_import_split_source(-1)).pack(
+        widgets.Button(moves, text="▲", style="TButton", command=lambda: self._move_import_split_source(-1)).pack(
             fill=ui.X
         )
-        widgets.Button(moves, text="▼", style="SecondaryAction.TButton", command=lambda: self._move_import_split_source(1)).pack(
+        widgets.Button(moves, text="▼", style="TButton", command=lambda: self._move_import_split_source(1)).pack(
             fill=ui.X, pady=(6, 0)
         )
         listbox = ui.Listbox(row, height=min(12, max(4, len(pending.infos))), width=48, exportselection=False)
@@ -77,11 +77,11 @@ class MainWindowImportSplitOrderMixin:
 
         actions = widgets.Frame(body)
         actions.pack(fill=ui.X, pady=(12, 0))
-        widgets.Button(actions, text="Weiter", style="PrimaryAction.TButton", command=self._confirm_import_split_order).pack(
+        widgets.Button(actions, text="Weiter", style="Dialog.Action.Primary.TButton", command=self._confirm_import_split_order).pack(
             side=ui.LEFT
         )
         widgets.Button(
-            actions, text="Abbrechen", style="SecondaryAction.TButton", command=self._end_import_split_pending
+            actions, text="Abbrechen", style="Dialog.TButton", command=self._end_import_split_pending
         ).pack(side=ui.RIGHT)
 
         self._install_import_split_order_keys(pending)
