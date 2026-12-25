@@ -89,6 +89,16 @@ def _without_lines(contrast: np.ndarray) -> np.ndarray:
     return contrast
 
 
+def content_mask(raster: np.ndarray, contrast: float) -> np.ndarray:
+    """Pixels of the inner page darker than their paper by ``contrast`` levels, without full-length lines.
+
+    What is left is writing, print and drawings: basis of the unwritten-sheet
+    test, the print check (`print_check`) and the writing direction
+    (`writing_direction`). Expects a deskewed raster.
+    """
+    return _without_lines(local_contrast(raster)) > contrast
+
+
 def writing_fraction(raster: np.ndarray) -> float:
     """Share of the inner page that is clearly darker than its paper *and* not part of a full-length line (0..1).
 
@@ -97,10 +107,8 @@ def writing_fraction(raster: np.ndarray) -> float:
     "is it periodic?" test failed there - handwriting on ruled paper follows
     the lines and is periodic itself.
     """
-    contrast = local_contrast(raster)
-    if not contrast.size:
-        return 0.0
-    return float((_without_lines(contrast) > tuning.GRID_WRITING_CONTRAST).mean())
+    mask = content_mask(raster, tuning.GRID_WRITING_CONTRAST)
+    return float(mask.mean()) if mask.size else 0.0
 
 
 def is_empty_grid(raster: np.ndarray) -> bool:

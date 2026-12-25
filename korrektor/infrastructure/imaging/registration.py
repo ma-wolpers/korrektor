@@ -46,7 +46,7 @@ def _fast_length(length: int) -> int:
         length += 1
 
 
-def _fft_shape(shape: tuple[int, int]) -> tuple[int, int]:
+def fft_shape(shape: tuple[int, int]) -> tuple[int, int]:
     """Size the signature spectra are computed at (the zero-mean image is padded with zeros)."""
     return _fast_length(shape[0]), _fast_length(shape[1])
 
@@ -57,7 +57,7 @@ class Signature:
 
     The spectrum is computed once per page view and Grundseite, so a
     comparison costs one inverse FFT instead of three FFTs. ``shape`` is the
-    image's own size, the spectrum has the slightly larger `_fft_shape`.
+    image's own size, the spectrum has the slightly larger `fft_shape`.
     """
 
     shape: tuple[int, int]
@@ -71,7 +71,7 @@ def signature(raster: np.ndarray) -> Signature:
     centred = blurred - blurred.mean()
     norm = float(np.linalg.norm(centred))
     unit = centred / norm if norm > 0 else centred
-    return Signature(unit.shape, np.fft.rfft2(unit, s=_fft_shape(unit.shape)))
+    return Signature(unit.shape, np.fft.rfft2(unit, s=fft_shape(unit.shape)))
 
 
 def _peak(surface: np.ndarray, max_shift: tuple[int, int]) -> tuple[float, float, float]:
@@ -97,7 +97,7 @@ def _peak(surface: np.ndarray, max_shift: tuple[int, int]) -> tuple[float, float
     return float(dx), float(dy), value
 
 
-def _max_shift(shape: tuple[int, int]) -> tuple[int, int]:
+def max_shift(shape: tuple[int, int]) -> tuple[int, int]:
     """Largest searched displacement (x, y) in pixels for images of ``shape``."""
     return int(shape[1] * tuning.MAX_SHIFT_FRACTION), int(shape[0] * tuning.MAX_SHIFT_FRACTION)
 
@@ -106,8 +106,8 @@ def similarity(reference: Signature, moving: Signature) -> float:
     """Normalised correlation of two signatures of equal shape at their best shift (≈ -1..1, 1 = identical)."""
     if reference.shape != moving.shape:
         raise ValueError("similarity: Signaturen unterschiedlicher Größe")
-    surface = np.fft.irfft2(moving.spectrum * np.conj(reference.spectrum), s=_fft_shape(reference.shape))
-    return _peak(surface, _max_shift(reference.shape))[2]
+    surface = np.fft.irfft2(moving.spectrum * np.conj(reference.spectrum), s=fft_shape(reference.shape))
+    return _peak(surface, max_shift(reference.shape))[2]
 
 
 def align_shift(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float]:
@@ -119,5 +119,5 @@ def align_shift(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float
     moving_ink = (255.0 - moving.astype(np.float32)) * window
     cross = np.fft.rfft2(moving_ink) * np.conj(np.fft.rfft2(reference_ink))
     surface = np.fft.irfft2(cross / (np.abs(cross) + 1e-6), s=reference.shape)
-    dx, dy, _ = _peak(surface, _max_shift(reference.shape))
+    dx, dy, _ = _peak(surface, max_shift(reference.shape))
     return dx, dy

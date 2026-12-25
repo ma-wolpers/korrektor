@@ -13,8 +13,10 @@ Steps (page rules in `core/domain/scan_page_order.py`, page work in
 2. Grundseiten: the template pages, or the print at least two persons have
    in common (`grundseiten_discovery.py`);
 3. match: per page the quarter turn and the similarity to each Grundseite;
+   with a template also the proof that its print is on the page (`print_check.py`);
    without template a Grundseite whose pages are mostly upside down was
    itself upside down - all of them turn by 180°;
+   pages no print can turn are turned by their handwriting (`writing_direction.py`);
 4. order per person (domain rules), with a gap for every page that is missing;
 5. align: per Grundseite onto the template page, or - without template -
    onto the median of all its pages (handwriting drops out), in points.
@@ -42,6 +44,7 @@ from korrektor.infrastructure.imaging import tuning
 from korrektor.infrastructure.imaging.grundseiten_discovery import discover_references
 from korrektor.infrastructure.imaging.page_content import is_blank
 from korrektor.infrastructure.imaging.page_raster import rasterize_page
+from korrektor.infrastructure.imaging.print_check import confirm_print, print_pattern
 from korrektor.infrastructure.imaging.scan_pages import (
     SCALE,
     Reference,
@@ -53,6 +56,7 @@ from korrektor.infrastructure.imaging.scan_pages import (
     quarter_candidates,
     read_page,
     shift_to,
+    turn_by_writing,
 )
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 from korrektor.infrastructure.pdf.pdf_io import open_pdf
@@ -108,7 +112,8 @@ class AutoResult:
 def _thresholds(with_template: bool) -> MatchThresholds:
     """Score limits of the assignment.
 
-    A template knows every page of the exam, so the best match may be weak.
+    A template knows every page of the exam, so the best match may be weak -
+    the print check (`print_check.py`) proves it.
     Without one, a page only a single person has is no Grundseite but looks a
     bit like all others: it must not take the place of a missing page, so a
     match needs the similarity of two scans of the same page.
@@ -138,14 +143,34 @@ def _template_references(template: Path) -> list[Reference]:
 
 
 def _fix_upside_down_slots(pages: Sequence[ScannedPage], slot_of: dict[tuple[str, int], int], references: list[Reference]) -> None:
-    """Without template: a Grundseite whose matched pages mostly needed 180° was itself upside down - turn them all."""
+    """Without template: a Grundseite whose matched pages mostly needed 180° was itself upside down - turn them all.
+
+    With a single scan, or as many scans one way as the other, there is no
+    majority; then the writing decides (`turn_by_writing`).
+    """
     for slot, reference in enumerate(references):
         members = [page for page in pages if slot_of.get((page.pdf, page.page)) == slot]
         turned = sum(abs(normalize_rotation(page.quarter - quarter_candidates(page, reference.landscape)[0])) > 90 for page in members)
-        if members and turned * 2 > len(members):
+        undecided = len(members) == 1 or turned * 2 == len(members)
+        if undecided and turn_by_writing(members):
+            references[slot] = reference.turned()
+        elif not undecided and turned * 2 > len(members):
             references[slot] = reference.turned()
             for page in members:
                 flip(page)
+
+
+def _turn_loose_pages(pages: Sequence[ScannedPage], slot_of: dict[tuple[str, int], int], progress: Progress) -> Generator[Progress, None, None]:
+    """Turn the pages without Grundseite that are written upside down; ``progress`` is repeated after every page.
+
+    No print tells their direction, so whatever `match_page` tried is dropped first.
+    """
+    for page in pages:
+        if not page.blank and (page.pdf, page.page) not in slot_of:
+            page.quarter = 0.0
+            turn_by_writing([page])
+            page.drop_views(keep_chosen=False)
+            yield progress
 
 
 def _edit(page: ScannedPage, rotation: float, offset: tuple[float, float] = (0.0, 0.0), *, deleted: bool = False) -> PageEdit:
@@ -198,20 +223,24 @@ def run_autocorrect(sources: Sequence[tuple[str, Path]], *, template: Path | Non
         references = _template_references(template)
     else:
         references = yield from _discover(pages, total, whole)
+    patterns = [print_pattern(reference) for reference in references] if template is not None else []
     done = total * (units - 2)
     for page in every_page:
         if not page.blank and references:
             match_page(page, references)
+            if patterns:
+                confirm_print(page, patterns)
             page.drop_views(keep_chosen=True)
             page.drop_signatures()
         done += 1
         yield Progress(done, whole, "Grundseiten erkennen")
 
     limits = _thresholds(template is not None)
-    assignments = {pdf: assign_slots([PageFinding(p.page, p.blank, False, p.scores) for p in scanned], limits) for pdf, scanned in pages.items()}
+    assignments = {pdf: assign_slots([PageFinding(p.page, p.blank, False, p.scores, p.printed) for p in scanned], limits) for pdf, scanned in pages.items()}
     slot_of = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.slot_of.items()}
     if template is None:
         _fix_upside_down_slots(every_page, slot_of, references)
+    yield from _turn_loose_pages(every_page, slot_of, Progress(done, whole, "Handschrift prüfen"))
     maps = [assignment.slot_of for assignment in assignments.values()]
     slot_order = consensus_slot_order(maps, len(references), template_order=template is not None)
     number_of = {slot: place for place, slot in enumerate(slot_order, start=1)}
@@ -220,7 +249,7 @@ def run_autocorrect(sources: Sequence[tuple[str, Path]], *, template: Path | Non
         result.unsure_neighbours = [(number_of[first], number_of[second]) for first, second in unsure_neighbours(maps, slot_order)]
     offsets = yield from _align(every_page, slot_of, references, template is None, done, whole)
     for pdf, scanned in pages.items():
-        findings = [PageFinding(p.page, p.blank, (pdf, p.page) not in slot_of and empty_grid(p), p.scores) for p in scanned]
+        findings = [PageFinding(p.page, p.blank, (pdf, p.page) not in slot_of and empty_grid(p), p.scores, turned_by_writing=p.turned_by_writing) for p in scanned]
         result.plans[pdf] = _auto_plan(scanned, plan_page_order(findings, assignments[pdf], slot_order), offsets, number_of)
     return result
 
@@ -257,7 +286,8 @@ def _auto_plan(
     """Domain plan + measured angles/offsets -> edits in the Scan-Werkstatt page model.
 
     Matched pages: deskew + quarter turn + offset. Pages without Grundseite:
-    only deskew (a landscape Zusatzblatt may be meant that way). White pages:
+    deskew, and 180° if the writing is upside down (never 90°: a landscape
+    Zusatzblatt may be meant that way). White pages:
     deleted, otherwise untouched. Slots become Grundseiten numbers (``number_of``).
     """
     edits = {}
@@ -268,7 +298,7 @@ def _auto_plan(
         elif page.page in plan.slot_of:
             edit = _edit(page, page.skew + page.quarter, offsets.get(key, (0.0, 0.0)))
         else:
-            edit = _edit(page, page.skew)
+            edit = _edit(page, page.skew + page.quarter)
         if edit != PageEdit():
             edits[page.page] = edit
     return AutoPagePlan(

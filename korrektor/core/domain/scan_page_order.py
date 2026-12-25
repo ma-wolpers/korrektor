@@ -4,7 +4,7 @@ A *Grundseite* (slot) is one page of the exam as printed - a page of the
 chosen template PDF, or, without a template, a page at least two persons
 have in common. The image analysis (`infrastructure/imaging/scan_autocorrect.py`)
 reduces every scanned page to a `PageFinding`: white? unwritten grid sheet?
-how similar to each Grundseite? Everything after that is decided here,
+how similar to each Grundseite, and is its print really there? Everything after that is decided here,
 without images, so the rules are easy to read and to test:
 
 1. `assign_slots` per person: greedy by score, every page and every
@@ -52,16 +52,23 @@ NOTE_GRID = "vermutlich leer"
 NOTE_UNMATCHED = "keine Grundseite"
 NOTE_DUPLICATE = "doppelt?"
 NOTE_UNSURE = "unsicher"
+NOTE_TURNED = "gewendet?"
 
 
 @dataclass(frozen=True)
 class PageFinding:
-    """What the analysis found on one original page: white, unwritten grid, similarity to each Grundseite."""
+    """What the analysis found on one original page: white, unwritten grid, similarity to each Grundseite.
+
+    ``printed`` (only with a template) says per Grundseite whether its print was found on the page.
+    ``turned_by_writing``: turned by 180° only because of how it is written - a guess the teacher has to check.
+    """
 
     original_page: int
     blank: bool = False
     empty_grid: bool = False
     scores: tuple[float, ...] = ()
+    printed: tuple[bool, ...] | None = None
+    turned_by_writing: bool = False
 
 
 @dataclass(frozen=True)
@@ -109,15 +116,22 @@ def _possible_slots(finding: PageFinding, thresholds: MatchThresholds) -> list[i
     would hide that the right one is missing. A page that is neither similar
     (``confident_score``) nor closer to one Grundseite than to the others
     (``confident_margin``) shows only the common look of the exam and fits none.
+
+    With a template the print decides instead (``PageFinding.printed``): only
+    Grundseiten whose print is on the page count, however similar the others
+    are, so handwriting never takes the place of a Grundseite. A confirmed one
+    needs no margin: heavy writing lowers all scores of a true page.
     """
     if finding.blank or not finding.scores:
         return []
-    best = max(finding.scores)
-    if best < thresholds.confident_score and _margin(finding.scores, finding.scores.index(best)) < thresholds.confident_margin:
+    proven = finding.printed is not None
+    slots = [slot for slot in range(len(finding.scores)) if not proven or finding.printed[slot]]
+    if not slots:
         return []
-    return [
-        slot for slot, score in enumerate(finding.scores) if score >= thresholds.min_score and best - score < thresholds.confident_margin
-    ]
+    best = max(finding.scores[slot] for slot in slots)
+    if not proven and best < thresholds.confident_score and _margin(finding.scores, finding.scores.index(best)) < thresholds.confident_margin:
+        return []
+    return [slot for slot in slots if finding.scores[slot] >= thresholds.min_score and best - finding.scores[slot] < thresholds.confident_margin]
 
 
 def assign_slots(findings: Sequence[PageFinding], thresholds: MatchThresholds) -> SlotAssignment:
@@ -216,9 +230,9 @@ def plan_page_order(findings: Sequence[PageFinding], assignment: SlotAssignment,
     """New order of one person: Grundseiten in ``slot_order``, then the rest in original order, white pages last.
 
     Notes: white pages "leer" (they are deleted), unwritten grid sheets
-    without Grundseite "vermutlich leer" (kept, user decision), other pages
-    without Grundseite "keine Grundseite" unless `assign_slots` already
-    noted them. For every Grundseite the person lacks a `MissingPage` keeps
+    without Grundseite "vermutlich leer" (kept, user decision), pages turned
+    by their writing "gewendet?", other pages without Grundseite "keine
+    Grundseite" unless `assign_slots` already noted them. For every Grundseite the person lacks a `MissingPage` keeps
     the place, also at the end: so place k is the same Grundseite for everyone,
     and pages without Grundseite never stand on the place of a missing one.
     """
@@ -232,9 +246,14 @@ def plan_page_order(findings: Sequence[PageFinding], assignment: SlotAssignment,
         if finding.blank:
             blank.append(page)
             notes[page] = NOTE_BLANK
-        elif page not in assignment.slot_of:
+        elif page in assignment.slot_of:
+            if finding.turned_by_writing:
+                notes.setdefault(page, NOTE_TURNED)
+        else:
             rest.append(page)
-            if page not in notes:
+            if finding.turned_by_writing:
+                notes[page] = NOTE_TURNED
+            elif page not in notes:
                 notes[page] = NOTE_GRID if finding.empty_grid else NOTE_UNMATCHED
     return StudentPagePlan(order=[*slot_of, *rest, *blank], deleted=set(blank), slot_of=slot_of, notes=notes)
 

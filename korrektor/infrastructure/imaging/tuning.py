@@ -49,6 +49,26 @@ the amount of handwriting, different pages of one exam <= 0.64, written lined
 paper <= 0.58, written squared paper <= 0.36.
 """
 
+PRINT_CONTRAST = 25
+PRINT_SCAN_CONTRAST = 12
+"""Print check: a pixel counts as print of the template / as ink on the scan if it is this much darker than its paper."""
+
+PRINT_BLOCKS = (8, 4)
+PRINT_BLOCK_MIN_INK = 12
+"""The page is checked in this many rows and columns of blocks; blocks with fewer ink pixels are skipped."""
+
+PRINT_BLOCK_SHIFT = 4
+PRINT_CHANCE_SHIFT = 10
+"""A block may lie this many pixels (2 mm) off, for scanners that change the size; chance is averaged over the larger range."""
+
+PRINT_MIN_PRESENCE = 0.6
+"""Share of a template page's print, beyond chance, that must be on a scan to assign it.
+
+Public handwriting datasets (2026-12-25, not in the repository): filled-in
+pages 0.84-0.96, other handwritten letters <= 0.36; on synthetic exams with
+real handwriting laid over them 95 % of the pages lie above 0.66.
+"""
+
 COMMON_PART_PAGES = 5
 """At most this many scans are laid on top of each other to get the print of a new Grundseite without the handwriting."""
 
@@ -69,6 +89,35 @@ GRID_WRITING_FRACTION = 0.0015
 """A sheet is an unwritten grid if less than 0.15 % of it is darker than its paper by 20 levels once full-length lines are removed.
 
 Real scans (2026-12-15): empty ruled sheets <= 0.05 %, one handwritten word ~0.3 %.
+"""
+
+WRITING_STROKE_PX = 3
+WRITING_LINE_PX = 21
+"""Writing direction: structure finer than a stroke or coarser than a line of writing (≈ 1 cm) is no line structure."""
+
+WRITING_MIN_LINE_STRUCTURE = 2.0
+"""The lines must stand out this much more across the page than down it: writing ~7, drawings ~1.5, sideways sheets < 0.2."""
+
+WRITING_LINE_MIN_HEIGHT_PX = 3
+WRITING_LINE_MIN_WIDTH_PX = 8
+"""Smaller marks are no line of writing."""
+
+WRITING_DRIFT_MIN_LINES = 5
+WRITING_MAX_DRIFT = 0.12
+"""From this many lines on a slanted margin is straightened, up to this slope (px sideways per px down)."""
+
+WRITING_EVEN_MARGIN = 0.01
+"""Raggedness (share of the width) below which two margins count as equally even."""
+
+WRITING_CLEAR_SPACE = 0.1
+"""Empty space, as a share of the height, from which on the start of the writing counts fully."""
+
+WRITING_MIN_EVIDENCE = 0.4
+"""Evidence needed to turn a page by its writing.
+
+Public dataset of handwritten letters (2026-12-25, not in the repository):
+79 of 80 upside-down pages found, 0 of 80 upright ones turned. Synthetic
+sheets, harder on purpose: about 80 % found, at most 1 % wrongly turned.
 """
 
 MIN_ROTATION_DEG = 0.05

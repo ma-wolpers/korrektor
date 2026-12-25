@@ -53,6 +53,7 @@ class MainWindowScanWorkshopAutoMixin:
             "Korrektor erkennt die Grundseiten, sortiert sie, dreht sie gerade (auch über Kopf), legt sie deckungsgleich "
             "übereinander und merkt weiße Seiten zum Löschen vor. Alles landet als offene Änderung - du prüfst und übernimmst danach.\n\n"
             "Mit Vorlage (die leere Klausur-PDF) richtet sich alles nach ihr; ohne Vorlage entscheidet die Mehrheit der Abgaben. "
+            "Handbeschriebene Zusatzblätter werden nach dem Schriftbild gedreht (Hinweis „gewendet?“). "
             "Fehlen vielen Abgaben Seiten, nimm am besten die Vorlage."
         )
         if session.changed_pdfs():
@@ -149,7 +150,7 @@ def scan_auto_summary(result: AutoResult, display_names: dict[str, str], review_
         f"{deleted} weiße Seite(n) zum Löschen vorgemerkt, {turned} Seite(n) gewendet.",
     ]
     if review_count:
-        lines.append(f"{review_count} Seite(n) bitte prüfen (Spalte „Status“: unsicher, doppelt?, keine Grundseite, vermutlich leer).")
+        lines.append(f"{review_count} Seite(n) bitte prüfen (Spalte „Status“: unsicher, gewendet?, doppelt?, keine Grundseite, vermutlich leer).")
     missing = [f"{display_names.get(pdf, pdf)}: GS {', '.join(map(str, plan.missing_slots))}" for pdf, plan in plans.items() if plan.missing_slots]
     if missing:
         lines.append(f"\nBei {len(missing)} Person(en) fehlen Seiten im Scan (als Lücke eingetragen):\n" + bullet_listing(missing, _MAX_LISTED))

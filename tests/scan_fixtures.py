@@ -93,6 +93,32 @@ def scribble(image: Image.Image, seed: int, strokes: int = 25) -> Image.Image:
     return image
 
 
+def write_lines(image: Image.Image, seed: int, *, lines: int = 18, left: float = 0.1, top: float = 0.06, centred: bool = False) -> Image.Image:
+    """Write pseudo-handwriting like a person does: words of loops, line by line from the left margin and from the top.
+
+    The left margin is almost even, the lines end anywhere - or, ``centred``,
+    every line is centred like a poem. ``left``/``top`` are shares of the page.
+    """
+    image = image.copy()
+    draw = ImageDraw.Draw(image)
+    rng = random.Random(seed)
+    width, height = image.size
+    pitch = 0.034 * height
+    for line in range(lines):
+        length = rng.uniform(0.45, 0.85) * width
+        x = (width - length) / 2 if centred else left * width + rng.gauss(0, 0.006 * width)
+        baseline, end = top * height + line * pitch, x + length
+        while x < end:
+            word_end = min(x + rng.uniform(0.04, 0.13) * width, end)
+            points = []
+            while x < word_end:
+                points += [(x, baseline), (x + 2, baseline - rng.choice([6, 6, 7, 14]))]
+                x += 5
+            draw.line(points, fill=60, width=2)
+            x += 0.02 * width
+    return image
+
+
 def scan_image(
     image: Image.Image, *, tilt_deg: float = 0.0, shift_mm: tuple[float, float] = (0.0, 0.0), upside_down: bool = False, dpi: int = SCAN_DPI
 ) -> Image.Image:

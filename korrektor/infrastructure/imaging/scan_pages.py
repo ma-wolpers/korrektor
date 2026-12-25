@@ -22,6 +22,7 @@ from korrektor.infrastructure.imaging.page_content import is_blank, is_empty_gri
 from korrektor.infrastructure.imaging.page_raster import fit_to_shape, rasterize_page, transform_raster
 from korrektor.infrastructure.imaging.registration import Signature, align_shift, signature, similarity
 from korrektor.infrastructure.imaging.skew import estimate_skew
+from korrektor.infrastructure.imaging.writing_direction import is_upside_down, uprightness
 from korrektor.infrastructure.pdf.page_editing import PageEdit, edit_transform
 
 SCALE = tuning.ANALYSIS_DPI / 72.0
@@ -30,7 +31,13 @@ SCALE = tuning.ANALYSIS_DPI / 72.0
 
 @dataclass
 class ScannedPage:
-    """One original page of one person's PDF during the analysis."""
+    """One original page of one person's PDF during the analysis.
+
+    ``printed`` says per Grundseite whether its print is really on the page
+    (`print_check.confirm_print`); ``None`` without template, where nobody
+    knows the bare print. ``turned_by_writing``: ``quarter`` was only guessed
+    from the handwriting (`turn_by_writing`).
+    """
 
     pdf: str
     page: int
@@ -41,6 +48,8 @@ class ScannedPage:
     skew: float = 0.0
     quarter: float = 0.0
     scores: tuple[float, ...] = ()
+    printed: tuple[bool, ...] | None = None
+    turned_by_writing: bool = False
     quarter_scores: dict[float, list[float]] = field(default_factory=dict, repr=False)
     _views: dict[tuple[float, float, float], np.ndarray] = field(default_factory=dict, repr=False)
     _signatures: dict[tuple[float, tuple[int, int]], Signature] = field(default_factory=dict, repr=False)
@@ -162,3 +171,18 @@ def common_part(pages: Sequence[ScannedPage], offsets: Sequence[tuple[float, flo
 def empty_grid(scanned: ScannedPage) -> bool:
     """Unwritten grid sheet? Measured on the deskewed page, without a quarter turn."""
     return not scanned.blank and is_empty_grid(oriented_raster(scanned, 0.0))
+
+
+def turn_by_writing(pages: Sequence[ScannedPage]) -> bool:
+    """Turn ``pages`` together by 180° if their writing says they are upside down (`writing_direction`); True if turned.
+
+    ``pages`` are one page without Grundseite, or all scans of the same
+    Grundseite: those lie the same way, so their evidence is averaged.
+    """
+    evidence = [uprightness(oriented_raster(page, page.quarter)) for page in pages if not page.blank]
+    if not evidence or not is_upside_down(sum(evidence) / len(evidence)):
+        return False
+    for page in pages:
+        flip(page)
+        page.turned_by_writing = True
+    return True
