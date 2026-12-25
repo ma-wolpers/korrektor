@@ -35,5 +35,6 @@ def test_korrektor_builds_into_a_module_host(tmp_path, monkeypatch):
         assert host.menu_bar.definitions == host.slots["korrektor"].menu_definitions
         assert app_context().app_id == "Korrektor"  # configured while built, follows the module
         assert window._controller is not None
+        assert window._tooltip_theme_key == host.theme_key  # the host's theme, not Korrektor's own default
     finally:
         host.tk_root.destroy()

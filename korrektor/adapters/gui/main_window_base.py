@@ -279,6 +279,9 @@ class MainWindowBase(BwBaseWindow):
         self._shortcut_runtime_debug_context_var = ui.StringVar(value="")
         self._shortcut_runtime_debug_summary_var = ui.StringVar(value="")
         self._init_pdf_mark_background()  # before the layout: the correction header shows its status
+        # The window's actual theme: the one requested above when standalone, the host's when
+        # embedded in Schulpilot's ModuleHost (one window, one theme; bw-gui contract invariant 5).
+        self._tooltip_theme_key = normalize_theme_key(self.theme_key)
         self._build_styles()
         self._apply_stored_text_font()  # before the text fields are built
         self._apply_stored_export_settings()
