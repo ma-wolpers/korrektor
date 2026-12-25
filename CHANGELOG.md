@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Die Auto-Korrektur kommt mit unvollständigen Scans zurecht.** Fehlen einzelnen oder vielen Abgaben Seiten, trägt sie die Lücken selbst ein, und alle übrigen Seiten liegen an der richtigen Stelle. Die Zusammenfassung nennt je Person, was fehlt.
+  - Ohne Vorlage muss keine Abgabe mehr vollständig sein: Als Grundseite zählt, was mindestens zwei Abgaben gemeinsam haben.
+  - Fehlen sehr viele Seiten, nimm die Vorlage-PDF. Ohne sie ist bei kleinen Gruppen manchmal nicht zu erkennen, welche Seite zuerst kommt; das Programm nennt dann die Stellen.
 - **Fehlt in einem Scan eine Seite, trägst du sie in der Scan-Werkstatt als fehlend ein.** Der Knopf „Fehlende Seite“ (Taste Einfg) setzt vor die gezeigte Seite eine Lücke. Danach liegen alle weiteren Seiten dieser Person wieder an der richtigen Stelle, auch in der Superseite, und Bereiche aus Schritt 1 des Zuschnitts passen. Entf auf einer Lücke nimmt sie zurück. Kommt die Seite später per Nachscan dazu, ordnest du sie ihrer Grundseite zu, und sie füllt die Lücke.
   - Superseiten-Bereiche gehen jetzt auch auf Seiten, die bei einzelnen Personen als fehlend eingetragen sind.
   - **Beide Rechner aktualisieren:** Klausuren werden beim nächsten Speichern in ein neues Dateiformat übertragen. Ein älterer Korrektor öffnet sie dann nicht mehr und meldet das.

@@ -10,19 +10,18 @@ Steps (page rules in `core/domain/scan_page_order.py`, page work in
 `scan_pages.py`):
 
 1. read: rasterize, white page?, deskew angle;
-2. Grundseiten: template pages, or the pages of the reference person (the
-   first with the most common number of non-white pages), deskewed;
+2. Grundseiten: the template pages, or the print at least two persons have
+   in common (`grundseiten_discovery.py`);
 3. match: per page the quarter turn and the similarity to each Grundseite;
    without template a Grundseite whose pages are mostly upside down was
    itself upside down - all of them turn by 180°;
-4. order per person (domain rules);
+4. order per person (domain rules), with a gap for every page that is missing;
 5. align: per Grundseite onto the template page, or - without template -
    onto the median of all its pages (handwriting drops out), in points.
 """
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Generator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,24 +29,27 @@ from pathlib import Path
 from korrektor.core.domain.page_geometry import normalize_rotation
 from korrektor.core.domain.scan_page_order import (
     MatchThresholds,
+    MissingPage,
     PageFinding,
+    PageKey,
     StudentPagePlan,
     assign_slots,
     consensus_slot_order,
-    expected_slots,
     plan_page_order,
+    unsure_neighbours,
 )
 from korrektor.infrastructure.imaging import tuning
+from korrektor.infrastructure.imaging.grundseiten_discovery import discover_references
+from korrektor.infrastructure.imaging.page_content import is_blank
 from korrektor.infrastructure.imaging.page_raster import rasterize_page
 from korrektor.infrastructure.imaging.scan_pages import (
     SCALE,
     Reference,
     ScannedPage,
+    common_part,
     empty_grid,
     flip,
     match_page,
-    median_reference,
-    oriented_raster,
     quarter_candidates,
     read_page,
     shift_to,
@@ -72,69 +74,67 @@ class Progress:
 class AutoPagePlan:
     """Suggestion for one person's PDF, in the Scan-Werkstatt page model (keys = original page numbers).
 
-    ``slot_of`` and ``missing_slots`` use *Grundseiten numbers*: 1-based places
-    in the final order (with template = its page numbers), what the page
-    list shows as "GS k".
+    ``order`` has a `MissingPage` for every page missing in the scan. ``slot_of``
+    uses *Grundseiten numbers*: 1-based places in the final order (with
+    template: its non-white pages), what the page list shows as "GS k".
     """
 
-    order: list[int]
+    order: list[PageKey]
     edits: dict[int, PageEdit]
-    slot_of: dict[int, int]
+    slot_of: dict[PageKey, int]
     notes: dict[int, str]
-    missing_slots: list[int]
+
+    @property
+    def missing_slots(self) -> list[int]:
+        """Numbers of the Grundseiten this person's scan lacks."""
+        return [slot for page, slot in self.slot_of.items() if isinstance(page, MissingPage)]
 
 
 @dataclass
 class AutoResult:
-    """Suggestions for all analysed PDFs; ``slot_count`` Grundseiten, from the template or from the reference person."""
+    """Suggestions for all analysed PDFs.
+
+    ``slot_count`` Grundseiten were found, in the template or in the
+    submissions. ``unsure_neighbours`` are pairs of Grundseiten numbers whose
+    order the submissions do not prove (never with a template).
+    """
 
     plans: dict[str, AutoPagePlan] = field(default_factory=dict)
     slot_count: int = 0
     used_template: bool = False
+    unsure_neighbours: list[tuple[int, int]] = field(default_factory=list)
 
 
-def _thresholds() -> MatchThresholds:
-    return MatchThresholds(tuning.MATCH_MIN_SCORE, tuning.MATCH_CONFIDENT_SCORE, tuning.MATCH_CONFIDENT_MARGIN)
+def _thresholds(with_template: bool) -> MatchThresholds:
+    """Score limits of the assignment.
+
+    A template knows every page of the exam, so the best match may be weak.
+    Without one, a page only a single person has is no Grundseite but looks a
+    bit like all others: it must not take the place of a missing page, so a
+    match needs the similarity of two scans of the same page.
+    """
+    if with_template:
+        return MatchThresholds(tuning.MATCH_MIN_SCORE, tuning.MATCH_CONFIDENT_SCORE, tuning.MATCH_CONFIDENT_MARGIN)
+    return MatchThresholds(tuning.MATCH_SAME_PAGE_SCORE, tuning.MATCH_SAME_PAGE_SCORE, tuning.MATCH_CONFIDENT_MARGIN)
 
 
 def _template_references(template: Path) -> list[Reference]:
-    """Every template page as a straight Grundseite."""
+    """Every template page as a straight Grundseite, except white ones.
+
+    White scans are deleted, so a white template page (an empty back side)
+    would be reported as missing for everyone.
+    """
     document = open_pdf(template)
     try:
         references = []
         for number in range(1, document.page_count + 1):
             rect = document.load_page(number - 1).rect
-            references.append(Reference(rasterize_page(document, number, SCALE), rect.width > rect.height))
+            raster = rasterize_page(document, number, SCALE)
+            if not is_blank(raster):
+                references.append(Reference(raster, rect.width > rect.height))
         return references
     finally:
         close_quietly(document)
-
-
-def _reference_person(pages: dict[str, list[ScannedPage]]) -> list[ScannedPage]:
-    """Content pages of the first person with the most common count of non-white pages.
-
-    Unwritten grid sheets of that person are left out - they must not
-    become Grundseiten (checked for this one person only; checking everyone
-    would stall the UI for seconds). GRENZE: a *written* Zusatzblatt of the
-    reference person does become a Grundseite; nobody else matches it, so it
-    is never reported as missing (`expected_slots`).
-    """
-    counts = {pdf: sum(not page.blank for page in scanned) for pdf, scanned in pages.items()}
-    common = Counter(count for count in counts.values() if count).most_common(1)
-    if not common:
-        return []
-    pdf = next(pdf for pdf, count in counts.items() if count == common[0][0])
-    return [page for page in pages[pdf] if not page.blank and not empty_grid(page)]
-
-
-def _person_references(reference_pages: list[ScannedPage]) -> list[Reference]:
-    """The reference person's pages, deskewed and in portrait (their own upside-down pages are fixed in step 3)."""
-    portrait = sum(not page.landscape for page in reference_pages) * 2 >= len(reference_pages)
-    references = []
-    for page in reference_pages:
-        page.quarter = quarter_candidates(page, not portrait)[0]
-        references.append(Reference(oriented_raster(page, page.quarter), not portrait))
-    return references
 
 
 def _fix_upside_down_slots(pages: Sequence[ScannedPage], slot_of: dict[tuple[str, int], int], references: list[Reference]) -> None:
@@ -143,6 +143,7 @@ def _fix_upside_down_slots(pages: Sequence[ScannedPage], slot_of: dict[tuple[str
         members = [page for page in pages if slot_of.get((page.pdf, page.page)) == slot]
         turned = sum(abs(normalize_rotation(page.quarter - quarter_candidates(page, reference.landscape)[0])) > 90 for page in members)
         if members and turned * 2 > len(members):
+            references[slot] = reference.turned()
             for page in members:
                 flip(page)
 
@@ -158,52 +159,76 @@ def _edit(page: ScannedPage, rotation: float, offset: tuple[float, float] = (0.0
     return PageEdit(rotation_deg=round(rotation, 2), deleted=deleted, offset_x_pt=round(x, 2), offset_y_pt=round(y, 2))
 
 
-def run_autocorrect(sources: Sequence[tuple[str, Path]], *, template: Path | None = None) -> Generator[Progress, None, AutoResult]:
-    """Analyse the PDFs ``sources`` (``(name, path)`` per person) and return suggestions; yields progress per page."""
+def _read_pages(sources: Sequence[tuple[str, Path]], units: int) -> Generator[Progress, None, dict[str, list[ScannedPage]]]:
+    """Step 1: rasterize and measure every page; ``units`` = work steps per page of the whole run (for the progress)."""
     documents = {pdf: open_pdf(path) for pdf, path in sources}
     try:
         total = sum(document.page_count for document in documents.values())
-        pages: dict[str, list[ScannedPage]] = {}
+        pages: dict[str, list[ScannedPage]] = {pdf: [] for pdf in documents}
         done = 0
         for pdf, document in documents.items():
-            pages[pdf] = []
             for number in range(1, document.page_count + 1):
                 pages[pdf].append(read_page(document, pdf, number))
                 done += 1
-                yield Progress(done, total * 3, "Seiten lesen")
+                yield Progress(done, total * units, "Seiten lesen")
+        return pages
     finally:
         for document in documents.values():
             close_quietly(document)
 
-    references = _template_references(template) if template is not None else _person_references(_reference_person(pages))
-    result = AutoResult(slot_count=len(references), used_template=template is not None)
+
+def _discover(pages: dict[str, list[ScannedPage]], done: int, whole: int) -> Generator[Progress, None, list[Reference]]:
+    """Step 2 without template: `discover_references`, its page count translated to `Progress`."""
+    search = discover_references(pages)
+    while True:
+        try:
+            settled = next(search)
+        except StopIteration as stop:
+            return stop.value
+        yield Progress(done + settled, whole, "Grundseiten suchen")
+
+
+def run_autocorrect(sources: Sequence[tuple[str, Path]], *, template: Path | None = None) -> Generator[Progress, None, AutoResult]:
+    """Analyse the PDFs ``sources`` (``(name, path)`` per person) and return suggestions; yields progress per page."""
+    units = 3 if template is not None else 4
+    pages = yield from _read_pages(sources, units)
     every_page = [page for scanned in pages.values() for page in scanned]
+    total, whole = len(every_page), len(every_page) * units
+    if template is not None:
+        references = _template_references(template)
+    else:
+        references = yield from _discover(pages, total, whole)
+    done = total * (units - 2)
     for page in every_page:
         if not page.blank and references:
             match_page(page, references)
             page.drop_views(keep_chosen=True)
+            page.drop_signatures()
         done += 1
-        yield Progress(done, total * 3, "Grundseiten erkennen")
+        yield Progress(done, whole, "Grundseiten erkennen")
 
-    assignments = {pdf: assign_slots([PageFinding(p.page, p.blank, False, p.scores) for p in scanned], _thresholds()) for pdf, scanned in pages.items()}
+    limits = _thresholds(template is not None)
+    assignments = {pdf: assign_slots([PageFinding(p.page, p.blank, False, p.scores) for p in scanned], limits) for pdf, scanned in pages.items()}
     slot_of = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.slot_of.items()}
     if template is None:
         _fix_upside_down_slots(every_page, slot_of, references)
     maps = [assignment.slot_of for assignment in assignments.values()]
     slot_order = consensus_slot_order(maps, len(references), template_order=template is not None)
-    expected = expected_slots(maps, len(references))
-    offsets = yield from _align(every_page, slot_of, references, template is None, done, total)
+    number_of = {slot: place for place, slot in enumerate(slot_order, start=1)}
+    result = AutoResult(slot_count=len(references), used_template=template is not None)
+    if template is None:
+        result.unsure_neighbours = [(number_of[first], number_of[second]) for first, second in unsure_neighbours(maps, slot_order)]
+    offsets = yield from _align(every_page, slot_of, references, template is None, done, whole)
     for pdf, scanned in pages.items():
         findings = [PageFinding(p.page, p.blank, (pdf, p.page) not in slot_of and empty_grid(p), p.scores) for p in scanned]
-        plan = plan_page_order(findings, assignments[pdf], slot_order, expected_slots=expected)
-        result.plans[pdf] = _auto_plan(scanned, plan, offsets, {slot: rank + 1 for rank, slot in enumerate(slot_order)})
+        result.plans[pdf] = _auto_plan(scanned, plan_page_order(findings, assignments[pdf], slot_order), offsets, number_of)
     return result
 
 
 def _align(
-    pages: list[ScannedPage], slot_of: dict[tuple[str, int], int], references: list[Reference], median: bool, done: int, total: int
+    pages: list[ScannedPage], slot_of: dict[tuple[str, int], int], references: list[Reference], median: bool, done: int, whole: int
 ) -> Generator[Progress, None, dict[tuple[str, int], tuple[float, float]]]:
-    """Offsets (points) of every matched page onto its Grundseite; without template against the median page.
+    """Offsets (points) of every matched page onto its Grundseite; without template against what all its pages have in common.
 
     Yields after every page of both passes (the median pass included), so no
     single step blocks the UI for long.
@@ -216,13 +241,13 @@ def _align(
             first = []
             for page in members:
                 first.append(shift_to(target, page))
-                yield Progress(min(done, total * 3), total * 3, "Ausrichten")
-            target = median_reference(members, first, target.shape)
+                yield Progress(min(done, whole), whole, "Ausrichten")
+            target = common_part(members, first, target.shape)
         for page in members:
             offsets[(page.pdf, page.page)] = shift_to(target, page)
             page.drop_views(keep_chosen=False)
             done += 1
-            yield Progress(min(done, total * 3), total * 3, "Ausrichten")
+            yield Progress(min(done, whole), whole, "Ausrichten")
     return offsets
 
 
@@ -251,5 +276,4 @@ def _auto_plan(
         edits=edits,
         slot_of={page: number_of[slot] for page, slot in plan.slot_of.items()},
         notes=plan.notes,
-        missing_slots=[number_of[slot] for slot in plan.missing_slots],
     )

@@ -271,8 +271,8 @@ def test_shift_step_setting_is_clamped():
 
 # --- Auto-Korrektur in the session ------------------------------------------------------
 
-def _plan(order, edits=None, notes=None, slots=None, missing=None) -> AutoPagePlan:
-    return AutoPagePlan(order=order, edits=edits or {}, slot_of=slots or {}, notes=notes or {}, missing_slots=missing or [])
+def _plan(order, edits=None, notes=None, slots=None) -> AutoPagePlan:
+    return AutoPagePlan(order=order, edits=edits or {}, slot_of=slots or {}, notes=notes or {})
 
 
 def test_auto_plan_replaces_pending_edits_and_keeps_its_hints_until_discard():

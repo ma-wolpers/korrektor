@@ -10,6 +10,7 @@ the moved marks use - so what the analysis compares is exactly what the edit wil
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import fitz
@@ -40,11 +41,21 @@ class ScannedPage:
     skew: float = 0.0
     quarter: float = 0.0
     scores: tuple[float, ...] = ()
+    quarter_scores: dict[float, list[float]] = field(default_factory=dict, repr=False)
     _views: dict[tuple[float, float, float], np.ndarray] = field(default_factory=dict, repr=False)
+    _signatures: dict[tuple[float, tuple[int, int]], Signature] = field(default_factory=dict, repr=False)
 
     @property
     def landscape(self) -> bool:
         return self.width > self.height
+
+    def latest_score(self) -> float:
+        """Similarity to the last Grundseite of the latest `match_page` call, under its better quarter turn."""
+        return max(scores[-1] for scores in self.quarter_scores.values())
+
+    def drop_signatures(self) -> None:
+        """Free the cached signatures once the page has been compared with every Grundseite."""
+        self._signatures.clear()
 
     def drop_views(self, *, keep_chosen: bool) -> None:
         """Free cached oriented rasters (a few hundred pages would otherwise hold several views each).
@@ -85,7 +96,7 @@ def quarter_candidates(scanned: ScannedPage, reference_landscape: bool) -> tuple
 
 @dataclass
 class Reference:
-    """One Grundseite: its straight raster (template page, reference page, later the median of all its pages)."""
+    """One Grundseite: its straight raster (a template page, or the print several submissions share)."""
 
     raster: np.ndarray
     landscape: bool
@@ -94,26 +105,37 @@ class Reference:
     def __post_init__(self) -> None:
         self.signature = signature(self.raster)
 
+    def turned(self) -> "Reference":
+        """The same Grundseite turned by 180° (it turned out to be upside down)."""
+        return Reference(np.rot90(self.raster, 2).copy(), self.landscape)
 
-def match_page(scanned: ScannedPage, references: list[Reference]) -> None:
+
+def _compare(scanned: ScannedPage, quarter: float, reference: Reference) -> float:
+    """Similarity of the page under ``quarter`` to one Grundseite (page signatures are cached per turn and shape)."""
+    key = (quarter, reference.raster.shape)
+    if key not in scanned._signatures:
+        scanned._signatures[key] = signature(fit_to_shape(oriented_raster(scanned, quarter), reference.raster.shape))
+    return round(similarity(reference.signature, scanned._signatures[key]), 4)
+
+
+def resemblance(scanned: ScannedPage, reference: Reference) -> tuple[float, float]:
+    """``(score, quarter)`` of the page against a single page, under the quarter turn that fits better."""
+    return max((_compare(scanned, quarter, reference), quarter) for quarter in quarter_candidates(scanned, reference.landscape))
+
+
+def match_page(scanned: ScannedPage, references: Sequence[Reference]) -> None:
     """Choose the quarter turn under which the page resembles some Grundseite most; keep that turn's scores.
 
     Sets ``scanned.quarter`` and ``scanned.scores`` (one similarity per
-    Grundseite). Signatures of the page are made per reference shape.
+    Grundseite). ``references`` may have grown since the last call (search
+    without template): only the new ones are compared.
     """
-    best: tuple[float, float, tuple[float, ...]] | None = None
-    for quarter in quarter_candidates(scanned, references[0].landscape):
-        view = oriented_raster(scanned, quarter)
-        by_shape: dict[tuple[int, int], Signature] = {}
-        scores = []
-        for reference in references:
-            shape = reference.raster.shape
-            if shape not in by_shape:
-                by_shape[shape] = signature(fit_to_shape(view, shape))
-            scores.append(round(similarity(reference.signature, by_shape[shape]), 4))
-        if best is None or max(scores) > best[0]:
-            best = (max(scores), quarter, tuple(scores))
-    scanned.quarter, scanned.scores = best[1], best[2]
+    turns = quarter_candidates(scanned, references[0].landscape)
+    for quarter in turns:
+        scores = scanned.quarter_scores.setdefault(quarter, [])
+        scores.extend(_compare(scanned, quarter, reference) for reference in references[len(scores) :])
+    scanned.quarter = max(turns, key=lambda quarter: max(scanned.quarter_scores[quarter]))
+    scanned.scores = tuple(scanned.quarter_scores[scanned.quarter])
 
 
 def flip(scanned: ScannedPage) -> None:
@@ -127,10 +149,14 @@ def shift_to(reference: np.ndarray, scanned: ScannedPage) -> tuple[float, float]
     return -dx / SCALE, -dy / SCALE
 
 
-def median_reference(pages: list[ScannedPage], offsets: list[tuple[float, float]], shape: tuple[int, int]) -> np.ndarray:
-    """Pixelwise median of the aligned pages of one Grundseite: the print stays, individual handwriting drops out."""
+def common_part(pages: Sequence[ScannedPage], offsets: Sequence[tuple[float, float]], shape: tuple[int, int]) -> np.ndarray:
+    """What the aligned scans of one page have in common: the print stays, individual handwriting drops out.
+
+    Pixelwise median; of only two scans the lighter pixel, because their median
+    would keep both handwritings at half strength.
+    """
     stack = np.stack([fit_to_shape(oriented_raster(page, page.quarter, offset), shape) for page, offset in zip(pages, offsets)])
-    return np.median(stack, axis=0).astype(np.uint8)
+    return np.max(stack, axis=0) if len(stack) == 2 else np.median(stack, axis=0).astype(np.uint8)
 
 
 def empty_grid(scanned: ScannedPage) -> bool:

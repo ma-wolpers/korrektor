@@ -40,6 +40,18 @@ MATCH_CONFIDENT_SCORE = 0.5
 MATCH_CONFIDENT_MARGIN = 0.08
 """Below this score, or closer than this margin to the second best Grundseite, an assignment is "unsicher"."""
 
+MATCH_SAME_PAGE_SCORE = 0.68
+"""Without template: two scans this similar show the same page of the exam and may found a Grundseite.
+
+Stricter than `MATCH_CONFIDENT_SCORE`, which only picks the best of *known*
+Grundseiten. Synthetic scans (2026-12-25): same page 0.65-0.94 depending on
+the amount of handwriting, different pages of one exam <= 0.64, written lined
+paper <= 0.58, written squared paper <= 0.36.
+"""
+
+COMMON_PART_PAGES = 5
+"""At most this many scans are laid on top of each other to get the print of a new Grundseite without the handwriting."""
+
 MAX_SHIFT_FRACTION = 0.15
 """Largest shift searched when aligning, as a share of the page size (≈ 3 cm on A4)."""
 

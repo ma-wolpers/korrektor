@@ -28,7 +28,7 @@ def _with_slots(*orders: list[int], count: int = 3) -> ScanWorkshopSession:
     """Session after an Auto-Korrektur: person i has Grundseiten ``orders[i]`` on pages 1, 2, ..."""
     session = _session(*(len(order) for order in orders))
     session.apply_auto_plan(
-        {f"p{i}.pdf": AutoPagePlan(list(range(1, len(slots) + 1)), {}, dict(enumerate(slots, start=1)), {}, []) for i, slots in enumerate(orders)}, count
+        {f"p{i}.pdf": AutoPagePlan(list(range(1, len(slots) + 1)), {}, dict(enumerate(slots, start=1)), {}) for i, slots in enumerate(orders)}, count
     )
     return session
 

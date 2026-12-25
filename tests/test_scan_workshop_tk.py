@@ -287,8 +287,8 @@ def test_superpage_overlays_everyone_and_edits_all(scan_window):
 def _recognise_two_grundseiten(window):
     """Give both persons Grundseiten 1 and 2 (their pages 1 and 2), as the Auto-Korrektur would; Anna's page 3 is none."""
     plans = {
-        "a.pdf": AutoPagePlan(order=[1, 2, 3], edits={}, slot_of={1: 1, 2: 2}, notes={}, missing_slots=[]),
-        "b.pdf": AutoPagePlan(order=[1, 2], edits={}, slot_of={1: 1, 2: 2}, notes={}, missing_slots=[]),
+        "a.pdf": AutoPagePlan(order=[1, 2, 3], edits={}, slot_of={1: 1, 2: 2}, notes={}),
+        "b.pdf": AutoPagePlan(order=[1, 2], edits={}, slot_of={1: 1, 2: 2}, notes={}),
     }
     window._scan_session.apply_auto_plan(plans, 2)
     window._render_scan_workshop()

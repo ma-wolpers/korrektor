@@ -34,12 +34,30 @@ def _reduce(raster: np.ndarray, factor: int) -> np.ndarray:
     return blocks.mean(axis=(1, 3))
 
 
+def _fast_length(length: int) -> int:
+    """Smallest number >= ``length`` whose only prime factors are 2, 3 and 5 - an FFT of that size is about 2.5 times faster."""
+    while True:
+        rest = length
+        for factor in (2, 3, 5):
+            while rest % factor == 0:
+                rest //= factor
+        if rest == 1:
+            return length
+        length += 1
+
+
+def _fft_shape(shape: tuple[int, int]) -> tuple[int, int]:
+    """Size the signature spectra are computed at (the zero-mean image is padded with zeros)."""
+    return _fast_length(shape[0]), _fast_length(shape[1])
+
+
 @dataclass(frozen=True)
 class Signature:
     """Matching signature of a page: shape and spectrum (real FFT) of its reduced, blurred, unit-norm ink image.
 
     The spectrum is computed once per page view and Grundseite, so a
-    comparison costs one inverse FFT instead of three FFTs.
+    comparison costs one inverse FFT instead of three FFTs. ``shape`` is the
+    image's own size, the spectrum has the slightly larger `_fft_shape`.
     """
 
     shape: tuple[int, int]
@@ -53,7 +71,7 @@ def signature(raster: np.ndarray) -> Signature:
     centred = blurred - blurred.mean()
     norm = float(np.linalg.norm(centred))
     unit = centred / norm if norm > 0 else centred
-    return Signature(unit.shape, np.fft.rfft2(unit))
+    return Signature(unit.shape, np.fft.rfft2(unit, s=_fft_shape(unit.shape)))
 
 
 def _peak(surface: np.ndarray, max_shift: tuple[int, int]) -> tuple[float, float, float]:
@@ -88,7 +106,7 @@ def similarity(reference: Signature, moving: Signature) -> float:
     """Normalised correlation of two signatures of equal shape at their best shift (≈ -1..1, 1 = identical)."""
     if reference.shape != moving.shape:
         raise ValueError("similarity: Signaturen unterschiedlicher Größe")
-    surface = np.fft.irfft2(moving.spectrum * np.conj(reference.spectrum), s=reference.shape)
+    surface = np.fft.irfft2(moving.spectrum * np.conj(reference.spectrum), s=_fft_shape(reference.shape))
     return _peak(surface, _max_shift(reference.shape))[2]
 
 

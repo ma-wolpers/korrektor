@@ -5,7 +5,7 @@ from pathlib import Path
 import fitz
 import pytest
 
-from korrektor.core.domain.scan_page_order import NOTE_BLANK, NOTE_GRID, NOTE_UNMATCHED
+from korrektor.core.domain.scan_page_order import NOTE_BLANK, NOTE_GRID, NOTE_UNMATCHED, MissingPage
 from korrektor.infrastructure.imaging.scan_autocorrect import AutoResult, run_autocorrect
 from tests.scan_fixtures import blank_image, grid_image, image_pdf, render_gray, scan_image, scribble, template_pdf
 
@@ -67,7 +67,7 @@ def test_with_template_pages_are_sorted_straightened_and_laid_onto_the_template(
     a, b, c = result.plans["a.pdf"], result.plans["b.pdf"], result.plans["c.pdf"]
     assert a.order == [2, 5, 1, 4, 3] and a.edits[3].deleted and a.notes == {3: NOTE_BLANK}
     assert b.order == [1, 2, 3, 4, 5] and b.notes == {5: NOTE_GRID} and 5 not in b.edits
-    assert c.order == [1, 2, 3, 4] and c.notes == {4: NOTE_UNMATCHED} and c.missing_slots == [2]
+    assert c.order == [1, MissingPage(2), 2, 3, 4] and c.notes == {4: NOTE_UNMATCHED} and c.missing_slots == [2]
     assert a.slot_of == {2: 1, 5: 2, 1: 3, 4: 4}  # Grundseiten numbers = template pages
 
     for pdf, plan in result.plans.items():
@@ -85,12 +85,12 @@ def test_with_template_pages_are_sorted_straightened_and_laid_onto_the_template(
 def test_without_template_the_majority_decides_and_pages_align_to_each_other(scans):
     _template, paths = scans
     result = _run(paths, None)
-    assert not result.used_template and result.slot_count == 4  # reference = a (4 non-white pages, first)
+    assert not result.used_template and result.slot_count == 4 and result.unsure_neighbours == []
 
     a, b, c = result.plans["a.pdf"], result.plans["b.pdf"], result.plans["c.pdf"]
     assert a.order == [2, 5, 1, 4, 3] and a.edits[3].deleted  # majority b, d: Grundseite 2 before 3
-    assert b.order == [1, 2, 3, 4, 5] and c.order == [1, 2, 3, 4] and c.missing_slots == [2]
-    assert b.slot_of == {1: 1, 2: 2, 3: 3, 4: 4}  # numbered in the consensus order, not by the reference person
+    assert b.order == [1, 2, 3, 4, 5] and c.order == [1, MissingPage(2), 2, 3, 4] and c.missing_slots == [2]
+    assert b.slot_of == {1: 1, 2: 2, 3: 3, 4: 4}  # numbered in the consensus order, not in the order they were found
     # Grundseite 1 (a: page 2, b: page 1, c: page 1): after the edit all three lie on top of each other,
     # i.e. offset + scan shift is the same for everybody (the median page is the common target).
     lands = []
