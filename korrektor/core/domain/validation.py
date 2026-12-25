@@ -31,7 +31,8 @@ class ExamStructureError(Exception):
 def validate_regions(exam: ExamProject) -> None:
     """Enforce the region/task invariants of schema v2 (on load and before every region save).
 
-    In order: every region has a non-empty, unique ``region_id`` and a unique
+    In order: every person's missing pages are unique places of that person;
+    every region has a non-empty, unique ``region_id`` and a unique
     display label; every Einzelseiten-Bereich belongs to a known student PDF;
     every region has at least one task code, none twice, each defined in
     ``exam.tasks``; task codes in ``exam.tasks`` are non-empty and unique
@@ -42,6 +43,10 @@ def validate_regions(exam: ExamProject) -> None:
     and the mark references (see `task_regions`).
     """
     prefix = f"Klausur '{exam.exam_name}' ({exam.exam_id})"
+    for student in exam.students:
+        gaps = student.missing_pages
+        if len(set(gaps)) != len(gaps) or any(not 1 <= page <= student.place_count for page in gaps):
+            raise ExamStructureError(f"{prefix}: ungültige fehlende Seiten bei {student.display_name}: {', '.join(map(str, gaps))}.")
     empty_region_ids = sum(1 for region in exam.regions if not region.region_id.strip())
     if empty_region_ids:
         raise ExamStructureError(f"{prefix}: {empty_region_ids} Region(en) ohne region_id.")

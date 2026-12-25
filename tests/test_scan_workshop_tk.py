@@ -21,8 +21,8 @@ def _open_exam(window, tmp_path):
     exam = ExamProject(
         exam_id="exam-scan", exam_name="Mathe", folder_path=str(folder), created_at=now, updated_at=now, standard_page_count=2,
         students=[
-            StudentExam(student_id="a", display_name="Anna", pdf_filename="a.pdf", page_count=3),
-            StudentExam(student_id="b", display_name="Ben", pdf_filename="b.pdf", page_count=2),
+            StudentExam(student_id="a", display_name="Anna", pdf_filename="a.pdf", pdf_page_count=3),
+            StudentExam(student_id="b", display_name="Ben", pdf_filename="b.pdf", pdf_page_count=2),
         ],
     )
     exam_file = window.deps.exam_repository.save_exam(exam)
@@ -90,7 +90,7 @@ def test_apply_from_the_view_changes_the_pdf_and_keeps_the_crosshair(scan_window
     settle(window)
     assert pdf_texts(folder / "a.pdf") == ["A 1", "A 3"]
     assert window._scan_session.crosshair == (0.3, 0.7) and not window._scan_session.changed_pdfs()
-    assert [student.page_count for student in window._current_exam.students] == [2, 2]
+    assert [student.pdf_page_count for student in window._current_exam.students] == [2, 2]
 
 
 @FOCUS_ONLY

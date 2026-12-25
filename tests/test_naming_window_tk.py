@@ -21,7 +21,7 @@ def _open_exam(window, tmp_path):
         created_at=now,
         updated_at=now,
         standard_page_count=1,
-        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", page_count=1) for n in ("Abgabe_01", "Abgabe_02")],
+        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", pdf_page_count=1) for n in ("Abgabe_01", "Abgabe_02")],
     )
     exam_file = window.deps.exam_repository.save_exam(exam)
     window.open_exam_detail(window.deps.exam_repository.load_exam(exam_file), exam_file)

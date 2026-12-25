@@ -52,7 +52,7 @@ def _build_exam(exam_folder: Path, *, student_ids: tuple[str, ...] = ("alice", "
         display_name = student_id.capitalize()
         pdf_filename = f"{display_name}.pdf"
         _build_student_pdf(exam_folder / pdf_filename)
-        students.append(StudentExam(student_id=student_id, display_name=display_name, pdf_filename=pdf_filename, page_count=1))
+        students.append(StudentExam(student_id=student_id, display_name=display_name, pdf_filename=pdf_filename, pdf_page_count=1))
     return ExamProject(
         exam_id="exam-1",
         exam_name="Mathe",

@@ -17,9 +17,9 @@ from korrektor.core.domain.model_regions import (  # noqa: F401 - re-exported, s
 )
 from korrektor.core.domain.model_students import LiveValue, PdfAnnotation, PersonTaskCompletion, StudentExam  # noqa: F401
 
-# Exam data schema written by this version; v1 (tasks inside regions, extra-page
-# assignments, completions per region) is migrated by `schema_migration.migrate_v1_tasks`.
-SCHEMA_VERSION = 2
+# Exam data schema written by this version (3 = missing pages per person); older files
+# are upgraded by `schema_migration.migrate_schema`.
+SCHEMA_VERSION = 3
 
 
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
@@ -152,11 +152,11 @@ class ExamProject:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "ExamProject":
-        """Parse a schema-v2 exam dict; v1 raw data must go through `schema_migration.migrate_v1_tasks` first."""
+        """Parse an exam dict of the current schema; older raw data must go through `schema_migration.migrate_schema` first."""
         if raw.get("schema_version") != SCHEMA_VERSION:
             raise ValueError(
                 f"Unsupported exam schema: schema_version {raw.get('schema_version')!r} (expected {SCHEMA_VERSION}; "
-                "v1 data is migrated when loading through the repository)"
+                "older data is migrated when loading through the repository)"
             )
         regions = [RegionAssignment.from_dict(item) for item in raw.get("regions", [])]
         tasks = [TaskDefinition.from_dict(item) for item in raw.get("tasks", [])]

@@ -165,16 +165,23 @@ class StudentExam:
     always *computed* (`korrektor.core.domain.page_coverage`: pages without a template region),
     so there is exactly one truth. ``from_dict`` ignores an old ``extra_pages`` key and
     ``to_dict`` no longer writes it - it disappears from a file on the next save.
+
+    Page numbers (binding for the whole program): every ``page_number`` in the exam
+    data is a **Platz** (1-based place in the exam), the same for all persons - never
+    an index into the PDF. A page missing from the scan is a place listed in
+    ``missing_pages``; the PDF holds only real pages. Only `pdf_page` translates a
+    place into the PDF's page number (used by `infrastructure/pdf/student_page.py`).
     """
 
     student_id: str
     display_name: str
     pdf_filename: str
-    page_count: int
+    pdf_page_count: int
+    """Real pages of the student's PDF (JSON key ``page_count``); the number of places is `place_count`."""
     stats_report_appended: bool = False
     """Whether the Auswertungs-Statistikseite is currently appended as the last page of `pdf_filename`.
 
-    Does **not** count towards `page_count` - that field bounds the exam's
+    Does **not** count towards `pdf_page_count` - that field bounds the exam's
     real Standardseiten (used for Bereichs-/Namenserfassungs-Navigation
     across the Reading/Naming/Region-Editor views), and an appended
     Statistikseite is not one. This flag alone is not treated as proof of
@@ -183,14 +190,53 @@ class StudentExam:
     which the append/remove controller cross-checks this flag against
     before ever mutating the file.
     """
+    missing_pages: tuple[int, ...] = ()
+    """Places without a page in the scan, ascending (checked by `validation.validate_regions`)."""
+
+    @property
+    def place_count(self) -> int:
+        """Number of places: real pages plus known missing ones (the last place this person has)."""
+        return self.pdf_page_count + len(self.missing_pages)
+
+    def has_page(self, page_number: int) -> bool:
+        """Whether the scan contains the page at place ``page_number``."""
+        return 1 <= page_number <= self.place_count and page_number not in self.missing_pages
+
+    def pages(self) -> list[int]:
+        """The places that have a real page, ascending (``pages()[k]`` is the PDF's page ``k + 1``)."""
+        return [page for page in range(1, self.place_count + 1) if page not in self.missing_pages]
+
+    def nearest_page(self, page_number: int, direction: int = -1) -> int:
+        """The real page at ``page_number``, else the next one in ``direction`` (-1/+1), else the nearest of all.
+
+        For turning pages and page picks: missing places are passed over and the
+        ends are kept. 1 for a person without any page.
+        """
+        pages = self.pages()
+        ahead = [page for page in pages if (page - page_number) * direction >= 0]
+        return min(ahead or pages, key=lambda page: abs(page - page_number), default=1)
+
+    def pdf_page(self, page_number: int) -> int:
+        """1-based page number inside the PDF for place ``page_number``.
+
+        Raises:
+            ValueError: no page there; the German text is meant for the user
+                ("Seite 2 fehlt im Scan" or "hat keine Seite 9").
+        """
+        if page_number in self.missing_pages:
+            raise ValueError(f"{self.display_name}: Seite {page_number} fehlt im Scan")
+        if not 1 <= page_number <= self.place_count:
+            raise ValueError(f"{self.display_name} hat keine Seite {page_number}")
+        return page_number - sum(1 for missing in self.missing_pages if missing < page_number)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "student_id": self.student_id,
             "display_name": self.display_name,
             "pdf_filename": self.pdf_filename,
-            "page_count": self.page_count,
+            "page_count": self.pdf_page_count,
             "stats_report_appended": self.stats_report_appended,
+            "missing_pages": list(self.missing_pages),
         }
 
     @classmethod
@@ -199,6 +245,7 @@ class StudentExam:
             student_id=str(raw.get("student_id", "")).strip(),
             display_name=str(raw.get("display_name", "")).strip(),
             pdf_filename=str(raw.get("pdf_filename", "")).strip(),
-            page_count=int(raw.get("page_count", 0)),
+            pdf_page_count=int(raw.get("page_count", 0)),
             stats_report_appended=bool(raw.get("stats_report_appended", False)),
+            missing_pages=tuple(sorted(int(page) for page in raw.get("missing_pages") or [])),
         )

@@ -87,7 +87,10 @@ class MainWindowPdfMarkSyncMixin:
         """Write the marks of ``pdf`` from ``exam`` and record the new state; raises if the write fails (file unchanged)."""
         self._pdf_documents.invalidate([pdf])  # the preview reads the rewritten file afterwards
         annotations = [item for item in exam.pdf_annotations if item.student_pdf == pdf]
-        outside = write_marks_into_pdf(self._pdf_folder() / pdf, annotations, self._build_correction_templates(exam))
+        student = next((item for item in exam.students if item.pdf_filename == pdf), None)
+        if student is None:
+            raise ValueError("gehört zu keiner Person dieser Klausur")
+        outside = write_marks_into_pdf(self._pdf_folder() / pdf, student, annotations, self._build_correction_templates(exam))
         self.deps.pdf_mark_state_repository.record(
             self._pdf_folder(), {pdf: (marks.fingerprint, [item.annotation_id for item in outside])}
         )

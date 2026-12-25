@@ -12,7 +12,7 @@ Inventory (binding, see the Scan-Werkstatt plan): per edited student PDF
   then have no region left are removed (reported); marks/"Fertig" entries
   are cleaned up by `task_regions.cleanup_after_region_change`.
 - ``unscored_pages``: renumbered; dropped on a deleted page (reported).
-- ``StudentExam.page_count``: new page count.
+- ``StudentExam.pdf_page_count``: new page count.
 
 Superseiten-Bereiche, comments, scores, categories, the name field and the
 grading snapshot are not page-bound per student and stay. Rule A4: if the
@@ -101,7 +101,7 @@ def remap_exam(exam: ExamProject, plans: dict[str, PdfPagePlan]) -> RemapResult:
 
     for student in result.students:
         if student.pdf_filename in plans:
-            student.page_count = plans[student.pdf_filename].new_page_count
+            student.pdf_page_count = plans[student.pdf_filename].new_page_count
     before = set(superseiten_page_violations(exam))
     introduced = [problem for problem in superseiten_page_violations(result) if problem not in before]
     if introduced:

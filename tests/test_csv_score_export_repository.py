@@ -19,13 +19,13 @@ def _build_exam(exam_folder: Path) -> ExamProject:
                 student_id="alice",
                 display_name="Alice",
                 pdf_filename="Alice.pdf",
-                page_count=2,
+                pdf_page_count=2,
             ),
             StudentExam(
                 student_id="bob",
                 display_name="Bob",
                 pdf_filename="Bob.pdf",
-                page_count=2,
+                pdf_page_count=2,
             ),
         ],
         regions=[

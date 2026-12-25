@@ -9,6 +9,7 @@ from korrektor.core.domain.annotation_move import MoveTarget
 from korrektor.core.domain.mark_bounds import point_in_box
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, TaskDefinition
 from korrektor.core.domain.task_regions import regions_for_task, tasks_of_region
+from korrektor.infrastructure.pdf.student_page import student_page
 
 from bw_gui.runtime import ui
 
@@ -63,7 +64,7 @@ class MainWindowCorrectionSegmentsMixin:
         code, _max_points = self._selected_correction_task()
         if code is None or self._current_exam is None:
             return None
-        for region in regions_for_task(self._current_exam, code, pdf_filename=""):
+        for region in regions_for_task(self._current_exam, code, None):
             template = self._correction_templates.get(region.region_id)
             if template is not None and not region.student_pdf:
                 task = next((task for task in template.tasks if task.code == code), None)
@@ -187,7 +188,7 @@ class MainWindowCorrectionSegmentsMixin:
             self._correction_info_var.set("Korrektur: keine Daten")
             return
         position = f"{student.display_name} ({self._correction_cursor + 1}/{len(self._correction_student_indices)})"
-        regions = regions_for_task(self._current_exam, code, student.pdf_filename, student.page_count)
+        regions = regions_for_task(self._current_exam, code, student)
         if not regions:
             self._correction_canvas.create_text(12, 12, anchor=ui.NW, text=f"Für diese Person gibt es keinen Bereich zu {code}.", fill="#6b7280")
             self._correction_info_var.set(f"Aufgabe {code} | {position} | kein Bereich")
@@ -197,7 +198,7 @@ class MainWindowCorrectionSegmentsMixin:
             document = self._correction_document(student.pdf_filename)
             y, width = 0.0, 0.0
             for region in regions:
-                page = document.load_page(region.page_number - 1)
+                page = student_page(document, student, region.page_number)
                 clip = fitz.Rect(region.box.x0, region.box.y0, region.box.x1, region.box.y1).intersect(page.rect)
                 if clip.is_empty:
                     clip = page.rect

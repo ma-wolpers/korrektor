@@ -51,7 +51,7 @@ def _exam(folder: Path, *, name: str = "Mathe Übung") -> ExamProject:
         created_at=now,
         updated_at=now,
         standard_page_count=1,
-        students=[StudentExam(student_id="s1", display_name="Jürgen Beispiel", pdf_filename="s1.pdf", page_count=1)],
+        students=[StudentExam(student_id="s1", display_name="Jürgen Beispiel", pdf_filename="s1.pdf", pdf_page_count=1)],
     )
 
 

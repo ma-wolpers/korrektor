@@ -4,6 +4,7 @@ import fitz
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.models import StudentExam
+from korrektor.infrastructure.pdf.student_page import student_page
 
 from bw_gui.runtime import ui
 
@@ -22,7 +23,7 @@ class MainWindowNamingCaptureMixin:
     # --- stage 1: Namensfeld festlegen -------------------------------------------------
 
     def _naming_max_page(self) -> int:
-        return max((student.page_count for student in self._current_exam.students), default=1)
+        return max((student.place_count for student in self._current_exam.students), default=1)
 
     def _change_naming_page(self, delta: int) -> None:
         view = self._naming_window_view
@@ -177,7 +178,7 @@ class MainWindowNamingCaptureMixin:
             return
         view.canvas.delete("all")
         try:
-            page = self._naming_document(student.pdf_filename).load_page(exam.name_region_page - 1)
+            page = student_page(self._naming_document(student.pdf_filename), student, exam.name_region_page)
             region = exam.name_region
             clip = fitz.Rect(region.x0, region.y0, region.x1, region.y1).intersect(page.rect)
             if clip.is_empty:

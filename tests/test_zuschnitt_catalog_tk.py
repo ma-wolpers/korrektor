@@ -26,7 +26,7 @@ def catalog_window(korrektor_window, tmp_path):
         created_at=now,
         updated_at=now,
         standard_page_count=2,
-        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", page_count=2) for n in ("Anna", "Ben")],
+        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", pdf_page_count=2) for n in ("Anna", "Ben")],
         blattwerk=BlattwerkLink("probe.kbw", now, manifest()),
     )
     exam_file = window.deps.exam_repository.save_exam(exam)

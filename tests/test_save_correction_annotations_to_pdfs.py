@@ -67,7 +67,7 @@ def test_save_correction_annotations_to_pdfs_real_file_roundtrip(tmp_path: Path,
         created_at=now,
         updated_at=now,
         standard_page_count=1,
-        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1)],
+        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=1)],
         regions=[
             RegionAssignment(
                 region_id="r-a",
@@ -170,7 +170,7 @@ def test_marks_outside_their_region_are_named_and_deleted_on_request(tmp_path: P
     exam = ExamProject(
         exam_id="exam-outside", exam_name="Mathe", folder_path=str(exam_folder), created_at=now, updated_at=now,
         standard_page_count=1,
-        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1)],
+        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=1)],
         regions=[RegionAssignment("r-a", "", 1, RegionBox(0, 0, 100, 100), ["1A"], ["A"], is_read_complete=True)],
         tasks=[TaskDefinition(code="1A", name="1A", max_points=10.0)],
         pdf_annotations=[
@@ -222,7 +222,7 @@ def test_page_marks_are_burnt_in_anywhere_on_their_page(tmp_path: Path, korrekto
     exam = ExamProject(
         exam_id="exam-page-marks", exam_name="Mathe", folder_path=str(exam_folder), created_at=now, updated_at=now,
         standard_page_count=2,
-        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=2)],
+        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=2)],
         regions=[RegionAssignment("r-a", "", 1, RegionBox(0, 0, 100, 100), ["1A"], ["A"], is_read_complete=True)],
         tasks=[TaskDefinition(code="1A", name="1A", max_points=10.0)],
         pdf_annotations=[
@@ -264,7 +264,7 @@ def test_overwriting_pdfs_burns_in_the_current_points_of_a_superposition(tmp_pat
         created_at=now,
         updated_at=now,
         standard_page_count=1,
-        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1)],
+        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=1)],
         regions=[RegionAssignment("r-a", "", 1, RegionBox(0, 0, 100, 100), ["1A"], ["A"], is_read_complete=True)],
         tasks=[TaskDefinition(code="1A", name="1A", max_points=10.0)],
         pdf_annotations=[

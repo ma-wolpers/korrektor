@@ -87,20 +87,20 @@ class MainWindowReadingMixin:
     def _change_reading_page(self, delta: int) -> None:
         """↑/↓ and "▲ Seite"/"Seite ▼" in Schritt 1: previous/next page (no wrap-around).
 
-        Clamped to the current PDF, with the Superseite on to the longest PDF. The
+        Clamped to the current PDF (pages missing in the scan are passed over), with
+        the Superseite on to the longest Abgabe. The
         Abgabe changes in `_change_reading_student` (←/→, Zuschnitt navigation).
         """
         if not self._reading_active:
             return
         new_page = self._reading_page + delta
         if bool(self._superpage_var.get()):
-            max_page = self._max_available_page()
+            self._reading_page = max(1, min(self._max_available_page(), new_page))
         else:
             student = self._get_reading_student()
             if student is None:
                 return
-            max_page = max(student.page_count, 1)
-        self._reading_page = max(1, min(max_page, new_page))
+            self._reading_page = student.nearest_page(new_page, 1 if delta > 0 else -1)
         self._render_current_reading_page()
 
     def _get_reading_student(self) -> StudentExam | None:
@@ -135,7 +135,7 @@ class MainWindowReadingMixin:
 
         extra_marker = " (nicht alle haben diese Seite – Bereiche hier in Schritt 2)" if self._reading_page > shared_page_limit(self._current_exam) else ""
         self._reading_info_var.set(
-            f"{student.display_name} | Seite {self._reading_page}/{student.page_count}{extra_marker}"
+            f"{student.display_name} | Seite {self._reading_page}/{student.place_count}{extra_marker}"
         )
 
     def _on_superpage_toggle(self) -> None:
@@ -148,14 +148,14 @@ class MainWindowReadingMixin:
         else:
             student = self._get_reading_student()
             if student is not None:
-                self._reading_page = min(self._reading_page, max(student.page_count, 1))
+                self._reading_page = student.nearest_page(self._reading_page)
             self._status_var.set("Superseite aus")
         self._render_current_reading_page()
 
     def _max_available_page(self) -> int:
         if self._current_exam is None or not self._current_exam.students:
             return 1
-        return max(max(student.page_count, 1) for student in self._current_exam.students)
+        return max(max(student.place_count, 1) for student in self._current_exam.students)
 
     def _render_superposed_page(self, *, students: Sequence[StudentExam], page_number: int) -> int:
         """Render the Superseite composite onto the reading canvas (Einlesemodus/Namenmodus)."""

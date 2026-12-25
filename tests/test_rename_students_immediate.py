@@ -48,8 +48,8 @@ def _build_exam(exam_folder: Path) -> ExamProject:
         updated_at=now,
         standard_page_count=1,
         students=[
-            StudentExam(student_id="s1", display_name="Scan1", pdf_filename="Scan1.pdf", page_count=1),
-            StudentExam(student_id="s2", display_name="Scan2", pdf_filename="Scan2.pdf", page_count=1),
+            StudentExam(student_id="s1", display_name="Scan1", pdf_filename="Scan1.pdf", pdf_page_count=1),
+            StudentExam(student_id="s2", display_name="Scan2", pdf_filename="Scan2.pdf", pdf_page_count=1),
         ],
     )
 

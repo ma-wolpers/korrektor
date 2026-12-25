@@ -3,7 +3,7 @@ from korrektor.core.domain.models import PdfAnnotation, StudentExam
 
 
 def _student(student_id: str, pdf_filename: str) -> StudentExam:
-    return StudentExam(student_id=student_id, display_name=student_id, pdf_filename=pdf_filename, page_count=1)
+    return StudentExam(student_id=student_id, display_name=student_id, pdf_filename=pdf_filename, pdf_page_count=1)
 
 
 def _base_annotation() -> PdfAnnotation:

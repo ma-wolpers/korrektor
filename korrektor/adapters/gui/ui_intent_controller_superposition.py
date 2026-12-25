@@ -79,23 +79,22 @@ class UiIntentControllerSuperpositionMixin:
 
         ``page_number`` is the page shown in Schritt 2, independent of any
         region, so **every** target student must have it; otherwise nothing
-        is placed (all-or-nothing) and the message names each affected person
-        with their page count. Returns the saved exam, or ``None``.
+        is placed (all-or-nothing) and the message names each affected person. Returns the saved exam, or ``None``.
         """
         if value.kind == LIVE_GRADE and exam.grading_scale_snapshot is None:
             messagebox.showerror("Kein Notenschlüssel", "Dieser Klausur ist noch kein Notenschlüssel zugeordnet.")
             return None
         students_by_id = {student.student_id: student for student in exam.students}
         missing_page_students = [
-            f"{student.display_name} ({student.page_count} Seiten)"
+            student.display_name
             for student in (students_by_id[sid] for sid in student_ids if sid in students_by_id)
-            if page_number > student.page_count
+            if not student.has_page(page_number)
         ]
         if missing_page_students:
             messagebox.showerror(
                 "Einfügen nicht möglich",
                 f"Der Wert kann nicht auf Seite {page_number} eingefügt werden, weil bei "
-                f"{', '.join(missing_page_students)} nicht so viele Seiten vorhanden sind.",
+                f"{', '.join(missing_page_students)} diese Seite fehlt.",
             )
             return None
         resolved = self._live_contents_or_none(exam=exam, value=value, student_ids=student_ids)

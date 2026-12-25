@@ -1,12 +1,19 @@
-"""Exam data schema v1 -> v2 on the raw JSON dict (pure, idempotent).
+"""Exam data schema v1 -> v2 -> v3 on the raw JSON dict (pure, idempotent).
+
+`migrate_schema` is the one entry point; every step writes the version it
+produces (a literal, not `SCHEMA_VERSION`), so the steps chain.
+
+v3 adds ``students[*].missing_pages`` (places without a page in the scan).
+v2 files have no gaps, so only the version changes; the version is raised
+because an older Korrektor would silently drop the gaps on its next save.
 
 v1: tasks inside each region (``regions[*].tasks``), whole-page
 ``extra_page_assignments`` pointing to region *labels*, "Fertig" per region
-(``person_area_completions``). v2 (`SCHEMA_VERSION`): exam-wide ``tasks``,
+(``person_area_completions``). v2: exam-wide ``tasks``,
 regions with ``task_codes`` (Superseiten or Einzelseiten), "Fertig" per task
 (``person_task_completions``).
 
-Steps (binding):
+Steps v1 -> v2 (binding):
 
 1. Collect every region's tasks into ``tasks`` - codes canonicalised
    (``strip().upper()``) *before* duplicates are compared; the first
@@ -23,18 +30,24 @@ Steps (binding):
    marks stay untouched.
 5. Each "Fertig" per region becomes one entry per task of that region.
 
-Data with ``schema_version == 2`` is returned unchanged, so a second run is a
-no-op. Saving writes v2 without ``extra_page_assignments``; older Korrektor
-versions therefore reject such files loudly ("Unsupported exam schema").
+Data of the current version is returned unchanged, so a second run is a no-op.
+Older Korrektor versions reject newer files loudly ("Unsupported exam schema").
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from korrektor.core.domain.models import SCHEMA_VERSION
 from korrektor.core.domain.task_regions import next_free_label
 from korrektor.core.domain.task_spec import task_sort_key
+
+
+def migrate_schema(raw: dict[str, Any]) -> dict[str, Any]:
+    """Upgrade ``raw`` to the current schema in place and return it (unknown versions stay untouched)."""
+    raw = migrate_v1_tasks(raw)
+    if raw.get("schema_version") == 2:
+        raw["schema_version"] = 3
+    return raw
 
 
 def migrate_v1_tasks(raw: dict[str, Any]) -> dict[str, Any]:
@@ -90,7 +103,7 @@ def migrate_v1_tasks(raw: dict[str, Any]) -> dict[str, Any]:
     raw["tasks"] = sorted(tasks.values(), key=lambda task: task_sort_key(task["code"]))
     _resolve_marks_without_region(raw.get("pdf_annotations"), regions)
     raw["person_task_completions"] = _completions_per_task(raw.pop("person_area_completions", []) or [], codes_by_region)
-    raw["schema_version"] = SCHEMA_VERSION
+    raw["schema_version"] = 2
     return raw
 
 

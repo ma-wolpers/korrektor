@@ -22,6 +22,7 @@ import fitz
 
 from korrektor.adapters.gui.main_window_correction_segments import PREVIEW_TARGET_WIDTH
 from korrektor.core.domain.models import StudentExam
+from korrektor.infrastructure.pdf.student_page import student_page
 
 from bw_gui.runtime import ui
 
@@ -38,27 +39,34 @@ class MainWindowCorrectionResultsViewMixin:
     def _results_page_limit(self) -> int:
         """Last page the current view offers: the longest PDF on the Superseite, else the shown person's."""
         if self._results_superpage_var.get():
-            return max((student.page_count for student in self._results_correction_students()), default=1)
+            return max((student.place_count for student in self._results_correction_students()), default=1)
         student = self._current_correction_student()
-        return student.page_count if student is not None else 1
+        return student.place_count if student is not None else 1
 
     def _results_target_students(self) -> list[StudentExam]:
         """Who gets a value clicked on the shown page: every person with that page (Superseite) or the person shown."""
         page = self._results_page
         if self._results_superpage_var.get():
-            return [student for student in self._results_correction_students() if student.page_count >= page]
+            return [student for student in self._results_correction_students() if student.has_page(page)]
         student = self._current_correction_student()
-        return [student] if student is not None and student.page_count >= page else []
+        return [student] if student is not None and student.has_page(page) else []
 
     def _results_page_items(self) -> list[tuple[Hashable, str]]:
-        """Entries of the "Seite" dropdown: ``(page, "Seite 3")``, on the Superseite with "(n von m)" where not all have it."""
+        """Entries of the "Seite" dropdown: ``(page, "Seite 3")``.
+
+        On the Superseite with "(n von m)" where not all have the page; in the
+        single view with "(fehlt)" where the person's scan lacks it.
+        """
         if not self._correction_in_results_step():
             return []
         students = self._results_correction_students()
+        superpage, shown = self._results_superpage_var.get(), self._current_correction_student()
         items: list[tuple[Hashable, str]] = []
         for page in range(1, max(self._results_page_limit(), 1) + 1):
-            having = sum(1 for student in students if student.page_count >= page)
-            suffix = f" ({having} von {len(students)})" if self._results_superpage_var.get() and having < len(students) else ""
+            having = sum(1 for student in students if student.has_page(page))
+            suffix = f" ({having} von {len(students)})" if superpage and having < len(students) else ""
+            if not superpage and shown is not None and not shown.has_page(page):
+                suffix = " (fehlt)"
             items.append((page, f"Seite {page}{suffix}"))
         return items
 
@@ -105,7 +113,7 @@ class MainWindowCorrectionResultsViewMixin:
                     raise ValueError(f"Seite {page_number} lässt sich nicht darstellen")
                 pix, rect = built[0], built[1]
             else:
-                page = self._correction_document(student.pdf_filename).load_page(page_number - 1)
+                page = student_page(self._correction_document(student.pdf_filename), student, page_number)
                 rect = page.rect
                 zoom = width / max(rect.width, 1.0)
                 pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False, annots=False)

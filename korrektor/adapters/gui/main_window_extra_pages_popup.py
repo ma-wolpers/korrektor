@@ -8,6 +8,7 @@ from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.local_keys import PAGE_NEXT_KEY, PAGE_PREV_KEY, bind_popup_table
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.page_coverage import single_pages_with_regions
+from korrektor.infrastructure.pdf.student_page import student_page
 
 from bw_gui.files import query
 from bw_gui.runtime import ui, widgets
@@ -190,7 +191,7 @@ class MainWindowExtraPagesPopupMixin:
         page_number = self._gradable_extra_pages(student)[self._extra_popup_cursor]
         try:
             document = self._pdf_documents.document(Path(self._current_exam.folder_path) / student.pdf_filename)
-            page = document.load_page(page_number - 1)
+            page = student_page(document, student, page_number)
             scale = width / max(page.rect.width, 1.0)
             pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
             return ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")

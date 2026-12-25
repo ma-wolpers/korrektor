@@ -3,8 +3,9 @@ import copy
 import pytest
 
 from korrektor.core.domain.models import ExamProject
-from korrektor.core.domain.schema_migration import migrate_v1_tasks
+from korrektor.core.domain.schema_migration import migrate_schema
 from korrektor.core.domain.task_regions import superseiten_page_violations
+from korrektor.core.domain.validation import ExamStructureError, validate_regions
 
 
 def _base_raw_exam() -> dict[str, object]:
@@ -84,13 +85,13 @@ def _base_raw_exam() -> dict[str, object]:
     }
 
 
-def _v2(raw):
+def _current(raw):
     """Schema v1 fixture -> migrated -> parsed (the repository's load pipeline without the file)."""
-    return ExamProject.from_dict(migrate_v1_tasks(raw))
+    return ExamProject.from_dict(migrate_schema(raw))
 
 
 def test_v1_migrates_into_exam_wide_tasks_regions_and_task_completions() -> None:
-    exam = _v2(_base_raw_exam())
+    exam = _current(_base_raw_exam())
 
     assert [(r.region_id, r.student_pdf, r.page_number, r.task_codes) for r in exam.regions] == [
         ("tpl-1", "", 1, ["A1"]),
@@ -108,20 +109,45 @@ def test_v1_migrates_into_exam_wide_tasks_regions_and_task_completions() -> None
     assert exam.pdf_annotations[0].position_detached is True
 
 
-def test_migration_is_idempotent_and_detects_v2() -> None:
-    once = migrate_v1_tasks(_base_raw_exam())
+def test_migration_is_idempotent_and_detects_the_current_schema() -> None:
+    once = migrate_schema(_base_raw_exam())
     snapshot = copy.deepcopy(once)
 
-    assert migrate_v1_tasks(once) == snapshot
-    assert ExamProject.from_dict(snapshot).to_dict()["schema_version"] == 2
-    assert migrate_v1_tasks(_v2(_base_raw_exam()).to_dict()) == _v2(_base_raw_exam()).to_dict()
+    assert migrate_schema(once) == snapshot
+    assert ExamProject.from_dict(snapshot).to_dict()["schema_version"] == 3
+    assert migrate_schema(_current(_base_raw_exam()).to_dict()) == _current(_base_raw_exam()).to_dict()
+
+
+def test_a_v2_file_becomes_v3_without_missing_pages_and_an_unknown_version_stays() -> None:
+    raw = _current(_base_raw_exam()).to_dict()
+    raw["schema_version"] = 2
+    for student in raw["students"]:
+        del student["missing_pages"]
+
+    exam = _current(raw)
+
+    assert exam.to_dict()["schema_version"] == 3
+    assert [student.missing_pages for student in exam.students] == [()]
+    assert migrate_schema({"schema_version": 99}) == {"schema_version": 99}
+
+
+def test_missing_pages_survive_saving_and_impossible_ones_are_rejected() -> None:
+    exam = _current(_base_raw_exam())
+    exam.students[0].missing_pages = (2, 5)  # 3 real pages + 2 gaps = 5 places
+    assert ExamProject.from_dict(exam.to_dict()).students[0].missing_pages == (2, 5)
+    validate_regions(exam)
+
+    for impossible in ((2, 2), (0,), (5,)):
+        exam.students[0].missing_pages = impossible
+        with pytest.raises(ExamStructureError, match="fehlende Seiten"):
+            validate_regions(exam)
 
 
 def test_migration_canonicalises_codes_before_comparing() -> None:
     raw = _base_raw_exam()
     raw["regions"][0]["tasks"] = [{"code": " a1 ", "name": "a1", "max_points": 4.0}, {"code": "A1", "name": "A1", "max_points": 9.0}]
 
-    exam = _v2(raw)
+    exam = _current(raw)
 
     assert [(t.code, t.max_points) for t in exam.tasks] == [("A1", 4.0)]  # first definition wins
     assert exam.regions[0].task_codes == ["A1"]
@@ -131,18 +157,18 @@ def test_migration_drops_extra_assignment_without_resolvable_tasks() -> None:
     raw = _base_raw_exam()
     raw["extra_page_assignments"][0]["assigned_area_codes"] = ["Z"]
 
-    assert [region.region_id for region in _v2(raw).regions] == ["tpl-1"]
+    assert [region.region_id for region in _current(raw).regions] == ["tpl-1"]
 
 
 def test_migration_resolves_marks_without_region_by_position() -> None:
     raw = _base_raw_exam()
     raw["pdf_annotations"][0].pop("region_id")
 
-    assert _v2(raw).pdf_annotations[0].region_id == "tpl-1"
+    assert _current(raw).pdf_annotations[0].region_id == "tpl-1"
     raw = _base_raw_exam()
     raw["pdf_annotations"][0].pop("region_id")
     raw["pdf_annotations"][0]["x"] = 500.0  # outside every region: stays unresolved
-    assert _v2(raw).pdf_annotations[0].region_id == ""
+    assert _current(raw).pdf_annotations[0].region_id == ""
 
 
 def test_migration_keeps_superseiten_region_beyond_the_shortest_pdf_and_reports_it() -> None:
@@ -151,7 +177,7 @@ def test_migration_keeps_superseiten_region_beyond_the_shortest_pdf_and_reports_
     raw["students"].append({"student_id": "bob", "display_name": "Bob", "pdf_filename": "Bob.pdf", "page_count": 1})
     raw["regions"][0]["page_number"] = 2
 
-    exam = _v2(raw)
+    exam = _current(raw)
 
     assert exam.regions[0].page_number == 2
     assert superseiten_page_violations(exam) == ["Bereich A liegt auf Seite 2, die Bob nicht hat"]
@@ -161,14 +187,14 @@ def test_from_dict_defaults_task_comments_when_missing() -> None:
     raw = _base_raw_exam()
     raw.pop("task_comments")
 
-    assert _v2(raw).task_comments == {}
+    assert _current(raw).task_comments == {}
 
 
 def test_from_dict_defaults_pdf_annotations_when_missing() -> None:
     raw = _base_raw_exam()
     raw.pop("pdf_annotations")
 
-    assert _v2(raw).pdf_annotations == []
+    assert _current(raw).pdf_annotations == []
 
 
 def test_from_dict_defaults_annotation_size_and_rotation_when_missing() -> None:
@@ -176,7 +202,7 @@ def test_from_dict_defaults_annotation_size_and_rotation_when_missing() -> None:
     raw["pdf_annotations"][0].pop("font_size")
     raw["pdf_annotations"][0].pop("rotation_deg")
 
-    exam = _v2(raw)
+    exam = _current(raw)
 
     assert exam.pdf_annotations[0].font_size == 20.0
     assert exam.pdf_annotations[0].rotation_deg == 0.0
@@ -186,7 +212,7 @@ def test_from_dict_defaults_annotation_size_and_rotation_when_missing() -> None:
 def test_mirrored_annotation_round_trips() -> None:
     raw = _base_raw_exam()
     raw["pdf_annotations"][0]["mirrored"] = True
-    exam = _v2(raw)
+    exam = _current(raw)
     assert exam.pdf_annotations[0].mirrored is True
     assert exam.pdf_annotations[0].to_dict()["mirrored"] is True
     assert ExamProject.from_dict(exam.to_dict()).pdf_annotations[0].mirrored is True
@@ -197,7 +223,7 @@ def test_from_dict_defaults_annotation_sync_fields_when_missing() -> None:
     raw["pdf_annotations"][0].pop("sync_group_id")
     raw["pdf_annotations"][0].pop("position_detached")
 
-    exam = _v2(raw)
+    exam = _current(raw)
 
     assert exam.pdf_annotations[0].sync_group_id == ""
     assert exam.pdf_annotations[0].position_detached is False
@@ -209,7 +235,7 @@ def test_from_dict_rejects_unmigrated_v1_data() -> None:
 
 
 def test_saved_v2_has_no_extra_page_assignments_so_old_versions_reject_it() -> None:
-    payload = _v2(_base_raw_exam()).to_dict()
+    payload = _current(_base_raw_exam()).to_dict()
 
     assert "extra_page_assignments" not in payload and "person_area_completions" not in payload
     assert all("tasks" not in region for region in payload["regions"])
@@ -217,7 +243,7 @@ def test_saved_v2_has_no_extra_page_assignments_so_old_versions_reject_it() -> N
 
 def test_task_bonus_flag_defaults_to_false_and_round_trips() -> None:
     raw = _base_raw_exam()
-    exam = _v2(raw)
+    exam = _current(raw)
     assert all(task.is_bonus is False for task in exam.tasks)  # older files have no "is_bonus"
 
     exam.tasks[0].is_bonus = True

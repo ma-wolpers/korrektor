@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.task_regions import shared_page_limit
 
 MixedState = Literal["on", "off", "mixed"]
 
@@ -35,7 +36,7 @@ def compute_uncovered_pages(exam: ExamProject) -> dict[str, list[int]]:
     """
     covered = template_page_numbers(exam)
     return {
-        student.pdf_filename: [page for page in range(1, student.page_count + 1) if page not in covered]
+        student.pdf_filename: [page for page in student.pages() if page not in covered]
         for student in exam.students
     }
 
@@ -51,8 +52,8 @@ def assigned_set(exam: ExamProject) -> set[tuple[str, int]]:
 
 
 def all_pages(exam: ExamProject) -> dict[str, list[int]]:
-    """``{pdf_filename: [1..page_count]}`` - Schritt 2 navigation with "Auch Seiten mit Superseiten-Bereich"."""
-    return {student.pdf_filename: list(range(1, student.page_count + 1)) for student in exam.students}
+    """``{pdf_filename: [pages of the scan]}`` - Schritt 2 navigation with "Auch Seiten mit Superseiten-Bereich"."""
+    return {student.pdf_filename: student.pages() for student in exam.students}
 
 
 def open_pages(exam: ExamProject) -> list[tuple[str, int]]:
@@ -72,12 +73,15 @@ def single_pages_with_regions(exam: ExamProject, pdf_filename: str) -> list[int]
 
 
 def uncovered_for_all(exam: ExamProject) -> list[int]:
-    """Page numbers that exist in every student's PDF and are uncovered (e.g. a Deckblatt)."""
+    """Uncovered page numbers that are a place of every student and that somebody has (e.g. a Deckblatt)."""
     if not exam.students:
         return []
-    shortest = min(student.page_count for student in exam.students)
     covered = template_page_numbers(exam)
-    return [page for page in range(1, shortest + 1) if page not in covered]
+    return [
+        page
+        for page in range(1, shared_page_limit(exam) + 1)
+        if page not in covered and any(student.has_page(page) for student in exam.students)
+    ]
 
 
 def pages_missing_markings(exam: ExamProject) -> list[int]:
@@ -97,7 +101,8 @@ class PageForAllPlan:
 
     ``excluded`` are students whose page N already carries an
     Einzelseiten-Bereich - conscious individual decisions are never
-    overwritten. ``unchanged`` are already "ohne Bewertung".
+    overwritten. ``unchanged`` are already "ohne Bewertung". Persons whose
+    page N is missing in the scan are in none of the lists.
     """
 
     page_number: int
@@ -118,6 +123,8 @@ def plan_page_for_all(exam: ExamProject, page_number: int) -> PageForAllPlan:
     unscored = unscored_set(exam)
     affected, excluded, unchanged = [], [], []
     for student in exam.students:
+        if not student.has_page(page_number):
+            continue
         key = (student.pdf_filename, page_number)
         if key in assigned:
             excluded.append(student.pdf_filename)

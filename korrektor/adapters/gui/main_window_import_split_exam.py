@@ -67,7 +67,7 @@ class MainWindowImportSplitExamMixin:
         self._start_scan_workshop()
         if plan.appends:
             first = plan.appends[0].student  # page count from before the import
-            self._scan_session.show(first.pdf_filename, first.page_count + 1)
+            self._scan_session.show(first.pdf_filename, first.pdf_page_count + 1)
         else:
             self._scan_session.show(plan.new_files[0].filename, 1)
         self._render_scan_workshop()

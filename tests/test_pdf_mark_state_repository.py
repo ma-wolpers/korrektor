@@ -8,7 +8,7 @@ from pathlib import Path
 
 import fitz
 
-from korrektor.core.domain.models import PdfAnnotation
+from korrektor.core.domain.models import PdfAnnotation, StudentExam
 from korrektor.core.domain.pdf_mark_fingerprint import PdfMarks
 from korrektor.infrastructure.pdf.mark_writeback import pdf_has_marker_stamps, write_marks_into_pdf
 from korrektor.infrastructure.repositories.pdf_mark_state_repository import STATE_FILENAME, PdfMarkStateRepository
@@ -51,7 +51,7 @@ def test_an_unknown_pdf_with_old_stamps_or_with_marks_is_pending(tmp_path: Path)
     repo = PdfMarkStateRepository()
     stamped = _pdf(tmp_path / "Old.pdf")
     mark = PdfAnnotation("m", "Old.pdf", 1, "text", "8", "#d62828", 10.0, 10.0, page_level=True)
-    assert write_marks_into_pdf(stamped, [mark], {}) == []
+    assert write_marks_into_pdf(stamped, StudentExam("old", "Old", "Old.pdf", 1), [mark], {}) == []
     assert pdf_has_marker_stamps(stamped)
     _pdf(tmp_path / "New.pdf")
 

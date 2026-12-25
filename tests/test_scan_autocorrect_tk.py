@@ -28,9 +28,9 @@ def _open_scanned_exam(window, tmp_path):
     exam = ExamProject(
         exam_id="exam-auto", exam_name="Mathe", folder_path=str(folder), created_at=now, updated_at=now, standard_page_count=3,
         students=[
-            StudentExam(student_id="a", display_name="Anna", pdf_filename="a.pdf", page_count=4),
-            StudentExam(student_id="b", display_name="Ben", pdf_filename="b.pdf", page_count=3),
-            StudentExam(student_id="c", display_name="Cleo", pdf_filename="c.pdf", page_count=3),
+            StudentExam(student_id="a", display_name="Anna", pdf_filename="a.pdf", pdf_page_count=4),
+            StudentExam(student_id="b", display_name="Ben", pdf_filename="b.pdf", pdf_page_count=3),
+            StudentExam(student_id="c", display_name="Cleo", pdf_filename="c.pdf", pdf_page_count=3),
         ],
     )
     exam_file = window.deps.exam_repository.save_exam(exam)

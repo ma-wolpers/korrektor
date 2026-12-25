@@ -28,8 +28,8 @@ def _exam(marks: list[PdfAnnotation], regions: list[RegionAssignment]) -> ExamPr
     return ExamProject(
         exam_id="exam-fp", exam_name="Mathe", folder_path="unused", created_at=now, updated_at=now, standard_page_count=1,
         students=[
-            StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1),
-            StudentExam(student_id="bob", display_name="Bob", pdf_filename="Bob.pdf", page_count=1),
+            StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=1),
+            StudentExam(student_id="bob", display_name="Bob", pdf_filename="Bob.pdf", pdf_page_count=1),
         ],
         regions=regions,
         pdf_annotations=marks,

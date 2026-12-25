@@ -174,7 +174,7 @@ def test_klausur_changes_count_as_user_input():
 
 def test_split_into_existing_exam_is_not_a_new_exam():
     """``target_exam`` (Sammel-PDF in eine offene Klausur): no new exam, and its persons are recognised by name."""
-    anna = StudentExam(student_id="anna", display_name="Anna Müller", pdf_filename="Anna_Müller.pdf", page_count=2)
+    anna = StudentExam(student_id="anna", display_name="Anna Müller", pdf_filename="Anna_Müller.pdf", pdf_page_count=2)
     exam = ExamProject(exam_id="e", exam_name="Mathe", folder_path="exam", created_at="", updated_at="", standard_page_count=2, students=[anna])
     session = ImportSplitSession(_FakeDocument(3), [], target_exam=exam)
 

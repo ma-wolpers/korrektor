@@ -51,7 +51,7 @@ def region_placement_error(exam: ExamProject, student_pdf: str, page_number: int
         student = next((item for item in exam.students if item.pdf_filename == student_pdf), None)
         if student is None:
             return f"Unbekannte PDF: {student_pdf}"
-        if not 1 <= page_number <= student.page_count:
+        if not student.has_page(page_number):
             return f"{student.display_name} hat keine Seite {page_number}."
         return None
     limit = shared_page_limit(exam)

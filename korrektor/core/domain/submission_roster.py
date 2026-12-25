@@ -36,13 +36,13 @@ def build_student(pdf_filename: str, page_count: int, display_name: str = "") ->
         student_id=slugify(stem),
         display_name=display_name.strip() or stem,
         pdf_filename=pdf_filename,
-        page_count=page_count,
+        pdf_page_count=page_count,
     )
 
 
 def standard_page_count_for(students: Iterable[StudentExam]) -> int:
-    """Standardseiten of an exam: the smallest page count of its submissions (0 without any)."""
-    counts = [student.page_count for student in students]
+    """Standardseiten of an exam: the smallest place count of its submissions, missing pages included (0 without any)."""
+    counts = [student.place_count for student in students]
     return min(counts) if counts else 0
 
 

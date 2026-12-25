@@ -10,6 +10,7 @@ from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.local_keys import bind_popup_table
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.models import ExamProject
+from korrektor.infrastructure.pdf.student_page import student_page
 from bw_gui.files import query
 from bw_gui.contracts.key_spec import KeySpec
 from bw_gui.theming import theme_canvas
@@ -237,10 +238,10 @@ class MainWindowNamingMixin:
         reference: tuple[fitz.Rect, int] | None = None
         mismatched: list[str] = []
         for student in exam.students:
-            if page_number > student.page_count or not query.exists(folder / student.pdf_filename):
+            if not student.has_page(page_number) or not query.exists(folder / student.pdf_filename):
                 continue
             try:
-                page = self._naming_document(student.pdf_filename).load_page(page_number - 1)
+                page = student_page(self._naming_document(student.pdf_filename), student, page_number)
             except Exception:
                 continue
             if reference is None:

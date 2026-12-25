@@ -38,9 +38,9 @@ def _build_exam(exam_folder: Path) -> ExamProject:
         updated_at=now,
         standard_page_count=1,
         students=[
-            StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1),
-            StudentExam(student_id="bob", display_name="Bob", pdf_filename="Bob.pdf", page_count=1),
-            StudentExam(student_id="carla", display_name="Carla", pdf_filename="Carla.pdf", page_count=1),
+            StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=1),
+            StudentExam(student_id="bob", display_name="Bob", pdf_filename="Bob.pdf", pdf_page_count=1),
+            StudentExam(student_id="carla", display_name="Carla", pdf_filename="Carla.pdf", pdf_page_count=1),
         ],
         regions=[
             RegionAssignment(

@@ -11,7 +11,7 @@ def _student(student_id: str, pdf_filename: str, display_name: str | None = None
         student_id=student_id,
         display_name=display_name or student_id,
         pdf_filename=pdf_filename,
-        page_count=1,
+        pdf_page_count=1,
     )
 
 

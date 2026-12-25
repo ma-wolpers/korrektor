@@ -90,7 +90,7 @@ class ScanWorkshopSession:
         self.pdfs = [student.pdf_filename for student in students]
         self.display_names = {student.pdf_filename: student.display_name for student in students}
         self.locked = {student.pdf_filename for student in students if student.stats_report_appended}
-        self.states = {student.pdf_filename: PdfEditState.fresh(student.page_count) for student in students}
+        self.states = {student.pdf_filename: PdfEditState.fresh(student.pdf_page_count) for student in students}
         self.student_index = 0
         self.position = 1
         self.crosshair = (0.5, 0.5)

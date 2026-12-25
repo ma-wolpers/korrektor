@@ -31,8 +31,8 @@ def _exam() -> ExamProject:
         updated_at=now,
         standard_page_count=3,
         students=[
-            StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", page_count=5),
-            StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", page_count=4),
+            StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", pdf_page_count=5),
+            StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", pdf_page_count=4),
         ],
         regions=[_template(1), _template(2), _template(3)],
         tasks=[TaskDefinition("1A", "1A", 1.0)],

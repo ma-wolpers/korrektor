@@ -29,7 +29,7 @@ def _exam(*, students, regions, tasks, completions=()) -> ExamProject:
 
 
 def _student(sid: str, pages: int = 2) -> StudentExam:
-    return StudentExam(student_id=sid, display_name=sid.title(), pdf_filename=f"{sid}.pdf", page_count=pages)
+    return StudentExam(student_id=sid, display_name=sid.title(), pdf_filename=f"{sid}.pdf", pdf_page_count=pages)
 
 
 def _region(rid: str, page: int, codes: list[str], *, pdf: str = "", **kwargs) -> RegionAssignment:

@@ -55,8 +55,8 @@ def _setup(tmp_path: Path):
     exam = ExamProject(
         exam_id="scan", exam_name="Mathe", folder_path=str(folder), created_at=now, updated_at=now, standard_page_count=2,
         students=[
-            StudentExam(student_id="a", display_name="Anna", pdf_filename="a.pdf", page_count=3),
-            StudentExam(student_id="b", display_name="Ben", pdf_filename="b.pdf", page_count=2),
+            StudentExam(student_id="a", display_name="Anna", pdf_filename="a.pdf", pdf_page_count=3),
+            StudentExam(student_id="b", display_name="Ben", pdf_filename="b.pdf", pdf_page_count=2),
         ],
         pdf_annotations=[PdfAnnotation("m1", "a.pdf", 3, "symbol", "✓", "#ff0000", 50.0, 60.0)],
     )
@@ -100,7 +100,7 @@ def test_apply_writes_pdfs_backups_and_remapped_exam(tmp_path, dialogs):
     updated = _apply(controller, exam, _edit_a)
 
     assert _state(folder) == (["A 3", "A 1"], ["B 2"])
-    assert [student.page_count for student in updated.students] == [2, 1]
+    assert [student.pdf_page_count for student in updated.students] == [2, 1]
     assert updated.pdf_annotations[0].page_number == 1
     backups = sorted(path.name for path in (folder / BACKUP_DIR_NAME).rglob("*.pdf"))
     assert backups == [".a_roh.pdf", ".b_roh.pdf"]
@@ -122,7 +122,7 @@ def test_sequence_apply_a_b_undo_b_a_redo_a_b(tmp_path, dialogs):
                                   (state_a, [2, 1], controller.redo), (state_b, [2, 1], controller.redo)):
         assert step()
         assert _state(folder) == expected
-        assert [student.page_count for student in repo.load_exam(exam_file).students] == pages
+        assert [student.pdf_page_count for student in repo.load_exam(exam_file).students] == pages
     assert not dialogs["errors"] and len(dialogs["asked"]) == 4
 
 

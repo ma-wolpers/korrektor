@@ -22,8 +22,8 @@ def _exam() -> ExamProject:
         updated_at="t",
         standard_page_count=3,
         students=[
-            StudentExam(student_id="a", display_name="Anna", pdf_filename="a.pdf", page_count=3),
-            StudentExam(student_id="b", display_name="Ben", pdf_filename="b.pdf", page_count=3),
+            StudentExam(student_id="a", display_name="Anna", pdf_filename="a.pdf", pdf_page_count=3),
+            StudentExam(student_id="b", display_name="Ben", pdf_filename="b.pdf", pdf_page_count=3),
         ],
         pdf_annotations=[mark("m1", "a.pdf", 1, rotation=10.0), mark("m2", "a.pdf", 2), mark("m3", "b.pdf", 2)],
         regions=[
@@ -92,10 +92,10 @@ def test_page_count_and_dropped_report():
     original = _exam()
     result = remap_exam(original, _plan())
 
-    assert [student.page_count for student in result.exam.students] == [2, 3]
+    assert [student.pdf_page_count for student in result.exam.students] == [2, 3]
     anna = [item for item in result.dropped if item.startswith("Anna: ")]
     assert len(anna) == 3 and all("Seite 2" in item for item in anna)
-    assert original.students[0].page_count == 3 and len(original.pdf_annotations) == 3  # input untouched
+    assert original.students[0].pdf_page_count == 3 and len(original.pdf_annotations) == 3  # input untouched
 
 
 def test_shift_moves_marks_and_einzelseiten_boxes_with_the_content():

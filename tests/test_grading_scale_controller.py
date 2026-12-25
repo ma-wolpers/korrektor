@@ -53,7 +53,7 @@ def _setup(tmp_path: Path) -> tuple[UiIntentController, ExamProject]:
         created_at=now,
         updated_at=now,
         standard_page_count=1,
-        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1)],
+        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=1)],
     )
     controller._deps.exam_repository.save_exam(exam)
     return controller, exam

@@ -22,7 +22,7 @@ def test_rename_folder_of_the_open_exam_and_undo_keeps_it_open(korrektor_window,
         created_at=now,
         updated_at=now,
         standard_page_count=2,
-        students=[StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", page_count=2)],
+        students=[StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", pdf_page_count=2)],
     )
     exam_file = window.deps.exam_repository.save_exam(exam)
     form = FakeForm()

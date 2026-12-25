@@ -87,15 +87,15 @@ def apply_exam_import(exam: ExamProject, plan: ExamImportPlan, appended_page_cou
     """Enter the written pages into ``exam`` (in place): new page counts, new persons (`add_submissions` recomputes the Standardseiten).
 
     Existing page numbers stay valid because Nachscans are appended at the
-    end, so marks, Bereiche and scores need no change.
+    end (behind the last place, known missing pages stay missing), so marks, Bereiche and scores need no change.
 
     Args:
         exam: The exam to change.
         plan: The executed plan (without problems).
-        appended_page_counts: ``{pdf_filename: page count after appending}``.
+        appended_page_counts: ``{pdf_filename: real pages after appending}``.
     """
     for student in exam.students:
-        student.page_count = appended_page_counts.get(student.pdf_filename, student.page_count)
+        student.pdf_page_count = appended_page_counts.get(student.pdf_filename, student.pdf_page_count)
     add_submissions(
         exam,
         [build_student(new.filename, sum(end - start + 1 for start, end in new.page_ranges), new.display_name) for new in plan.new_files],

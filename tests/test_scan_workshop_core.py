@@ -14,7 +14,7 @@ from korrektor.infrastructure.pdf.page_editing import PageEdit, render_edited_pa
 
 
 def _student(pdf: str, pages: int, *, stats: bool = False) -> StudentExam:
-    return StudentExam(student_id=pdf, display_name=pdf, pdf_filename=pdf, page_count=pages, stats_report_appended=stats)
+    return StudentExam(student_id=pdf, display_name=pdf, pdf_filename=pdf, pdf_page_count=pages, stats_report_appended=stats)
 
 
 def _pdf(path: Path, pages: int) -> Path:

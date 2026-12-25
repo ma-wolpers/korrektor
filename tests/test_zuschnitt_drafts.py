@@ -17,7 +17,7 @@ def _exam(*students: tuple[str, int]) -> ExamProject:
         created_at=now,
         updated_at=now,
         standard_page_count=2,
-        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", page_count=pages) for n, pages in students],
+        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", pdf_page_count=pages) for n, pages in students],
     )
 
 

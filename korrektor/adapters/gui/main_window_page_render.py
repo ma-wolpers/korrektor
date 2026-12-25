@@ -7,6 +7,7 @@ import fitz
 
 from korrektor.core.domain.models import StudentExam
 from korrektor.infrastructure.imaging.page_raster import array_to_pixmap, dark_wins, pixmap_to_array
+from korrektor.infrastructure.pdf.student_page import student_page
 
 from bw_gui.files import query
 from bw_gui.runtime import ui
@@ -53,7 +54,7 @@ class MainWindowPageRenderMixin:
         reference_rect: fitz.Rect | None = None
 
         for student in students:
-            if page_number > student.page_count:
+            if not student.has_page(page_number):
                 continue
             pdf_path = Path(self._current_exam.folder_path) / student.pdf_filename
             if not query.exists(pdf_path):
@@ -65,7 +66,7 @@ class MainWindowPageRenderMixin:
                 continue
 
             try:
-                page = document.load_page(page_number - 1)
+                page = student_page(document, student, page_number)
             except Exception:
                 continue
 
@@ -127,7 +128,7 @@ class MainWindowPageRenderMixin:
         document = self._pdf_documents.document(pdf_path)
 
         try:
-            page = document.load_page(page_number - 1)
+            page = student_page(document, student, page_number)
             page_rect = page.rect
             target_width = 520.0
             scale = target_width / max(page_rect.width, 1.0)

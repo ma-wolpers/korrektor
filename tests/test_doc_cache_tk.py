@@ -13,7 +13,7 @@ def _exam_with_abgabe(window, folder, exam_id: str, tag: str):
     now = utc_now_iso()
     exam = ExamProject(
         exam_id=exam_id, exam_name=exam_id, folder_path=str(folder), created_at=now, updated_at=now, standard_page_count=1,
-        students=[StudentExam(student_id="s1", display_name="Abgabe_01", pdf_filename="Abgabe_01.pdf", page_count=1)],
+        students=[StudentExam(student_id="s1", display_name="Abgabe_01", pdf_filename="Abgabe_01.pdf", pdf_page_count=1)],
     )
     exam_file = window.deps.exam_repository.save_exam(exam)
     return window.deps.exam_repository.load_exam(exam_file), exam_file

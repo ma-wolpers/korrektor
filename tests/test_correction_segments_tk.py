@@ -21,8 +21,8 @@ def _exam(folder) -> ExamProject:
         updated_at=now,
         standard_page_count=1,
         students=[
-            StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", page_count=2),
-            StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", page_count=1),
+            StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", pdf_page_count=2),
+            StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", pdf_page_count=1),
         ],
         regions=[
             RegionAssignment("sup", "", 1, RegionBox(40, 40, 400, 300), ["1A", "1B"], ["A"]),
@@ -37,9 +37,12 @@ def test_regions_for_task_sorts_by_page_and_skips_superseiten_pages_a_person_lac
     exam = _exam(tmp_path)
     exam.regions.append(RegionAssignment("sup3", "", 3, RegionBox(0, 0, 10, 10), ["1A"], ["D"]))
 
-    assert [r.region_id for r in regions_for_task(exam, "1a", "Anna.pdf", 2)] == ["sup", "anna2"]
-    assert [r.region_id for r in regions_for_task(exam, "1A", "Ben.pdf", 1)] == ["sup"]
-    assert [r.region_id for r in regions_for_task(exam, "1A", "Ben.pdf")] == ["sup", "sup3"]
+    anna, ben = exam.students
+    assert [r.region_id for r in regions_for_task(exam, "1a", anna)] == ["sup", "anna2"]
+    assert [r.region_id for r in regions_for_task(exam, "1A", ben)] == ["sup"]
+    assert [r.region_id for r in regions_for_task(exam, "1A", None)] == ["sup", "sup3"]
+    ben.missing_pages = (1,)  # Ben's only page is page 2 of the exam
+    assert regions_for_task(exam, "1A", ben) == []
 
 
 @pytest.fixture

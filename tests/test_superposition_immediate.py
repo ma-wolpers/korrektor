@@ -45,8 +45,8 @@ def _build_exam(exam_folder: Path) -> ExamProject:
         updated_at=now,
         standard_page_count=1,
         students=[
-            StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1),
-            StudentExam(student_id="bob", display_name="Bob", pdf_filename="Bob.pdf", page_count=1),
+            StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=1),
+            StudentExam(student_id="bob", display_name="Bob", pdf_filename="Bob.pdf", pdf_page_count=1),
         ],
         regions=[
             RegionAssignment(
@@ -221,7 +221,7 @@ def test_points_show_the_maximum_only_when_requested(tmp_path: Path) -> None:
 def test_every_kind_rejects_a_page_one_student_does_not_have(tmp_path: Path, kind: str) -> None:
     controller, exam = _setup(tmp_path)
     _assign_scale(controller, exam)
-    exam.students[0].page_count = 2  # Alice has 2 pages, Bob keeps 1
+    exam.students[0].pdf_page_count = 2  # Alice has 2 pages, Bob keeps 1
     controller._deps.exam_repository.save_exam(exam)
     _score(controller, exam, "alice", 9.0)
     _score(controller, exam, "bob", 9.0)
@@ -233,8 +233,8 @@ def test_every_kind_rejects_a_page_one_student_does_not_have(tmp_path: Path, kin
 def test_places_on_a_page_without_any_region_when_everyone_has_it(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     _assign_scale(controller, exam)
-    exam.students[0].page_count = 2
-    exam.students[1].page_count = 2
+    exam.students[0].pdf_page_count = 2
+    exam.students[1].pdf_page_count = 2
     controller._deps.exam_repository.save_exam(exam)
     _score(controller, exam, "alice", 9.0)
     _score(controller, exam, "bob", 9.0)

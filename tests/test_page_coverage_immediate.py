@@ -40,7 +40,7 @@ def controller_and_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         updated_at=now,
         standard_page_count=2,
         students=[
-            StudentExam(student_id=name.lower(), display_name=name, pdf_filename=f"{name}.pdf", page_count=2)
+            StudentExam(student_id=name.lower(), display_name=name, pdf_filename=f"{name}.pdf", pdf_page_count=2)
             for name in ("Anna", "Ben", "Cem")
         ],
         regions=[

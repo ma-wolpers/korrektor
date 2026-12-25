@@ -21,7 +21,7 @@ def test_csv_is_stored_one_row_per_student(tmp_path: Path) -> None:
                 student_id="alice",
                 display_name="Alice",
                 pdf_filename="Alice.pdf",
-                page_count=2,
+                pdf_page_count=2,
             )
         ],
     )

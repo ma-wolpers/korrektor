@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from korrektor.core.domain.models import ExamProject, RegionAssignment, TaskDefinition
+from korrektor.core.domain.models import ExamProject, RegionAssignment, StudentExam, TaskDefinition
 from korrektor.core.domain.task_spec import TaskSpec, task_sort_key
 
 
@@ -46,32 +46,36 @@ def single_page_regions(exam: ExamProject, pdf_filename: str | None = None) -> l
     return [region for region in exam.regions if region.student_pdf and (pdf_filename is None or region.student_pdf == pdf_filename)]
 
 
-def regions_for_task(exam: ExamProject, code: str, pdf_filename: str, page_count: int | None = None) -> list[RegionAssignment]:
+def regions_for_task(exam: ExamProject, code: str, student: StudentExam | None) -> list[RegionAssignment]:
     """All regions of task ``code`` for one student: Superseiten + that student's Einzelseiten, by page and top edge.
 
-    Superseiten regions on pages the student does not have (``page_count``)
-    are skipped defensively (legacy data violating the shared-page rule).
+    Superseiten regions on pages the student does not have (missing in the
+    scan, or legacy data violating the shared-page rule) are skipped.
+    ``student=None``: every Superseiten region, whoever has the page.
     """
     code = code.strip().upper()
     found = [
         region
         for region in exam.regions
         if code in region.task_codes
-        and (region.student_pdf == pdf_filename or (not region.student_pdf and (page_count is None or region.page_number <= page_count)))
+        and (
+            not region.student_pdf and (student is None or student.has_page(region.page_number))
+            or student is not None and region.student_pdf == student.pdf_filename
+        )
     ]
     return sorted(found, key=lambda region: (region.page_number, region.box.y0, region.box.x0, region.region_id))
 
 
 def shared_page_limit(exam: ExamProject) -> int:
-    """Highest page number every student has (0 without students)."""
-    return min((student.page_count for student in exam.students), default=0)
+    """Highest page number that is a place of every student, present or known missing (0 without students)."""
+    return min((student.place_count for student in exam.students), default=0)
 
 
 def superseiten_page_violations(exam: ExamProject) -> list[str]:
     """German descriptions of Superseiten-Bereiche on pages some student does not have."""
     problems = []
     for region in superseiten_regions(exam):
-        missing = [student.display_name for student in exam.students if student.page_count < region.page_number]
+        missing = [student.display_name for student in exam.students if student.place_count < region.page_number]
         if missing:
             label = region.assigned_area_codes[0] if region.assigned_area_codes else region.region_id
             problems.append(f"Bereich {label} liegt auf Seite {region.page_number}, die {', '.join(missing)} nicht hat")

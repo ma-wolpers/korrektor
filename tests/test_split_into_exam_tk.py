@@ -21,8 +21,8 @@ def exam_folder(window, dialogs, tmp_path):  # noqa: F811
     exam_file = repo.save_exam(ExamProject(
         exam_id="nachscan", exam_name="Mathe", folder_path=str(folder), created_at=now, updated_at=now, standard_page_count=1,
         students=[
-            StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", page_count=2),
-            StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", page_count=1),
+            StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", pdf_page_count=2),
+            StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", pdf_page_count=1),
         ],
         pdf_annotations=[PdfAnnotation("m1", "Anna.pdf", 2, "symbol", "✓", "#ff0000", 50.0, 60.0)],
     ))
@@ -49,7 +49,7 @@ def _split(window, names):  # noqa: F811
 
 
 def _pages(window):  # noqa: F811
-    return {student.display_name: student.page_count for student in window._current_exam.students}
+    return {student.display_name: student.pdf_page_count for student in window._current_exam.students}
 
 
 def test_nachscan_is_appended_new_person_added_and_the_werkstatt_opens(window, dialogs, exam_folder):  # noqa: F811

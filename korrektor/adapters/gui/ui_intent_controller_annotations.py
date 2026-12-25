@@ -279,7 +279,7 @@ class UiIntentControllerAnnotationsMixin:
         # Clones first: without any, the mark must stay untouched (no group of one).
         other_students = [
             student for student in exam.students
-            if student.pdf_filename in other_student_pdfs and student.page_count >= annotation.page_number
+            if student.pdf_filename in other_student_pdfs and student.has_page(annotation.page_number)
         ]
         clones = build_annotation_clones(annotation, other_students, sync_group_id)
         if not clones:

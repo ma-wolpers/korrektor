@@ -58,8 +58,8 @@ def sync_window(tmp_path: Path, korrektor_window, monkeypatch):
         exam_id="exam-bg", exam_name="Mathe", folder_path=str(folder), created_at=now, updated_at=now,
         standard_page_count=1,
         students=[
-            StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1),
-            StudentExam(student_id="bob", display_name="Bob", pdf_filename="Bob.pdf", page_count=1),
+            StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=1),
+            StudentExam(student_id="bob", display_name="Bob", pdf_filename="Bob.pdf", pdf_page_count=1),
         ],
         regions=[RegionAssignment("r-a", "", 1, RegionBox(0, 0, 100, 100), ["1A"], ["A"], is_read_complete=True)],
         tasks=[TaskDefinition(code="1A", name="1A", max_points=10.0)],

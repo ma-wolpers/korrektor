@@ -8,7 +8,7 @@ from korrektor.core.domain.pdf_split_naming import SplitSection, plan_split_file
 
 
 def _student(student_id, name, pdf, pages=3, **extra):
-    return StudentExam(student_id=student_id, display_name=name, pdf_filename=pdf, page_count=pages, **extra)
+    return StudentExam(student_id=student_id, display_name=name, pdf_filename=pdf, pdf_page_count=pages, **extra)
 
 
 def _exam(*students):
@@ -49,5 +49,5 @@ def test_unclear_names_are_problems(students, names, expected):
 def test_applying_sets_page_counts_new_persons_and_standard_pages():
     exam = _exam(ANNA, _student("cem", "Cem", "Cem.pdf"))
     apply_exam_import(exam, _plan(exam, "Anna Müller", "Ben Öz"), {"Anna_Müller.pdf": 4})
-    assert [(s.display_name, s.page_count) for s in exam.students] == [("Anna Müller", 4), ("Cem", 3), ("Ben Öz", 1)]
+    assert [(s.display_name, s.pdf_page_count) for s in exam.students] == [("Anna Müller", 4), ("Cem", 3), ("Ben Öz", 1)]
     assert exam.standard_page_count == 1

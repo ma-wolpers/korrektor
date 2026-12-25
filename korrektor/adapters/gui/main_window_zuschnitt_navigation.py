@@ -164,9 +164,10 @@ class MainWindowZuschnittNavigationMixin:
         """Schritt 1 in Schritt-2 form: ``[(student_index, page)]`` for every page of every PDF.
 
         Same shape as ``_extra_sequence``, so both steps change the Abgabe by the same
-        rules (`cursor_for_student`, `cursor_for_student_step`); Schritt 1 just has no gaps.
+        rules (`cursor_for_student`, `cursor_for_student_step`). A person without any
+        page keeps page 1, so nobody drops out of the walk.
         """
-        return [(index, page) for index, student in enumerate(self._current_exam.students) for page in range(1, max(student.page_count, 1) + 1)]
+        return [(index, page) for index, student in enumerate(self._current_exam.students) for page in student.pages() or [1]]
 
     def _change_reading_student(self, delta: int, *, exact: bool = False) -> None:
         """Schritt 1: previous/next Abgabe, page kept as in Schritt 2 (`cursor_for_student_step`).
@@ -188,12 +189,12 @@ class MainWindowZuschnittNavigationMixin:
         elif exact:
             self._report_no_other_abgabe(self._reading_page)
 
-    def _reading_max_page(self) -> int:
-        """Last selectable page: all PDFs with the Superseite on, else the current person's PDF."""
-        if bool(self._superpage_var.get()):
-            return self._max_available_page()
+    def _reading_page_choices(self) -> list[int]:
+        """Selectable pages: every place with the Superseite on, else the current person's real pages."""
         student = self._get_reading_student()
-        return max(student.page_count, 1) if student is not None else 1
+        if bool(self._superpage_var.get()) or student is None:
+            return list(range(1, self._max_available_page() + 1))
+        return student.pages() or [1]
 
     def _sync_reading_nav_dropdowns(self) -> None:
         """Show the current person and page; the person list is locked while the Superseite is on."""
@@ -205,7 +206,7 @@ class MainWindowZuschnittNavigationMixin:
             current.student_id if current is not None else None,
         )
         self._reading_student_dropdown.set_enabled(not bool(self._superpage_var.get()))
-        pages = [(page, f"Seite {page}") for page in range(1, self._reading_max_page() + 1)] if students else []
+        pages = [(page, f"Seite {page}") for page in self._reading_page_choices()] if students else []
         self._reading_page_dropdown.set_items(pages, self._reading_page)
 
     def _on_reading_student_picked(self, student_id: Hashable) -> None:

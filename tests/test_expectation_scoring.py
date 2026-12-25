@@ -107,7 +107,7 @@ def test_points_by_hand_drop_the_ticks_in_the_same_undo_step(linked):
 
 def test_one_expectation_for_several_people_is_one_undo_step_and_skips_points_by_hand(linked):
     controller, exam = linked
-    exam.students.append(StudentExam(student_id="cleo", display_name="Cleo", pdf_filename="Cleo.pdf", page_count=1))
+    exam.students.append(StudentExam(student_id="cleo", display_name="Cleo", pdf_filename="Cleo.pdf", pdf_page_count=1))
     controller._deps.exam_repository.save_exam(exam)
     exam = controller.toggle_expectation_immediate(exam=_reload(controller), student_id="alice", task_code="1B", index=1)
     assert controller.save_score_immediate(exam=exam, student_id="cleo", task_code="1B", points_text="1,5", max_points_text="3")

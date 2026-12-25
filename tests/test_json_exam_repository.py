@@ -29,7 +29,7 @@ def _build_exam(folder: Path) -> ExamProject:
                 student_id="alice",
                 display_name="Alice",
                 pdf_filename="Alice.pdf",
-                page_count=2,
+                pdf_page_count=2,
             )
         ],
     )

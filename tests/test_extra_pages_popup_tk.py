@@ -23,7 +23,7 @@ def _open_popup(window, tmp_path) -> None:
         created_at=now,
         updated_at=now,
         standard_page_count=1,
-        students=[StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", page_count=3)],
+        students=[StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", pdf_page_count=3)],
         regions=[
             RegionAssignment(region_id="r1", student_pdf="", page_number=1, box=RegionBox(0, 0, 10, 10), task_codes=["1A"], assigned_area_codes=["A"]),
             RegionAssignment(region_id="x2", student_pdf="Anna.pdf", page_number=2, box=RegionBox(0, 0, 10, 10), task_codes=["1A"], assigned_area_codes=["B"]),

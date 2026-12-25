@@ -32,9 +32,9 @@ def _exam(**kwargs) -> ExamProject:
         updated_at=now,
         standard_page_count=3,
         students=[
-            StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", page_count=4),
-            StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", page_count=3),
-            StudentExam(student_id="cem", display_name="Cem", pdf_filename="Cem.pdf", page_count=3),
+            StudentExam(student_id="anna", display_name="Anna", pdf_filename="Anna.pdf", pdf_page_count=4),
+            StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", pdf_page_count=3),
+            StudentExam(student_id="cem", display_name="Cem", pdf_filename="Cem.pdf", pdf_page_count=3),
         ],
         # page 1 = Deckblatt without region; pages 2 and 3 have template regions
         regions=[
@@ -84,7 +84,7 @@ def test_open_pages_exclude_assigned_and_unscored():
 
 def test_deckblatt_unscored_for_everybody_is_complete_in_progress():
     exam = _exam(
-        students=[StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", page_count=3)],
+        students=[StudentExam(student_id="ben", display_name="Ben", pdf_filename="Ben.pdf", pdf_page_count=3)],
         unscored_pages=[UnscoredPage("Ben.pdf", 1)],
     )
 

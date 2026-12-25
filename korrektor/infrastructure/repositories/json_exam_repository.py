@@ -25,7 +25,7 @@ from korrektor.infrastructure.repositories.exam_registry import ExamRegistry
 from korrektor.infrastructure.repositories.file_utils import same_directory
 from korrektor.infrastructure.repositories.legacy_exam_migration import LegacyMigrationReport, migrate_legacy_index
 from korrektor.core.domain.live_mark_migration import detach_live_marks
-from korrektor.core.domain.schema_migration import migrate_v1_tasks
+from korrektor.core.domain.schema_migration import migrate_schema
 from korrektor.infrastructure.repositories.legacy_migration import migrate_legacy_area_code_references
 
 EXAM_DATA_FILENAME = "korrektor_klausur.json"
@@ -125,7 +125,7 @@ class JsonExamRepository(ExamRepository):
         """Load, migrate and validate one exam data file; ``folder_path`` is set from its location.
 
         Pipeline: raw JSON -> legacy area_code-to-region_id migration (on the
-        raw dict) -> schema v1 -> v2 (`migrate_v1_tasks`, idempotent; the
+        raw dict) -> schema v1 -> v2 (`migrate_schema`, idempotent; the
         file is rewritten as v2 on the next save) -> inserted values become
         Seitenmarken (`detach_live_marks`, idempotent) -> ``folder_path`` replaced
         by the file's folder ->
@@ -143,7 +143,7 @@ class JsonExamRepository(ExamRepository):
             raw = read_json(exam_file)
         except FileParseError as exc:
             raise ValueError(f"{_label(exam_file)}: {exc}") from exc
-        raw = detach_live_marks(migrate_v1_tasks(migrate_legacy_area_code_references(raw)))
+        raw = detach_live_marks(migrate_schema(migrate_legacy_area_code_references(raw)))
         raw["folder_path"] = str(query.real_path(exam_file.parent))
         try:
             exam = ExamProject.from_dict(raw)

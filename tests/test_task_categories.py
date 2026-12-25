@@ -4,7 +4,7 @@ import pytest
 
 from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
 from korrektor.adapters.gui.ui_intent_controller import UiIntentController
-from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskCategory, TaskDefinition, utc_now_iso
+from korrektor.core.domain.models import SCHEMA_VERSION, ExamProject, RegionAssignment, RegionBox, StudentExam, TaskCategory, TaskDefinition, utc_now_iso
 
 
 def test_task_category_to_dict_from_dict_roundtrip() -> None:
@@ -41,7 +41,7 @@ def test_exam_project_from_dict_drops_assignment_to_unknown_category() -> None:
         "created_at": now,
         "updated_at": now,
         "standard_page_count": 1,
-        "schema_version": 2,
+        "schema_version": SCHEMA_VERSION,
         "task_categories": [{"category_id": "cat-1", "name": "Geometrie"}],
         "task_category_assignments": {"1A": "cat-1", "1B": "cat-missing"},
     }
@@ -82,7 +82,7 @@ def _setup(tmp_path: Path) -> tuple[UiIntentController, ExamProject]:
         created_at=now,
         updated_at=now,
         standard_page_count=1,
-        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", page_count=1)],
+        students=[StudentExam(student_id="alice", display_name="Alice", pdf_filename="Alice.pdf", pdf_page_count=1)],
         regions=[
             RegionAssignment(
                 region_id="r-a",

@@ -28,7 +28,7 @@ def _open(window, folder, pages: dict[str, int]):
         created_at=now,
         updated_at=now,
         standard_page_count=1,
-        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", page_count=c) for n, c in pages.items()],
+        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", pdf_page_count=c) for n, c in pages.items()],
         regions=[RegionAssignment("sup", "", 1, RegionBox(0, 0, 100, 100), ["1A"], ["A"])],
         tasks=[TaskDefinition("1A", "1A", 2.0)],
     )
