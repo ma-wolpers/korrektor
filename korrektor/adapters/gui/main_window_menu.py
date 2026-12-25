@@ -79,7 +79,7 @@ class MainWindowMenuMixin:
     def _menu_undo(self) -> None:
         """Menu "Rückgängig": commit the points form first, then undo the newest action.
 
-        Unlike Strg+Z (blocked while a text field has focus), a menu click
+        Unlike Strg+Z (left to a focused text field, `_history_key_applies`), a menu click
         leaves the focus in the points/comment field, so typed but unsaved
         input would otherwise be overwritten by the reload after the undo
         (`refresh_exam_content_in_place`). Committing first makes that input
@@ -87,12 +87,12 @@ class MainWindowMenuMixin:
         (message shown) cancels the undo.
         """
         if self._controller is not None and self._commit_points_if_possible():
-            self._controller.undo()
+            self._run_history_step(self._controller.undo)
 
     def _menu_redo(self) -> None:
         """Menu "Wiederholen": commit the points form first (see `_menu_undo`), then redo."""
         if self._controller is not None and self._commit_points_if_possible():
-            self._controller.redo()
+            self._run_history_step(self._controller.redo)
 
     def _menu_items_file(self):
         return (

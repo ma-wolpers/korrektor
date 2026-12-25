@@ -31,6 +31,9 @@ class HistoryAction:
     confirm_text: str | None = None
     """If set, the controller asks this (yes/no) before undoing or redoing - e.g. Scan-Werkstatt
     actions that swap PDF files. Declining leaves both stacks unchanged."""
+    scan_exam_id: str | None = None
+    """Set to the ``exam_id`` if the step was made in the Scan-Werkstatt of that exam and leaves its person
+    list alone: such a step can also be undone from within the Werkstatt (`UndoScope.reaches`)."""
 
 
 class UndoHistory:

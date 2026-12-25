@@ -38,7 +38,8 @@ class UiIntentControllerPdfReplacementMixin:
     """
 
     def _swap_pdfs_and_save(
-        self, *, before_payload: dict[str, Any], exam: ExamProject, temp_by_target: dict[Path, Path], description: str, context: str = "content"
+        self, *, before_payload: dict[str, Any], exam: ExamProject, temp_by_target: dict[Path, Path], description: str,
+        context: str = "content", from_scan_workshop: bool = False,
     ) -> tuple[ExamProject, Path | None]:
         """Swap the PDFs in, save ``exam``, record the undo step.
 
@@ -53,6 +54,8 @@ class UiIntentControllerPdfReplacementMixin:
             context: "lifecycle" if the person list changes - then every
                 window on the exam lets go of it first (`release_exam_files`);
                 "content" only forgets the replaced documents.
+            from_scan_workshop: The step was made in the Scan-Werkstatt, so
+                Strg+Z there reaches it (`HistoryAction.scan_exam_id`).
 
         Returns:
             The saved exam (reloaded) and the backup folder relative to the
@@ -109,6 +112,7 @@ class UiIntentControllerPdfReplacementMixin:
             undo=_undo,
             redo=_redo,
             context=context,
+            scan_exam_id=exam.exam_id if from_scan_workshop else None,
             confirm_text=(
                 f"Dabei werden die PDF-Dateien von {len(pdfs)} Person(en) getauscht (Sicherungen in {backup}). Fortfahren?" if pdfs else None
             ),

@@ -96,7 +96,8 @@ class UiIntentControllerRestoreMixin:
                 temp_by_target[target] = replacement_temp_path(target)
                 copy_file(source, temp_by_target[target], on_existing=OnExisting.REPLACE, preserve_metadata=False)
             updated, _backup = self._swap_pdfs_and_save(
-                before_payload=exam.to_dict(), exam=plan.exam, temp_by_target=temp_by_target, description=plan.description
+                before_payload=exam.to_dict(), exam=plan.exam, temp_by_target=temp_by_target, description=plan.description,
+                from_scan_workshop=True,
             )
         except Exception as exc:
             leftovers = exc.leftover_files if isinstance(exc, ScanWorkshopApplyError) else []

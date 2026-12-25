@@ -83,6 +83,7 @@ class MainWindowScanWorkshopViewMixin:
         if view.pending_render is not None:
             view.canvas.after_cancel(view.pending_render)
         view.pending_render = None
+        view.superpage_button.configure(text="Einzelseite" if session.superpage else "Superseite")
         view.canvas.delete("all")
         if session.superpage:
             shown = self._scan_super_image(self._scan_display_scale)
@@ -148,6 +149,16 @@ class MainWindowScanWorkshopViewMixin:
             session.target_common(lambda edit: edit.offset_y_pt),
         )
 
+    def _scan_field_texts(self) -> tuple[str, str, str]:
+        """`_scan_field_values` as the fields show them (rounded; "" for "verschieden").
+
+        A field that still shows this text was not changed. Its *number* may
+        differ from the exact value because of the rounding, so comparing
+        numbers alone would shift the page a little on every focus loss.
+        """
+        rotation, shift_x, shift_y = self._scan_field_values()
+        return "" if rotation is None else f"{rotation:g}", *("" if shift is None else format_cm(shift) for shift in (shift_x, shift_y))
+
     def _refresh_scan_labels(self) -> None:
         """Update info line, pending counter, delete-button text, fields (without re-triggering their flush) and the page list."""
         session, view = self._scan_session, self._scan_view
@@ -157,9 +168,8 @@ class MainWindowScanWorkshopViewMixin:
         view.delete_button.configure(text="Lücke entfernen" if session.shows_missing_page() else "Wiederherstellen" if restore else "Seite löschen")
         view.suppress_degree = True
         try:
-            view.degree_var.set("" if rotation is None else f"{rotation:g}")
-            view.shift_x_var.set("" if shift_x is None else format_cm(shift_x))
-            view.shift_y_var.set("" if shift_y is None else format_cm(shift_y))
+            for variable, text in zip((view.degree_var, view.shift_x_var, view.shift_y_var), self._scan_field_texts()):
+                variable.set(text)
         finally:
             view.suppress_degree = False
         view.degree_hint_var.set("verschieden - Eingabe gilt für alle" if session.superpage and None in (rotation, shift_x, shift_y) else "")
@@ -313,10 +323,9 @@ class MainWindowScanWorkshopViewMixin:
         if view.shift_flush is not None:
             view.canvas.after_cancel(view.shift_flush)
             view.shift_flush = None
-        _rotation, shown_x, shown_y = self._scan_field_values()
         typed = []
-        for text, shown in ((view.shift_x_var.get(), shown_x), (view.shift_y_var.get(), shown_y)):
-            if not text.strip() and shown is None:  # Superseite "verschieden", left empty: keep everyone's value
+        for text, shown_text, shown in zip((view.shift_x_var.get(), view.shift_y_var.get()), self._scan_field_texts()[1:], self._scan_field_values()[1:]):
+            if text.strip() == shown_text:  # not touched (Superseite "verschieden", left empty: keep everyone's value)
                 typed.append(None)
                 continue
             value = parse_rotation_input(text)
@@ -377,7 +386,7 @@ class MainWindowScanWorkshopViewMixin:
             view.degree_entry.after_cancel(view.degree_flush)
             view.degree_flush = None
         shown = self._scan_field_values()[0]
-        if not view.degree_var.get().strip() and shown is None:  # Superseite "verschieden", left empty: keep everyone's value
+        if view.degree_var.get().strip() == self._scan_field_texts()[0]:  # not touched (or "verschieden", left empty)
             return
         value = parse_rotation_input(view.degree_var.get())
         if value is None:

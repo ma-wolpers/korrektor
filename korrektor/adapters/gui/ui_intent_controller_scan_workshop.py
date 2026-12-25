@@ -75,6 +75,7 @@ class UiIntentControllerScanWorkshopMixin:
             description=description,
             undo=lambda: self._write_exam_payload(exam_file, before_payload),
             redo=lambda: self._write_exam_payload(exam_file, after_payload),
+            scan_exam_id=updated.exam_id,
         )
         self.refresh_exam_overview()
         self._app.set_status(description)
@@ -101,7 +102,7 @@ class UiIntentControllerScanWorkshopMixin:
         try:
             updated, backup = self._swap_pdfs_and_save(
                 before_payload=exam.to_dict(), exam=remap.exam, temp_by_target=temp_by_target,
-                description=f"Scan-Werkstatt: {len(states)} PDF(s) geändert",
+                description=f"Scan-Werkstatt: {len(states)} PDF(s) geändert", from_scan_workshop=True,
             )
         except ScanWorkshopApplyError as exc:
             rest = ("\n\nDiese Dateien bitte prüfen:\n" + "\n".join(str(path) for path in exc.leftover_files)) if exc.leftover_files else "\n\nEs wurde nichts verändert."

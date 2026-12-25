@@ -75,6 +75,8 @@ def test_nachscan_is_appended_new_person_added_and_the_werkstatt_opens(window, d
     assert (window._scan_session.current_pdf, window._scan_session.position) == ("Anna.pdf", 3)
     assert "angehängt" in window._status_var.get() and not list(exam_folder.glob("*.tmp.pdf"))
 
+    assert not window._controller.undo()  # not from within the Werkstatt: it would close it
+    window._leave_scan_workshop()
     dialogs.yesno_answers = [True, True]
     assert window._controller.undo()
     assert pdf_texts(exam_folder / "Anna.pdf") == ["A 1", "A 2"] and _pages(window) == {"Anna": 2, "Ben": 1}

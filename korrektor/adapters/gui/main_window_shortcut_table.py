@@ -34,6 +34,7 @@ class MainWindowShortcutTableMixin:
     def set_controller(self, controller: "UiIntentController") -> None:
         """Attach the controller and register every main-window shortcut (key -> intent, allowed UI modes)."""
         self._controller = controller
+        controller.use_undo_scope(self._scan_undo_scope)
         self._init_shortcut_binder()
         b = self._bind_runtime_shortcut
         b(_k("Ctrl+N"), lambda _e: self._controller.create_exam(), binding_id="global.new_exam",
@@ -73,15 +74,14 @@ class MainWindowShortcutTableMixin:
           intent=UiIntent.DEBUG_RUNTIME_OVERLAY, modes=_ALL, allow_when_text_input=True)
         b(_k("Ctrl+Shift+O"), lambda _e: self._toggle_runtime_offline(), binding_id="debug.runtime_offline",
           intent=UiIntent.DEBUG_RUNTIME_OFFLINE, modes=_ALL, allow_when_text_input=True)
-        # allow_when_text_input=False (not True like most others here, e.g. Escape): a
-        # focused text field's own native undo (e.g. WrappedTextField's Text(undo=True))
-        # must win over the app-wide HistoryAction undo, so correcting a typo never
-        # silently undoes an unrelated app action. The binder then blocks this binding
-        # while a text field has focus (NOT_HANDLED), so the keystroke stays the widget's.
-        b(_k("Ctrl+Z"), lambda _e: self._controller.undo(), binding_id="global.undo",
-          intent=UiIntent.GLOBAL_UNDO, modes=_ALL_EDITOR, allow_when_text_input=False)
-        b(_k("Ctrl+Y"), lambda _e: self._controller.redo(), binding_id="global.redo",
-          intent=UiIntent.GLOBAL_REDO, modes=_ALL_EDITOR, allow_when_text_input=False)
+        # `_history_key_applies`: a focused text field's own native undo (e.g.
+        # WrappedTextField's Text(undo=True)) must win over the app's undo, so correcting a
+        # typo never silently undoes an unrelated app action; the keystroke then stays the
+        # widget's. Exception: the Scan-Werkstatt fields, which have no undo of their own.
+        b(_k("Ctrl+Z"), lambda _e: self._run_history_step(self._controller.undo), binding_id="global.undo",
+          intent=UiIntent.GLOBAL_UNDO, modes=_ALL_EDITOR, allow_when_text_input=True, applies_when=self._history_key_applies)
+        b(_k("Ctrl+Y"), lambda _e: self._run_history_step(self._controller.redo), binding_id="global.redo",
+          intent=UiIntent.GLOBAL_REDO, modes=_ALL_EDITOR, allow_when_text_input=True, applies_when=self._history_key_applies)
         # Strg+←/→ = drehen in the Scan-Werkstatt; in Zuschnitt Schritt 2 the next Abgabe
         # with exactly this page (see `_on_ctrl_arrow_key`).
         b(_k("Ctrl+Left"), lambda _e: self._on_ctrl_arrow_key(-1), binding_id="scan.rotate_ccw",

@@ -176,7 +176,6 @@ class MainWindowScanWorkshopMixin:
         self._scan_view.key_help_var.set(scan_key_help_text(self._runtime_shortcuts.shortcut_for_intent))
         self._scan_session = self._checked_scan_session()
         self._scan_view.super_cache.clear()
-        self._scan_view.superpage_button.configure(text="Superseite")
         self._show_view("scan_workshop")
         self._render_scan_workshop()
         self._status_var.set("Scan-Werkstatt aktiv")

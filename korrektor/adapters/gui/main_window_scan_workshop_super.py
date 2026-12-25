@@ -41,7 +41,6 @@ class MainWindowScanWorkshopSuperMixin:
         session = self._scan_session
         if not self._scan_active() or not session.set_superpage(not session.superpage):
             return None
-        self._scan_view.superpage_button.configure(text="Einzelseite" if session.superpage else "Superseite")
         self._render_scan_workshop()
         return EventResult.HANDLED
 

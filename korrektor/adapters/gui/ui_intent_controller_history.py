@@ -1,58 +1,119 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from bw_gui.files import atomic_write_bytes, delete_file, query, read_bytes
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.adapters.undo import HistoryAction
+from korrektor.adapters.undo import HistoryAction, UndoHistory, UndoScope
+
+
+@dataclass(frozen=True)
+class _Direction:
+    """Everything in which undo and redo differ."""
+
+    title: str
+    done: str
+    nothing: str
+    peek: Callable[[UndoHistory], HistoryAction | None]
+    run: Callable[[UndoHistory], HistoryAction | None]
+
+
+_UNDO = _Direction("Rückgängig", "Rückgängig", "Nichts zum Rückgängigmachen", UndoHistory.peek_undo_action, UndoHistory.undo)
+_REDO = _Direction("Wiederholen", "Wiederholt", "Nichts zum Wiederholen", UndoHistory.peek_redo_action, UndoHistory.redo)
 
 
 class UiIntentControllerHistoryMixin:
+    """Undo/redo for keys and menu, and recording of the app-wide steps."""
+
+    def use_undo_scope(self, scope: Callable[[], UndoScope | None]) -> None:
+        """Ask ``scope`` before every undo/redo which steps the open view allows (``None`` = the app-wide history alone).
+
+        It is asked each time instead of being told on entering and leaving a
+        view, so there is no second state that could be out of date.
+        """
+        self._undo_scope = scope
+
+    def _next_step(self, direction: _Direction) -> tuple[UndoHistory, HistoryAction] | None:
+        """The one decision what undo/redo does next: ``(history, its newest step)``, ``None`` = nothing.
+
+        Keys, menu entries and their labels all come from here.
+        """
+        scope = self._undo_scope()
+        shared = self._deps.undo_history
+        action = direction.peek(shared)
+        if scope is None:
+            return None if action is None else (shared, action)
+        if scope.blocked_text:
+            return None
+        own = direction.peek(scope.history)
+        if own is not None:
+            return scope.history, own
+        return (shared, action) if action is not None and scope.reaches(action) else None
+
     def can_undo(self) -> bool:
-        return self._deps.undo_history.can_undo()
+        return self._next_step(_UNDO) is not None
 
     def can_redo(self) -> bool:
-        return self._deps.undo_history.can_redo()
+        return self._next_step(_REDO) is not None
 
     def undo_label(self) -> str | None:
-        return self._deps.undo_history.peek_undo()
+        return self._label_of_next(_UNDO)
 
     def redo_label(self) -> str | None:
-        return self._deps.undo_history.peek_redo()
+        return self._label_of_next(_REDO)
+
+    def _label_of_next(self, direction: _Direction) -> str | None:
+        """Description of the step undo/redo would run now (menu text)."""
+        step = self._next_step(direction)
+        return None if step is None else step[1].description
 
     def undo(self) -> bool:
-        """Undo the newest action; asks first if it carries a ``confirm_text``; reports failures."""
-        pending = self._deps.undo_history.peek_undo_action()
-        if pending is not None and pending.confirm_text and not messagebox.askyesno("Rückgängig", pending.confirm_text):
-            return False
-        try:
-            action = self._deps.undo_history.undo()
-        except Exception as exc:
-            messagebox.showerror("Rückgängig nicht möglich", str(exc))
-            return False
-        if action is None:
-            self._app.set_status("Nichts zum Rückgängigmachen")
-            return False
-        self._refresh_after_history_action(context=action.context)
-        self._app.set_status(f"Rückgängig: {action.description}")
-        return True
+        """Undo the newest step the open view allows; ``False`` if there is none, it was declined or it failed."""
+        return self._run_next(_UNDO)
 
     def redo(self) -> bool:
-        """Redo the newest undone action; asks first if it carries a ``confirm_text``; reports failures."""
-        pending = self._deps.undo_history.peek_redo_action()
-        if pending is not None and pending.confirm_text and not messagebox.askyesno("Wiederholen", pending.confirm_text):
+        """Redo the newest undone step the open view allows; same result as `undo`."""
+        return self._run_next(_REDO)
+
+    def _run_next(self, direction: _Direction) -> bool:
+        """Run `_next_step`: ask first where needed, report failures, refresh the view and name the step in the status line."""
+        step = self._next_step(direction)
+        if step is None:
+            self._app.set_status(self._nothing_text(direction))
+            return False
+        history, action = step
+        question = self._question_before(direction, history, action)
+        if question is not None and not messagebox.askyesno(direction.title, question):
             return False
         try:
-            action = self._deps.undo_history.redo()
+            direction.run(history)
         except Exception as exc:
-            messagebox.showerror("Wiederholen nicht möglich", str(exc))
-            return False
-        if action is None:
-            self._app.set_status("Nichts zum Wiederholen")
+            messagebox.showerror(f"{direction.title} nicht möglich", str(exc))
             return False
         self._refresh_after_history_action(context=action.context)
-        self._app.set_status(f"Wiederholt: {action.description}")
+        self._app.set_status(f"{direction.done}: {action.description}")
         return True
+
+    def _nothing_text(self, direction: _Direction) -> str:
+        """Status text if there is no step: why, or in which view there is none."""
+        scope = self._undo_scope()
+        if scope is None:
+            return direction.nothing
+        return scope.blocked_text or f"{direction.nothing} {scope.place}"
+
+    def _question_before(self, direction: _Direction, history: UndoHistory, action: HistoryAction) -> str | None:
+        """What to ask before running ``action``, ``None`` = run it at once.
+
+        Asked is what the step itself wants confirmed (``confirm_text``), and
+        every app-wide step reached from a view with own steps: there the key
+        usually means the own steps, so this one may be a slip.
+        """
+        beyond_own_steps = self._undo_scope() is not None and history is self._deps.undo_history
+        if not beyond_own_steps:
+            return action.confirm_text
+        return f"{direction.title}: {action.description}\n\n{action.confirm_text or 'Fortfahren?'}"
 
     def _refresh_after_history_action(self, *, context: str) -> None:
         """Refresh the UI after an undo/redo, using the strategy the action's `context` calls for.
@@ -65,7 +126,12 @@ class UiIntentControllerHistoryMixin:
         instead reloads the exam data in place without resetting the active
         mode/view/selection, via `_refresh_exam_content_in_place()` - see
         that method's docstring for what is and isn't preserved.
+        `"scan_edits"` (pending edits of the Scan-Werkstatt, no file changed)
+        only draws the Werkstatt again.
         """
+        if context == "scan_edits":
+            self._app.refresh_scan_edits()
+            return
         self.refresh_exam_overview()
         if context == "lifecycle":
             self._app.sync_current_exam_from_repository()
@@ -73,8 +139,9 @@ class UiIntentControllerHistoryMixin:
             self._app.refresh_exam_content_in_place()
 
     def _record_history_action(
-        self, *, description: str, undo, redo, context: str = "content", confirm_text: str | None = None
+        self, *, description: str, undo, redo, context: str = "content", confirm_text: str | None = None, scan_exam_id: str | None = None
     ) -> None:
+        """Push one step onto the app-wide history; the arguments are the fields of `HistoryAction`."""
         self._deps.undo_history.push(
             HistoryAction(
                 description=description,
@@ -82,6 +149,7 @@ class UiIntentControllerHistoryMixin:
                 redo=redo,
                 context=context,
                 confirm_text=confirm_text,
+                scan_exam_id=scan_exam_id,
             )
         )
 

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from korrektor.adapters.bootstrap.wiring import GuiDependencies
 from korrektor.adapters.gui.dialog_services import messagebox
+from korrektor.adapters.undo import UndoScope
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.validation import ExamConflictError
 
@@ -16,6 +18,8 @@ class UiIntentControllerBase:
     def __init__(self, app: "MainWindow", deps: GuiDependencies) -> None:
         self._app = app
         self._deps = deps
+        # Which steps the open view allows to undo; the window registers it (`use_undo_scope`).
+        self._undo_scope: Callable[[], UndoScope | None] = lambda: None
 
     def _save_exam_guarded(self, exam: ExamProject) -> Path | None:
         """Shared choke point for every direct `exam_repository.save_exam(exam)` call.

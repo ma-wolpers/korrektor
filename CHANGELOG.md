@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Strg+Z wirkt in der Scan-Werkstatt jetzt auf die Werkstatt.** Bisher nahm es den letzten Schritt der ganzen Klausur zurück. Bei einer neuen Klausur war das ihr Anlegen: Du standest wieder in der Übersicht, und alle offenen Änderungen waren weg.
+  - Strg+Z nimmt Schritt für Schritt zurück, was du in der Werkstatt gemacht hast: Drehen, Verschieben, Umsortieren, Löschen, fehlende Seiten, Grundseiten, die ganze Auto-Korrektur und auch „Verwerfen“. Strg+Y wiederholt es. Die Ansicht springt dabei zur betroffenen Seite.
+  - Das geht auch, während der Cursor im Grad- oder cm-Feld steht.
+  - Ist nichts mehr offen, bietet Strg+Z das letzte „Änderungen übernehmen“ oder „Originale wiederherstellen…“ dieser Klausur an und fragt immer vorher. Alles andere nimmst du nach dem Verlassen der Werkstatt zurück.
+- **Behoben: Ein Klick in das Grad- oder cm-Feld verschob die Seite minimal.** Nach der Auto-Korrektur übernahm die Werkstatt beim Verlassen des Feldes den gerundeten Anzeigewert, auch wenn du nichts geändert hattest.
 - **Die Scan-Werkstatt meldet sofort, wenn eine PDF nicht zur Klausur passt.** Hat eine PDF mehr oder weniger Seiten als erwartet, etwa weil sie von Hand ersetzt wurde, steht das beim Öffnen da: „Anna: Die PDF hat 5 Seiten, erwartet sind 4.“ Du kannst einen früheren Stand wiederherstellen oder die Seitenzahl aus der PDF übernehmen. Bis dahin ist nur diese Person gesperrt. Bisher brach erst die Auto-Korrektur mit „enthält nicht jede Seite genau einmal“ ab, und beim Übernehmen konnten unbekannte Seiten wegfallen.
 - **Originale zurückholen, auch nach einem Neustart.** Der Knopf „Originale wiederherstellen…“ in der Scan-Werkstatt bringt PDFs und Klausurdaten zusammen auf einen früheren Stand: vor jedem „Änderungen übernehmen“ und vor jedem Nachscan, bis zurück zu den unbearbeiteten Originalen. Die Rückfrage nennt, wessen PDFs zurückkommen und was entfällt. Der jetzige Stand wird vorher gesichert, und Strg+Z nimmt das Wiederherstellen zurück.
   - Das geht, solange danach nichts korrigiert wurde. Sind Punkte, Symbole, Kommentare, Häkchen oder „Fertig“ dazugekommen, sagt Korrektor, bei wem.

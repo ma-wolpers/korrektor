@@ -27,6 +27,7 @@ SCAN_KEY_GROUPS: tuple[tuple[tuple[str, ...], str], ...] = (
     ((UiIntent.SCAN_SHIFT_LEFT, UiIntent.SCAN_SHIFT_RIGHT, UiIntent.SCAN_SHIFT_UP, UiIntent.SCAN_SHIFT_DOWN), "verschieben"),
     ((UiIntent.SCAN_RESET_POSITION,), "Urposition"),
     ((UiIntent.SCAN_SUPERPAGE_TOGGLE,), "Superseite"),
+    ((UiIntent.GLOBAL_UNDO, UiIntent.GLOBAL_REDO), "rückgängig/wiederholen"),
     ((UiIntent.CORRECTION_ZOOM_IN, UiIntent.CORRECTION_ZOOM_OUT, UiIntent.CORRECTION_ZOOM_RESET), "Zoom"),
 )
 """Which intents' keys the line shows, in order, with their action word."""
