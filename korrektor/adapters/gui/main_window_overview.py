@@ -130,11 +130,14 @@ class MainWindowOverviewMixin:
         (`_flush_pending_pdfs`); reopening the same exam does not - it is
         reloaded because the file changed, so the copy in memory is outdated;
         its open Zuschnitt drafts are kept where they still fit
-        (`_keep_placeable_drafts`), another exam's are dropped.
+        (`_keep_placeable_drafts`), another exam's are dropped. A Werkstatt
+        session ends here; the ways in refuse while it has pending edits
+        (`_scan_edits_pending`).
         """
         same_exam = self._current_exam is not None and self._current_exam.exam_id == exam.exam_id
         if self._current_exam is not None and not same_exam:
             self._flush_pending_pdfs()
+        self._end_scan_session()
         self._close_all_cached_documents()
         self._detail_exam_file = exam_file
         self._current_exam = exam

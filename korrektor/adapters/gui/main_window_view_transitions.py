@@ -56,15 +56,15 @@ class MainWindowViewTransitionsMixin:
         """Close the current exam and all its active mode state, showing the overview; ``False`` = the user stayed.
 
         The single way back to the overview (menu, button, Escape). With
-        ``ask`` (user actions) open Zuschnitt drafts are confirmed first
-        (`_confirm_discard_drafts`); "Nein" leaves everything as it is.
+        ``ask`` (user actions) open Zuschnitt drafts and Werkstatt edits are
+        confirmed first (`_confirm_closing_exam`); "Nein" leaves everything as it is.
         Callers reacting to something that already happened (exam deleted,
         exam file gone, index folder changed) pass ``ask=False``. Pending
         PDFs of the exam are written first (`_flush_pending_pdfs`,
         "spätestens") - while ``_current_exam`` is still set, which the flush
         needs.
         """
-        if ask and not self._confirm_discard_drafts():
+        if ask and not self._confirm_closing_exam():
             return False
         self._flush_pending_pdfs()
         self._close_all_cached_documents()

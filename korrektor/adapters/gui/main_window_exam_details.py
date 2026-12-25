@@ -46,12 +46,7 @@ class MainWindowExamDetailsMixin:
         """
         if self._controller is None:
             return
-        session = self._scan_session
-        if session is not None and session.changed_pdfs():
-            messagebox.showinfo(
-                "Klausurdaten bearbeiten",
-                "Bitte zuerst die offenen Änderungen der Scan-Werkstatt übernehmen oder verwerfen.",
-            )
+        if self._scan_edits_pending("Klausurdaten bearbeiten"):
             return
         exam = self._exam_for_menu_action()
         if exam is None:

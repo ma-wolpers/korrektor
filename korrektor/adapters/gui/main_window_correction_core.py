@@ -95,6 +95,8 @@ class MainWindowCorrectionCoreMixin:
         if not indices:
             messagebox.showinfo("Keine Fälle", "Diese Klausur enthält keine Schüler:innen.")
             return
+        if not self._confirm_leave_scan_workshop():
+            return
         self._refresh_correction_start_choices(self._current_exam)
         start_code = self._correction_start_task_var.get().strip().upper()
 

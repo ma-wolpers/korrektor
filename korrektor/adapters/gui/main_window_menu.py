@@ -62,11 +62,11 @@ class MainWindowMenuMixin:
         return compose_menu_label(text, self._runtime_shortcuts.shortcut_for_intent(intent))
 
     def _menu_create_exam(self) -> None:
-        if self._controller is not None:
+        if self._controller is not None and not self._scan_edits_pending("Neue Klausur"):
             self._controller.create_exam()
 
     def _menu_open_selected_exam(self) -> None:
-        if self._controller is not None:
+        if self._controller is not None and not self._scan_edits_pending("Klausur öffnen"):
             self._controller.open_selected_exam()
 
     def _menu_export_scores(self) -> None:

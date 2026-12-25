@@ -10,6 +10,7 @@ from korrektor.adapters.gui.local_keys import ENTER, bind_widget_keys
 from korrektor.adapters.gui.nav_dropdown import NavDropdown
 from korrektor.adapters.gui.scan_workshop_texts import PAGE_LIST_COLUMNS, scan_key_help_text
 from korrektor.adapters.gui.ui_intents import UiIntent
+from korrektor.adapters.gui.zuschnitt_drafts import LOST_DRAFTS_TEXT
 from bw_gui.dialogs import ChoiceOption
 from bw_gui.theming import set_button_icon, theme_canvas
 
@@ -168,7 +169,11 @@ class MainWindowScanWorkshopMixin:
         """Enter the Scan-Werkstatt for the open exam (fresh session, no pending edits); the key line is read from the bindings.
 
         PDFs that do not fit the exam data are reported at once (`_ask_about_page_counts`).
+        If the Werkstatt is open already (menu), it stays as it is, with its pending edits.
         """
+        if self._active_view == "scan_workshop" and self._scan_session is not None:
+            self._status_var.set("Die Scan-Werkstatt ist schon offen")
+            return
         if self._current_exam is None or not self._current_exam.students:
             messagebox.showinfo("Hinweis", "Bitte zuerst eine Klausur öffnen.")
             return
@@ -209,22 +214,42 @@ class MainWindowScanWorkshopMixin:
             self._render_scan_workshop()
 
     def _leave_scan_workshop(self) -> None:
-        """Back to the exam; with pending edits ask once: übernehmen / verwerfen / abbrechen.
+        """Esc and "Zurück zur Klausur": back to the exam (`_confirm_leave_scan_workshop`); a running Auto-Korrektur is only cancelled, the view stays."""
+        if self._cancel_scan_autocorrect() or not self._confirm_leave_scan_workshop():
+            return
+        self._show_detail_mode()
+        self._status_var.set("Scan-Werkstatt verlassen")
 
-        A running Auto-Korrektur is only cancelled (Esc lands here too); the
-        view stays open.
+    def _confirm_closing_exam(self) -> bool:
+        """Before the exam or the program closes: ask once about everything unsaved (Werkstatt edits, Zuschnitt drafts); ``True`` = go on."""
+        if self._scan_session is not None and self._scan_session.changed_pdfs():
+            return self._confirm_leave_scan_workshop(lost_drafts=self._open_drafts_listing())
+        return self._confirm_discard_drafts()
+
+    def _confirm_leave_scan_workshop(self, *, lost_drafts: str | None = None) -> bool:
+        """The one way out of the Werkstatt: with pending edits ask once (übernehmen / verwerfen / abbrechen), then end the session.
+
+        Every way that shows another view calls this first and stops on
+        ``False``, so pending edits are never lost without a question.
+        Without a session it is simply ``True``.
+
+        Args:
+            lost_drafts: Listing of open Zuschnitt drafts that get lost too
+                (closing the exam); named in the same question, so there is
+                never a second one.
 
         The question already lists what "übernehmen" changes (same text as the
         button's confirmation), so choosing it applies directly - never a
         second question after the first (user rule). If planning fails, the
         error is shown and only "Verwerfen" stays available.
         """
-        if self._cancel_scan_autocorrect():
-            return
+        self._cancel_scan_autocorrect()
         session = self._scan_session
         if session is not None and session.changed_pdfs():
             planned = self._plan_scan_workshop_apply()
             details = planned[2] if planned is not None else "Übernehmen ist nicht möglich (Planung fehlgeschlagen)."
+            if lost_drafts:
+                details += f"\n\n{LOST_DRAFTS_TEXT}\n{lost_drafts}"
             choice = choicedialog.askchoice(
                 "Scan-Werkstatt verlassen",
                 f"Es gibt ungespeicherte Änderungen bei {len(session.changed_pdfs())} Person(en).\n\n{details}",
@@ -234,10 +259,9 @@ class MainWindowScanWorkshopMixin:
                 ),
             )
             if choice is None or (choice == "apply" and not self._run_scan_workshop_apply(planned[0], planned[1])):
-                return
+                return False
         self._end_scan_session()
-        self._show_detail_mode()
-        self._status_var.set("Scan-Werkstatt verlassen")
+        return True
 
     def _end_scan_session(self) -> None:
         """The one way to drop the Werkstatt session (leave, close exam, release files): a running Auto-Korrektur stops first."""

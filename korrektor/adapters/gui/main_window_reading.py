@@ -74,6 +74,8 @@ class MainWindowReadingMixin:
         if not self._current_exam or not self._current_exam.students:
             messagebox.showinfo("Hinweis", "Bitte zuerst eine Klausur öffnen.")
             return
+        if not self._confirm_leave_scan_workshop():
+            return
         self._stop_correction_mode(silent=True)
         self._extra_mode_active = False
         self._reading_active = True

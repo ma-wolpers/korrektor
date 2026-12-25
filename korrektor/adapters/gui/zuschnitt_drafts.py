@@ -25,7 +25,9 @@ closing is the only protection.
 GRENZE: creating or adopting another exam while the current one has open
 drafts ("Neue Klausur", "Klausur übernehmen" from the detail view) opens it
 directly through `open_exam_detail`, which cannot be cancelled any more -
-those drafts are dropped without the question.
+those drafts are dropped without the question. (Pending Scan-Werkstatt edits
+are safer: the menu refuses to start while there are any. Only edits made
+while the import wizard of a new exam is already open share this gap.)
 """
 
 from __future__ import annotations
@@ -38,6 +40,9 @@ from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.gui.main_window_types import DraftRegion
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.region_edit import region_placement_error
+
+LOST_DRAFTS_TEXT = "Diese Bereiche haben noch keine gespeicherten Aufgaben und gehen verloren:"
+"""Heading above the listing of drafts that closing the exam drops."""
 
 OPEN_DRAFT_HINT = "Bereich bleibt offen, bis Aufgaben eingetragen sind – „Zuschnitt abschließen“ erinnert daran."
 
@@ -162,19 +167,18 @@ class MainWindowZuschnittDraftsMixin:
         return bool(
             messagebox.askyesno(
                 "Offene Bereiche verwerfen?",
-                "Diese Bereiche haben noch keine gespeicherten Aufgaben und gehen verloren:\n"
-                f"{listing}\n\nTrotzdem schließen?",
+                f"{LOST_DRAFTS_TEXT}\n{listing}\n\nTrotzdem schließen?",
             )
         )
 
     def _on_close_requested(self) -> bool:
-        """``on_close`` of the main window (close button and "Beenden"): ask about open drafts, then the PDF flush.
+        """``on_close`` of the main window (close button and "Beenden"): ask about unsaved work, then the PDF flush.
 
         ``False`` cancels closing (bw-gui ``AppShell`` contract), so "Nein"
-        keeps the program open with its drafts. Otherwise
+        keeps the program open with its drafts and Werkstatt edits. Otherwise
         `_on_main_window_close` writes pending PDFs and never blocks.
         """
-        if not self._confirm_discard_drafts():
+        if not self._confirm_closing_exam():
             return False
         return self._on_main_window_close()
 
