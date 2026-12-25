@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.page_coverage import open_pages, pages_missing_markings
+from korrektor.core.domain.task_regions import absent_tasks
 
 
 @dataclass(slots=True)
@@ -25,7 +26,8 @@ class ProgressCalculator:
 
         Zuschnitt: share of regions (Superseiten and Einzelseiten) flagged
         ``is_read_complete``. Correction: a task counts as finished when every
-        student has a finished `PersonTaskCompletion` for its code - the only
+        student who has it (`absent_tasks`; decided by the regions alone, no
+        scores are read here) has a finished `PersonTaskCompletion` for its code - the only
         correction signal the app maintains (``RegionAssignment.is_corrected``
         is a legacy field nothing sets).
         """
@@ -38,7 +40,7 @@ class ProgressCalculator:
         has_unassigned_extra_pages = bool(open_pages(exam))
         has_missing_page_markings = bool(pages_missing_markings(exam))
 
-        student_ids = {student.student_id for student in exam.students}
+        absent = {student.student_id: set(absent_tasks(exam, student, {})) for student in exam.students}
         finished_pairs = {
             (item.student_id, item.task_code)
             for item in exam.person_task_completions
@@ -47,7 +49,7 @@ class ProgressCalculator:
         corrected_task_count = sum(
             1
             for task in exam.tasks
-            if student_ids and all((student_id, task.code) in finished_pairs for student_id in student_ids)
+            if absent and all((student_id, task.code) in finished_pairs or task.code in codes for student_id, codes in absent.items())
         )
         total_task_count = len(exam.tasks)
         correction_percent = 100.0 if total_task_count == 0 else (corrected_task_count / total_task_count) * 100.0

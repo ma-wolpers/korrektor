@@ -8,7 +8,7 @@ from korrektor.adapters.gui.main_window_types import CorrectionSegment, Correcti
 from korrektor.core.domain.annotation_move import MoveTarget
 from korrektor.core.domain.mark_bounds import point_in_box
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, TaskDefinition
-from korrektor.core.domain.task_regions import regions_for_task, tasks_of_region
+from korrektor.core.domain.task_regions import missing_task_pages, regions_for_task, tasks_of_region
 from korrektor.infrastructure.pdf.student_page import student_page
 
 from bw_gui.runtime import ui
@@ -189,9 +189,12 @@ class MainWindowCorrectionSegmentsMixin:
             return
         position = f"{student.display_name} ({self._correction_cursor + 1}/{len(self._correction_student_indices)})"
         regions = regions_for_task(self._current_exam, code, student)
+        missing = missing_task_pages(self._current_exam, code, student)
+        missing_text = f"Seite {', '.join(map(str, missing))} fehlt im Scan" if missing else ""
         if not regions:
-            self._correction_canvas.create_text(12, 12, anchor=ui.NW, text=f"Für diese Person gibt es keinen Bereich zu {code}.", fill="#6b7280")
-            self._correction_info_var.set(f"Aufgabe {code} | {position} | kein Bereich")
+            why = missing_text or "für diese Person gibt es keinen Bereich"
+            self._correction_canvas.create_text(12, 12, anchor=ui.NW, text=f"Aufgabe {code}: {why}.", fill="#6b7280")
+            self._correction_info_var.set(f"Aufgabe {code} | {position} | {missing_text or 'kein Bereich'}")
             self._render_correction_annotations()
             return
         try:
@@ -218,7 +221,11 @@ class MainWindowCorrectionSegmentsMixin:
             self._correction_canvas.configure(scrollregion=(0, 0, width, y))
             self._render_correction_annotations()
             pages = ", ".join(str(region.page_number) for region in regions)
-            self._correction_info_var.set(f"Aufgabe {code} | {position} | Seite {pages}" + (f" | {len(regions)} Bereiche" if len(regions) > 1 else ""))
+            self._correction_info_var.set(
+                f"Aufgabe {code} | {position} | Seite {pages}"
+                + (f" | {len(regions)} Bereiche" if len(regions) > 1 else "")
+                + (f" | {missing_text}" if missing_text else "")
+            )
         except Exception as exc:
             self._correction_canvas.delete("all")
             self._correction_segments = []

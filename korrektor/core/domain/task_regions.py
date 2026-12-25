@@ -20,6 +20,7 @@ Binding rules (see ARCHITEKTUR "Aufgaben und Bereiche"):
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from korrektor.core.domain.models import ExamProject, RegionAssignment, StudentExam, TaskDefinition
@@ -47,6 +48,13 @@ def single_page_regions(exam: ExamProject, pdf_filename: str | None = None) -> l
     return [region for region in exam.regions if region.student_pdf and (pdf_filename is None or region.student_pdf == pdf_filename)]
 
 
+def student_has_region(student: StudentExam, region: RegionAssignment) -> bool:
+    """Whether ``region`` shows something of ``student``: their own Einzelseite, or a Superseiten-Bereich on a page they have."""
+    if region.student_pdf:
+        return region.student_pdf == student.pdf_filename
+    return student.has_page(region.page_number)
+
+
 def regions_for_task(exam: ExamProject, code: str, student: StudentExam | None) -> list[RegionAssignment]:
     """All regions of task ``code`` for one student: Superseiten + that student's Einzelseiten, by page and top edge.
 
@@ -59,12 +67,34 @@ def regions_for_task(exam: ExamProject, code: str, student: StudentExam | None) 
         region
         for region in exam.regions
         if code in region.task_codes
-        and (
-            not region.student_pdf and (student is None or student.has_page(region.page_number))
-            or student is not None and region.student_pdf == student.pdf_filename
-        )
+        and (not region.student_pdf if student is None else student_has_region(student, region))
     ]
     return sorted(found, key=lambda region: (region.page_number, region.box.y0, region.box.x0, region.region_id))
+
+
+def absent_tasks(exam: ExamProject, student: StudentExam, scores_by_task: Mapping[str, float]) -> list[str]:
+    """Codes of the tasks this person does not have, in the order of ``exam.tasks`` - the one rule for "entfällt".
+
+    A task is absent if none of its regions shows a page of the person and no
+    points are recorded for it. Such a task is skipped in the correction and
+    counts neither for the points nor for the maximum (user decision
+    2026-12-25). Recorded points always win, so nothing entered - e.g. from the paper -
+    is ever left out. A task without any region at all is not absent: it was
+    not cut out yet, for nobody.
+    """
+    own: set[str] = set()
+    somewhere: set[str] = set()
+    for region in exam.regions:
+        somewhere.update(region.task_codes)
+        if student_has_region(student, region):
+            own.update(region.task_codes)
+    return [task.code for task in exam.tasks if task.code in somewhere - own and task.code not in scores_by_task]
+
+
+def missing_task_pages(exam: ExamProject, code: str, student: StudentExam) -> list[int]:
+    """Places with a Superseiten-Bereich of ``code`` whose page this person's scan lacks (ascending)."""
+    code = code.strip().upper()
+    return sorted({region.page_number for region in superseiten_regions(exam) if code in region.task_codes and not student_has_region(student, region)})
 
 
 def shared_page_limit(exam: ExamProject) -> int:

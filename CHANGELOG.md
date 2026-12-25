@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Die Korrektur überspringt Personen, denen die Seite zur Aufgabe fehlt.** Mit ←/→ kommst du nur noch zu Personen, die die Aufgabe haben; die Statuszeile nennt die übersprungenen. „Alle fertig“ und der Fortschritt zählen ebenso. In der Auswahl „Abgabe“ stehen sie weiter mit „(Seite fehlt)“: Trägst du dort Punkte ein, zählt die Aufgabe für sie wieder normal.
+  - Steht eine Aufgabe auf zwei Seiten und eine davon fehlt, korrigierst du wie gewohnt; oben steht, welche Seite fehlt.
+  - „Namen erfassen“ zeigt die erste vorhandene Seite, wenn die Seite mit dem Namensfeld fehlt.
 - **Die Auto-Korrektur kommt mit unvollständigen Scans zurecht.** Fehlen einzelnen oder vielen Abgaben Seiten, trägt sie die Lücken selbst ein, und alle übrigen Seiten liegen an der richtigen Stelle. Die Zusammenfassung nennt je Person, was fehlt.
   - Ohne Vorlage muss keine Abgabe mehr vollständig sein: Als Grundseite zählt, was mindestens zwei Abgaben gemeinsam haben.
   - Fehlen sehr viele Seiten, nimm die Vorlage-PDF. Ohne sie ist bei kleinen Gruppen manchmal nicht zu erkennen, welche Seite zuerst kommt; das Programm nennt dann die Stellen.

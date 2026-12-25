@@ -170,7 +170,11 @@ class MainWindowNamingCaptureMixin:
         self._change_naming_student(1)
 
     def _render_naming_capture_page(self) -> None:
-        """The current student's page, cropped to the shared name field and fitted to the canvas."""
+        """The current student's page, cropped to the shared name field and fitted to the canvas.
+
+        If the page with the name field is missing in the scan, the first page
+        there is shown in full - the name may stand there too, or the handwriting helps.
+        """
         view = self._naming_window_view
         exam = self._current_exam
         student = self._current_naming_student()
@@ -178,10 +182,12 @@ class MainWindowNamingCaptureMixin:
             return
         view.canvas.delete("all")
         try:
-            page = student_page(self._naming_document(student.pdf_filename), student, exam.name_region_page)
+            has_name_page = student.has_page(exam.name_region_page)
+            shown = exam.name_region_page if has_name_page else student.pages()[0]
+            page = student_page(self._naming_document(student.pdf_filename), student, shown)
             region = exam.name_region
             clip = fitz.Rect(region.x0, region.y0, region.x1, region.y1).intersect(page.rect)
-            if clip.is_empty:
+            if clip.is_empty or not has_name_page:
                 clip = page.rect
             max_width, max_height = self._canvas_target_size(view)
             scale = min(max_width / max(clip.width, 1.0), max_height / max(clip.height, 1.0))
@@ -191,7 +197,8 @@ class MainWindowNamingCaptureMixin:
             return
         view.photo = ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
         view.canvas.create_image(0, 0, anchor=ui.NW, image=view.photo)
-        view.info_var.set(f"Namen erfassen · {student.display_name} ({view.cursor + 1}/{len(exam.students)})")
+        note = "" if has_name_page else f" · Seite {exam.name_region_page} fehlt im Scan, gezeigt wird Seite {shown}"
+        view.info_var.set(f"Namen erfassen · {student.display_name} ({view.cursor + 1}/{len(exam.students)}){note}")
         self._refresh_naming_progress()
 
     def _refresh_naming_progress(self) -> None:

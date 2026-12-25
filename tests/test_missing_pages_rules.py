@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition
+from korrektor.core.domain.models import ExamProject, PersonTaskCompletion, RegionAssignment, RegionBox, StudentExam, TaskDefinition
 from korrektor.core.domain.page_coverage import compute_uncovered_pages, open_pages, plan_page_for_all, uncovered_for_all
+from korrektor.core.domain.progress import ProgressCalculator
 from korrektor.core.domain.region_edit import region_placement_error
 from korrektor.core.domain.submission_roster import standard_page_count_for
-from korrektor.core.domain.task_regions import shared_page_limit, superseiten_page_violations
+from korrektor.core.domain.task_regions import absent_tasks, missing_task_pages, shared_page_limit, superseiten_page_violations
 
 
 def _exam(anna: tuple[int, ...], ben: tuple[int, ...]) -> ExamProject:
@@ -51,3 +52,23 @@ def test_missing_pages_are_never_open():
     assert open_pages(exam) == [("a.pdf", 3), ("b.pdf", 2), ("b.pdf", 3)]
     assert uncovered_for_all(exam) == [2, 3]
     assert plan_page_for_all(exam, 2).affected == ("b.pdf",)
+
+
+def test_a_task_is_absent_without_a_page_of_the_person_unless_points_are_recorded():
+    exam = _exam((), (1,))  # Bereich A with task 1 on page 1; Ben lacks page 1
+    exam.regions.append(RegionAssignment("s", "a.pdf", 2, RegionBox(0, 0, 10, 10), ["2"], ["B"]))
+    exam.regions.append(RegionAssignment("t", "", 2, RegionBox(0, 0, 10, 10), ["3"], ["C"]))
+    exam.tasks += [TaskDefinition("2", "2", 1.0), TaskDefinition("3", "3", 1.0), TaskDefinition("4", "4", 1.0)]
+    anna, ben = exam.students
+    assert absent_tasks(exam, anna, {}) == []
+    assert absent_tasks(exam, ben, {}) == ["1", "2"]  # 2 is only on Anna's Einzelseite; 4 has no Bereich yet, for nobody
+    assert absent_tasks(exam, ben, {"1": 0.0}) == ["2"]
+    assert missing_task_pages(exam, "1", ben) == [1] and missing_task_pages(exam, "2", ben) == []
+
+
+def test_progress_waits_only_for_persons_who_have_the_task():
+    exam = _exam((), (1,))
+    exam.person_task_completions.append(PersonTaskCompletion("a", "1", True))
+    assert ProgressCalculator().compute(exam).corrected_task_count == 1
+    exam.students[1].missing_pages = ()
+    assert ProgressCalculator().compute(exam).corrected_task_count == 0

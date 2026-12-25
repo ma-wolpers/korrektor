@@ -125,7 +125,10 @@ class MainWindowCorrectionCompletionMixin:
         return [student_id for student_id in self._correction_region_student_ids() if not self._is_person_area_finished(student_id)]
 
     def _correction_region_student_ids(self) -> list[str]:
-        """The bulk-finished target population: unique student_ids in stable order.
+        """The bulk-finished target population: everyone who has the current task, unique student_ids in stable order.
+
+        Persons whose page with the task is missing are left out
+        (`_correction_skipped_students`); otherwise the task could never be finished.
 
         The one place that translates `self._correction_student_indices`
         into student_ids. De-duplicates explicitly (`dict.fromkeys`) - not
@@ -138,10 +141,11 @@ class MainWindowCorrectionCompletionMixin:
         if self._current_exam is None:
             return []
         students = self._current_exam.students
+        skipped = {student.student_id for student in self._correction_skipped_students()}
         ids = [
             students[index].student_id
             for index in self._correction_student_indices
-            if 0 <= index < len(students)
+            if 0 <= index < len(students) and students[index].student_id not in skipped
         ]
         return list(dict.fromkeys(ids))
 

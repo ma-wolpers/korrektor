@@ -117,13 +117,18 @@ class MainWindowCorrectionCoreMixin:
         self._correction_task_code = start_code if start_code in codes else codes[0]
         self._results_page = 1
         self._show_correction_step(CORRECTION_STEP_TASKS)
+        self._start_task_with_present_person()
         self._refresh_correction_nav_dropdowns()
         self._set_correction_marker_tool(self._correction_marker_tool_key)
         self._show_view("correction")
         self._refresh_active_student_label()
         self._on_correction_task_switched()
         self._focus_first_input_field()
-        self._status_var.set(f"Korrektur aktiv ab Aufgabe {self._selected_correction_task()[0]}")
+        skipped = self._correction_skipped_students()
+        self._status_var.set(
+            f"Korrektur aktiv ab Aufgabe {self._selected_correction_task()[0]}"
+            + (f" (übersprungen: {self._skipped_names(skipped)})" if skipped else "")
+        )
 
     def _stop_correction_mode(self, *, silent: bool = False) -> None:
         """Leave the correction view, clearing templates, segments and any Supersymbol state (back to Schritt 1)."""

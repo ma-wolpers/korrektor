@@ -78,7 +78,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
     def _start_supersymbol_filter(self) -> None:
         """Validate the Supersymbol filter and show the matched-students Superseite.
 
-        0 matches is a hard stop (Invariant: there is no darstellbare
+        Only persons who have the page are matched. 0 matches is a hard stop (Invariant: there is no darstellbare
         Superseite to place a symbol on), not just a UX nicety.
         """
         if self._current_exam is None or self._controller is None:
@@ -94,16 +94,17 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         condition = self._supersymbol_condition(task_codes)  # points, or one expectation ("Nach")
         if condition is None:
             return
-        matched_ids = filter_matching_student_ids(*condition)
-        if not matched_ids:
+        matching = set(filter_matching_student_ids(*condition))
+        matched_students = [s for s in self._current_exam.students if s.student_id in matching and s.has_page(template.page_number)]
+        if not matched_students:
             messagebox.showerror(
                 "Kein Treffer",
-                "Kein(e) Schüler:in erfüllt diese Bedingung - das Supersymbol kann so nicht platziert werden.",
+                f"Niemand mit Seite {template.page_number} im Scan erfüllt diese Bedingung - das Supersymbol kann so nicht platziert werden."
+                if matching
+                else "Kein(e) Schüler:in erfüllt diese Bedingung - das Supersymbol kann so nicht platziert werden.",
             )
             return
-
-        matched_ids_set = set(matched_ids)
-        matched_students = [s for s in self._current_exam.students if s.student_id in matched_ids_set]
+        matched_ids = [student.student_id for student in matched_students]
         self._supersymbol_filter_active = True
         self._supersymbol_matched_student_ids = matched_ids
         self._supersymbol_preview_button.configure(state="disabled")

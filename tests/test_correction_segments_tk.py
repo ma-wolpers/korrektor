@@ -92,7 +92,9 @@ def test_navigation_subtask_main_task_and_person_without_region(correction):
     assert [s.region_id for s in window._correction_segments] == ["anna2b"]
     assert window._current_correction_template() is None  # no Superseiten-Bereich: no Supersymbol
 
-    window._change_correction_student(1)  # Ben has no region for 2A
+    window._change_correction_student(1)  # Ben has no region for 2A: skipped, but still selectable
+    assert window._current_correction_student().student_id == "anna" and "Ben (kein Bereich)" in window._status_var.get()
+    window._on_correction_student_picked("ben")
     settle(window)
     assert window._correction_segments == [] and "kein Bereich" in window._correction_info_var.get()
     window._cycle_correction_main_task(-1)

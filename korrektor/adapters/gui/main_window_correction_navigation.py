@@ -5,8 +5,11 @@ correction starts) and the current person is ``self._correction_cursor`` (positi
 ``self._correction_student_indices``). Both dropdowns only *show* this state
 (``NavDropdown``); every move - dropdown pick, ↑/↓, Strg+↑/↓, ←/→, ◄/► beside the person dropdown -
 runs through ``_go_to_correction_task`` or ``_go_to_correction_cursor``, which save the
-points and comment of the *current* task/person first and only then switch. Moved out of
-``main_window_correction_core.py`` (file-size rule) when the person dropdown was added.
+points and comment of the *current* task/person first and only then switch.
+
+Persons without the current task (`_correction_skipped_students`: page missing in the
+scan) are passed over by ←/→ and by a task change; the person dropdown still offers
+them, in case points come from the paper.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from korrektor.adapters.gui.evaluation_format import task_label
 from korrektor.adapters.gui.nav_dropdown import NavDropdown
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.models import StudentExam
+from korrektor.core.domain.task_regions import absent_tasks, missing_task_pages
 from korrektor.core.domain.task_spec import main_task_of
 
 from bw_gui.runtime import ui, widgets
@@ -72,9 +76,11 @@ class MainWindowCorrectionNavigationMixin:
         self._correction_task_dropdown.set_items(task_items, self._correction_task_code)
         student_items: list[tuple[Hashable, str]] = []
         if self._current_exam is not None:
+            skipped = {student.student_id for student in self._correction_skipped_students()}
             for index in self._correction_student_indices:
                 student = self._current_exam.students[index]
-                student_items.append((student.student_id, student.display_name))
+                suffix = f" ({self._absence_text(student)})" if student.student_id in skipped else ""
+                student_items.append((student.student_id, student.display_name + suffix))
         current = self._current_correction_student()
         self._correction_student_dropdown.set_items(student_items, current.student_id if current else None)
         self._results_page_dropdown.set_items(self._results_page_items(), self._results_page)
@@ -98,10 +104,66 @@ class MainWindowCorrectionNavigationMixin:
         exam = self._current_exam
         return exam is not None and any(task.code == code and task.is_bonus for task in exam.tasks)
 
+    def _correction_skipped_students(self) -> list[StudentExam]:
+        """Persons who do not have the current task (`absent_tasks`), in order; nobody in Schritt 2 (whole pages).
+
+        The scores are only read if somebody has no region for the task: points
+        recorded anyway bring the person back into the round.
+        """
+        exam, code = self._current_exam, self._correction_task_code
+        if exam is None or code is None or self._controller is None or self._correction_in_results_step():
+            return []
+        students = [exam.students[index] for index in self._correction_student_indices]
+        without = [student for student in students if code in absent_tasks(exam, student, {})]
+        if not without:
+            return []
+        scores = self._controller.load_scores_for_exam(exam=exam)
+        return [student for student in without if code in absent_tasks(exam, student, scores.get(student.student_id, {}))]
+
+    def _absence_text(self, student: StudentExam) -> str:
+        """Why ``student`` does not have the current task: "Seite fehlt" or "kein Bereich"."""
+        return "Seite fehlt" if missing_task_pages(self._current_exam, self._correction_task_code, student) else "kein Bereich"
+
+    def _next_correction_cursor(self, delta: int, skipped: list[StudentExam]) -> tuple[int, list[StudentExam]]:
+        """Cursor of the next person in direction ``delta`` who has the task, and who is passed over on the way.
+
+        The cursor may lie outside the list (`_go_to_correction_cursor` wraps it).
+        If nobody else has the task it is the current one after a full round.
+        """
+        skipped_ids = {student.student_id for student in skipped}
+        cursor, passed = self._correction_cursor, []
+        for _ in self._correction_student_indices:
+            cursor += delta
+            student = self._current_exam.students[self._correction_student_indices[cursor % len(self._correction_student_indices)]]
+            if student.student_id not in skipped_ids:
+                break
+            passed.append(student)
+        return cursor, passed
+
+    def _start_task_with_present_person(self) -> None:
+        """After the current task changed: move on if the shown person does not have it, and name everyone skipped.
+
+        Only sets the cursor; the caller renders. Nothing is saved here, the
+        entries of the previous task were saved before the code changed.
+        """
+        skipped = self._correction_skipped_students()
+        if not skipped:
+            return
+        if self._current_correction_student() in skipped:
+            cursor, _passed = self._next_correction_cursor(1, skipped)
+            self._correction_cursor = cursor % len(self._correction_student_indices)
+            self._student_cursor = self._correction_student_indices[self._correction_cursor]
+            self._refresh_active_student_label()
+        self._status_var.set(f"Aufgabe {self._correction_task_code} wird übersprungen bei: {self._skipped_names(skipped)}")
+
+    def _skipped_names(self, students: list[StudentExam]) -> str:
+        """"Ben (Seite fehlt), Cleo (kein Bereich)" for the status line."""
+        return ", ".join(f"{student.display_name} ({self._absence_text(student)})" for student in students)
+
     def _go_to_correction_task(self, code: str) -> None:
         """Switch to task ``code``: save the current task's entries, then show all regions of ``code``.
 
-        A code that is not a task, or the current one, changes nothing.
+        A person without the new task is left for the next one who has it. A code that is not a task, or the current one, changes nothing.
         """
         if not self._correction_mode_active or code == self._correction_task_code:
             return
@@ -110,6 +172,7 @@ class MainWindowCorrectionNavigationMixin:
         self._save_current_correction_score()
         self._save_current_correction_comment()
         self._correction_task_code = code
+        self._start_task_with_present_person()
         self._on_correction_task_switched()
         self._refresh_correction_nav_dropdowns()
         self._focus_first_input_field()
@@ -186,7 +249,10 @@ class MainWindowCorrectionNavigationMixin:
         self._go_to_correction_task(next(item for item in codes if main_task_of(item) == target))
 
     def _change_correction_student(self, delta: int) -> None:
-        """←/→ and "◄ Person"/"Person ►": next/previous person (same task), wrapping around."""
+        """←/→ and "◄ Person"/"Person ►": next/previous person who has the task, wrapping around; names who was skipped."""
         if not self._correction_mode_active or not self._correction_student_indices:
             return
-        self._go_to_correction_cursor(self._correction_cursor + delta)
+        cursor, passed = self._next_correction_cursor(delta, self._correction_skipped_students())
+        self._go_to_correction_cursor(cursor)
+        if passed:
+            self._status_var.set(f"Übersprungen: {self._skipped_names(passed)}")

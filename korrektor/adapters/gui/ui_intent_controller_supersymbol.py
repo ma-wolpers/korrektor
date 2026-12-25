@@ -31,7 +31,7 @@ class UiIntentControllerSupersymbolMixin:
         `build_annotation_clones` mechanism as "Durchdruecken"
         (`MainWindow._enable_selected_annotation_sync`), with the
         score-filtered student set as the clone target instead of the
-        current correction student list.
+        current correction student list. Persons whose scan lacks the page get none.
         """
         if not matched_student_ids:
             return None
@@ -53,7 +53,9 @@ class UiIntentControllerSupersymbolMixin:
             rotation_deg=0.0,
         )
         students_by_id = {student.student_id: student for student in exam.students}
-        matched_students = [students_by_id[sid] for sid in matched_student_ids if sid in students_by_id]
+        matched_students = [
+            students_by_id[sid] for sid in matched_student_ids if sid in students_by_id and students_by_id[sid].has_page(page_number)
+        ]
         clones = build_annotation_clones(base, matched_students, sync_group_id)
         if not clones:
             return None
