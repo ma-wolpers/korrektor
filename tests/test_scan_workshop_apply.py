@@ -36,6 +36,9 @@ class _FakeApp:
     def refresh_exam_content_in_place(self) -> None:
         pass
 
+    def release_exam_files(self) -> None:
+        pass
+
 
 @pytest.fixture
 def dialogs(monkeypatch):

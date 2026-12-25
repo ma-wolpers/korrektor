@@ -17,7 +17,8 @@ Inventory (binding, see the Scan-Werkstatt plan): per edited student PDF
   then have no region left are removed (reported); marks/"Fertig" entries
   are cleaned up by `task_regions.cleanup_after_region_change` (reported).
 - ``unscored_pages``: renumbered; dropped on a deleted page (reported).
-- ``StudentExam.pdf_page_count`` and ``missing_pages``: as planned.
+- ``StudentExam.pdf_page_count`` and ``missing_pages``: as planned; the exam's
+  Standardseiten follow from them.
 
 Shared by all persons: a Superseiten-Bereich and the name field follow their
 page if it goes to the same new place for **everyone** who has it (moving
@@ -43,6 +44,7 @@ from dataclasses import dataclass, replace
 from korrektor.core.domain.mark_bounds import point_in_box
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox
 from korrektor.core.domain.page_geometry import PageTransform, quarter_turns
+from korrektor.core.domain.submission_roster import standard_page_count_for
 from korrektor.core.domain.task_regions import (
     cleanup_after_region_change,
     prune_orphan_tasks,
@@ -129,6 +131,7 @@ def remap_exam(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> RemapResu
     for student in result.students:
         if plan := plans.get(student.pdf_filename):
             student.pdf_page_count, student.missing_pages = plan.new_page_count, tuple(sorted(plan.missing_pages))
+    result.standard_page_count = standard_page_count_for(result.students)
     before = set(superseiten_page_violations(exam))
     introduced = [problem for problem in superseiten_page_violations(result) if problem not in before]
     if introduced:
