@@ -35,5 +35,7 @@ def test_korrektor_builds_into_a_module_host(tmp_path):
             assert app_context().app_id == "Korrektor"  # configured while built, follows the module
             assert window._controller is not None
             assert window._tooltip_theme_key == host.theme_key  # the host's theme, not Korrektor's own default
+            sections = [section.key for section in window._build_settings_dialog_spec().sections]
+            assert "display" not in sections  # the text font belongs to the whole window (invariant 5)
         finally:
             host.tk_root.destroy()
