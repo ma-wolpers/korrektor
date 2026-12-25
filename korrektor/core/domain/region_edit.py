@@ -29,6 +29,7 @@ from korrektor.core.domain.task_regions import (
     next_free_label,
     prune_orphan_tasks,
     shared_page_limit,
+    shared_page_problem,
     sort_tasks,
 )
 from korrektor.core.domain.task_spec import TaskSpec
@@ -54,13 +55,14 @@ def region_placement_error(exam: ExamProject, student_pdf: str, page_number: int
         if not student.has_page(page_number):
             return f"{student.display_name} hat keine Seite {page_number}."
         return None
-    limit = shared_page_limit(exam)
-    if not 1 <= page_number <= limit:
+    if page_number > shared_page_limit(exam):
         return (
-            f"Superseiten-Bereiche nur auf Seiten, die alle Personen haben (Seite 1–{limit}). "
-            "Für einzelne Personen den Bereich in Schritt 2 (Einzelseiten) markieren."
+            f"Superseiten-Bereiche nur auf Seiten, die es bei allen Personen gibt (Seite 1-{shared_page_limit(exam)}). "
+            "Fehlt jemandem eine Seite, in der Scan-Werkstatt „Fehlende Seite“ eintragen; "
+            "Zusatzseiten einzelner Personen in Schritt 2 (Einzelseiten) markieren."
         )
-    return None
+    problem = shared_page_problem(exam, page_number)
+    return None if problem is None else f"Superseiten-Bereiche gehen nicht auf Seite {page_number}, {problem}."
 
 
 def apply_region_upsert(

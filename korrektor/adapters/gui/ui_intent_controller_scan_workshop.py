@@ -24,16 +24,24 @@ class UiIntentControllerScanWorkshopMixin:
     """
 
     def plan_scan_workshop_apply(self, *, exam: ExamProject, states: dict[str, PdfEditState]) -> RemapResult:
-        """Re-map all page-bound data for the changed PDFs (pure; nothing is written)."""
+        """Re-map all page-bound data for the changed PDFs (pure; nothing is written).
+
+        ``states`` count the PDF's own pages, `remap_exam` places of the exam:
+        ``student.pages()`` lists the place of every PDF page.
+        """
         plans: dict[str, PdfPagePlan] = {}
         folder = Path(exam.folder_path)
+        places = {student.pdf_filename: student.pages() for student in exam.students}
         for pdf, state in states.items():
             source = open_pdf(folder / pdf)
+            place_of = dict(enumerate(places[pdf], start=1))
             try:
-                transforms = {page: source_transform(source, page, state.edit_for(page)) for page in range(1, state.page_count + 1)}
+                transforms = {place_of[page]: source_transform(source, page, state.edit_for(page)) for page in range(1, state.page_count + 1)}
             finally:
                 close_quietly(source)
-            plans[pdf] = PdfPagePlan(mapping=state.page_mapping(), transforms=transforms, new_page_count=len(state.kept_order()))
+            plans[pdf] = PdfPagePlan(
+                mapping={place_of[page]: new for page, new in state.page_mapping().items()}, transforms=transforms, new_page_count=len(state.kept_order()),
+            )
         return remap_exam(exam, plans)
 
     def apply_scan_workshop_immediate(

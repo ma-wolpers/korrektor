@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.task_regions import region_label
 
 
 class ExamConflictError(Exception):
@@ -65,7 +66,7 @@ def validate_regions(exam: ExamProject) -> None:
     _reject_duplicates(prefix, "Aufgaben-Code(s) mehrfach definiert", task_codes)
     defined = set(task_codes)
     for region in exam.regions:
-        label = region.assigned_area_codes[0] if region.assigned_area_codes else region.region_id
+        label = region_label(region)
         if not region.task_codes:
             raise ExamStructureError(f"{prefix}: Bereich {label} hat keine Aufgabe.")
         _reject_duplicates(prefix, f"Bereich {label} nennt Aufgabe(n) mehrfach", region.task_codes)

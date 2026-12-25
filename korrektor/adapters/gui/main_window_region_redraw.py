@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.region_edit import region_placement_error
+from korrektor.core.domain.task_regions import region_label
 
 
 class MainWindowRegionRedrawMixin:
@@ -70,7 +71,7 @@ class MainWindowRegionRedrawMixin:
         self._refresh_region_editor()
         self._select_region_by_id(region.region_id)
         self._apply_detail_labels(updated)
-        area_text = region.assigned_area_codes[0] if region.assigned_area_codes else region.region_id
+        area_text = region_label(region)
         self._status_var.set(f"Bereich {area_text} neu gezogen und überschrieben.")
         return True
 

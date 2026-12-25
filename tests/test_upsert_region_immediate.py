@@ -152,7 +152,7 @@ def test_superseiten_region_only_on_pages_every_student_has(tmp_path, dialogs) -
     controller, exam = _setup(tmp_path)
 
     assert _upsert(controller, exam, [("1A", None)], page=2) is None
-    assert "alle Personen haben" in dialogs["errors"][0]
+    assert "bei allen Personen gibt" in dialogs["errors"][0]
     assert len(_reload(controller).regions) == 1
 
 

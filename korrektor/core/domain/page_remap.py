@@ -1,52 +1,90 @@
 """Re-map page-bound exam data after Scan-Werkstatt edits (pure, on a copy of the exam).
 
+All page numbers here are *places* in the exam (`StudentExam`), before and
+after; the caller translates the PDF's own page numbers.
+
 Inventory (binding, see the Scan-Werkstatt plan): per edited student PDF
 
 - ``pdf_annotations``: page renumbered; position mapped with the same
   `PageTransform` as the page content; the mark's own rotation (counter-
   clockwise degrees, like Tk/PDF) loses 90° per clockwise quarter turn of
-  the page; on a deleted page the mark is dropped (reported).
+  the page; on a deleted page the mark is dropped (reported). If the page now
+  lies where other Bereiche are, the mark goes to the Bereich around it there
+  (`_refit_marks`); without one it is dropped (reported).
 - Einzelseiten-Bereiche (``regions`` with ``student_pdf``): page renumbered;
   box = hull of its four corners mapped with the page's `PageTransform`
   (clipped to the page); dropped on a deleted page (reported). Tasks that
   then have no region left are removed (reported); marks/"Fertig" entries
-  are cleaned up by `task_regions.cleanup_after_region_change`.
+  are cleaned up by `task_regions.cleanup_after_region_change` (reported).
 - ``unscored_pages``: renumbered; dropped on a deleted page (reported).
-- ``StudentExam.pdf_page_count``: new page count.
+- ``StudentExam.pdf_page_count`` and ``missing_pages``: as planned.
 
-Superseiten-Bereiche, comments, scores, categories, the name field and the
-grading snapshot are not page-bound per student and stay. Rule A4: if the
-edits would leave a Superseiten-Bereich on a page some student no longer
-has, `remap_exam` raises `ValueError` naming region, page and person.
+Shared by all persons: a Superseiten-Bereich and the name field follow their
+page if it goes to the same new place for **everyone** who has it (moving
+Grundseite 3 before 2). If only some persons' pages move - a gap was entered,
+a wrong order put right - they stay; that is what brings those pages under
+the right Bereich. Their boxes are never turned.
+
+Not page-bound per student and unchanged: comments, scores, categories, the
+grading snapshot. So points already entered stay with their *task* even if
+another page now lies under it (the confirmation says so, see
+`RemapResult.moved_students`).
+
+`remap_exam` raises `ValueError` (naming region, page and person) if the edits
+would leave a Superseiten-Bereich on a page that is no place of some person
+or that nobody has any more (rule A4), or delete its page for everyone.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from korrektor.core.domain.models import ExamProject, RegionBox
+from korrektor.core.domain.mark_bounds import point_in_box
+from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox
 from korrektor.core.domain.page_geometry import PageTransform, quarter_turns
-from korrektor.core.domain.task_regions import cleanup_after_region_change, prune_orphan_tasks, superseiten_page_violations
+from korrektor.core.domain.task_regions import (
+    cleanup_after_region_change,
+    prune_orphan_tasks,
+    region_label,
+    superseiten_page_violations,
+    superseiten_regions,
+)
 
 
 @dataclass(frozen=True)
 class PdfPagePlan:
-    """Edits of one student PDF: ``mapping`` old -> new page (``None`` = deleted), transform per old page."""
+    """Edits of one student PDF, in places of the exam.
+
+    ``mapping``: old -> new place of every page of the scan (``None`` =
+    deleted); ``transforms`` per old place; ``new_page_count``: real pages
+    afterwards; ``missing_pages``: places without a page afterwards.
+    """
 
     mapping: dict[int, int | None]
     transforms: dict[int, PageTransform]
     new_page_count: int
+    missing_pages: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
 class RemapResult:
-    """The re-mapped exam copy and a German description of everything that is dropped."""
+    """The re-mapped exam copy and what the user should know before confirming.
+
+    Attributes:
+        exam: The re-mapped copy.
+        dropped: German description of everything that is lost.
+        followed: German description of shared Bereiche that moved with their page.
+        moved_students: ``student_id`` of persons whose pages now lie under other Bereiche.
+    """
 
     exam: ExamProject
     dropped: tuple[str, ...]
+    followed: tuple[str, ...] = ()
+    moved_students: tuple[str, ...] = ()
 
 
-def remap_exam(exam: ExamProject, plans: dict[str, PdfPagePlan]) -> RemapResult:
+def remap_exam(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> RemapResult:
     """Return a copy of ``exam`` with all page-bound data of the PDFs in ``plans`` re-mapped."""
     result = ExamProject.from_dict(exam.to_dict())
     names = {student.pdf_filename: student.display_name for student in result.students}
@@ -60,7 +98,7 @@ def remap_exam(exam: ExamProject, plans: dict[str, PdfPagePlan]) -> RemapResult:
             continue
         new_page = plan.mapping.get(annotation.page_number)
         if new_page is None:
-            dropped.append(f"{names.get(annotation.student_pdf, annotation.student_pdf)}: Symbol „{annotation.content}“ auf Seite {annotation.page_number}")
+            dropped.append(f"{names.get(annotation.student_pdf, annotation.student_pdf)}: Symbol „{annotation.content}“ auf Seite {annotation.page_number} (gelöscht)")
             continue
         transform = plan.transforms[annotation.page_number]
         x, y = transform.map_point(annotation.x, annotation.y)
@@ -68,23 +106,12 @@ def remap_exam(exam: ExamProject, plans: dict[str, PdfPagePlan]) -> RemapResult:
         annotations.append(replace(annotation, page_number=new_page, x=x, y=y, rotation_deg=rotation))
     result.pdf_annotations = annotations
 
-    regions = []
-    for region in result.regions:
-        plan = plans.get(region.student_pdf) if region.student_pdf else None
-        if plan is None:
-            regions.append(region)
-            continue
-        new_page = plan.mapping.get(region.page_number)
-        label = region.assigned_area_codes[0] if region.assigned_area_codes else region.region_id
-        if new_page is None:
-            dropped.append(f"{names.get(region.student_pdf, region.student_pdf)}: Einzelseiten-Bereich {label} auf Seite {region.page_number}")
-            continue
-        box = _transformed_box(plan.transforms[region.page_number], region.box)
-        regions.append(replace(region, page_number=new_page, box=box))
-    result.regions = regions
+    followed, moved_students = _move_shared(exam, result, plans, dropped)
+    result.regions = [region for region in (_moved_single_region(region, plans, names, dropped) for region in result.regions) if region is not None]
     for code in prune_orphan_tasks(result):
         dropped.append(f"Aufgabe {code} (hatte nur Bereiche auf gelöschten Seiten)")
-    cleanup_after_region_change(result)
+    result.pdf_annotations = _refit_marks(result, set(plans), names, dropped)
+    dropped.extend(cleanup_after_region_change(result))
 
     unscored = []
     for page in result.unscored_pages:
@@ -94,23 +121,123 @@ def remap_exam(exam: ExamProject, plans: dict[str, PdfPagePlan]) -> RemapResult:
             continue
         new_page = plan.mapping.get(page.page_number)
         if new_page is None:
-            dropped.append(f"{names.get(page.student_pdf, page.student_pdf)}: „ohne Bewertung“ auf Seite {page.page_number}")
+            dropped.append(f"{names.get(page.student_pdf, page.student_pdf)}: „ohne Bewertung“ auf Seite {page.page_number} (gelöscht)")
             continue
         unscored.append(replace(page, page_number=new_page))
     result.unscored_pages = unscored
 
     for student in result.students:
-        if student.pdf_filename in plans:
-            student.pdf_page_count = plans[student.pdf_filename].new_page_count
+        if plan := plans.get(student.pdf_filename):
+            student.pdf_page_count, student.missing_pages = plan.new_page_count, tuple(sorted(plan.missing_pages))
     before = set(superseiten_page_violations(exam))
     introduced = [problem for problem in superseiten_page_violations(result) if problem not in before]
     if introduced:
         raise ValueError(
-            "Danach lägen Superseiten-Bereiche auf Seiten, die nicht alle Personen haben:\n"
+            "Danach lägen Superseiten-Bereiche auf Seiten, die es nicht bei allen Personen gibt:\n"
             + "\n".join(f"• {problem}" for problem in introduced)
-            + "\nBitte diese Seiten nicht löschen oder den Bereich im Zuschnitt vorher verschieben."
+            + "\nBitte fehlende Seiten als „Fehlende Seite“ eintragen, diese Seiten nicht löschen oder den Bereich im Zuschnitt vorher verschieben."
         )
-    return RemapResult(exam=result, dropped=tuple(dropped))
+    return RemapResult(exam=result, dropped=tuple(dropped), followed=followed, moved_students=moved_students)
+
+
+def shared_page_moves(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> dict[int, int | None]:
+    """``{old place: new place}`` of pages that move identically for everyone who has them (``None`` = deleted for all).
+
+    Pages that stay, or go to different places, are not contained.
+    """
+    targets: dict[int, set[int | None]] = {}
+    for student in exam.students:
+        plan = plans.get(student.pdf_filename)
+        for page in student.pages():
+            targets.setdefault(page, set()).add(page if plan is None else plan.mapping.get(page))
+    return {page: next(iter(new)) for page, new in targets.items() if len(new) == 1 and new != {page}}
+
+
+def _move_shared(
+    exam: ExamProject, result: ExamProject, plans: Mapping[str, PdfPagePlan], dropped: list[str]
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Let Superseiten-Bereiche and the name field of ``result`` follow their page (`shared_page_moves`).
+
+    Returns ``(followed, moved_students)`` as in `RemapResult`; a person counts
+    as moved if one of their pages does not go where the Bereiche of its old place go.
+    """
+    moves = shared_page_moves(exam, plans)
+    followed = []
+    for region in superseiten_regions(result):
+        if region.page_number not in moves:
+            continue
+        new_page = moves[region.page_number]
+        if new_page is None:
+            raise ValueError(
+                f"Seite {region.page_number} würde bei allen gelöscht, dort liegt aber der Superseiten-Bereich {region_label(region)}.\n"
+                "Bitte den Bereich zuerst im Zuschnitt löschen oder die Seite behalten."
+            )
+        followed.append(f"Bereich {region_label(region)}: Seite {region.page_number} → Seite {new_page}")
+        region.page_number = new_page
+    if result.name_region is not None and result.name_region_page in moves:
+        new_page = moves[result.name_region_page]
+        if new_page is None:
+            dropped.append(f"Namensfeld auf Seite {result.name_region_page} (bei allen gelöscht)")
+            result.name_region, result.name_region_page = None, 1
+        else:
+            followed.append(f"Namensfeld: Seite {result.name_region_page} → Seite {new_page}")
+            result.name_region_page = new_page
+    moved = [
+        student.student_id
+        for student in exam.students
+        if (plan := plans.get(student.pdf_filename))
+        and any(new is not None and new != moves.get(old, old) for old, new in plan.mapping.items())
+    ]
+    return tuple(followed), tuple(moved)
+
+
+def _moved_single_region(
+    region: RegionAssignment, plans: Mapping[str, PdfPagePlan], names: Mapping[str, str], dropped: list[str]
+) -> RegionAssignment | None:
+    """An Einzelseiten-Bereich on its page's new place, ``None`` (reported) if that page is deleted; others unchanged."""
+    plan = plans.get(region.student_pdf) if region.student_pdf else None
+    if plan is None:
+        return region
+    new_page = plan.mapping.get(region.page_number)
+    if new_page is None:
+        dropped.append(f"{names.get(region.student_pdf, region.student_pdf)}: Einzelseiten-Bereich {region_label(region)} auf Seite {region.page_number} (gelöscht)")
+        return None
+    return replace(region, page_number=new_page, box=_transformed_box(plan.transforms[region.page_number], region.box))
+
+
+def _refit_marks(exam: ExamProject, pdfs: set[str], names: Mapping[str, str], dropped: list[str]) -> list[PdfAnnotation]:
+    """Marks of ``exam`` after pages moved: a mark whose Bereich lies on another page gets the Bereich around it.
+
+    Of several Bereiche around the mark one with its task wins. If none has it,
+    the mark takes the single task of the Bereich, or none if there are several
+    (a mark without task belongs to the Bereich as a whole). It leaves the
+    movement of its sync group (``position_detached``), whose other members lie
+    on another page. Marks without Bereich around them are dropped (reported).
+    Seitenmarken and legacy marks without ``region_id`` need no Bereich.
+    """
+    by_id = {region.region_id: region for region in exam.regions}
+    kept = []
+    for mark in exam.pdf_annotations:
+        own = by_id.get(mark.region_id)
+        if mark.student_pdf not in pdfs or mark.page_level or own is None or own.page_number == mark.page_number:
+            kept.append(mark)
+            continue
+        around = [
+            region
+            for region in exam.regions
+            if region.page_number == mark.page_number
+            and region.student_pdf in ("", mark.student_pdf)
+            and point_in_box(mark.x, mark.y, (region.box.x0, region.box.y0, region.box.x1, region.box.y1))
+        ]
+        if not around:
+            dropped.append(f"{names.get(mark.student_pdf, mark.student_pdf)}: Symbol „{mark.content}“ (auf der neuen Seite {mark.page_number} liegt dort kein Bereich)")
+            continue
+        region = next((item for item in around if mark.task_code in item.task_codes), around[0])
+        task_code = mark.task_code
+        if task_code and task_code not in region.task_codes:
+            task_code = region.task_codes[0] if len(region.task_codes) == 1 else ""
+        kept.append(replace(mark, region_id=region.region_id, task_code=task_code, position_detached=bool(mark.sync_group_id)))
+    return kept
 
 
 def _transformed_box(transform: PageTransform, box: RegionBox) -> RegionBox:

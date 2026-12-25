@@ -266,7 +266,16 @@ class MainWindowScanWorkshopMixin:
         names = ", ".join(session.display_names[pdf] for pdf in changed)
         text = f"Geändert werden die PDFs von: {names}.\n\nDie Originale werden im Klausurordner unter .korrektor_originale gesichert."
         if remap.dropped:
-            text += "\n\nAuf gelöschten Seiten entfällt:\n" + bullet_listing(remap.dropped, _MAX_LISTED)
+            text += "\n\nDabei entfällt:\n" + bullet_listing(remap.dropped, _MAX_LISTED)
+        if remap.followed:
+            text += "\n\nMit ihrer Seite wandern:\n" + bullet_listing(remap.followed, _MAX_LISTED)
+        scores = self._controller.load_scores_for_exam(exam=self._current_exam) if remap.moved_students else {}
+        scored = [item.display_name for item in self._current_exam.students if item.student_id in remap.moved_students and scores.get(item.student_id)]
+        if scored:
+            text += (
+                "\n\nBei diesen Personen liegen Seiten danach unter anderen Bereichen. Schon eingetragene Punkte "
+                "bleiben bei ihrer Aufgabe, bitte prüfen:\n" + bullet_listing(scored, _MAX_LISTED)
+            )
         text += (
             "\n\nSymbole wandern mit ihrer Seite (auch beim Drehen). Markierungen, die schon in den PDFs stehen, "
             "kommen danach von selbst neu hinein (spätestens vor dem Sammelexport).\n\n"

@@ -5,7 +5,7 @@ from typing import Sequence
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.models import StudentExam
-from korrektor.core.domain.task_regions import next_free_label, shared_page_limit
+from korrektor.core.domain.task_regions import next_free_label, shared_page_problem
 
 from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Switch
@@ -133,7 +133,7 @@ class MainWindowReadingMixin:
         everyone = range(len(self._current_exam.students))
         self._preload_neighbour_pdf(everyone, self._reading_student_cursor, turn_direction)
 
-        extra_marker = " (nicht alle haben diese Seite – Bereiche hier in Schritt 2)" if self._reading_page > shared_page_limit(self._current_exam) else ""
+        extra_marker = " (nicht alle haben diese Seite – Bereiche hier in Schritt 2)" if shared_page_problem(self._current_exam, self._reading_page) else ""
         self._reading_info_var.set(
             f"{student.display_name} | Seite {self._reading_page}/{student.place_count}{extra_marker}"
         )

@@ -5,8 +5,9 @@ Binding rules (see ARCHITEKTUR "Aufgaben und Bereiche"):
 - `ExamProject.tasks` is the only source of task codes and points; regions
   reference codes via ``task_codes``. A task may sit in any number of
   regions (Superseiten and Einzelseiten).
-- A Superseiten-Bereich may only lie on a page that **every** student has
-  (``page_number <= shared_page_limit``); checked when a region is created
+- A Superseiten-Bereich may only lie on a place that exists for **every** student
+  (``page_number <= shared_page_limit``; there or known to be missing) and whose
+  page at least one student has (`shared_page_problem`); checked when a region is created
   or changed and before the Scan-Werkstatt applies edits. Existing data that
   violates it is reported, never fatal (`superseiten_page_violations`).
 - Consistency cleanup after a region change (`cleanup_after_region_change`):
@@ -71,15 +72,33 @@ def shared_page_limit(exam: ExamProject) -> int:
     return min((student.place_count for student in exam.students), default=0)
 
 
+def region_label(region: RegionAssignment) -> str:
+    """Display label of a region ("A"), else its id."""
+    return region.assigned_area_codes[0] if region.assigned_area_codes else region.region_id
+
+
+def shared_page_problem(exam: ExamProject, page_number: int) -> str | None:
+    """Why ``page_number`` cannot carry a Superseiten-Bereich (rule A4), as a German relative clause, or ``None``.
+
+    A page known to be missing in someone's scan is fine: that person simply has
+    no Bereich there. A person whose PDF just ends earlier is not - nobody has
+    said yet which of their pages are missing.
+    """
+    without = [student.display_name for student in exam.students if student.place_count < page_number]
+    if without:
+        return f"die {', '.join(without)} nicht hat"
+    if exam.students and not any(student.has_page(page_number) for student in exam.students):
+        return "die in allen Scans fehlt"
+    return None
+
+
 def superseiten_page_violations(exam: ExamProject) -> list[str]:
-    """German descriptions of Superseiten-Bereiche on pages some student does not have."""
-    problems = []
-    for region in superseiten_regions(exam):
-        missing = [student.display_name for student in exam.students if student.place_count < region.page_number]
-        if missing:
-            label = region.assigned_area_codes[0] if region.assigned_area_codes else region.region_id
-            problems.append(f"Bereich {label} liegt auf Seite {region.page_number}, die {', '.join(missing)} nicht hat")
-    return problems
+    """German descriptions of Superseiten-Bereiche that violate rule A4 (`shared_page_problem`)."""
+    return [
+        f"Bereich {region_label(region)} liegt auf Seite {region.page_number}, {problem}"
+        for region in superseiten_regions(exam)
+        if (problem := shared_page_problem(exam, region.page_number))
+    ]
 
 
 def next_free_label(used: set[str]) -> str:

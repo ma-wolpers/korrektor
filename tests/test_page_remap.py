@@ -111,3 +111,88 @@ def test_shift_moves_marks_and_einzelseiten_boxes_with_the_content():
     assert (mark.x, mark.y) == pytest.approx((110.0, 196.0)) and mark.rotation_deg == pytest.approx(10.0)
     box = next(region.box for region in result.exam.regions if region.region_id == "e1")
     assert (box.x0, box.y0, box.x1, box.y1) == pytest.approx((110.0, 196.0, 310.0, 246.0))
+
+
+# --- missing pages and shared Bereiche ----------------------------------------------------------
+
+_BOX = RegionBox(0.0, 0.0, 300.0, 300.0)
+
+
+def _plan_for(mapping: dict[int, int | None], missing: tuple[int, ...] = ()) -> PdfPagePlan:
+    """Pages only change places; ``missing`` = gaps afterwards."""
+    transforms = {page: PageTransform(*_A4, 0.0) for page in mapping}
+    return PdfPagePlan(mapping, transforms, sum(new is not None for new in mapping.values()), missing)
+
+
+def _shared_exam() -> ExamProject:
+    """Anna's scan lacks page 2 (nobody said so yet), Ben has all three; Bereiche 1A/2A+2B/3A on pages 1/2/3."""
+    exam = _exam()
+    exam.students[0].pdf_page_count = 2
+    exam.unscored_pages = []
+    exam.regions = [RegionAssignment(f"r{page}", "", page, _BOX, codes, [label]) for page, codes, label in ((1, ["1A"], "A"), (2, ["2A", "2B"], "B"), (3, ["3A"], "C"))]
+    exam.tasks = [TaskDefinition(code, code, 1.0) for code in ("1A", "2A", "2B", "3A")]
+    exam.pdf_annotations = [
+        PdfAnnotation("on2", "a.pdf", 2, "symbol", "✓", "#ff0000", 100.0, 200.0, task_code="2A", region_id="r2", sync_group_id="sg"),
+        PdfAnnotation("ben", "b.pdf", 2, "symbol", "✓", "#ff0000", 100.0, 200.0, task_code="2A", region_id="r2", sync_group_id="sg"),
+    ]
+    return exam
+
+
+def test_entering_a_gap_moves_the_later_pages_of_that_person_only():
+    result = remap_exam(_shared_exam(), {"a.pdf": _plan_for({1: 1, 2: 3}, missing=(2,))})
+
+    anna = result.exam.students[0]
+    assert (anna.pdf_page_count, anna.missing_pages, anna.pages()) == (2, (2,), [1, 3])
+    assert [region.page_number for region in result.exam.regions] == [1, 2, 3]  # Bereich C may stay: page 3 exists for everyone now
+    assert result.moved_students == ("a",) and result.followed == () and result.dropped == ()
+
+
+def test_a_mark_on_a_moved_page_gets_the_bereich_around_it_there():
+    result = remap_exam(_shared_exam(), {"a.pdf": _plan_for({1: 1, 2: 3}, missing=(2,))})
+    by_id = {mark.annotation_id: mark for mark in result.exam.pdf_annotations}
+
+    moved = by_id["on2"]
+    assert (moved.page_number, moved.region_id, moved.task_code, moved.position_detached) == (3, "r3", "3A", True)
+    assert (by_id["ben"].region_id, by_id["ben"].position_detached) == ("r2", False)
+
+
+def test_a_moved_mark_loses_its_task_in_a_bereich_with_several_and_is_reported_without_any():
+    exam = _shared_exam()
+    exam.pdf_annotations = [
+        PdfAnnotation("in", "a.pdf", 1, "symbol", "✓", "#ff0000", 100.0, 200.0, task_code="1A", region_id="r1"),
+        PdfAnnotation("out", "a.pdf", 1, "symbol", "?", "#ff0000", 400.0, 500.0, task_code="1A", region_id="r1"),
+    ]
+    result = remap_exam(exam, {"a.pdf": _plan_for({1: 2, 2: 3}, missing=(1,))})
+
+    assert [(mark.region_id, mark.task_code) for mark in result.exam.pdf_annotations] == [("r2", "")]
+    assert len(result.dropped) == 1 and "Anna: Symbol „?“" in result.dropped[0] and "Seite 2" in result.dropped[0]
+
+
+def test_shared_bereiche_and_the_name_field_follow_a_page_that_moves_for_everyone():
+    exam = _shared_exam()
+    exam.students[0].missing_pages = (2,)  # Anna: pages 1 and 3
+    exam.pdf_annotations = []
+    exam.name_region, exam.name_region_page = _BOX, 3
+    result = remap_exam(exam, {"a.pdf": _plan_for({1: 1, 3: 2}, missing=(3,)), "b.pdf": _plan_for({1: 1, 2: 3, 3: 2})})
+
+    assert {region.region_id: region.page_number for region in result.exam.regions} == {"r1": 1, "r2": 3, "r3": 2}
+    assert result.exam.name_region_page == 2
+    assert result.followed == ("Bereich B: Seite 2 → Seite 3", "Bereich C: Seite 3 → Seite 2", "Namensfeld: Seite 3 → Seite 2")
+    assert result.moved_students == ()  # everything still lies under its own Bereich
+
+
+def test_a_page_with_a_shared_bereich_cannot_be_deleted_for_everyone():
+    exam = _shared_exam()
+    plans = {"a.pdf": _plan_for({1: None, 2: 1}), "b.pdf": _plan_for({1: None, 2: 1, 3: 2})}
+    with pytest.raises(ValueError, match="Seite 1 würde bei allen gelöscht.*Bereich A"):
+        remap_exam(exam, plans)
+
+
+def test_a_deleted_page_may_stay_as_a_gap_as_long_as_somebody_has_it():
+    exam = _shared_exam()
+    exam.students[0].pdf_page_count = 3
+    exam.pdf_annotations = []
+    gap = _plan_for({1: 1, 2: None, 3: 3}, missing=(2,))
+    assert remap_exam(exam, {"a.pdf": gap}).exam.students[0].missing_pages == (2,)
+    with pytest.raises(ValueError, match="Bereich B"):
+        remap_exam(exam, {"a.pdf": gap, "b.pdf": gap})

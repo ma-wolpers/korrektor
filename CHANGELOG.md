@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Scan-Werkstatt: Beim Umsortieren wandern Bereiche und Symbole richtig mit.** Schiebst du eine Grundseite bei allen an eine andere Stelle, ziehen ihre Superseiten-Bereiche und das Namensfeld mit. Verschiebt sich die Seite nur bei einzelnen Personen, bekommen deren Symbole den Bereich, in dem sie danach liegen (vorher fehlten sie in der fertigen PDF). Der Dialog vor dem Übernehmen zeigt beides an und nennt Personen, bei denen schon Punkte eingetragen sind. Eine Seite, auf der ein Superseiten-Bereich liegt, lässt sich nicht mehr bei allen löschen.
 - **Blattwerk-Klausuren brauchen ein aktuelles Blattwerk.** Blattwerks Programmcode heißt jetzt `blattwerk/` statt `app/`; der Korrektor ruft es entsprechend auf. Meldet „Blattwerk-Klausur“ „Blattwerk wurde nicht gefunden“, bitte auch Blattwerk aktualisieren. Gespeicherte Kataloge funktionieren unverändert.
 - **Für Mitentwickler: auch Datei-Abfragen nur über `bw_gui.files`.** `exists`, `resolve()`, `samefile`, `stat()`, `glob` laufen über `bw_gui.files.query` (`exists`, `real_path`, `same_file`, `file_entry`, `find_files`); der Kern fragt über `ExamRepository.exam_file_exists`. `tests/test_no_raw_file_io.py` prüft jetzt Etappe A und B. Für die Nutzung ändert sich nichts.
 - **Für Mitentwickler: Der Programmcode heißt jetzt `korrektor/` statt `app/`.** Importe lauten `from korrektor....`. Nach dem Aktualisieren kann ein liegengebliebener Ordner `app/` (nur noch `__pycache__`) gelöscht werden. Start und Nutzung bleiben gleich (`korrektor.py`, `start-korrektor.bat`).
