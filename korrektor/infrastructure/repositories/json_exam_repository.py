@@ -124,13 +124,7 @@ class JsonExamRepository(ExamRepository):
     def load_exam(self, exam_file: Path) -> ExamProject:
         """Load, migrate and validate one exam data file; ``folder_path`` is set from its location.
 
-        Pipeline: raw JSON -> legacy area_code-to-region_id migration (on the
-        raw dict) -> schema v1 -> v2 (`migrate_schema`, idempotent; the
-        file is rewritten as v2 on the next save) -> inserted values become
-        Seitenmarken (`detach_live_marks`, idempotent) -> ``folder_path`` replaced
-        by the file's folder ->
-        `ExamProject.from_dict` (raises `ValueError` for an unsupported schema)
-        -> `validate_regions` (raises `ExamStructureError`). A missing file
+        `exam_from_payload` on its content. A missing file
         raises `ExamFolderMissingError` (a `ValueError`), so the overview lists
         it as "Ordner nicht gefunden" instead of crashing. Broken JSON
         (``FileParseError`` of ``bw_gui.files``) is re-raised as ``ValueError``
@@ -143,6 +137,23 @@ class JsonExamRepository(ExamRepository):
             raw = read_json(exam_file)
         except FileParseError as exc:
             raise ValueError(f"{_label(exam_file)}: {exc}") from exc
+        return self.exam_from_payload(raw, exam_file)
+
+    def exam_from_payload(self, raw: dict[str, Any], exam_file: Path) -> ExamProject:
+        """The exam in raw data of any supported schema, as if it were read from ``exam_file`` (nothing is read or written).
+
+        Also for exam data stored elsewhere, e.g. beside the PDF backups
+        (`infrastructure/pdf/restore_points.py`), so they are migrated and
+        checked exactly like the exam file.
+
+        Pipeline: raw JSON -> legacy area_code-to-region_id migration (on the
+        raw dict) -> schema v1 -> v2 (`migrate_schema`, idempotent; the
+        file is rewritten as v2 on the next save) -> inserted values become
+        Seitenmarken (`detach_live_marks`, idempotent) -> ``folder_path`` replaced
+        by the file's folder ->
+        `ExamProject.from_dict` (raises `ValueError` for an unsupported schema)
+        -> `validate_regions` (raises `ExamStructureError`).
+        """
         raw = detach_live_marks(migrate_schema(migrate_legacy_area_code_references(raw)))
         raw["folder_path"] = str(query.real_path(exam_file.parent))
         try:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
@@ -8,7 +7,7 @@ from bw_gui.files import FileServiceError, find_files, move
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.models import ExamProject
-from korrektor.core.domain.rename_planning import find_external_conflicts, plan_target_filenames, validate_rename_set
+from korrektor.core.domain.rename_planning import find_external_conflicts, plan_target_filenames, rename_pdf_references, validate_rename_set
 
 
 class UiIntentControllerNamingMixin:
@@ -118,20 +117,9 @@ class UiIntentControllerNamingMixin:
             return None
 
         for student in exam.students:
-            new_filename = old_to_new.get(student.pdf_filename)
-            if new_filename is None:
-                continue
-            student.display_name = name_by_student_id[student.student_id].strip()
-            student.pdf_filename = new_filename
-        for region in exam.regions:
-            if region.student_pdf in old_to_new:
-                region.student_pdf = old_to_new[region.student_pdf]
-        exam.unscored_pages = [
-            replace(page, student_pdf=old_to_new.get(page.student_pdf, page.student_pdf)) for page in exam.unscored_pages
-        ]
-        for annotation in exam.pdf_annotations:
-            if annotation.student_pdf in old_to_new:
-                annotation.student_pdf = old_to_new[annotation.student_pdf]
+            if student.pdf_filename in old_to_new:
+                student.display_name = name_by_student_id[student.student_id].strip()
+        rename_pdf_references(exam, old_to_new)
 
         try:
             exam_file = self._deps.exam_repository.save_exam(exam)

@@ -5,8 +5,18 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from bw_gui.files import delete_file
+
+from korrektor.core.domain.evaluation_snapshot import evaluation_digests
 from korrektor.core.domain.models import ExamProject
-from korrektor.infrastructure.pdf.pdf_replacement import apply_replacements, new_action_dir, redo_replacements, undo_replacements
+from korrektor.infrastructure.pdf.pdf_replacement import (
+    ReplacementRecord,
+    apply_replacements,
+    new_action_dir,
+    redo_replacements,
+    undo_replacements,
+)
+from korrektor.infrastructure.pdf.restore_points import point_file, write_restore_point
 
 
 def replacement_temp_path(target: Path) -> Path:
@@ -22,6 +32,9 @@ class UiIntentControllerPdfReplacementMixin:
     temp files to the real names -> save the exam (atomic). Only when
     `save_exam` returns is the step successful; any failure rolls the PDFs
     back and leaves the exam file untouched (`apply_replacements`).
+
+    Beside the originals the exam as it was goes into ``stand.json``
+    (`restore_points`), so the step can also be reversed after a restart.
     """
 
     def _swap_pdfs_and_save(
@@ -62,7 +75,20 @@ class UiIntentControllerPdfReplacementMixin:
         release()
         saved: dict[str, Path] = {}
         action_dir = new_action_dir(folder)
-        records = apply_replacements(action_dir, temp_by_target, after=lambda: saved.setdefault("file", repo.save_exam(exam)))
+        scores = self._deps.score_repository.load_scores(exam=exam)
+        evaluation = (evaluation_digests(ExamProject.from_dict(before_payload), scores), evaluation_digests(exam, scores))
+
+        def _save(records: list[ReplacementRecord]) -> None:
+            """Restore point first, exam last (its save makes the step valid); a failed save takes the point away again."""
+            if records:
+                write_restore_point(action_dir, description=description, exam=before_payload, evaluation=evaluation, records=records)
+            try:
+                saved["file"] = repo.save_exam(exam)
+            except Exception:
+                delete_file(point_file(action_dir), missing_ok=True)
+                raise
+
+        records = apply_replacements(action_dir, temp_by_target, after=_save)
         exam_file = saved["file"]
         updated = repo.load_exam(exam_file)
         after_payload = updated.to_dict()

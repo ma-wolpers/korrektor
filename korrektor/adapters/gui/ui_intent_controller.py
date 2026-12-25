@@ -29,6 +29,7 @@ from korrektor.adapters.gui.ui_intent_controller_naming import UiIntentControlle
 from korrektor.adapters.gui.ui_intent_controller_overview import UiIntentControllerOverviewMixin
 from korrektor.adapters.gui.ui_intent_controller_page_coverage import UiIntentControllerPageCoverageMixin
 from korrektor.adapters.gui.ui_intent_controller_pdf_replacement import UiIntentControllerPdfReplacementMixin
+from korrektor.adapters.gui.ui_intent_controller_restore import UiIntentControllerRestoreMixin
 from korrektor.adapters.gui.ui_intent_controller_scan_workshop import UiIntentControllerScanWorkshopMixin
 from korrektor.adapters.gui.ui_intent_controller_regions import UiIntentControllerRegionsMixin
 from korrektor.adapters.gui.ui_intent_controller_scoring import UiIntentControllerScoringMixin
@@ -58,6 +59,7 @@ class UiIntentController(
     UiIntentControllerRegionsMixin,
     UiIntentControllerPageCoverageMixin,
     UiIntentControllerScanWorkshopMixin,
+    UiIntentControllerRestoreMixin,
     UiIntentControllerPdfReplacementMixin,
     UiIntentControllerScoringMixin,
     UiIntentControllerOverviewMixin,

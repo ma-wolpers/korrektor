@@ -1,9 +1,25 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 
-from korrektor.core.domain.models import StudentExam
+from korrektor.core.domain.models import ExamProject, StudentExam
 from korrektor.infrastructure.repositories.file_utils import build_pdf_filename_from_name
+
+
+def rename_pdf_references(exam: ExamProject, old_to_new: Mapping[str, str]) -> None:
+    """Let everything in ``exam`` that names a PDF file follow its new name (in place) - the one list of such places.
+
+    All names are replaced at once, so swapped names (A -> B, B -> A) are fine.
+    Files and display names are the caller's business.
+    """
+    for student in exam.students:
+        student.pdf_filename = old_to_new.get(student.pdf_filename, student.pdf_filename)
+    for region in exam.regions:
+        region.student_pdf = old_to_new.get(region.student_pdf, region.student_pdf)
+    for annotation in exam.pdf_annotations:
+        annotation.student_pdf = old_to_new.get(annotation.student_pdf, annotation.student_pdf)
+    exam.unscored_pages = [replace(page, student_pdf=old_to_new.get(page.student_pdf, page.student_pdf)) for page in exam.unscored_pages]
 
 
 def validate_rename_set(students: list[StudentExam], actual_pdf_filenames: set[str]) -> list[str]:

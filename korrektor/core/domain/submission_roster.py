@@ -15,6 +15,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from korrektor.core.domain.evaluation_snapshot import evaluation_parts
 from korrektor.core.domain.models import ExamProject, StudentExam
 from korrektor.infrastructure.repositories.file_utils import slugify
 
@@ -123,15 +124,7 @@ def evaluation_traces(exam: ExamProject, scores: Mapping[str, Mapping[str, float
     student = next((item for item in exam.students if item.student_id == student_id), None)
     if student is None:
         return []
-    checks = (
-        ("Punkte", bool(scores.get(student_id))),
-        ("Abhakeliste", bool(exam.expectation_ticks.get(student_id))),
-        ("Kommentare", any(text.strip() for text in exam.task_comments.get(student_id, {}).values())),
-        ("Fertig-Status", any(entry.student_id == student_id for entry in exam.person_task_completions)),
-        ("Markierungen", any(mark.student_pdf == student.pdf_filename for mark in exam.pdf_annotations)),
-        ("Auswertungsseite", student.stats_report_appended),
-    )
-    return [label for label, present in checks if present]
+    return [kind for kind, value in evaluation_parts(exam, scores, student).items() if value]
 
 
 def remove_submissions(exam: ExamProject, student_ids: Iterable[str]) -> list[StudentExam]:

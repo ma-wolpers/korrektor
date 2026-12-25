@@ -243,7 +243,7 @@ def test_rollback_reports_files_it_could_not_restore(tmp_path, monkeypatch):
 
     monkeypatch.setattr(replacement_module, "delete_file", stuck_delete)
     with pytest.raises(ScanWorkshopApplyError) as info:
-        apply_replacements(tmp_path / "aid", {target: temp}, after=lambda: (_ for _ in ()).throw(OSError("save")))
+        apply_replacements(tmp_path / "aid", {target: temp}, after=lambda _records: (_ for _ in ()).throw(OSError("save")))
     backup = tmp_path / "aid" / "roh" / ".a_roh.pdf"
     assert info.value.leftover_files == [target, backup]
     assert str(info.value.cause) == "save"

@@ -4,6 +4,7 @@ Layout per apply action (its own namespace, so several actions never collide):
 
     <Klausurordner>/.korrektor_originale/<aid>/roh/.<Name>_roh.pdf     original before this action
     <Klausurordner>/.korrektor_originale/<aid>/bearbeitet/<Name>.pdf   edited version while undone
+    <Klausurordner>/.korrektor_originale/<aid>/stand.json              exam before this action (`restore_points`)
 
 Hashes recorded at apply time guard undo/redo: undo only runs if the live
 file is still this action's result, redo only if it is still the original -
@@ -64,11 +65,13 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(read_bytes(path)).hexdigest()
 
 
-def apply_replacements(action_dir: Path, temp_by_target: dict[Path, Path], after: Callable[[], None]) -> list[ReplacementRecord]:
+def apply_replacements(
+    action_dir: Path, temp_by_target: dict[Path, Path], after: Callable[[list[ReplacementRecord]], None]
+) -> list[ReplacementRecord]:
     """Swap every temp file in for its target, then run ``after`` (saving the exam); all or nothing.
 
     Order: (1) move each original to ``roh/``, (2) move each temp file to the
-    target name, (3) ``after()``. Any error rolls back in reverse order -
+    target name, (3) ``after(records)``. Any error rolls back in reverse order -
     edited files removed, originals restored, temp files deleted - so PDFs
     *and* exam data stay as they were; then `ScanWorkshopApplyError` is raised.
     """
@@ -89,7 +92,7 @@ def apply_replacements(action_dir: Path, temp_by_target: dict[Path, Path], after
             done.append(("backed_up", record))
             move(temp_by_target[record.target], record.target, on_existing=OnExisting.REPLACE)
             done.append(("swapped", record))
-        after()
+        after(records)
     except Exception as exc:
         leftovers = _rollback_apply(done, temp_by_target)
         raise ScanWorkshopApplyError(exc, leftovers) from exc
@@ -146,7 +149,8 @@ def _swap_all(records: list[ReplacementRecord], *, live_hash: str, after: Callab
         expected = record.edited_hash if live_hash == "edited" else record.original_hash
         if not query.exists(record.target) or not is_same(record.target, expected):
             raise ScanWorkshopApplyError(
-                RuntimeError(f"{record.target.name} wurde seitdem außerhalb von Korrektor verändert oder gelöscht. Es wurde nichts zurückgenommen."), []
+                RuntimeError(f"{record.target.name} wurde seitdem außerhalb von Korrektor verändert oder gelöscht. "
+                    "Es wurde nichts zurückgenommen.\n\nDie Scan-Werkstatt kann mit „Originale wiederherstellen…“ einen früheren Stand zurückholen."), []
             )
     moves: list[tuple[Path, Path]] = []
     for record in records:
