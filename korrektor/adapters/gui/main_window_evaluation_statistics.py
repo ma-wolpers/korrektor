@@ -76,5 +76,5 @@ class MainWindowEvaluationStatisticsMixin:
         self._evaluation_class_note_var.set(f"Mittel der Kategorie-Prozente pro Person – gezählte Personen: {counts}")
         values = [(name, percent) for name, percent, _n in averages]
         renderer = render_radar_chart if self._evaluation_chart_type_var.get() == "Spinnennetz" else render_bar_chart
-        self._evaluation_photos["class_chart"] = ui.PhotoImage(data=figure_to_png_bytes(renderer(values, title="Klasse")))
+        self._evaluation_photos["class_chart"] = ui.PhotoImage(master=self.tk_root, data=figure_to_png_bytes(renderer(values, title="Klasse")))
         self._evaluation_class_chart.configure(image=self._evaluation_photos["class_chart"])

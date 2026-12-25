@@ -172,7 +172,7 @@ class MainWindowReadingMixin:
         pixmap, reference_rect, source_count = built
 
         pgm_header = f"P5 {pixmap.width} {pixmap.height} 255\n".encode("ascii")
-        self._render_photo = ui.PhotoImage(data=pgm_header + pixmap.samples, format="ppm")
+        self._render_photo = ui.PhotoImage(master=self.tk_root, data=pgm_header + pixmap.samples, format="ppm")
 
         self._x_factor = reference_rect.width / max(pixmap.width, 1)
         self._y_factor = reference_rect.height / max(pixmap.height, 1)

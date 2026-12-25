@@ -57,7 +57,7 @@ class MainWindowNamingCaptureMixin:
             return
         pix, rect = result[0], result[1]
         view.scale = pix.width / max(rect.width, 1.0)
-        view.photo = ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
+        view.photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
         view.canvas.create_image(0, 0, anchor=ui.NW, image=view.photo)
         region = exam.name_region
         if region is not None and exam.name_region_page == view.page:
@@ -195,7 +195,7 @@ class MainWindowNamingCaptureMixin:
         except Exception as exc:
             view.info_var.set(f"{student.display_name}: Namensfeld kann nicht dargestellt werden ({exc})")
             return
-        view.photo = ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
+        view.photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
         view.canvas.create_image(0, 0, anchor=ui.NW, image=view.photo)
         note = "" if has_name_page else f" · Seite {exam.name_region_page} fehlt im Scan, gezeigt wird Seite {shown}"
         view.info_var.set(f"Namen erfassen · {student.display_name} ({view.cursor + 1}/{len(exam.students)}){note}")

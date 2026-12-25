@@ -102,7 +102,7 @@ class MainWindowEvaluationPersonMixin:
         by_category = self._evaluation_chart_scope_var.get() == "Pro Kategorie"
         values = category_competency_percentages(result) if by_category else task_competency_percentages(result)
         renderer = render_radar_chart if self._evaluation_chart_type_var.get() == "Spinnennetz" else render_bar_chart
-        self._evaluation_photos["person_chart"] = ui.PhotoImage(data=figure_to_png_bytes(renderer(values, title=result.display_name)))
+        self._evaluation_photos["person_chart"] = ui.PhotoImage(master=self.tk_root, data=figure_to_png_bytes(renderer(values, title=result.display_name)))
         self._evaluation_person_chart.configure(image=self._evaluation_photos["person_chart"])
 
     def _refresh_evaluation_charts(self) -> None:

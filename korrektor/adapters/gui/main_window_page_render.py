@@ -137,7 +137,7 @@ class MainWindowPageRenderMixin:
             self._x_factor = page_rect.width / max(pix.width, 1)
             self._y_factor = page_rect.height / max(pix.height, 1)
 
-            self._render_photo = ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
+            self._render_photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
             self._reading_canvas.configure(width=pix.width, height=pix.height)
             self._reading_canvas.delete("all")
             self._canvas_image_id = self._reading_canvas.create_image(0, 0, anchor=ui.NW, image=self._render_photo)

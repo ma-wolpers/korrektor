@@ -201,7 +201,7 @@ class MainWindowCorrectionMarkersClipboardMixin:
             if annotation.annotation_id in live_texts:
                 shown = replace(annotation, content=live_texts[annotation.annotation_id])
             rendered = render_mark(MarkStyle.of(shown), segment.scale)
-            photo = ui.PhotoImage(data=base64.b64encode(rendered.png).decode("ascii"), format="png")
+            photo = ui.PhotoImage(master=self.tk_root, data=base64.b64encode(rendered.png).decode("ascii"), format="png")
             self._correction_annotation_photos.append(photo)
             item_id = self._correction_canvas.create_image(
                 canvas_x,

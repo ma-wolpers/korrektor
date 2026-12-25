@@ -142,7 +142,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         pixmap, reference_rect, source_count = built
 
         pgm_header = f"P5 {pixmap.width} {pixmap.height} 255\n".encode("ascii")
-        self._correction_photo = ui.PhotoImage(data=pgm_header + pixmap.samples, format="ppm")
+        self._correction_photo = ui.PhotoImage(master=self.tk_root, data=pgm_header + pixmap.samples, format="ppm")
         scale = pixmap.width / max(reference_rect.width, 1.0)
         clip_box = (0.0, 0.0, float(reference_rect.width), float(reference_rect.height))
         template = self._current_correction_template()

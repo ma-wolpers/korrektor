@@ -120,7 +120,7 @@ class MainWindowCorrectionResultsViewMixin:
         except Exception as exc:
             self._correction_info_var.set(f"Ergebnisse: {exc}")
             return
-        photo = ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
+        photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
         self._correction_photos.append(photo)
         canvas.create_image(0, 0, anchor=ui.NW, image=photo)
         canvas.configure(scrollregion=(0, 0, pix.width, pix.height))

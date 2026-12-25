@@ -83,7 +83,7 @@ class MainWindowEvaluationTaskMixin:
                 row.display_name, fmt.points(row.achieved_points, row.max_points, is_absent=row.is_absent), fmt.percent(row.percent), "✓" if row.finished else ""))
         tree.configure(height=max(1, len(rows)))
         figure = render_count_bar_chart(points_histogram(rows), xlabel="Punkte", ylabel="Personen")
-        self._evaluation_photos["task_chart"] = ui.PhotoImage(data=figure_to_png_bytes(figure))
+        self._evaluation_photos["task_chart"] = ui.PhotoImage(master=self.tk_root, data=figure_to_png_bytes(figure))
         self._evaluation_task_chart.configure(image=self._evaluation_photos["task_chart"])
         self._fill_evaluation_task_symbols(stat.task_code)
 
@@ -97,7 +97,7 @@ class MainWindowEvaluationTaskMixin:
             widgets.Label(frame, text="Bei dieser Aufgabe wurden noch keine Symbole gesetzt.", style="Muted.TLabel").pack(anchor=ui.W)
             return
         for index, usage in enumerate(usages):
-            photo = ui.PhotoImage(data=base64.b64encode(palette_icon_png(usage.content, self._default_annotation_color_hex)).decode("ascii"), format="png")
+            photo = ui.PhotoImage(master=self.tk_root, data=base64.b64encode(palette_icon_png(usage.content, self._default_annotation_color_hex)).decode("ascii"), format="png")
             self._evaluation_photos[f"task_symbol_{index}"] = photo
             row = widgets.Frame(frame)
             row.pack(anchor=ui.W, pady=(0, 2))

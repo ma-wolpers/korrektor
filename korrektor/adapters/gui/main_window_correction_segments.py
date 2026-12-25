@@ -210,7 +210,7 @@ class MainWindowCorrectionSegmentsMixin:
                 header = f"Seite {region.page_number}" + (" · Einzelseite" if region.student_pdf else "")
                 self._correction_canvas.create_text(2, y + 2, anchor=ui.NW, text=header, fill="#6b7280", tags=("segment_header",))
                 y += _HEADER_HEIGHT
-                photo = ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
+                photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
                 self._correction_photos.append(photo)
                 self._correction_canvas.create_image(0, y, anchor=ui.NW, image=photo)
                 self._correction_segments.append(

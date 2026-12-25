@@ -122,7 +122,7 @@ class MainWindowScanWorkshopViewMixin:
         """Place a page image on the canvas (centred, scroll region, greyed when deleted) and draw the crosshair over it."""
         view, canvas = self._scan_view, self._scan_view.canvas
         canvas_width, _ = self._scan_canvas_inner()
-        view.photo = ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
+        view.photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
         left = max(8.0, (canvas_width - pix.width) / 2)
         top = 8.0
         view.image_box = (left, top, float(pix.width), float(pix.height))

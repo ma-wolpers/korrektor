@@ -53,7 +53,7 @@ class MainWindowEvaluationSymbolsMixin:
             return
         for index, usage in enumerate(usages):
             png = palette_icon_png(usage.content, self._default_annotation_color_hex)
-            photo = ui.PhotoImage(data=base64.b64encode(png).decode("ascii"), format="png")
+            photo = ui.PhotoImage(master=self.tk_root, data=base64.b64encode(png).decode("ascii"), format="png")
             self._evaluation_photos[f"symbol_{index}"] = photo
             # Fixed icon column, so every text starts at the same x whatever the icon's width.
             row = widgets.Frame(frame)

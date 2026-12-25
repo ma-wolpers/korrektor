@@ -115,7 +115,7 @@ class MainWindowCorrectionMarkerPaletteMixin:
         self._marker_palette_photos.clear()
         for symbol in MARK_SYMBOLS:
             png = palette_icon_png(symbol.content, color_hex)
-            photo = ui.PhotoImage(data=base64.b64encode(png).decode("ascii"), format="png")
+            photo = ui.PhotoImage(master=self.tk_root, data=base64.b64encode(png).decode("ascii"), format="png")
             self._marker_palette_photos.append(photo)
             self._marker_palette_buttons[symbol.key].configure(image=photo)
 

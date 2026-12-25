@@ -194,7 +194,7 @@ class MainWindowExtraPagesPopupMixin:
             page = student_page(document, student, page_number)
             scale = width / max(page.rect.width, 1.0)
             pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-            return ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
+            return ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
         except Exception as exc:
             if self._extra_popup_info_var is not None:
                 self._extra_popup_info_var.set(f"Fehler beim Popup-Rendering: {exc}")

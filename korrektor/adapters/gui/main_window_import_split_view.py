@@ -233,7 +233,7 @@ class MainWindowImportSplitViewMixin:
             page = session.document.load_page(session.current_page - 1)
             scale = width / max(page.rect.width, 1.0)
             pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-            return ui.PhotoImage(data=pix.tobytes("ppm"), format="ppm")
+            return ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
         except Exception as exc:
             if view is not None:
                 view.info_var.set(f"Seite {session.current_page} konnte nicht dargestellt werden: {exc}")
