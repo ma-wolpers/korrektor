@@ -126,6 +126,35 @@ def test_sequence_apply_a_b_undo_b_a_redo_a_b(tmp_path, dialogs):
     assert not dialogs["errors"] and len(dialogs["asked"]) == 4
 
 
+def test_a_gap_is_saved_moves_the_marks_and_survives_undo_and_redo(tmp_path, dialogs):
+    controller, exam, folder, exam_file = _setup(tmp_path)
+    repo = controller._deps.exam_repository
+
+    def _enter_gap(session):
+        session.go_page(1)
+        session.insert_missing()
+
+    updated = _apply(controller, exam, _enter_gap)
+    assert _state(folder) == (["A 1", "A 2", "A 3"], ["B 1", "B 2"])  # the PDF holds real pages only
+    assert (updated.students[0].pdf_page_count, updated.students[0].missing_pages) == (3, (2,))
+    assert updated.pdf_annotations[0].page_number == 4  # still on the PDF's third page
+    controller.undo()
+    assert repo.load_exam(exam_file).students[0].missing_pages == ()
+    controller.redo()
+    after_redo = repo.load_exam(exam_file)
+    assert after_redo.students[0].missing_pages == (2,)
+
+    def _delete_page_4_and_the_gap(session):
+        session.go_page(3)
+        session.toggle_delete()
+        session.go_page(-2)
+        session.toggle_delete()
+
+    final = _apply(controller, after_redo, _delete_page_4_and_the_gap)
+    assert pdf_texts(folder / "a.pdf") == ["A 1", "A 2"]
+    assert (final.students[0].pages(), final.pdf_annotations) == ([1, 2], [])
+
+
 def test_declined_warning_keeps_stacks_and_files(tmp_path, dialogs):
     controller, exam, folder, _ = _setup(tmp_path)
     _apply(controller, exam, _edit_a)

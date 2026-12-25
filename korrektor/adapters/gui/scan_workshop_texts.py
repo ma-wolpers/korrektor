@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 from korrektor.adapters.gui.ui_intents import UiIntent
-from korrektor.core.domain.scan_page_order import NOTE_BLANK
+from korrektor.core.domain.scan_page_order import NOTE_BLANK, MissingPage, PageKey
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 from bw_gui.contracts.key_spec import KeySpec
 from bw_gui.shortcuts import humanize_key_group
@@ -21,6 +21,7 @@ SCAN_KEY_GROUPS: tuple[tuple[tuple[str, ...], str], ...] = (
     ((UiIntent.DETAIL_NAVIGATE_UP, UiIntent.DETAIL_NAVIGATE_DOWN), "Seite"),
     ((UiIntent.DETAIL_NAVIGATE_CTRL_UP, UiIntent.DETAIL_NAVIGATE_CTRL_DOWN), "umsortieren"),
     ((UiIntent.DETAIL_DELETE,), "löschen"),
+    ((UiIntent.SCAN_INSERT_MISSING,), "fehlende Seite"),
     ((UiIntent.SCAN_ROTATE_CCW, UiIntent.SCAN_ROTATE_CW), "drehen"),
     ((UiIntent.SCAN_ROTATE_90_CCW, UiIntent.SCAN_ROTATE_90_CW), "90°"),
     ((UiIntent.SCAN_SHIFT_LEFT, UiIntent.SCAN_SHIFT_RIGHT, UiIntent.SCAN_SHIFT_UP, UiIntent.SCAN_SHIFT_DOWN), "verschieben"),
@@ -65,13 +66,16 @@ def format_cm(points: float) -> str:
     return f"{round(points / POINTS_PER_CM, 2) + 0.0:g}".replace(".", ",")
 
 
-def page_row(position: int, original: int, edit: PageEdit, slot: int | None, note: str) -> tuple[object, ...]:
+def page_row(position: int, original: PageKey, edit: PageEdit, slot: int | None, note: str) -> tuple[object, ...]:
     """Values of one page-list row, in `PAGE_LIST_COLUMNS` order.
 
     Status joins the pending state ("gelöscht"/"geändert") and the
     Auto-Korrektur hint ("unsicher", "keine Grundseite", ...), e.g.
     "geändert · unsicher"; a white page's "leer" is already said by "gelöscht".
+    A gap has no original number and nothing to turn: "fehlt im Scan".
     """
+    if isinstance(original, MissingPage):
+        return (position, "–", "" if slot is None else slot, "", "", "gelöscht" if edit.deleted else "fehlt im Scan")
     state = "gelöscht" if edit.deleted else ("geändert" if edit.rotation_deg or edit.is_shifted else "")
     hint = "" if edit.deleted and note == NOTE_BLANK else note
     shift = f"{edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f}" if edit.is_shifted else ""
@@ -105,11 +109,18 @@ def slot_choices(slot_order: Sequence[int]) -> list[tuple[int, str]]:
     return [(NO_SLOT_KEY, "keine"), *((slot, str(number)) for number, slot in enumerate(slot_order, start=1))]
 
 
-def slot_assigned_text(number: int | None, displaced_page: int | None) -> str:
-    """Status text after the user changed a page's Grundseite; names the page of this person that lost it, if any."""
+def missing_page_text(position: int, *, for_everyone: bool = False) -> str:
+    """What the preview shows instead of a page that is not in the scan."""
+    return f"Seite {position} fehlt {'in allen Scans' if for_everyone else 'im Scan'}"
+
+
+def slot_assigned_text(number: int | None, displaced_page: PageKey | None) -> str:
+    """Status text after the user changed a page's Grundseite; names the page of this person that lost it, or the filled gap."""
     if number is None:
         return "Seite gehört zu keiner Grundseite mehr - Änderungen gelten nur für sie"
     text = f"Seite gehört jetzt zu Grundseite {number}"
+    if isinstance(displaced_page, MissingPage):
+        return f"{text} und füllt dort die Lücke"
     return text if displaced_page is None else f"{text}; die bisherige (Original {displaced_page}) gehört zu keiner mehr"
 
 
@@ -121,12 +132,14 @@ def _common(values: list, fmt) -> str:
     return fmt(distinct.pop()) if len(distinct) == 1 else "versch."
 
 
-def superpage_row(position: int, edits: list[PageEdit], slots: list[int | None], notes: list[str]) -> tuple[object, ...]:
+def superpage_row(
+    position: int, edits: list[PageEdit], slots: list[int | None], notes: list[str], missing: int = 0
+) -> tuple[object, ...]:
     """Values of one Superseite page-list row (one row per position), in `PAGE_LIST_COLUMNS` order.
 
     "Orig." shows how many persons have this position; GS/Drehung/Versch.
-    show the common value or "versch."; Status counts deleted/changed pages
-    and the review hints, e.g. "2 gelöscht · 1 unsicher".
+    show the common value or "versch."; Status counts missing (gaps),
+    deleted and changed pages and the review hints, e.g. "2 fehlen · 1 unsicher".
     """
     deleted = sum(edit.deleted for edit in edits)
     changed = sum(not edit.deleted and bool(edit.rotation_deg or edit.is_shifted) for edit in edits)
@@ -134,7 +147,7 @@ def superpage_row(position: int, edits: list[PageEdit], slots: list[int | None],
     for note, edit in zip(notes, edits):
         if note and not (edit.deleted and note == NOTE_BLANK):
             hints[note] = hints.get(note, 0) + 1
-    parts = [f"{deleted} gelöscht" if deleted else "", f"{changed} geändert" if changed else ""]
+    parts = [f"{missing} {'fehlt' if missing == 1 else 'fehlen'}" if missing else "", f"{deleted} gelöscht" if deleted else "", f"{changed} geändert" if changed else ""]
     parts += [f"{count} {note}" for note, count in hints.items()]
     shifts = [(round(edit.offset_x_pt / POINTS_PER_CM, 1), round(edit.offset_y_pt / POINTS_PER_CM, 1)) for edit in edits]
     return (

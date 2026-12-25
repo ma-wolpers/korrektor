@@ -5,7 +5,7 @@ from pathlib import Path
 from bw_gui.files import delete_file
 
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.adapters.gui.scan_workshop_session import PdfEditState
+from korrektor.adapters.gui.scan_workshop_state import PdfEditState, real_pages
 from korrektor.adapters.gui.ui_intent_controller_pdf_replacement import replacement_temp_path
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.page_remap import PdfPagePlan, RemapResult, remap_exam
@@ -40,21 +40,24 @@ class UiIntentControllerScanWorkshopMixin:
             finally:
                 close_quietly(source)
             plans[pdf] = PdfPagePlan(
-                mapping={place_of[page]: new for page, new in state.page_mapping().items()}, transforms=transforms, new_page_count=len(state.kept_order()),
+                mapping={place_of[page]: new for page, new in state.page_mapping().items()},
+                transforms=transforms,
+                new_page_count=len(real_pages(state.kept_order())),
+                missing_pages=state.missing_places(),
             )
         return remap_exam(exam, plans)
 
     def apply_scan_workshop_immediate(
         self, *, exam: ExamProject, states: dict[str, PdfEditState], remap: RemapResult
     ) -> ExamProject | None:
-        """Write and swap in the edited PDFs, save the re-mapped exam, record the undo step."""
+        """Write and swap in the edited PDFs (real pages only, gaps live in the exam data), save the re-mapped exam, record the undo step."""
         folder = Path(exam.folder_path)
         temp_by_target: dict[Path, Path] = {}
         try:
             for pdf, state in states.items():
                 target = folder / pdf
                 temp = replacement_temp_path(target)
-                write_edited_pdf(target, state.order, state.edits, temp)
+                write_edited_pdf(target, real_pages(state.order), state.edits, temp)
                 temp_by_target[target] = temp
         except Exception as exc:
             for temp in temp_by_target.values():

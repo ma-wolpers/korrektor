@@ -93,6 +93,36 @@ def test_apply_from_the_view_changes_the_pdf_and_keeps_the_crosshair(scan_window
     assert [student.pdf_page_count for student in window._current_exam.students] == [2, 2]
 
 
+def _canvas_texts(canvas):
+    return [canvas.itemcget(item, "text") for item in canvas.find_all() if canvas.type(item) == "text"]
+
+
+def test_a_missing_page_is_entered_shown_applied_and_seen_in_the_superpage(scan_window):
+    window, folder = scan_window
+    view = window._scan_view
+    window._scan_go_student(1)
+    window._scan_insert_missing()
+    settle(window)
+    assert _canvas_texts(view.canvas) == ["Seite 1 fehlt im Scan"] and _crosshair_lines(view.canvas) == []
+    assert "Ben (2/2) · Seite 1/3 fehlt im Scan" in view.info_var.get()
+    assert str(view.delete_button.cget("text")) == "Lücke entfernen"
+    row = view.page_tree.item(view.page_tree.get_children()[0], "values")
+    assert (row[1], row[5]) == ("–", "fehlt im Scan")
+    window._scan_rotate_key(1)
+    assert "nichts zu bearbeiten" in window._status_var.get()
+
+    assert window._apply_scan_workshop()
+    settle(window)
+    assert window._current_exam.students[1].missing_pages == (1,) and pdf_texts(folder / "b.pdf") == ["B 1", "B 2"]
+    window._toggle_scan_superpage()
+    _wait_for_image(window)
+    assert "1 Person(en) · 1 ohne diese Seite" in view.info_var.get()
+    assert view.page_tree.item(view.page_tree.get_children()[0], "values")[5] == "1 fehlt"
+    window._scan_insert_missing()
+    assert "Einzelseite" in window._status_var.get()
+    window._toggle_scan_superpage()
+
+
 @FOCUS_ONLY
 def test_keys_navigate_rotate_and_delete(scan_window):
     window, _folder = scan_window

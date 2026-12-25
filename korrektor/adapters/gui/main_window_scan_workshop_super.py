@@ -77,17 +77,16 @@ class MainWindowScanWorkshopSuperMixin:
         return len(missing) - loaded
 
     def _scan_super_image(self, fit_of) -> tuple[fitz.Pixmap, bool] | None:
-        """Overlay pixmap of the current position and whether every page there is deleted; ``None`` while loading.
+        """Overlay pixmap of the current position and whether every page there is deleted; ``None`` while loading or if nobody has the page.
 
         ``fit_of(width, height)`` is the view's fitted display scale for a page
         of that size (zoom included). Deleted pages are left out of the
         overlay unless all are deleted (then all are shown, greyed by the caller).
         """
         session, view = self._scan_session, self._scan_view
-        pdfs = session.superpage_pdfs()
-        if not pdfs:
+        wanted = session.superpage_pages()
+        if not wanted:
             return None
-        wanted = [(pdf, session.states[pdf].order[session.position - 1]) for pdf in pdfs]
         edits = [session.states[pdf].edit_for(page) for pdf, page in wanted]
         first = self._scan_document(wanted[0][0]).load_page(wanted[0][1] - 1).rect
         display = fit_of(*edit_transform(first.width, first.height, edits[0]).target_size)
@@ -110,9 +109,9 @@ class MainWindowScanWorkshopSuperMixin:
     def _refresh_superpage_labels(self) -> str:
         """Superseite page list (one row per position) and the info text; returns the info text."""
         session, view = self._scan_session, self._scan_view
-        pdfs = session.superpage_pdfs()
-        info = f"Superseite · Seite {session.position}/{session.page_count_shown()} · {len(pdfs)} Person(en)"
-        without = sum(1 for pdf in session.pdfs if pdf not in session.locked and pdf not in pdfs)
+        having = len(session.superpage_pages())
+        info = f"Superseite · Seite {session.position}/{session.page_count_shown()} · {having} Person(en)"
+        without = len(session.pdfs) - len(session.locked) - having
         if without:
             info += f" · {without} ohne diese Seite"
         if session.locked:
@@ -121,11 +120,12 @@ class MainWindowScanWorkshopSuperMixin:
         tree.delete(*tree.get_children())
         unlocked = [pdf for pdf in session.pdfs if pdf not in session.locked]
         for position in range(1, session.page_count_shown() + 1):
-            pages = [(pdf, session.states[pdf].order[position - 1]) for pdf in unlocked if len(session.states[pdf].order) >= position]
+            pages = session.superpage_pages(position)
+            gaps = sum(1 for pdf in unlocked if len(session.states[pdf].order) >= position) - len(pages)
             edits = [session.states[pdf].edit_for(page) for pdf, page in pages]
             slots = [session.slot_number(pdf, page) for pdf, page in pages]
             notes = [session.note_for(pdf, page) for pdf, page in pages]
-            iid = tree.insert("", ui.END, values=superpage_row(position, edits, slots, notes))
+            iid = tree.insert("", ui.END, values=superpage_row(position, edits, slots, notes, gaps))
             if position == session.position:
                 treeview_selection.set(tree, [iid], notify=True)
                 tree.see(iid)

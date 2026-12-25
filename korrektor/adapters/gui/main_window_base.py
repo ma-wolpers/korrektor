@@ -208,6 +208,7 @@ class MainWindowBase(BwBaseWindow):
                 UiIntent.SCAN_SHIFT_DOWN,
                 UiIntent.SCAN_RESET_POSITION,
                 UiIntent.SCAN_SUPERPAGE_TOGGLE,
+                UiIntent.SCAN_INSERT_MISSING,
                 UiIntent.NAMING_PREV_PERSON,
                 UiIntent.NAMING_NEXT_PERSON,
                 UiIntent.NAMING_COMMIT,

@@ -5,7 +5,8 @@ from pathlib import Path
 import fitz
 import pytest
 
-from korrektor.adapters.gui.scan_workshop_session import PdfEditState, ScanWorkshopSession
+from korrektor.adapters.gui.scan_workshop_session import ScanWorkshopSession
+from korrektor.adapters.gui.scan_workshop_state import PdfEditState
 from korrektor.adapters.gui.scan_workshop_texts import page_row
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.page_geometry import PageTransform, normalize_rotation, quarter_turns
@@ -50,7 +51,7 @@ def test_reorder_only_maps_positions():
     session.move_page(-1)  # page 3 -> position 2
 
     state = session.current_state
-    assert state.order == [1, 3, 2] and session.position == 2 and session.current_original_page == 3
+    assert state.order == [1, 3, 2] and session.position == 2 and session.current_page == 3
     assert state.page_mapping() == {1: 1, 2: 3, 3: 2}
     assert session.changed_pdfs() == ["a.pdf"]
 

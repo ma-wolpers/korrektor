@@ -84,7 +84,7 @@ def test_klausur_key_constants_show_german_names():
 def test_scan_workshop_key_line_is_built_from_the_registry(korrektor_window):
     registry = korrektor_window._runtime_shortcuts
     assert scan_key_help_text(registry.shortcut_for_intent) == (
-        "Links/Rechts: Person · Hoch/Runter: Seite · Strg+Hoch/Runter: umsortieren · Entf: löschen · "
+        "Links/Rechts: Person · Hoch/Runter: Seite · Strg+Hoch/Runter: umsortieren · Entf: löschen · Einfg: fehlende Seite · "
         "Strg+Links/Rechts: drehen · Shift+Links/Rechts: 90° · Strg+Shift+Pfeile: verschieben · "
         "Alt+0: Urposition · Strg+U: Superseite · Strg++/-/0: Zoom · Mausrad: scrollen · Klick: Fadenkreuz"
     )

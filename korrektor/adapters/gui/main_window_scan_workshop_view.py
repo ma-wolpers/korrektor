@@ -9,6 +9,7 @@ from korrektor.adapters.gui.scan_workshop_texts import (
     NO_SLOT_KEY,
     POINTS_PER_CM,
     format_cm,
+    missing_page_text,
     page_row,
     slot_assigned_text,
     slot_choices,
@@ -20,6 +21,7 @@ from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import treeview_selection, ui
 
 _CROSSHAIR_COLOR = "#e11d48"
+_GAP_COLOR = "#6b7280"
 _LOCKED_HINT = "gesperrt: Auswertungsseite zuerst entfernen (Auswertung → von der PDF entfernen)"
 
 
@@ -87,9 +89,15 @@ class MainWindowScanWorkshopViewMixin:
             shown = self._scan_super_image(self._scan_display_scale)
             if shown is not None:
                 self._show_scan_pixmap(*shown)
+            elif session.shows_missing_page():
+                self._show_scan_gap()
             self._refresh_scan_labels()
             return
-        pdf, page, edit = session.current_pdf, session.current_original_page, session.current_edit
+        if session.shows_missing_page():
+            self._show_scan_gap()
+            self._refresh_scan_labels()
+            return
+        pdf, page, edit = session.current_pdf, session.current_page, session.current_edit
         try:
             document = self._scan_document(pdf)
             pix = render_edited_page(document, page, edit, self._scan_display_scale(*source_transform(document, page, edit).target_size))
@@ -98,6 +106,17 @@ class MainWindowScanWorkshopViewMixin:
             return
         self._show_scan_pixmap(pix, edit.deleted)
         self._refresh_scan_labels()
+
+    def _show_scan_gap(self) -> None:
+        """Instead of a page: say that it is missing in the scan (nothing to click, turn or scroll)."""
+        session, view = self._scan_session, self._scan_view
+        width, height = self._scan_canvas_inner()
+        view.photo, view.image_box, view.scroll_size = None, (0.0, 0.0, 1.0, 1.0), (1.0, 1.0)
+        view.canvas.configure(scrollregion=(0, 0, 1, 1))
+        view.canvas.create_text(
+            width / 2, height / 2, text=missing_page_text(session.position, for_everyone=session.superpage),
+            fill=_GAP_COLOR, font=("TkDefaultFont", 20, "bold"),
+        )
 
     def _show_scan_pixmap(self, pix: fitz.Pixmap, deleted: bool) -> None:
         """Place a page image on the canvas (centred, scroll region, greyed when deleted) and draw the crosshair over it."""
@@ -135,7 +154,8 @@ class MainWindowScanWorkshopViewMixin:
         session, view = self._scan_session, self._scan_view
         rotation, shift_x, shift_y = self._scan_field_values()
         edits = session.target_edits()
-        view.delete_button.configure(text="Wiederherstellen" if edits and all(edit.deleted for edit in edits) else "Seite löschen")
+        restore = bool(edits) and all(edit.deleted for edit in edits)
+        view.delete_button.configure(text="Lücke entfernen" if session.shows_missing_page() else "Wiederherstellen" if restore else "Seite löschen")
         view.suppress_degree = True
         try:
             view.degree_var.set("" if rotation is None else f"{rotation:g}")
@@ -158,7 +178,7 @@ class MainWindowScanWorkshopViewMixin:
         """Show the page's Grundseite in the selection; empty and disabled where it cannot be changed (`can_assign_slot`)."""
         session, dropdown = self._scan_session, self._scan_view.slot_dropdown
         choices = slot_choices(session.slot_order) if session.can_assign_slot() else []
-        slot = session.slot_at(session.current_pdf, session.current_original_page) if choices else None
+        slot = session.slot_at(session.current_pdf, session.current_page) if choices else None
         dropdown.set_items(choices, NO_SLOT_KEY if slot is None else slot)
 
     def _on_scan_slot_picked(self, key) -> None:
@@ -168,7 +188,7 @@ class MainWindowScanWorkshopViewMixin:
         session = self._scan_session
         displaced = session.assign_slot(None if key == NO_SLOT_KEY else key)
         self._render_scan_workshop()
-        number = session.slot_number(session.current_pdf, session.current_original_page)
+        number = session.slot_number(session.current_pdf, session.current_page)
         self._status_var.set(slot_assigned_text(number, displaced))
         self.root.focus_set()  # arrow keys go back to the pages
 
@@ -176,12 +196,9 @@ class MainWindowScanWorkshopViewMixin:
         """Page list of the current person; returns the info text of the single-page view."""
         session, view = self._scan_session, self._scan_view
         state, edit = session.current_state, session.current_edit
-        info = (
-            f"{session.display_names[session.current_pdf]} ({session.student_index + 1}/{len(session.pdfs)}) · "
-            f"Seite {session.position}/{len(state.order)} (Original {session.current_original_page}) · "
-            f"Drehung {edit.rotation_deg:+.1f}°"
-        )
-        slot = session.slot_number(session.current_pdf, session.current_original_page)
+        info = f"{session.display_names[session.current_pdf]} ({session.student_index + 1}/{len(session.pdfs)}) · Seite {session.position}/{len(state.order)} "
+        info += "fehlt im Scan" if session.shows_missing_page() else f"(Original {session.current_page}) · Drehung {edit.rotation_deg:+.1f}°"
+        slot = session.slot_number(session.current_pdf, session.current_page)
         if slot is not None:
             info += f" · {slot_scope_text(slot, len(session.target_edits()))}"
         if edit.is_shifted:
@@ -212,6 +229,8 @@ class MainWindowScanWorkshopViewMixin:
             (self._schedule_scan_render if self._scan_session.superpage else self._render_scan_workshop)()
         elif locked_message and not self._scan_session.superpage and self._scan_session.is_current_locked():
             self._status_var.set(f"Scan-Werkstatt: {_LOCKED_HINT}")
+        elif locked_message and self._scan_session.shows_missing_page():
+            self._status_var.set("Diese Seite fehlt im Scan - hier gibt es nichts zu bearbeiten")
 
     def _scan_go_student(self, delta: int) -> None:
         """←/→ and buttons: previous/next person; page position is kept where possible."""
@@ -237,6 +256,19 @@ class MainWindowScanWorkshopViewMixin:
         """Entf and button: mark the current page as deleted, or restore it."""
         if self._scan_active():
             self._scan_after(self._scan_session.toggle_delete(), locked_message=True)
+
+    def _scan_insert_missing(self):
+        """Einfg and button "Fehlende Seite": enter a gap before the shown page; ``HANDLED`` only when handled."""
+        if not self._scan_active():
+            return None
+        session = self._scan_session
+        inserted = session.insert_missing()
+        self._scan_after(inserted, locked_message=True)
+        if inserted:
+            self._status_var.set(f"{session.display_names[session.current_pdf]}: Seite {session.position} als fehlend eingetragen (Entf nimmt die Lücke zurück)")
+        elif session.superpage:
+            self._status_var.set("Fehlende Seiten bitte in der Einzelseite bei der Person eintragen")
+        return EventResult.HANDLED
 
     def _scan_rotate_key(self, direction: int):
         """Strg+←/→ and the ↺/↻ buttons: rotate by the configured step; ``HANDLED`` only when handled."""

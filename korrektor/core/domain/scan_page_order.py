@@ -19,7 +19,8 @@ without images, so the rules are easy to read and to test:
    gets another place in the order, and every person's page follows it.
 
 Page numbers are the original 1-based numbers within the person's PDF (the
-key of the Scan-Werkstatt page model); slots are 0-based indices.
+key of the Scan-Werkstatt page model); slots are 0-based indices. A page
+missing in the scan takes part in an order as a `MissingPage`.
 """
 
 from __future__ import annotations
@@ -27,6 +28,21 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from statistics import mean
+
+
+@dataclass(frozen=True)
+class MissingPage:
+    """A gap in one person's page order: a page of the exam that is not in the scan.
+
+    An own type instead of a special number, so it can never be taken for a page
+    of the PDF. ``key`` only tells the gaps of one person apart.
+    """
+
+    key: int
+
+
+PageKey = int | MissingPage
+"""Identity of an entry in a page order: an original page number or a gap."""
 
 NOTE_BLANK = "leer"
 NOTE_GRID = "vermutlich leer"
@@ -195,7 +211,9 @@ def move_slot(slot_order: Sequence[int], slot: int, target: int, *, after: bool)
     return rest
 
 
-def place_slot_page(order: Sequence[int], slot_of: Mapping[int, int], slot_order: Sequence[int], page: int, *, after: bool) -> list[int]:
+def place_slot_page(
+    order: Sequence[PageKey], slot_of: Mapping[PageKey, int], slot_order: Sequence[int], page: PageKey, *, after: bool
+) -> list[PageKey]:
     """Page order of one person after the Grundseite of ``page`` got a new place in ``slot_order``.
 
     Only ``page`` moves; Zusatzblätter and hand-made deviations of the other
@@ -204,7 +222,7 @@ def place_slot_page(order: Sequence[int], slot_of: Mapping[int, int], slot_order
     a person without the page it was moved past keeps the order untouched.
 
     Args:
-        order: The person's original page numbers in their current order.
+        order: The person's pages (and gaps) in their current order.
         slot_of: Grundseite per original page of that person (must contain ``page``).
         slot_order: The *new* order of all Grundseiten.
         page: The page to place.
