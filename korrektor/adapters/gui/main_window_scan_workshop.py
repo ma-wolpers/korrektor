@@ -72,6 +72,7 @@ class MainWindowScanWorkshopMixin:
         actions.pack(side=ui.BOTTOM, fill=ui.X, pady=(6, 0))
         widgets.Button(actions, text="Zurück zur Klausur", style="SecondaryAction.TButton", command=self._leave_scan_workshop).pack(side=ui.LEFT)
         widgets.Button(actions, text="Auto-Korrektur…", style="SecondaryAction.TButton", command=self._start_scan_autocorrect).pack(side=ui.LEFT, padx=(8, 0))
+        widgets.Button(actions, text="Originale wiederherstellen…", style="SecondaryAction.TButton", command=self._restore_scan_originals).pack(side=ui.LEFT, padx=(8, 0))
         widgets.Button(actions, text="Änderungen übernehmen", style="PrimaryAction.TButton", command=self._apply_scan_workshop).pack(side=ui.RIGHT)
         widgets.Button(actions, text="Verwerfen", style="SecondaryAction.TButton", command=self._discard_scan_workshop).pack(side=ui.RIGHT, padx=(0, 8))
         widgets.Label(actions, textvariable=pending_var, style="Status.TLabel", anchor=ui.W).pack(side=ui.LEFT, fill=ui.X, expand=True, padx=12)
@@ -282,7 +283,7 @@ class MainWindowScanWorkshopMixin:
         text += (
             "\n\nSymbole wandern mit ihrer Seite (auch beim Drehen). Markierungen, die schon in den PDFs stehen, "
             "kommen danach von selbst neu hinein (spätestens vor dem Sammelexport).\n\n"
-            "Rückgängig ist mit Strg+Z möglich."
+            "Rückgängig ist mit Strg+Z möglich, später mit „Originale wiederherstellen…“, solange danach nichts korrigiert wurde."
         )
         return states, remap, text
 
