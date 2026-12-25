@@ -31,7 +31,7 @@ class _FakeApp:
     def open_exam_detail(self, exam, exam_file) -> None:
         self.opened.append(exam)
 
-    def start_reading_mode_for_current_exam(self) -> None:
+    def start_scan_workshop_for_current_exam(self) -> None:
         pass
 
     def get_selected_row(self):

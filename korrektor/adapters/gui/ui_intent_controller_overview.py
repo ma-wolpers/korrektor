@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from korrektor.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
@@ -127,7 +127,7 @@ class UiIntentControllerOverviewMixin:
             else:
                 created.append(result)
         if created:
-            self._open_created_exam(created[0], start=self._app.start_scan_workshop_for_current_exam)
+            self._open_created_exam(created[0])
         if missing:
             listing = "\n".join(str(folder) for folder in missing)
             messagebox.showinfo(
@@ -139,7 +139,7 @@ class UiIntentControllerOverviewMixin:
     def _create_exam_from_folder(
         self, folder: Path, *, display_name_by_filename: Mapping[str, str] | None = None
     ) -> bool:
-        """Ask name, Klasse and Fach in one form, create the exam for ``folder``, open it in reading mode.
+        """Ask name, Klasse and Fach in one form, create the exam for ``folder``, open it in the Scan-Werkstatt.
 
         Returns ``True`` if the exam was created, ``False`` if the user
         cancelled the form or creation failed (the error is shown).
@@ -160,18 +160,20 @@ class UiIntentControllerOverviewMixin:
         )
         if result is None:
             return False
-        self._open_created_exam(result, start=self._app.start_reading_mode_for_current_exam)
+        self._open_created_exam(result)
         return True
 
-    def _open_created_exam(self, result, *, start: Callable[[], None]) -> None:
-        """Refresh the overview, open a just created exam and enter its first step with ``start``.
+    def _open_created_exam(self, result) -> None:
+        """Refresh the overview, open a just created exam and enter its first step, the Scan-Werkstatt.
 
-        A freshly split Sammel-PDF starts in the Scan-Werkstatt (pages still
-        have to be sorted and straightened), a folder of finished PDFs in the Zuschnitt.
+        The same for every new exam, split from a Sammel-PDF or made from a
+        folder of single PDFs: pages are sorted and straightened before the
+        Zuschnitt. An adopted exam (`_adopt_existing_exam`) already has its
+        data and opens in the Klausuransicht instead.
         """
         self.refresh_exam_overview()
         self._app.open_exam_detail(result.exam, result.exam_file)
-        start()
+        self._app.start_scan_workshop_for_current_exam()
 
     def _create_exam_with_history(
         self,

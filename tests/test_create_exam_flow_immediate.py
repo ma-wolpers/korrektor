@@ -20,7 +20,6 @@ class _FakeApp:
         self.wizard_calls: list[object] = []
         self.wizard_starts = wizard_starts
         self.opened_exams: list[object] = []
-        self.reading_started = 0
         self.workshop_started = 0
         self.statuses: list[str] = []
 
@@ -36,9 +35,6 @@ class _FakeApp:
 
     def open_exam_detail(self, exam, exam_file) -> None:
         self.opened_exams.append(exam)
-
-    def start_reading_mode_for_current_exam(self) -> None:
-        self.reading_started += 1
 
     def start_scan_workshop_for_current_exam(self) -> None:
         self.workshop_started += 1
@@ -73,7 +69,7 @@ def _controller(tmp_path: Path, app: _FakeApp) -> UiIntentController:
     return UiIntentController(app=app, deps=deps)
 
 
-def test_folder_choice_keeps_the_previous_flow(tmp_path, dialogs):
+def test_folder_choice_creates_the_exam_and_starts_in_the_scan_workshop(tmp_path, dialogs):
     folder = tmp_path / "exam"
     folder.mkdir()
     _build_pdf(folder / "Anna_Müller.pdf")
@@ -86,7 +82,7 @@ def test_folder_choice_keeps_the_previous_flow(tmp_path, dialogs):
 
     assert app.wizard_calls == []
     assert [student.display_name for student in app.opened_exams[0].students] == ["Anna_Müller"]
-    assert app.reading_started == 1
+    assert app.workshop_started == 1
 
 
 def test_split_choice_opens_wizard_and_callback_creates_exam_with_typed_names(tmp_path, dialogs):
@@ -107,7 +103,7 @@ def test_split_choice_opens_wizard_and_callback_creates_exam_with_typed_names(tm
 
     exam = app.opened_exams[0]
     assert sorted(student.display_name for student in exam.students) == ["Abgabe_02", "Anna Müller"]
-    assert exam.exam_name == "Mathe 10a" and (app.workshop_started, app.reading_started) == (1, 0)
+    assert exam.exam_name == "Mathe 10a" and app.workshop_started == 1
     assert (exam.school_class, exam.subject) == ("10a", "Mathe")
     title, sections = dialogs["form"].calls[0]
     assert title == "Neue Klausur" and [f.initial for f in sections[0].fields] == ["split", "", "", ""]

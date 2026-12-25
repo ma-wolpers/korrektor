@@ -256,9 +256,6 @@ class MainWindowViewStateMixin:
         self._task_code_entry.focus_set()
         self._task_code_entry.selection_range(0, ui.END)
 
-    def start_reading_mode_for_current_exam(self) -> None:
-        self._start_reading_mode()
-
     def start_scan_workshop_for_current_exam(self) -> None:
-        """Entry for the controller: the first step after splitting a Sammel-PDF."""
+        """Entry for the controller: the first step of every newly created exam."""
         self._start_scan_workshop()
