@@ -12,6 +12,7 @@ from bw_gui.files import app_context
 from bw_gui.hosting import ModuleHost
 from bw_gui.runtime._module_slot import SLOT_BUILT
 from bw_gui.testing.tk_root import create_tk_root, default_root
+from bw_gui.testing.window_state import changed_window_wide_state, window_wide_state
 
 from korrektor.gui_module import build_window
 
@@ -25,6 +26,7 @@ def test_korrektor_builds_into_a_module_host(tmp_path):
     # leaves the destroyed host behind as the default root for later tests.
     with default_root(host.tk_root):
         try:
+            before = window_wide_state(host.tk_root)
             host.add_module("korrektor", "Korrektor", lambda: build_window(tmp_path / "program"))
             window = host.show("korrektor")
             host.tk_root.update()  # runs the window's initial load on the idle queue
@@ -37,5 +39,7 @@ def test_korrektor_builds_into_a_module_host(tmp_path):
             assert window._tooltip_theme_key == host.theme_key  # the host's theme, not Korrektor's own default
             sections = [section.key for section in window._build_settings_dialog_spec().sections]
             assert "display" not in sections  # the text font belongs to the whole window (invariant 5)
+            # invariant 11: ttk theme, shared styles, scaling, text font, handlers and icon stay the host's
+            assert changed_window_wide_state(before, window_wide_state(host.tk_root)) == []
         finally:
             host.tk_root.destroy()
