@@ -22,7 +22,6 @@ from bw_gui.runtime import treeview_selection, ui
 
 _CROSSHAIR_COLOR = "#e11d48"
 _GAP_COLOR = "#6b7280"
-_LOCKED_HINT = "gesperrt: Auswertungsseite zuerst entfernen (Auswertung → von der PDF entfernen)"
 
 
 def parse_rotation_input(text: str) -> float | None:
@@ -205,7 +204,7 @@ class MainWindowScanWorkshopViewMixin:
         if edit.deleted:
             info += " · wird gelöscht"
         if session.is_current_locked():
-            info += f" · {_LOCKED_HINT}"
+            info += f" · gesperrt: {session.locked[session.current_pdf]}"
         tree = view.page_tree
         tree.delete(*tree.get_children())
         pdf = session.current_pdf
@@ -227,7 +226,7 @@ class MainWindowScanWorkshopViewMixin:
         if changed:
             (self._schedule_scan_render if self._scan_session.superpage else self._render_scan_workshop)()
         elif locked_message and not self._scan_session.superpage and self._scan_session.is_current_locked():
-            self._status_var.set(f"Scan-Werkstatt: {_LOCKED_HINT}")
+            self._status_var.set(f"Scan-Werkstatt: gesperrt: {self._scan_session.locked[self._scan_session.current_pdf]}")
         elif locked_message and self._scan_session.shows_missing_page():
             self._status_var.set("Diese Seite fehlt im Scan - hier gibt es nichts zu bearbeiten")
 

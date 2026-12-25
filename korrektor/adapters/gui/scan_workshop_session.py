@@ -23,6 +23,9 @@ from korrektor.infrastructure.pdf.page_editing import PageEdit
 _FIELD_DIGITS = 6
 """Rounding after adding a field's difference, so the shown page gets the typed value without float dust."""
 
+STATS_PAGE_LOCK = "Auswertungsseite zuerst entfernen (Auswertung → von der PDF entfernen)"
+"""Lock reason of a person with an appended Auswertungsseite."""
+
 MoveProblem = Literal["no_target", "mixed_slots"]
 """Why `ScanWorkshopSession.move_page` refuses: no such position (for everyone), or different Grundseiten in the Superseite."""
 
@@ -33,6 +36,8 @@ class ScanWorkshopSession:
     Students with an appended Auswertungsseite (`stats_report_appended`)
     are locked - by product decision the Werkstatt never moves that marker
     page; it has to be removed first (Auswertung → von der PDF entfernen).
+    The caller can lock more persons (``blocked``: PDFs that do not fit the exam
+    data). ``locked`` names the reason per PDF, for the user.
     The crosshair is a fraction of the shown page (start: center) and stays
     where it was set across pages and students until the next click.
 
@@ -62,10 +67,10 @@ class ScanWorkshopSession:
     giving a page to its Grundseite fills it (`assign_slot`).
     """
 
-    def __init__(self, students: Sequence[StudentExam]) -> None:
+    def __init__(self, students: Sequence[StudentExam], blocked: Mapping[str, str] | None = None) -> None:
         self.pdfs = [student.pdf_filename for student in students]
         self.display_names = {student.pdf_filename: student.display_name for student in students}
-        self.locked = {student.pdf_filename for student in students if student.stats_report_appended}
+        self.locked = {student.pdf_filename: STATS_PAGE_LOCK for student in students if student.stats_report_appended} | dict(blocked or {})
         self.states = {student.pdf_filename: PdfEditState.for_student(student) for student in students}
         self.student_index = 0
         self.position = 1
@@ -100,6 +105,10 @@ class ScanWorkshopSession:
 
     def is_current_locked(self) -> bool:
         return self.current_pdf in self.locked
+
+    def lock_lines(self) -> list[str]:
+        """``"Anna: <reason>"`` for every locked person, in exam order."""
+        return [f"{self.display_names[pdf]}: {self.locked[pdf]}" for pdf in self.pdfs if pdf in self.locked]
 
     def go_student(self, delta: int) -> bool:
         """Previous/next student (no wrap-around); the position is kept where possible. No function in the Superseite."""
@@ -397,7 +406,7 @@ class ScanWorkshopSession:
         """
         for pdf, plan in plans.items():
             if pdf in self.states and sorted(real_pages(plan.order)) != list(range(1, self.states[pdf].page_count + 1)):
-                raise ValueError(f"{pdf}: Vorschlag enthält nicht jede Seite genau einmal")
+                raise ValueError(f"{self.display_names[pdf]}: Die PDF hat jetzt eine andere Seitenzahl als beim Öffnen der Scan-Werkstatt.")
         changed = []
         self.slot_order = list(range(1, slot_count + 1))
         for pdf, plan in plans.items():

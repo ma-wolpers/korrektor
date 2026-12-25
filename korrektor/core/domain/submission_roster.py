@@ -47,6 +47,31 @@ def standard_page_count_for(students: Iterable[StudentExam]) -> int:
     return min(counts) if counts else 0
 
 
+def adopt_page_counts(exam: ExamProject, actual_by_student: Mapping[str, int]) -> None:
+    """Let the exam data follow the real page numbers of PDFs that changed outside Korrektor (in place).
+
+    More pages than known: the additional ones get places at the end, as with
+    a Nachscan. Fewer: which ones are missing is unknown, so the last places
+    become missing pages - every place stays, and with it all Bereiche; the
+    user moves the gaps to where they belong.
+
+    GRENZE: Only the number is adopted. If the pages also changed their order,
+    marks and Bereiche lie on the wrong ones.
+
+    Args:
+        exam: The exam to change.
+        actual_by_student: ``{student_id: pages of the scan in the PDF}``.
+    """
+    for student in exam.students:
+        actual = actual_by_student.get(student.student_id)
+        if actual is None:
+            continue
+        gone = student.pages()[actual:]
+        student.missing_pages = tuple(sorted((*student.missing_pages, *gone)))
+        student.pdf_page_count = actual
+    exam.standard_page_count = standard_page_count_for(exam.students)
+
+
 def uneven_page_counts(students: Iterable[StudentExam]) -> bool:
     """True if the PDFs differ in length and nobody has said yet that pages are missing.
 

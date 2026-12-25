@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from bw_gui.files import delete_file
@@ -9,6 +10,8 @@ from korrektor.adapters.gui.scan_workshop_state import PdfEditState, real_pages
 from korrektor.adapters.gui.ui_intent_controller_pdf_replacement import replacement_temp_path
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.page_remap import PdfPagePlan, RemapResult, remap_exam
+from korrektor.core.domain.submission_roster import adopt_page_counts
+from korrektor.infrastructure.pdf.page_counts import PageCountMismatch, page_count_mismatches
 from korrektor.infrastructure.pdf.page_editing import source_transform, write_edited_pdf
 from korrektor.infrastructure.pdf.pdf_io import open_pdf
 from korrektor.infrastructure.pdf.pdf_replacement import ScanWorkshopApplyError
@@ -28,9 +31,15 @@ class UiIntentControllerScanWorkshopMixin:
 
         ``states`` count the PDF's own pages, `remap_exam` places of the exam:
         ``student.pages()`` lists the place of every PDF page.
+
+        Raises:
+            ValueError: A PDF got another number of pages since the Werkstatt was
+                opened (unknown pages would be left out), or `remap_exam` refuses.
         """
         plans: dict[str, PdfPagePlan] = {}
         folder = Path(exam.folder_path)
+        if mismatches := page_count_mismatches(folder, [student for student in exam.students if student.pdf_filename in states]):
+            raise ValueError("\n".join(item.text() for item in mismatches) + "\nBitte die Scan-Werkstatt verlassen und neu öffnen.")
         places = {student.pdf_filename: student.pages() for student in exam.students}
         for pdf, state in states.items():
             source = open_pdf(folder / pdf)
@@ -46,6 +55,30 @@ class UiIntentControllerScanWorkshopMixin:
                 missing_pages=state.missing_places(),
             )
         return remap_exam(exam, plans)
+
+    def scan_page_mismatches(self, *, exam: ExamProject) -> list[PageCountMismatch]:
+        """Persons of ``exam`` whose PDF has another number of pages than the exam data say."""
+        return page_count_mismatches(Path(exam.folder_path), exam.students)
+
+    def adopt_page_counts_immediate(self, *, exam: ExamProject, mismatches: Sequence[PageCountMismatch]) -> ExamProject | None:
+        """Take the page numbers of the PDFs over into the exam (`adopt_page_counts`), one undo step; ``None`` = not saved (reported)."""
+        before_payload = exam.to_dict()
+        changed = ExamProject.from_dict(before_payload)
+        adopt_page_counts(changed, {item.student.student_id: item.actual for item in mismatches if item.actual is not None})
+        exam_file = self._save_exam_guarded(changed)
+        if exam_file is None:
+            return None
+        updated = self._deps.exam_repository.load_exam(exam_file)
+        after_payload = updated.to_dict()
+        description = f"Seitenzahl aus {len(mismatches)} PDF(s) übernommen"
+        self._record_history_action(
+            description=description,
+            undo=lambda: self._write_exam_payload(exam_file, before_payload),
+            redo=lambda: self._write_exam_payload(exam_file, after_payload),
+        )
+        self.refresh_exam_overview()
+        self._app.set_status(description)
+        return updated
 
     def apply_scan_workshop_immediate(
         self, *, exam: ExamProject, states: dict[str, PdfEditState], remap: RemapResult

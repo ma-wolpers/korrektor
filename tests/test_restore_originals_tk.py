@@ -70,3 +70,22 @@ def test_a_mark_set_since_refuses_and_changes_nothing(scan_window, dialogs):  # 
     assert not window._restore_scan_originals()
     assert "• Ben: Markierungen" in dialogs["errors"][0] and "nichts verändert" in dialogs["errors"][0]
     assert pdf_texts(folder / "a.pdf") == ["A 2", "A 1", "A 3"]
+
+
+def test_the_button_row_fits_into_the_smallest_window(scan_window):  # noqa: F811
+    window, _folder = scan_window
+    window.root.geometry("980x640")  # the app's minimum size
+    settle(window, 250)
+
+    def buttons(widget):
+        for child in widget.winfo_children():
+            if child.winfo_class() == "TButton":
+                yield child
+            yield from buttons(child)
+
+    right = window.root.winfo_rootx() + window.root.winfo_width()
+    row = {button.cget("text"): button for button in buttons(window._scan_workshop_view)}
+    for text in ("Zurück zur Klausur", "Auto-Korrektur…", "Originale wiederherstellen…", "Verwerfen", "Änderungen übernehmen"):
+        button = row[text]
+        assert button.winfo_ismapped() and button.winfo_width() >= button.winfo_reqwidth(), text
+        assert button.winfo_rootx() + button.winfo_width() <= right, text

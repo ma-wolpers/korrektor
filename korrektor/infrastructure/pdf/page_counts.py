@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from korrektor.core.domain.models import StudentExam
+from korrektor.infrastructure.pdf.pdf_document_writer import ends_with_stats_page
 from korrektor.infrastructure.pdf.pdf_io import open_pdf
 from korrektor.infrastructure.pdf.pdf_sources import close_quietly
 
@@ -49,18 +50,22 @@ def page_count_mismatches(folder: Path, students: Iterable[StudentExam], sources
     """
     found = []
     for student in students:
-        actual = _scan_pages((sources or {}).get(student.student_id, folder / student.pdf_filename), student)
+        actual = _scan_pages((sources or {}).get(student.student_id, folder / student.pdf_filename))
         if actual != student.pdf_page_count:
             found.append(PageCountMismatch(student, actual))
     return found
 
 
-def _scan_pages(path: Path, student: StudentExam) -> int | None:
-    """Pages of the scan in ``path`` (an appended Auswertungsseite is none), ``None`` if it cannot be read."""
+def _scan_pages(path: Path) -> int | None:
+    """Pages of the scan in ``path``, ``None`` if it cannot be read.
+
+    An appended Auswertungsseite is recognised by its marker in the file, not
+    by the exam data: whether both agree is checked where that page is changed.
+    """
     document = None
     try:
         document = open_pdf(path)
-        return document.page_count - (1 if student.stats_report_appended else 0)
+        return document.page_count - (1 if ends_with_stats_page(document) else 0)
     except Exception:
         return None
     finally:

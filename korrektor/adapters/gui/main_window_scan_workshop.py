@@ -8,7 +8,6 @@ from korrektor.adapters.gui.dialog_services import choicedialog, messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.gui.local_keys import ENTER, bind_widget_keys
 from korrektor.adapters.gui.nav_dropdown import NavDropdown
-from korrektor.adapters.gui.scan_workshop_session import ScanWorkshopSession
 from korrektor.adapters.gui.scan_workshop_texts import PAGE_LIST_COLUMNS, scan_key_help_text
 from korrektor.adapters.gui.ui_intents import UiIntent
 from bw_gui.dialogs import ChoiceOption
@@ -166,18 +165,22 @@ class MainWindowScanWorkshopMixin:
         )
 
     def _start_scan_workshop(self) -> None:
-        """Enter the Scan-Werkstatt for the open exam (fresh session, no pending edits); the key line is read from the bindings."""
+        """Enter the Scan-Werkstatt for the open exam (fresh session, no pending edits); the key line is read from the bindings.
+
+        PDFs that do not fit the exam data are reported at once (`_ask_about_page_counts`).
+        """
         if self._current_exam is None or not self._current_exam.students:
             messagebox.showinfo("Hinweis", "Bitte zuerst eine Klausur öffnen.")
             return
         self._stop_correction_mode(silent=True)
         self._scan_view.key_help_var.set(scan_key_help_text(self._runtime_shortcuts.shortcut_for_intent))
-        self._scan_session = ScanWorkshopSession(self._current_exam.students)
+        self._scan_session = self._checked_scan_session()
         self._scan_view.super_cache.clear()
         self._scan_view.superpage_button.configure(text="Superseite")
         self._show_view("scan_workshop")
         self._render_scan_workshop()
         self._status_var.set("Scan-Werkstatt aktiv")
+        self._ask_about_page_counts()
 
     def _new_scan_session_keeping_view(self, *, applied: bool = False) -> None:
         """Fresh session after apply/undo/redo, keeping crosshair, person, page position and the Superseiten-Modus.
@@ -188,7 +191,7 @@ class MainWindowScanWorkshopMixin:
         page numbers are unknown there) - a new Auto-Korrektur finds them again.
         """
         old = self._scan_session
-        session = ScanWorkshopSession(self._current_exam.students)
+        session = self._checked_scan_session()
         if old is not None:
             if applied:
                 session.carry_slots_from(old)

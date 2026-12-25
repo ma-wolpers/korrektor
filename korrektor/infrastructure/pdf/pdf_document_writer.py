@@ -121,17 +121,17 @@ def read_trailing_page_marker(pdf_path: Path) -> str | None:
     """
     document = open_pdf(pdf_path)
     try:
-        if document.page_count == 0:
-            return None
-        page = document.load_page(document.page_count - 1)
-        for annot in page.annots() or []:
-            info = annot.info or {}
-            subject = str(info.get("subject", ""))
-            if subject == KORREKTOR_STATS_PAGE_MARKER:
-                return subject
-        return None
+        return KORREKTOR_STATS_PAGE_MARKER if ends_with_stats_page(document) else None
     finally:
         document.close()
+
+
+def ends_with_stats_page(document: fitz.Document) -> bool:
+    """Whether the last page carries the Korrektor marker of an Auswertungsseite (also for an already open PDF)."""
+    if document.page_count == 0:
+        return False
+    page = document.load_page(document.page_count - 1)
+    return any(str((annot.info or {}).get("subject", "")) == KORREKTOR_STATS_PAGE_MARKER for annot in page.annots() or [])
 
 
 def drop_trailing_page(document: fitz.Document) -> None:

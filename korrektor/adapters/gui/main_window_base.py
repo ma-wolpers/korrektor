@@ -78,6 +78,7 @@ class MainWindowBase(BwBaseWindow):
         # Scan-Werkstatt: pending edits (Tk-free session) and its widgets.
         self._scan_session = None
         self._scan_auto_run = None
+        self._scan_mismatches = []
         self._scan_view = None
         self._pending_student_names: dict[str, str] = {}
         self._pdf_documents = PdfDocumentCache()  # every view opens student PDFs through this (S2)

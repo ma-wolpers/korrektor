@@ -419,14 +419,14 @@ def test_superpage_moves_grundseiten_and_refuses_mixed_positions():
     session = _with_slots()
     session.set_superpage(True)
     assert session.move_problem(1) == "mixed_slots" and not session.move_page(1)  # position 2: GS 2 and (b) GS 3
-    session.locked.add("b.pdf")
+    session.locked["b.pdf"] = "Test"
     assert session.move_page(1) and session.position == 2
     assert session.states["a.pdf"].order == [1, 2, 3, 4] and _numbers(session, "c.pdf") == [1, 2, 3] and session.states["c.pdf"].order == [2, 1, 3]
 
 
 def test_locked_person_with_recognised_page_changes_nobody():
     session = _with_slots()
-    session.locked.add("a.pdf")
+    session.locked["a.pdf"] = "Test"
     assert not session.rotate_by(1.0) and not session.move_page(1) and session.target_edits() == []
 
 

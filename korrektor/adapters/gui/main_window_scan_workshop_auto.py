@@ -47,7 +47,7 @@ class MainWindowScanWorkshopAutoMixin:
             return
         persons = [pdf for pdf in session.pdfs if pdf not in session.locked]
         if not persons:
-            messagebox.showinfo("Auto-Korrektur", "Alle Personen sind gesperrt (Auswertungsseite angehängt).")
+            messagebox.showinfo("Auto-Korrektur", "Alle Personen sind gesperrt:\n" + bullet_listing(session.lock_lines()))
             return
         text = (
             "Korrektor erkennt die Grundseiten, sortiert sie, dreht sie gerade (auch über Kopf), legt sie deckungsgleich "
@@ -58,7 +58,7 @@ class MainWindowScanWorkshopAutoMixin:
         if session.changed_pdfs():
             text += f"\n\nDie offenen Änderungen bei {len(session.changed_pdfs())} Person(en) werden dabei ersetzt."
         if session.locked:
-            text += f"\n\n{len(session.locked)} Person(en) mit angehängter Auswertungsseite bleiben unverändert."
+            text += "\n\nGesperrt sind und unverändert bleiben:\n" + bullet_listing(session.lock_lines())
         choice = choicedialog.askchoice(
             "Auto-Korrektur",
             text,
@@ -129,7 +129,8 @@ class MainWindowScanWorkshopAutoMixin:
         try:
             changed = session.apply_auto_plan(result.plans, result.slot_count)
         except ValueError as exc:
-            messagebox.showerror("Auto-Korrektur", f"Der Vorschlag ist unvollständig:\n{exc}\n\nEs wurde nichts verändert.")
+            messagebox.showerror("Auto-Korrektur", f"{exc}\n\nEs wurde nichts verändert. Bitte die Scan-Werkstatt verlassen und neu öffnen.")
+            self._status_var.set("Auto-Korrektur abgebrochen - nichts verändert")
             return
         session.go_first_review()
         self._render_scan_workshop()
