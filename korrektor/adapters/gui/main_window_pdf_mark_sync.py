@@ -84,13 +84,20 @@ class MainWindowPdfMarkSyncMixin:
         return self.deps.pdf_mark_state_repository.pending(self._pdf_folder(), wanted)
 
     def _write_pdf_marks(self, exam: ExamProject, pdf: str, marks: PdfMarks) -> None:
-        """Write the marks of ``pdf`` from ``exam`` and record the new state; raises if the write fails (file unchanged)."""
+        """Write the marks of ``pdf`` from ``exam`` and record the new state; raises if the write fails (file unchanged).
+
+        The write is no history step, so it is noted in `OwnRewrites`: an undo
+        of the Scan-Werkstatt must not take it for a foreign change.
+        """
         self._pdf_documents.invalidate([pdf])  # the preview reads the rewritten file afterwards
         annotations = [item for item in exam.pdf_annotations if item.student_pdf == pdf]
         student = next((item for item in exam.students if item.pdf_filename == pdf), None)
         if student is None:
             raise ValueError("gehört zu keiner Person dieser Klausur")
-        outside = write_marks_into_pdf(self._pdf_folder() / pdf, student, annotations, self._build_correction_templates(exam))
+        path = self._pdf_folder() / pdf
+        identity = self.deps.own_rewrites.identity(path)
+        outside = write_marks_into_pdf(path, student, annotations, self._build_correction_templates(exam))
+        self.deps.own_rewrites.note(path, identity)
         self.deps.pdf_mark_state_repository.record(
             self._pdf_folder(), {pdf: (marks.fingerprint, [item.annotation_id for item in outside])}
         )

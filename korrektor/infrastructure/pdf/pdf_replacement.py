@@ -6,7 +6,9 @@ Layout per apply action (its own namespace, so several actions never collide):
     <Klausurordner>/.korrektor_originale/<aid>/bearbeitet/<Name>.pdf   edited version while undone
 
 Hashes recorded at apply time guard undo/redo: undo only runs if the live
-file is still this action's result, redo only if it is still the original
+file is still this action's result, redo only if it is still the original -
+or that file written again by Korrektor itself, which the caller's
+``is_same`` knows (`own_rewrites.OwnRewrites`)
 (``B``'s original is ``A``'s result, so the chains fit together). Every
 multi-file step is all-or-nothing with rollback; files that cannot be
 restored are reported in `ScanWorkshopApplyError.leftover_files`. A hard
@@ -124,23 +126,27 @@ def _rollback_apply(done, temp_by_target) -> list[Path]:
     return leftovers
 
 
-def undo_replacements(records: list[ReplacementRecord], after: Callable[[], None]) -> None:
+SameFile = Callable[[Path, str], bool]
+"""``is_same(path, hash)``: does the file still stand for the content with that hash?"""
+
+
+def undo_replacements(records: list[ReplacementRecord], after: Callable[[], None], is_same: SameFile) -> None:
     """Put the originals back (edited versions to ``bearbeitet/``), then ``after()``; all or nothing."""
-    _swap_all(records, live_hash="edited", after=after)
+    _swap_all(records, live_hash="edited", after=after, is_same=is_same)
 
 
-def redo_replacements(records: list[ReplacementRecord], after: Callable[[], None]) -> None:
+def redo_replacements(records: list[ReplacementRecord], after: Callable[[], None], is_same: SameFile) -> None:
     """Put the edited versions back (originals to ``roh/``), then ``after()``; all or nothing."""
-    _swap_all(records, live_hash="original", after=after)
+    _swap_all(records, live_hash="original", after=after, is_same=is_same)
 
 
-def _swap_all(records: list[ReplacementRecord], *, live_hash: str, after: Callable[[], None]) -> None:
+def _swap_all(records: list[ReplacementRecord], *, live_hash: str, after: Callable[[], None], is_same: SameFile) -> None:
     """Hash-check every live file first, then do all moves and ``after()``; any error moves the finished ones back (leftovers reported)."""
     for record in records:
         expected = record.edited_hash if live_hash == "edited" else record.original_hash
-        if not query.exists(record.target) or file_hash(record.target) != expected:
+        if not query.exists(record.target) or not is_same(record.target, expected):
             raise ScanWorkshopApplyError(
-                RuntimeError(f"{record.target.name} wurde seitdem verändert - Rückgängig/Wiederholen abgebrochen."), []
+                RuntimeError(f"{record.target.name} wurde seitdem außerhalb von Korrektor verändert oder gelöscht. Es wurde nichts zurückgenommen."), []
             )
     moves: list[tuple[Path, Path]] = []
     for record in records:

@@ -70,12 +70,12 @@ class UiIntentControllerPdfReplacementMixin:
         def _undo() -> None:
             """Swap the originals back (hash-checked), then write the payload from before the change."""
             release()
-            undo_replacements(records, after=lambda: repo.write_exam_payload(exam_file, before_payload))
+            undo_replacements(records, after=lambda: repo.write_exam_payload(exam_file, before_payload), is_same=self._deps.own_rewrites.is_same)
 
         def _redo() -> None:
             """Swap the new versions back in (hash-checked), then write the payload from after the change."""
             release()
-            redo_replacements(records, after=lambda: repo.write_exam_payload(exam_file, after_payload))
+            redo_replacements(records, after=lambda: repo.write_exam_payload(exam_file, after_payload), is_same=self._deps.own_rewrites.is_same)
 
         backup = action_dir.relative_to(folder) if pdfs else None
         self._record_history_action(

@@ -19,6 +19,7 @@ from korrektor.core.usecases.load_exam_usecase import LoadExamUseCase
 from korrektor.core.usecases.save_score_usecase import SaveScoreUseCase
 from korrektor.core.usecases.set_reading_complete_usecase import SetReadingCompleteUseCase
 from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
+from korrektor.infrastructure.pdf.own_rewrites import OwnRewrites
 from korrektor.infrastructure.repositories.csv_score_export_repository import CsvScoreExportRepository
 from korrektor.infrastructure.repositories.csv_score_repository import CsvScoreRepository
 from korrektor.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, JsonAppSettingsRepository
@@ -52,6 +53,7 @@ class GuiDependencies:
     settings_repository: JsonAppSettingsRepository
     runtime_settings: AppRuntimeSettings
     undo_history: UndoHistory
+    own_rewrites: OwnRewrites
     app_info: AppInfo
     shell_config: AppShellConfig
     blattwerk: BlattwerkBridge
@@ -101,6 +103,7 @@ def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
         settings_repository=settings_repository,
         runtime_settings=runtime_settings,
         undo_history=undo_history,
+        own_rewrites=OwnRewrites(),
         app_info=APP_INFO,
         shell_config=AppShellConfig(
             title=APP_INFO.window_title,

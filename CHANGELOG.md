@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Behoben: Strg+Z nach „Änderungen übernehmen“ verweigerte sich, obwohl niemand die PDFs angefasst hatte.** Hatte Korrektor inzwischen selbst Symbole in eine PDF geschrieben, hielt er das für eine fremde Änderung. Jetzt lässt sich der Schritt zurücknehmen und wiederholen, auch wenn dazwischen Auswertungsseiten angehängt oder entfernt wurden. Hat ein anderes Programm eine PDF geändert, wird weiterhin nichts überschrieben.
 - **Die Pfeiltasten funktionieren nach jeder Auswahlliste wieder.** Wer in „Grundseite“, „Abgabe“, „Seite“ oder „Aufgabe“ den schon gewählten Eintrag anklickte, blieb in der Liste hängen: ←/→ taten nichts, und ↓ öffnete die Liste erneut, statt weiterzublättern. Solange eine Liste offen ist, lösen Tasten wie Einfg oder Strg+← auch nichts mehr auf der Seite dahinter aus.
 - **Die Auswertung rechnet nur mit den Seiten, die da sind.** Fehlt jemandem die Seite zu einer Aufgabe, zählt sie weder bei den Punkten noch beim Maximum: 24 von 30 Punkten sind 80 %, auch wenn die ganze Klausur 40 hat. Kategorien, Klassenschnitt und eingefügte Werte (Punkte, Prozent, Note) rechnen genauso. In den Tabellen steht dann „entfällt“, auf der Feedbackseite zusätzlich „Ohne Aufgabe 4a (Seite fehlt im Scan)“.
   - Das gilt für jede Aufgabe, zu der eine Person keinen Bereich hat, also auch für eine, die nur bei anderen auf einer Einzelseite liegt.

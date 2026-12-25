@@ -36,7 +36,22 @@ class UiIntentControllerStudentResultPdfExportMixin:
     `rename_students_immediate`: ein `HistoryAction` pro Aufruf,
     Alles-oder-nichts-Vorprüfung vor jeder Mutation, vollständiges
     Rollback bei einem Fehler mitten im Batch.
+
+    Undo/Redo/Rollback setzen nur die letzte Seite um, statt eine alte Datei
+    zurückzuholen: gleiche Seiten, andere Bytes. `_same_pdf_as_before` hält
+    das in `OwnRewrites` fest, sonst hielte ein früherer Scan-Werkstatt-Schritt
+    die Datei beim Rückgängigmachen für fremd verändert.
     """
+
+    def _pdf_identities(self, exam: ExamProject, pdf_filenames: Sequence[str]) -> dict[Path, str]:
+        """``{PDF path: identity}`` (`OwnRewrites`) of the files as they are now."""
+        paths = [Path(exam.folder_path) / name for name in pdf_filenames]
+        return {path: self._deps.own_rewrites.identity(path) for path in paths}
+
+    def _same_pdf_as_before(self, identities: dict[Path, str]) -> None:
+        """Note that these files hold their earlier content again (after undo, redo or rollback)."""
+        for path, identity in identities.items():
+            self._deps.own_rewrites.note(path, identity)
 
     @staticmethod
     def _resolve_student_pdf_paths_or_none(
@@ -117,6 +132,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
             return None
 
         applied: list[tuple[StudentExam, bytes | None, bytes]] = []
+        identities_before = self._pdf_identities(exam, [student.pdf_filename for student, _path in resolved])
 
         def _rollback_applied() -> None:
             """Undo every append/replace already performed in this batch call, in reverse order."""
@@ -126,6 +142,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
                     remove_trailing_page(prev_path)
                 else:
                     append_marked_stats_page(prev_path, prev_before_bytes, replace_existing=True)
+            self._same_pdf_as_before(identities_before)
 
         for student, pdf_path in resolved:
             result = self.compute_student_result_for_exam(exam=exam, student_id=student.student_id, scores=scores)
@@ -160,6 +177,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
         after_payload = updated.to_dict()
 
         pdf_filenames = [student.pdf_filename for student, _b, _a in applied]
+        identities_after = self._pdf_identities(exam, pdf_filenames)
         # (pdf_filename, before_bytes, after_bytes, replace_existing_on_redo) - `replace_existing`
         # for redo is fixed here (the state *before* this action, i.e. whether a page already
         # existed when it originally ran), not re-derived from anything that could later change.
@@ -176,6 +194,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
                     remove_trailing_page(pdf_path)
                 else:
                     append_marked_stats_page(pdf_path, before_bytes, replace_existing=True)
+            self._same_pdf_as_before(identities_before)
             self._write_exam_payload(exam_file, before_payload)
 
         def _redo() -> None:
@@ -183,6 +202,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
             for pdf_filename, _before_bytes, after_bytes, replace_on_redo in entries:
                 pdf_path = Path(exam.folder_path) / pdf_filename
                 append_marked_stats_page(pdf_path, after_bytes, replace_existing=replace_on_redo)
+            self._same_pdf_as_before(identities_after)
             self._write_exam_payload(exam_file, after_payload)
 
         description = (
@@ -226,12 +246,14 @@ class UiIntentControllerStudentResultPdfExportMixin:
             return None
 
         applied: list[tuple[StudentExam, bytes]] = []
+        identities_before = self._pdf_identities(exam, [student.pdf_filename for student, _path in resolved])
 
         def _rollback_applied() -> None:
             """Re-append every page already removed in this batch call, in reverse order."""
             for prev_student, prev_bytes in reversed(applied):
                 prev_path = Path(exam.folder_path) / prev_student.pdf_filename
                 append_marked_stats_page(prev_path, prev_bytes, replace_existing=False)
+            self._same_pdf_as_before(identities_before)
 
         for student, pdf_path in resolved:
             before_bytes = read_trailing_page_bytes(pdf_path)
@@ -260,6 +282,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
         after_payload = updated.to_dict()
 
         pdf_filenames = [student.pdf_filename for student, _b in applied]
+        identities_after = self._pdf_identities(exam, pdf_filenames)
         removed_entries = [(student.pdf_filename, before_bytes) for student, before_bytes in applied]
 
         def _undo() -> None:
@@ -267,6 +290,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
             for pdf_filename, page_bytes in removed_entries:
                 pdf_path = Path(exam.folder_path) / pdf_filename
                 append_marked_stats_page(pdf_path, page_bytes, replace_existing=False)
+            self._same_pdf_as_before(identities_before)
             self._write_exam_payload(exam_file, before_payload)
 
         def _redo() -> None:
@@ -274,6 +298,7 @@ class UiIntentControllerStudentResultPdfExportMixin:
             for pdf_filename, _page_bytes in removed_entries:
                 pdf_path = Path(exam.folder_path) / pdf_filename
                 remove_trailing_page(pdf_path)
+            self._same_pdf_as_before(identities_after)
             self._write_exam_payload(exam_file, after_payload)
 
         description = (
