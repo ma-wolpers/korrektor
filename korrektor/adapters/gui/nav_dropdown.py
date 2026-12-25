@@ -17,10 +17,9 @@ source of truth. All programmatic changes go through bw-gui's
 ``combobox_selection.set_index(..., notify=False)``: they update bw-gui's remembered
 value and never call the pick handler. The handler runs for user picks only.
 
-It is also the one place that hands the keyboard focus back to the window when the
-list closes (`_on_focus_gained`): Tk leaves it on the combobox, where ←/→ do nothing
-and ↓ opens the list again. The views used to do that in their pick handlers, which
-never run when the user picks the entry that is already selected.
+It also asks bw-gui to give the keyboard focus back to the window when the list closes
+(``release_focus_after_list``), so ↑/↓/←/→ work again. Pick handlers never do that
+themselves: they do not run when the user picks the entry that is already selected.
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Sequence
 from typing import Any
 
-from bw_gui.runtime import combobox_selection, on_combobox_select, on_focus_change, ui, widgets
+from bw_gui.runtime import combobox_selection, on_combobox_select, release_focus_after_list, ui, widgets
 
 EMPTY_LABEL = "–"
 
@@ -62,9 +61,8 @@ class NavDropdown:
         self._labels: list[str] = []
         self._selected: Hashable | None = None
         self._on_pick = on_pick
-        self._list_took_focus = False
         on_combobox_select(self.widget, self._on_select)
-        on_focus_change(self.widget, on_gained=self._on_focus_gained, on_lost=self._on_focus_lost)
+        release_focus_after_list(self.widget)
 
     @property
     def keys(self) -> tuple[Hashable, ...]:
@@ -114,26 +112,6 @@ class NavDropdown:
         self._selected = key
         combobox_selection.set_index(self.widget, index)
         return key
-
-    def _on_focus_lost(self, _change: Any) -> None:
-        """Remember whether the focus went to the combobox's own open list (ttk state ``pressed`` while it is open)."""
-        self._list_took_focus = self.widget.instate(["pressed"])
-
-    def _on_focus_gained(self, _change: Any) -> None:
-        """The list closed (any entry picked, the same one too, or none): give the focus back to the window.
-
-        Reaching the combobox with Tab does not count, there the focus stays. The
-        hand-over waits for idle, so a pick handler that focuses a field of its own
-        (correction: the points field) wins.
-        """
-        if self._list_took_focus:
-            self._list_took_focus = False
-            self.widget.after_idle(self._return_focus_to_window)
-
-    def _return_focus_to_window(self) -> None:
-        """Focus the window if the closed combobox still has the focus (↑/↓/←/→ and Entf then work again)."""
-        if self.widget.instate(["focus", "!pressed"]):
-            self.widget.winfo_toplevel().focus_set()
 
     def _on_select(self, change: Any) -> None:
         """bw-gui pick report: forward a user pick of a different entry as its key.

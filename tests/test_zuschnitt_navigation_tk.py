@@ -13,6 +13,7 @@ from bw_gui.runtime import combobox_selection
 def _pick(dropdown, key) -> None:
     """Pick ``key`` like a user would (the bw-gui pick handler runs synchronously)."""
     combobox_selection.set_index(dropdown.widget, dropdown.keys.index(key), notify=True)
+    dropdown.widget.winfo_toplevel().focus_set()  # a real pick ends so (bw-gui `release_focus_after_list`, test_nav_dropdown_focus_tk)
 
 
 def _open(window, folder, pages: dict[str, int]):
