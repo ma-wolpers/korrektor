@@ -99,7 +99,9 @@ class MainWindowExtraPagesMixin:
         self._show_current_extra_page()
 
     def _toggle_zuschnitt_step(self) -> None:
-        """Step button: Schritt 1 (Superseiten) ↔ Schritt 2 (Einzelseiten); an armed "Bereich neu ziehen" does not carry over."""
+        """Step button: Schritt 1 (Superseiten) ↔ Schritt 2 (Einzelseiten); saves the selected region first, an armed "Bereich neu ziehen" does not carry over."""
+        if not self._commit_reading_fields_if_possible():
+            return
         self._clear_pending_redraw()
         if self._extra_mode_active:
             self._start_reading_mode()
@@ -107,7 +109,17 @@ class MainWindowExtraPagesMixin:
             self._start_extra_mode()
 
     def _on_extra_all_pages_switch(self, requested: bool) -> None:
-        """Switch "Auch Seiten mit Superseiten-Bereich": rebuild the walk, keeping the position.
+        """Switch "Auch Seiten mit Superseiten-Bereich": save the selected region, then show the other walk.
+
+        A rejected input flips the switch back.
+        """
+        if self._extra_mode_active and not self._commit_reading_fields_if_possible():
+            self._extra_all_pages_var.set(not requested)
+            return
+        self._show_extra_walk(requested)
+
+    def _show_extra_walk(self, requested: bool) -> None:
+        """Rebuild the Schritt-2 walk (``requested`` = all pages), keeping the position.
 
         The same student/page if it is still in the walk, else the next entry after
         it, else the first (`cursor_after_resequence`); the dropdowns follow on render.

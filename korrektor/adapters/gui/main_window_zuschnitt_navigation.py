@@ -107,11 +107,11 @@ class MainWindowZuschnittNavigationMixin:
             self._attach_hover_help(button, label=label, intent=intent)
         widgets.Label(parent, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
         self._abgabe_step_button(parent, "◄", -1, "Vorherige Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_LEFT).pack(side=ui.LEFT, padx=(0, 4))
-        student_dropdown = NavDropdown(parent, width=20, on_pick=on_student_pick)
+        student_dropdown = NavDropdown(parent, width=20, on_pick=lambda key: self._pick_after_saving(on_student_pick, key))
         student_dropdown.widget.pack(side=ui.LEFT)
         self._abgabe_step_button(parent, "►", 1, "Nächste Abgabe, gleiche Seite", UiIntent.DETAIL_NAVIGATE_RIGHT).pack(side=ui.LEFT, padx=(4, 0))
         widgets.Label(parent, text="Seite", style="Muted.TLabel").pack(side=ui.LEFT, padx=(10, 4))
-        page_dropdown = NavDropdown(parent, width=9, on_pick=on_page_pick)
+        page_dropdown = NavDropdown(parent, width=9, on_pick=lambda key: self._pick_after_saving(on_page_pick, key))
         page_dropdown.widget.pack(side=ui.LEFT)
         return student_dropdown, page_dropdown
 
@@ -139,20 +139,33 @@ class MainWindowZuschnittNavigationMixin:
         return None
 
     def _change_zuschnitt_abgabe(self, delta: int, *, exact: bool = False) -> None:
-        """←/→ and ◄/► (``exact=False``), Strg+←/→ (``exact=True``) in whichever step is shown."""
+        """←/→ and ◄/► (``exact=False``), Strg+←/→ (``exact=True``) in whichever step is shown; saves the selected region first."""
         step = self._zuschnitt_step()
+        if step is None or not self._commit_reading_fields_if_possible():
+            return
         if step == "extra":
             self._change_extra_student(delta, exact=exact)
-        elif step == "reading":
+        else:
             self._change_reading_student(delta, exact=exact)
 
     def _change_zuschnitt_page(self, delta: int) -> None:
-        """↑/↓ and "▲ Seite"/"Seite ▼" in whichever step is shown."""
+        """↑/↓ and "▲ Seite"/"Seite ▼" in whichever step is shown; saves the selected region first."""
         step = self._zuschnitt_step()
+        if step is None or not self._commit_reading_fields_if_possible():
+            return
         if step == "extra":
             self._change_extra_page(delta)
-        elif step == "reading":
+        else:
             self._change_reading_page(delta)
+
+    def _pick_after_saving(self, pick, key: Hashable) -> None:
+        """A dropdown pick of either step: save the selected region, then go; a rejected input keeps page and dropdown."""
+        if self._commit_reading_fields_if_possible():
+            pick(key)
+        elif self._extra_mode_active:
+            self._sync_extra_nav_dropdowns()
+        else:
+            self._sync_reading_nav_dropdowns()
 
     def _report_no_other_abgabe(self, page: int, scope: str = "") -> None:
         """Strg+←/→ found nothing: say so in the status line, else the key would seem dead."""

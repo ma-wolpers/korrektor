@@ -16,7 +16,7 @@ _OTHER_GROUP_TEXT = "Weitere Aufgaben"
 
 
 class TaskChecklistRejected(Exception):
-    """Raised from a checkbox callback so bw-gui rolls the tick back (the text could not be parsed)."""
+    """Raised from a checkbox callback so bw-gui rolls the tick back (the text could not be parsed or saved)."""
 
 
 class MainWindowTaskChecklistMixin:
@@ -31,17 +31,18 @@ class MainWindowTaskChecklistMixin:
     with `format_task_specs` (via `_show_task_specs_in_editor`; reading goes
     through `_task_editor_text` - both the editor's only access points); a whole-task reference (``2``, ``1-4``) is
     parsed as its subtasks (`_parse_task_editor_text`), so it ticks them and
-    a tick rewrites it as those subtasks. Nothing is saved: Enter, leaving the field or
-    "Speichern" commits, exactly as in Schritt 1. The checkboxes are bw-gui
-    `Checkbox`es (staged selection: their callback only changes local
-    presentation state).
+    a tick rewrites it as those subtasks. The tick is then saved at once
+    through the editor's one commit path (user decision: no extra Enter); if
+    saving is rejected or declined, text and tick go back. Unticking the last
+    task saves nothing yet, because a region needs a task: the next tick or
+    leaving the field does. The checkboxes are bw-gui `Checkbox`es whose tick
+    applies directly (its rule R8: content, no submit action).
 
     With a linked Blattwerk exam the list offers the catalog's codes grouped
     by task (number and title from the `.kbw`, at most four per row), then
     the exam's other tasks (`catalog_tasks.checklist_groups`); a tick still
-    writes only the code - the catalog points are filled when saving. Since
-    a tick needs an explicit commit, the checklist and "Speichern" are always
-    shown together (`_place_task_checklist`).
+    writes only the code - the catalog points are filled when saving. The
+    checklist and "Speichern" are always shown together (`_place_task_checklist`).
 
     The list has its full height and no scrolling of its own: it sits in the
     editor column, which already scrolls as a whole (`_reading_editor_panel`)
@@ -72,7 +73,7 @@ class MainWindowTaskChecklistMixin:
         return self._detail_submode == "extra" or (exam is not None and exam.blattwerk is not None)
 
     def _place_task_checklist(self) -> None:
-        """Show or hide the checklist together with "Speichern" (a tick changes only the text, so it needs that button).
+        """Show or hide the checklist together with "Speichern".
 
         The only place that packs either of the two; called by
         `_set_detail_submode` and on every checklist refresh, so linking or
@@ -163,16 +164,25 @@ class MainWindowTaskChecklistMixin:
         named = {item.code for item in result.items}
         for code, variable in self._task_check_vars.items():
             variable.set(code in named)
-        hint = "Mit Enter oder „Speichern“ übernehmen." if self._selected_region_id else "Erst einen Bereich ziehen oder auswählen."
+        if self._selected_region_id is None:
+            hint = "Erst einen Bereich ziehen oder auswählen."
+        else:
+            hint = "" if named else "Mindestens eine Aufgabe anhaken oder eintippen."
         deviations = blattwerk_texts.deviations_text(catalog_deviations(self._current_exam, result.items)) if self._current_exam else ""
         self._task_checklist_hint_var.set(" · ".join(filter(None, [deviations, hint])))
 
     def _on_task_checked(self, code: str, requested: bool) -> None:
-        """Checkbox callback: add/remove exactly ``code`` in the editor text, keep everything else (A1)."""
+        """Checkbox callback: add/remove exactly ``code`` in the editor text, keep everything else (A1), then save.
+
+        Raises:
+            TaskChecklistRejected: The text could not be parsed, or saving was
+                rejected or declined; bw-gui then takes the tick back.
+        """
         if self._selected_region_id is None:
             self._task_checklist_hint_var.set("Erst einen Bereich ziehen oder auswählen.")
             raise TaskChecklistRejected(code)
-        result = self._parse_task_editor_text(self._task_editor_text())
+        before = self._task_editor_text()
+        result = self._parse_task_editor_text(before)
         if result.error is not None:
             self._task_checklist_hint_var.set(f"Eingabe erst korrigieren: {result.error}")
             raise TaskChecklistRejected(code)
@@ -180,4 +190,7 @@ class MainWindowTaskChecklistMixin:
         if requested:
             items.append(TaskSpec(code, None))
         self._show_task_specs_in_editor(sorted(items, key=lambda item: task_sort_key(item.code)))
-        self._task_checklist_hint_var.set("Mit Enter oder „Speichern“ übernehmen.")
+        if items and not self._commit_reading_fields_if_possible():
+            self._show_task_text_in_editor(before)
+            raise TaskChecklistRejected(code)
+        self._sync_task_checklist_from_editor()

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from korrektor.adapters.gui.local_keys import ENTER, ESCAPE, bind_widget_keys
+from korrektor.adapters.gui.local_keys import DELETE, ENTER, ESCAPE, bind_widget_keys
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.zuschnitt_drafts import one_line_tasks
-from korrektor.core.domain.task_regions import tasks_of_region
 from korrektor.core.domain.task_spec import format_task_specs
 
 from bw_gui.runtime import on_focus_change, on_text_modified, on_treeview_select, treeview_selection, ui, widgets
@@ -77,14 +76,19 @@ class MainWindowRegionEditorMixin:
         bind_widget_keys(
             self._quick_tasks_entry,
             ((ENTER, "reading.tasks.commit", self._on_reading_fields_commit),
-             (ESCAPE, "reading.tasks.escape", self._on_reading_fields_escape)),
+             (ESCAPE, "reading.tasks.escape", self._on_reading_fields_escape),
+             (DELETE, "reading.tasks.delete", self._on_reading_fields_delete)),
         )
 
         self._form_tasks_text = ui.Text(self._task_input_container, height=4, wrap="word")
         # No Enter shortcut here: Enter must insert a newline between tasks
         # in Formular-Modus. Losing the focus is the commit path for this widget.
         on_focus_change(self._form_tasks_text, on_lost=self._on_reading_fields_focus_out)
-        bind_widget_keys(self._form_tasks_text, ((ESCAPE, "reading.form_tasks.escape", self._on_reading_fields_escape),))
+        bind_widget_keys(
+            self._form_tasks_text,
+            ((ESCAPE, "reading.form_tasks.escape", self._on_reading_fields_escape),
+             (DELETE, "reading.form_tasks.delete", self._on_reading_fields_delete)),
+        )
         # A selected draft keeps what the editor shows, however it changed (keys, paste, undo, code).
         self._quick_tasks_var.trace_add("write", lambda *_args: self._remember_draft_text())
         on_text_modified(self._form_tasks_text, lambda _text: self._remember_draft_text())
@@ -102,8 +106,8 @@ class MainWindowRegionEditorMixin:
 
         self._region_actions = widgets.Frame(self._regions_editor, style="Surface.TFrame")
         self._region_actions.pack(fill=ui.X, pady=(6, 0))
-        # Shown together with the task checklist (`_place_task_checklist`), since a
-        # tick needs an explicit commit; Enter/leaving the field commits in both steps.
+        # Shown together with the task checklist (`_place_task_checklist`). Everything is saved
+        # without it (Enter, leaving the field or the region, a tick).
         self._save_region_button = widgets.Button(
             self._region_actions,
             text="Speichern",
@@ -174,8 +178,7 @@ class MainWindowRegionEditorMixin:
         for region in self._current_exam.regions:
             if region.student_pdf != student_pdf or (step2 and region.page_number != page_number):
                 continue
-            tasks = tasks_of_region(self._current_exam, region)
-            tasks_text = format_task_specs([(task.code, task.max_points, task.is_bonus) for task in tasks]) or "-"
+            tasks_text = format_task_specs(self._specs_of_region(region)) or "-"
             row_id = self._regions_tree.insert("", ui.END, values=(self._format_area_label(region.assigned_area_codes), tasks_text, region.page_number))
             self._region_tree_rows[row_id] = ("region", region.region_id)
 

@@ -150,6 +150,9 @@ class MainWindowReadingMixin:
         if not self._reading_active:
             self._superpage_var.set(False)
             return
+        if not self._commit_reading_fields_if_possible():
+            self._superpage_var.set(not self._superpage_var.get())
+            return
         if bool(self._superpage_var.get()):
             self._reading_page = min(self._reading_page, self._max_available_page())
             self._status_var.set("Superseite aktiv")
@@ -213,14 +216,14 @@ class MainWindowReadingMixin:
         """Mark Einlesemodus complete for the current exam and leave the reading view.
 
         Refused while drafts without saved tasks are open (both steps): one
-        error dialog lists them (`_refuse_finish_with_open_drafts`). The
-        selected draft's typed tasks are committed first, since clicking a
+        error dialog lists them (`_refuse_finish_with_open_drafts`). What is
+        typed for the selected region or draft is committed first, since clicking a
         button does not take the focus from the task field (no FocusOut
         commit); a rejected input stops here with its own message.
         """
         if not self._current_exam or not self._controller:
             return
-        if self._selected_region_kind == "draft" and not self._commit_reading_fields_if_possible():
+        if not self._commit_reading_fields_if_possible():
             return
         if self._refuse_finish_with_open_drafts():
             return

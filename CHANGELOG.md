@@ -1,9 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Im Zuschnitt ist kein Enter mehr nötig.** Der Rahmen wird gespeichert, sobald du den nächsten zeichnest, einen anderen anklickst, blätterst, den Schritt wechselst oder den Zuschnitt verlässt. Ein Häkchen in der Aufgabenliste speichert sofort. Stimmt eine Eingabe nicht, kommt eine Meldung, und du bleibst beim Rahmen.
+- **Entf löscht im Zuschnitt den ausgewählten Rahmen, auch wenn der Cursor im Aufgabenfeld steht.** Text löschst du dort mit der Rücktaste. Strg+Z und Strg+Y wirken jetzt ebenfalls im Aufgabenfeld.
 - **Rahmen im Zuschnitt anklicken und verschieben.** Ein Klick auf den Randstreifen eines Rahmens setzt den Cursor gleich in sein Aufgabenfeld. Ziehen am Randstreifen verschiebt den Rahmen, er bleibt dabei auf der Seite. In der Mitte eines Rahmens zeichnest du wie bisher einen neuen, mit Alt auch auf dem Randstreifen.
   - Lägen Korrektursymbole danach außerhalb des Bereichs, fragt Korrektor vorher nach. Das gilt auch für „Bereich neu ziehen“.
-  - Beim Zeichnen des nächsten Rahmens und beim Anklicken eines anderen wird der bisherige gespeichert, ohne Enter.
 - **Behoben: Getippte Aufgaben eines gespeicherten Bereichs gingen verloren,** wenn man ohne Enter auf der Seite weiterklickte oder -zeichnete.
 - **Strg+Z gilt im Zuschnitt auch für offene (blaue) Rahmen.** Ziehen, neu ziehen und löschen lassen sich zurücknehmen und wiederholen. Schon getippte Aufgaben bleiben am Rahmen. Nach dem Speichern holt Strg+Z den offenen Rahmen samt Text zurück.
 - **Zoom im Zuschnitt.** In beiden Schritten vergrößern und verkleinern Strg+Mausrad, Strg++ und Strg+− oder die Knöpfe über der Seite; Strg+0 setzt auf 100 % zurück. Die Bildmitte bleibt stehen, und die Stufe bleibt beim Blättern erhalten.

@@ -3,17 +3,13 @@
 The steps themselves are recorded by the session (`scan_workshop_history`), the
 choice between them and the app-wide history is made by the controller
 (`UiIntentControllerHistoryMixin._next_step`). This mixin only tells the
-controller what applies in the current view, and draws the result.
+controller what applies in the current view, and draws the result; the keys
+themselves are handled for all views in `MainWindowShortcutsMixin._run_history_step`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from korrektor.adapters.undo import UndoScope
-
-from bw_gui.contracts.events import EventResult
-from bw_gui.runtime import accepts_text_input
 
 
 class MainWindowScanWorkshopUndoMixin:
@@ -40,26 +36,6 @@ class MainWindowScanWorkshopUndoMixin:
     def refresh_scan_edits(self) -> None:
         """Draw the Werkstatt again after a step of its pending edits (nothing is loaded)."""
         self._render_scan_workshop()
-
-    def _history_key_applies(self, event) -> bool:
-        """Whether Strg+Z/Strg+Y belong to the app and not to the focused text field.
-
-        A text field keeps its own undo, so correcting a typo never undoes an
-        app action. The degree and shift fields of the Werkstatt have none of
-        their own; there the keys work like anywhere else in the view.
-        """
-        widget = event.widget
-        if not accepts_text_input(widget):
-            return True
-        view = self._scan_view
-        return self._active_view == "scan_workshop" and widget in (view.degree_entry, *view.shift_entries)
-
-    def _run_history_step(self, step: Callable[[], bool]) -> EventResult:
-        """Strg+Z/Strg+Y and the menu: run ``controller.undo``/``redo``; a value just typed in a Werkstatt field counts first."""
-        if self._active_view == "scan_workshop" and not self._scan_auto_running():
-            self._flush_typed_scan_fields()
-        step()
-        return EventResult.HANDLED
 
     def _flush_typed_scan_fields(self) -> None:
         """Apply what was typed in a degree/shift field but is still waiting for its delay."""

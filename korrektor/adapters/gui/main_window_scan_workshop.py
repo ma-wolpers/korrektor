@@ -221,7 +221,13 @@ class MainWindowScanWorkshopMixin:
         self._status_var.set("Scan-Werkstatt verlassen")
 
     def _confirm_closing_exam(self) -> bool:
-        """Before the exam or the program closes: ask once about everything unsaved (Werkstatt edits, Zuschnitt drafts); ``True`` = go on."""
+        """Before the exam or the program closes: ask once about everything unsaved (Werkstatt edits, Zuschnitt drafts); ``True`` = go on.
+
+        Tasks typed in the Zuschnitt are saved first; if they are rejected,
+        that message is the only one and the Zuschnitt stays open.
+        """
+        if self._zuschnitt_step() is not None and not self._commit_reading_fields_if_possible():
+            return False
         if self._scan_session is not None and self._scan_session.changed_pdfs():
             return self._confirm_leave_scan_workshop(lost_drafts=self._open_drafts_listing())
         return self._confirm_discard_drafts()

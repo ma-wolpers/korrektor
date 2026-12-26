@@ -41,6 +41,9 @@ class MainWindowViewTransitionsMixin:
         self._refresh_active_student_label()
 
     def _leave_reading_view(self) -> None:
+        """Zuschnitt back to the detail view; saves the selected region first, a rejected input keeps the view."""
+        if not self._commit_reading_fields_if_possible():
+            return
         self._reading_active = False
         self._extra_mode_active = False
         self._superpage_var.set(False)

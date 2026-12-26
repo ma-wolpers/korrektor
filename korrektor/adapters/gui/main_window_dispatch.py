@@ -90,6 +90,17 @@ class MainWindowDispatchMixin:
         """
         self.root.focus_set()
 
+    def _on_reading_fields_delete(self, _event: object):
+        """Entf in the Aufgaben/Punkte editor deletes the selected region or draft, whatever is typed (user decision).
+
+        Text is deleted there with the Rücktaste. Without a selected region
+        the key stays the field's own.
+        """
+        if self._selected_region_id is None:
+            return None
+        self._delete_selected_region()
+        return EventResult.HANDLED
+
     def _on_left_key(self, _event: object) -> None:
         """Dispatch Left to the active mode's "previous" action (student/page)."""
         if self._arrow_keys_stay_in_field():

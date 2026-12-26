@@ -8,7 +8,7 @@ from korrektor.core.domain.catalog_tasks import catalog_deviations, with_catalog
 from korrektor.core.domain.models import ExamProject, RegionBox
 from korrektor.core.domain.page_coverage import pages_missing_markings
 from korrektor.core.domain.region_edit import RegionEditResult, apply_region_delete, apply_region_upsert, region_placement_error
-from korrektor.core.domain.task_regions import TaskChangePlan, plan_task_changes
+from korrektor.core.domain.task_regions import TaskChangePlan, plan_task_changes, region_label
 from korrektor.core.domain.task_spec import TaskSpec
 from korrektor.core.domain.validation import ExamConflictError, ExamStructureError
 
@@ -182,7 +182,8 @@ class UiIntentControllerRegionsMixin:
         except ExamStructureError as exc:
             messagebox.showerror("Bereich nicht gelöscht", str(exc))
             return exam
-        updated = self._save_region_edit(exam, result, description="Bereich gelöscht", note="")
+        label = next((region_label(region) for region in exam.regions if region.region_id == region_id), "?")
+        updated = self._save_region_edit(exam, result, description=f"Bereich gelöscht: {label}", note="")
         return exam if updated is None else updated
 
     def _save_region_edit(

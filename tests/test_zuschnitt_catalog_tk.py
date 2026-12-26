@@ -62,10 +62,7 @@ def test_step1_offers_the_catalog_grouped_and_saving_takes_its_points(catalog_wi
     assert window._task_check_vars["1A"].get() and window._task_check_vars["1B"].get()
     window._task_check_boxes["2"].invoke()
     settle(window)
-    assert window._quick_tasks_var.get() == "1A-B; 2"  # codes only, points come when saving
-
-    window._commit_reading_fields_if_possible()
-    settle(window)
+    assert window._quick_tasks_var.get() == "1A-B:2,3; 2:2"  # the tick saved, that filled in the points
     tasks = {task.code: task.max_points for task in window._current_exam.tasks}
     assert tasks == {"1A": 2.0, "1B": 3.0, "2": 2.0}
 

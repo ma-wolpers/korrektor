@@ -77,7 +77,7 @@ class MainWindowShortcutTableMixin:
         # `_history_key_applies`: a focused text field's own native undo (e.g.
         # WrappedTextField's Text(undo=True)) must win over the app's undo, so correcting a
         # typo never silently undoes an unrelated app action; the keystroke then stays the
-        # widget's. Exception: the Scan-Werkstatt fields, which have no undo of their own.
+        # widget's. Exception: the Scan-Werkstatt and Zuschnitt fields, which have no undo of their own.
         b(_k("Ctrl+Z"), lambda _e: self._run_history_step(self._controller.undo), binding_id="global.undo",
           intent=UiIntent.GLOBAL_UNDO, modes=_ALL_EDITOR, allow_when_text_input=True, applies_when=self._history_key_applies)
         b(_k("Ctrl+Y"), lambda _e: self._run_history_step(self._controller.redo), binding_id="global.redo",

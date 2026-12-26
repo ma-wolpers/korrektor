@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from korrektor.adapters.gui.laufkern_manifest_provider import build_runtime_shortcut_manifest
+from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.key_spec import KeySpec
 from bw_gui.contracts.keybinding import (
     UI_MODE_GLOBAL,
@@ -12,7 +13,7 @@ from bw_gui.contracts.keybinding import (
 )
 from bw_gui.laufkern import aggregate_completion, emit_tracking_artifact, verify_manifest, verify_reachability
 
-from bw_gui.runtime import ApplicationShortcutBinder, ui, widgets
+from bw_gui.runtime import ApplicationShortcutBinder, accepts_text_input, ui, widgets
 from bw_gui.runtime.overlay_stack import OverlayCategory, blocking, register_overlay
 
 
@@ -77,6 +78,32 @@ class MainWindowShortcutsMixin:
         if widget is None:
             return False
         return isinstance(widget, (ui.Entry, widgets.Entry, ui.Text, widgets.Combobox, ui.Spinbox))
+
+    def _history_key_applies(self, event) -> bool:
+        """Whether Strg+Z/Strg+Y belong to the app and not to the focused text field.
+
+        A text field keeps its own undo, so correcting a typo never undoes an
+        app action. The degree and shift fields of the Scan-Werkstatt and the
+        task editor of the Zuschnitt have none of their own; there the keys
+        work like anywhere else in the view.
+        """
+        widget = event.widget
+        if not accepts_text_input(widget):
+            return True
+        if self._active_view == "scan_workshop":
+            return widget in (self._scan_view.degree_entry, *self._scan_view.shift_entries)
+        return self._zuschnitt_step() is not None and widget in (self._quick_tasks_entry, self._form_tasks_text)
+
+    def _run_history_step(self, step: Callable[[], bool]) -> EventResult:
+        """Strg+Z/Strg+Y and the menu: run ``controller.undo``/``redo``; what was just typed in a field of the view counts first."""
+        if self._active_view == "scan_workshop" and not self._scan_auto_running():
+            self._flush_typed_scan_fields()
+        elif self._zuschnitt_step() is not None and not self._save_typed_tasks_before_history_step():
+            return EventResult.HANDLED
+        step()
+        if self._zuschnitt_step() is not None:
+            self._leave_unused_task_field()
+        return EventResult.HANDLED
 
     def _bind_runtime_shortcut(
         self,

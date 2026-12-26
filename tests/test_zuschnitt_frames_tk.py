@@ -1,4 +1,4 @@
-"""Real-Tk checks of the frames on the Zuschnitt page: click, move, Alt, undo/redo (fixture `step2_window`)."""
+"""Real-Tk checks of the frames on the Zuschnitt page: click, move, Alt, Entf, saving without Enter, undo/redo (fixture `step2_window`)."""
 
 from __future__ import annotations
 
@@ -247,3 +247,115 @@ def test_draw_move_save_move_delete_undoes_and_redoes_completely(step2_window):
     for expected in states[1:]:
         _redo(window)
         assert state() == expected
+
+
+@pytest.mark.parametrize("mode", ["quick", "form"])
+def test_delete_in_the_task_field_deletes_the_frame_and_leaves_the_field(step2_window, monkeypatch, mode):
+    """Entf deletes draft and region although text is in the field; without a region the key stays the field's own."""
+    window = step2_window
+    window._assignment_mode_var.set(mode)
+    field = window._quick_tasks_entry if mode == "quick" else window._form_tasks_text
+    try:
+        draw_box(window, (100, 100), (220, 220))
+        draft = window._draft_regions[window._selected_region_id]
+        field.insert(0 if mode == "quick" else "1.0", "1A")
+        settle(window)
+        left: list[bool] = []
+        monkeypatch.setattr(window.root, "focus_get", lambda: field)
+        monkeypatch.setattr(window.root, "focus_set", lambda: left.append(True))
+        assert window._on_reading_fields_delete(None) is not None
+        assert not window._draft_regions and window._selected_region_id is None and left == [True]
+        assert window._on_reading_fields_delete(None) is None
+
+        _undo(window)
+        assert window._draft_regions == {draft.draft_id: draft}
+        window._select_region_by_id(draft.draft_id)
+        assert window._commit_reading_fields_if_possible()
+        region = window._selected_region_id
+        window._on_reading_fields_delete(None)
+        assert region not in [r.region_id for r in window._current_exam.regions]
+        assert window._controller.undo_label().startswith("Bereich gelöscht: ")
+    finally:
+        monkeypatch.undo()
+        window._assignment_mode_var.set("quick")
+
+
+def test_a_declined_deletion_keeps_the_region_selected_and_never_saves_beside_it(step2_window, monkeypatch):
+    """The question takes the focus from the field; that must not start a second save. "Nein" changes nothing."""
+    from korrektor.adapters.gui import dialog_services
+    from korrektor.core.domain.models import PdfAnnotation
+
+    window = step2_window
+    region = _saved_region(window)
+    exam = window._current_exam
+    exam.pdf_annotations.append(PdfAnnotation("m1", "Anna.pdf", 1, "symbol", "✓", "#ff0000", 130, 130, task_code="1A", region_id=region))
+    window._current_exam = window.deps.exam_repository.load_exam(window.deps.exam_repository.save_exam(exam))
+    window._quick_tasks_var.set("1A; 1B")
+    step = window.deps.undo_history.peek_undo_action()
+    asked: list[str] = []
+
+    def decline(_title, text, **_):
+        asked.append(text)
+        window._quick_tasks_entry.event_generate("<FocusOut>")
+        window.update()
+        return False
+
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", decline)
+    window._delete_selected_region()
+    assert len(asked) == 1 and window._selected_region_id == region
+    assert region in [r.region_id for r in window._current_exam.regions]
+    assert window.deps.undo_history.peek_undo_action() is step
+
+
+def test_undo_key_in_the_task_field_takes_back_what_was_just_typed(step2_window):
+    """Strg+Z works in the task field: changed text of a region is saved first and then undone; nothing loops."""
+    window = step2_window
+    _saved_region(window)
+
+    class _Event:
+        widget = window._quick_tasks_entry
+
+    assert window._history_key_applies(_Event())
+    window._quick_tasks_var.set("1A; 1B")
+    window._run_history_step(window._controller.undo)
+    settle(window)
+    assert window._quick_tasks_var.get() == "1A:2" and window._controller.redo_label().startswith("Bereich gespeichert: ")
+    window._run_history_step(window._controller.redo)
+    settle(window)
+    assert window._quick_tasks_var.get() == "1A-B:2,1?"
+    for _ in range(3):  # typed change, saving, drawing
+        window._run_history_step(window._controller.undo)
+        settle(window)
+    assert not window._draft_regions and len(window._current_exam.regions) == 2
+
+
+def test_every_way_on_saves_the_region_and_a_rejected_input_stays(step2_window, monkeypatch):
+    """Page, Abgabe, dropdown, step, Superseite and leaving: typed tasks are saved; invalid ones keep everything in place."""
+    from korrektor.adapters.gui import dialog_services
+
+    window = step2_window
+    region = _saved_region(window)
+    errors: list[str] = []
+    monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **_: errors.append(text))
+    ways = [
+        lambda: window._change_zuschnitt_page(1),
+        lambda: window._change_zuschnitt_abgabe(1),
+        lambda: window._pick_after_saving(window._on_reading_page_picked, 2),
+        lambda: (window._superpage_var.set(True), window._on_superpage_toggle()),
+        window._toggle_zuschnitt_step,
+        window._leave_reading_view,
+        window._return_to_overview,
+    ]
+    place = (window._reading_student_cursor, window._reading_page)
+    for number, way in enumerate(ways, start=1):
+        window._quick_tasks_var.set("4a-")
+        way()
+        settle(window)
+        assert len(errors) == number and window._quick_tasks_var.get() == "4a-"
+        assert (window._reading_student_cursor, window._reading_page) == place and window._zuschnitt_step() == "reading"
+    assert window._superpage_var.get() is False
+
+    window._quick_tasks_var.set("1A; 1B")
+    window._change_zuschnitt_page(1)
+    assert window._reading_page == 2
+    assert next(r for r in window._current_exam.regions if r.region_id == region).task_codes == ["1A", "1B"]
