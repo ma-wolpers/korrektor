@@ -38,6 +38,9 @@ htmlcov/
 Thumbs.db
 desktop.ini
 
+# Exports of tools/uebungsseiten: student work, never commit
+Übungsseiten */
+
 # Local runtime data and histories
 .korrektor_index/
 *.log

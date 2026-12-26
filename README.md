@@ -26,6 +26,14 @@ Startimplementation (M1/M2-Basis) ist vorhanden:
 - `start-korrektor.bat`
 - oder `python korrektor.py`
 
+## Übungsseiten vorbereiten
+
+`start-uebungsseiten.bat` öffnet ein kleines Zusatzprogramm, das Schülerlösungen ohne Namen als Bilder exportiert:
+1. „PDFs öffnen…“: mehrere auf einmal wählen; später geöffnete kommen hinten dazu.
+2. Unter den Namen klicken: Alles darüber fällt weg. Rechtsklick entfernt den Schnitt.
+3. Pfeiltasten blättern, Entf lässt eine Seite weg (nochmal Entf holt sie zurück).
+4. „Exportieren…“ legt einen neuen Ordner „Übungsseiten <Datum>“ an. Die PDFs bleiben unverändert.
+
 ## Architektur
 
 Schichtenmodell:
