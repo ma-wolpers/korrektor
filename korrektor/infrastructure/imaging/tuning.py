@@ -123,3 +123,38 @@ sheets, harder on purpose: about 80 % found, at most 1 % wrongly turned.
 MIN_ROTATION_DEG = 0.05
 MIN_SHIFT_MM = 0.3
 """Smaller corrections are dropped: the page then stays an untouched 1:1 copy instead of being rebuilt."""
+
+MARK_DPI = 150
+"""Resolution for reading task marks on own paper: a handwritten digit is about 25-45 px high."""
+
+MARK_PAPER_PERCENTILE = 85
+MARK_INK_CONTRAST = 25
+MARK_MIN_USUAL_INK = 60
+"""Paper level of the darkest colour channel, contrast from which a pixel is ink, least contrast taken for "usual ink"."""
+
+LINE_SAMPLE_STEP_PX = 10
+LINE_SAMPLE_RANK = 2
+LINE_BESIDE_SHARE = 0.85
+"""Ruling: of nine samples this far apart (±7 mm) all but this many must reach the level; beside a line this share of it is removed."""
+
+MARK_MASK_LEVEL = 90
+"""Share (of 255) of the usual ink from which a pixel belongs to a character."""
+
+MARK_SIZE_RANGE_PX = (14, 90)
+MARK_SIZE_PERCENTILE = 65
+"""Writing size of a page: this percentile of the heights of all connected areas within the range (2.4-15 mm)."""
+
+MARK_MIN_HEIGHT = 0.4
+MARK_FREE_LEFT = 0.7
+MARK_FREE_LEFT_INK = 0.05
+"""A mark may start at an area at least this high with free paper to its left (in writing sizes; ink allowed there in squared sizes)."""
+
+MARK_TALL = 1.9
+MARK_WINDOW = 1.5
+"""Areas higher than this (in writing sizes) hold several lines together and are searched in windows of this height."""
+
+STRIP_HEIGHT = 40
+STRIP_WIDTH = 288
+STRIP_CHARACTER_PX = 18
+STRIP_LEAD = 0.6
+"""Reading strip in pixels: one writing size becomes 18 px, the strip begins 0.6 sizes left of the candidate."""
