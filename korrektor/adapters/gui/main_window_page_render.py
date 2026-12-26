@@ -168,6 +168,7 @@ class MainWindowPageRenderMixin:
         self._redraw_region_frames()
 
     def _clear_reading_page(self) -> None:
-        """Empty the Zuschnitt canvas; without a page `_redraw_region_frames` draws nothing."""
+        """Empty the Zuschnitt canvas and end a running drag; without a page `_redraw_region_frames` draws nothing."""
+        self._region_gesture = None
         self._reading_canvas.delete("all")
         self._canvas_image_id = None

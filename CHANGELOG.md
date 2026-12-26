@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Rahmen im Zuschnitt anklicken und verschieben.** Ein Klick auf den Randstreifen eines Rahmens setzt den Cursor gleich in sein Aufgabenfeld. Ziehen am Randstreifen verschiebt den Rahmen, er bleibt dabei auf der Seite. In der Mitte eines Rahmens zeichnest du wie bisher einen neuen, mit Alt auch auf dem Randstreifen.
+  - Lägen Korrektursymbole danach außerhalb des Bereichs, fragt Korrektor vorher nach. Das gilt auch für „Bereich neu ziehen“.
+  - Beim Zeichnen des nächsten Rahmens und beim Anklicken eines anderen wird der bisherige gespeichert, ohne Enter.
+- **Behoben: Getippte Aufgaben eines gespeicherten Bereichs gingen verloren,** wenn man ohne Enter auf der Seite weiterklickte oder -zeichnete.
 - **Strg+Z gilt im Zuschnitt auch für offene (blaue) Rahmen.** Ziehen, neu ziehen und löschen lassen sich zurücknehmen und wiederholen. Schon getippte Aufgaben bleiben am Rahmen. Nach dem Speichern holt Strg+Z den offenen Rahmen samt Text zurück.
 - **Zoom im Zuschnitt.** In beiden Schritten vergrößern und verkleinern Strg+Mausrad, Strg++ und Strg+− oder die Knöpfe über der Seite; Strg+0 setzt auf 100 % zurück. Die Bildmitte bleibt stehen, und die Stufe bleibt beim Blättern erhalten.
   - Die Superseite einer großen Klasse braucht beim ersten Mal je Zoomstufe ein paar Sekunden.

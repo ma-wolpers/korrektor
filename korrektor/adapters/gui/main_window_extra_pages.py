@@ -99,7 +99,8 @@ class MainWindowExtraPagesMixin:
         self._show_current_extra_page()
 
     def _toggle_zuschnitt_step(self) -> None:
-        """Step button: Schritt 1 (Superseiten) ↔ Schritt 2 (Einzelseiten)."""
+        """Step button: Schritt 1 (Superseiten) ↔ Schritt 2 (Einzelseiten); an armed "Bereich neu ziehen" does not carry over."""
+        self._clear_pending_redraw()
         if self._extra_mode_active:
             self._start_reading_mode()
         else:

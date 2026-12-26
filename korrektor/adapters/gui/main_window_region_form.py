@@ -124,11 +124,8 @@ class MainWindowRegionFormMixin:
         if draft is not None and not task_specs:
             self._status_var.set(OPEN_DRAFT_HINT)
             return True
-        if region is not None:
-            box = (region.box.x0, region.box.y0, region.box.x1, region.box.y1)
-            student_pdf, page_number, labels, region_id = region.student_pdf, region.page_number, region.assigned_area_codes, region.region_id
-        else:
-            box, student_pdf, page_number, labels, region_id = draft.box, draft.student_pdf, draft.page_number, draft.area_codes, None
+        student_pdf, page_number, box = self._place_of(self._selected_region_id)
+        labels, region_id = (region.assigned_area_codes, region.region_id) if region is not None else (draft.area_codes, None)
         draft_becomes_region = None if draft is None else self._draft_change(draft, None)
         before_ids = {item.region_id for item in self._current_exam.regions}
         updated = self._controller.upsert_region_immediate(
@@ -144,12 +141,18 @@ class MainWindowRegionFormMixin:
         if updated is None:
             return False
         persisted_id = region_id or next((item.region_id for item in reversed(updated.regions) if item.region_id not in before_ids), None)
+        # A row just clicked in the list is already selected there, while the field still belongs to
+        # the old one: go on with that row, the rebuild below would otherwise lose the click.
+        picked = {self._region_tree_rows[row][1] for row in self._regions_tree.selection()} - {self._selected_region_id}
         if draft_becomes_region is not None:
             draft_becomes_region.redo()
+            if self._redraw_target_region_id == draft.draft_id:
+                self._redraw_target_region_id = persisted_id
         self._current_exam = updated
         self._refresh_region_editor()
-        if persisted_id:
-            self._select_region_by_id(persisted_id)
+        selected_id = next(iter(picked), persisted_id)
+        if selected_id:
+            self._select_region_by_id(selected_id)
         self._apply_detail_labels(updated)
         return True
 

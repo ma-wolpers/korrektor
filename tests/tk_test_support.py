@@ -52,10 +52,13 @@ def settle(window, ms: int = 80) -> None:
     window.update()
 
 
-def draw_box(window, start: tuple[int, int], end: tuple[int, int]) -> None:
-    """Drag a box on the reading canvas from ``start`` to ``end`` (canvas pixels)."""
+ALT = 0x20000  # Tk's Alt bit on Windows (bw-gui `modifiers_from_event`)
+
+
+def draw_box(window, start: tuple[int, int], end: tuple[int, int], *, state: int = 0) -> None:
+    """Drag on the reading canvas from ``start`` to ``end`` (canvas pixels); ``state`` = held modifiers, e.g. ``ALT``."""
     canvas = window._reading_canvas
-    canvas.event_generate("<ButtonPress-1>", x=start[0], y=start[1])
+    canvas.event_generate("<ButtonPress-1>", x=start[0], y=start[1], state=state)
     canvas.event_generate("<B1-Motion>", x=end[0], y=end[1])
     canvas.event_generate("<ButtonRelease-1>", x=end[0], y=end[1])
     settle(window)

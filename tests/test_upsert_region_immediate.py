@@ -287,3 +287,33 @@ def test_point_change_and_removed_marks_are_confirmed_in_one_question(tmp_path, 
     assert updated is not None and [mark.annotation_id for mark in updated.pdf_annotations] == []
     assert len(dialogs["asked"]) == 1
     assert "1A: 5 → 8 P." in dialogs["asked"][0] and "werden entfernt" in dialogs["asked"][0]
+
+
+def test_marks_a_moved_box_leaves_outside_are_named_and_asked_about_first(tmp_path, dialogs) -> None:
+    """One question names the mark that would end up outside; "Nein" keeps the box, "Ja" moves it, the mark stays put."""
+    controller, exam = _setup(tmp_path)
+    exam.pdf_annotations = [
+        PdfAnnotation("near", "Alice.pdf", 1, "symbol", "✓", "#ff0000", 10, 10, region_id="r-a", task_code="1A"),
+        PdfAnnotation("far", "Bob.pdf", 1, "symbol", "✓", "#ff0000", 90, 90, region_id="r-a", task_code="1A"),
+    ]
+    controller._deps.exam_repository.save_exam(exam)
+    exam = _reload(controller)
+
+    def move(box):
+        return controller.upsert_region_immediate(
+            exam=exam, student_pdf="", page_number=1, box=box, task_specs=[("1A", None)], region_id="r-a", action="verschoben"
+        )
+
+    dialogs["yes"] = False
+    assert move((50, 50, 150, 150)) is None
+    assert len(dialogs["asked"]) == 1 and "Alice, S. 1, Aufgabe 1A" in dialogs["asked"][0] and "Bob" not in dialogs["asked"][0]
+    assert _reload(controller).regions[0].box.x0 == 0
+
+    dialogs["yes"] = True
+    updated = move((50, 50, 150, 150))
+    assert updated.regions[0].box.x0 == 50 and [(m.x, m.y) for m in updated.pdf_annotations] == [(10, 10), (90, 90)]
+    assert controller.undo_label() == "Bereich verschoben: A"
+
+    dialogs["asked"].clear()  # already outside before this move: nothing new to ask
+    exam = updated
+    assert move((55, 55, 155, 155)) is not None and dialogs["asked"] == []

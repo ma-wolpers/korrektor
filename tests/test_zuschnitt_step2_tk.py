@@ -525,8 +525,8 @@ def test_a_rejected_draft_input_comes_back_when_the_draft_is_selected_again(step
     assert set(window._draft_regions) == {first, second}
 
 
-def test_typed_draft_text_survives_drawing_the_next_box_and_shows_in_the_list(step2_window):
-    """Typing (keys, no commit) then drawing another box - which does not take the focus - keeps the text with the draft."""
+def test_typing_and_drawing_the_next_box_saves_the_first_without_enter(step2_window):
+    """Drawing another box does not take the focus from the field, yet what was typed (keys, no Enter) is saved."""
     window = step2_window
     draw_box(window, (20, 20), (120, 90))
     first = window._selected_region_id
@@ -536,15 +536,12 @@ def test_typed_draft_text_survives_drawing_the_next_box_and_shows_in_the_list(st
     for char in "1A":
         entry.event_generate("<KeyPress>", keysym=char, keycode=ord(char))
     settle(window)
-    assert _editor(window) == "1A"
+    assert _editor(window) == "1A" and window._draft_regions[first].typed_text == "1A"
 
     draw_box(window, (200, 200), (300, 300))
-    assert window._selected_region_id != first and _editor(window) == ""
-    assert window._draft_regions[first].typed_text == "1A"
-    row = next(row for row, (_kind, item_id) in window._region_tree_rows.items() if item_id == first)
-    assert window._regions_tree.set(row, "tasks") == "1A"
-    window._select_region_by_id(first)
-    assert _editor(window) == "1A"
+    assert list(window._draft_regions) == [window._selected_region_id] != [first] and _editor(window) == ""
+    saved = window._current_exam.regions[-1]
+    assert saved.page_number == 1 and saved.student_pdf == "" and saved.task_codes == ["1A"]
 
 
 def test_form_mode_text_stays_with_its_draft_and_shows_on_one_line_in_the_quick_entry(step2_window):
@@ -552,14 +549,31 @@ def test_form_mode_text_stays_with_its_draft_and_shows_on_one_line_in_the_quick_
     window = step2_window
     window._assignment_mode_var.set("form")
     try:
+        draw_box(window, (200, 200), (300, 300))
+        other = window._selected_region_id
         draw_box(window, (20, 20), (120, 90))
         first = window._selected_region_id
         window._form_tasks_text.insert("1.0", "1A\n1B")
         settle(window)
-        draw_box(window, (200, 200), (300, 300))
+        window._select_region_by_id(other)
         assert window._draft_regions[first].typed_text == "1A\n1B"
 
+        window._refresh_region_editor()
+        row = next(row for row, (_kind, item_id) in window._region_tree_rows.items() if item_id == first)
+        assert window._regions_tree.set(row, "tasks") == "1A; 1B"
         window._select_region_by_id(first)
         assert window._form_tasks_text.get("1.0", "end-1c") == "1A\n1B" and _editor(window) == "1A; 1B"
     finally:
         window._assignment_mode_var.set("quick")
+
+
+def test_a_row_clicked_while_the_field_is_saved_stays_the_selected_one(step2_window):
+    """The click selects its row before the field reports losing the focus; saving rebuilds the list and must keep that row."""
+    window = step2_window
+    draw_box(window, (20, 20), (120, 90))
+    window._quick_tasks_entry.focus_force()
+    settle(window)
+    window._quick_tasks_var.set("1A")
+    _click_region_row(window, "r2")
+    assert window._selected_region_id == "r2" and not window._draft_regions
+    assert window._current_exam.regions[-1].task_codes == ["1A"]

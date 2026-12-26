@@ -87,6 +87,7 @@ from korrektor.adapters.gui.main_window_region_editor import MainWindowRegionEdi
 from korrektor.adapters.gui.main_window_region_form import MainWindowRegionFormMixin
 from korrektor.adapters.gui.main_window_task_checklist import MainWindowTaskChecklistMixin
 from korrektor.adapters.gui.main_window_page_render import MainWindowPageRenderMixin
+from korrektor.adapters.gui.main_window_region_gestures import MainWindowRegionGesturesMixin
 from korrektor.adapters.gui.main_window_region_redraw import MainWindowRegionRedrawMixin
 from korrektor.adapters.gui.main_window_region_specs import MainWindowRegionSpecsMixin
 from korrektor.adapters.gui.zuschnitt_drafts import MainWindowZuschnittDraftsMixin
@@ -168,6 +169,7 @@ class MainWindow(
     MainWindowRegionFormMixin,
     MainWindowTaskChecklistMixin,
     MainWindowPageRenderMixin,
+    MainWindowRegionGesturesMixin,
     MainWindowRegionRedrawMixin,
     MainWindowRegionSpecsMixin,
     MainWindowZuschnittDraftsMixin,

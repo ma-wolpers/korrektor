@@ -25,8 +25,8 @@ class UiIntentControllerRegionsMixin:
     re-created with old CSV scores of a different maximum (rejected, A5) ->
     pure edit on a copy (`region_edit`) -> **one** confirmation listing point
     and bonus changes (a bonus change alone is allowed even for scored tasks,
-    with a warning) and removed marks together (user rule: never two
-    questions in a row) -> save -> one history action with full payload
+    with a warning), removed marks and marks left outside the box together
+    (user rule: never two questions in a row) -> save -> one history action with full payload
     snapshots. Any "no"/error leaves the exam and the files unchanged.
     """
 
@@ -112,6 +112,7 @@ class UiIntentControllerRegionsMixin:
         area_codes: list[str] | None = None,
         region_id: str | None = None,
         beside: StepPart | None = None,
+        action: str = "gespeichert",
     ) -> ExamProject | None:
         """Create or change a region (``student_pdf == ""`` = Superseiten, else Einzelseiten); see the class docstring.
 
@@ -122,7 +123,8 @@ class UiIntentControllerRegionsMixin:
         from the `.kbw` are kept and named in the status line.
         ``area_codes[0]`` is the preferred display label of a new region (the
         draft's label). ``beside`` is undone and redone with this step (the
-        draft that becomes the region).
+        draft that becomes the region). ``action`` names the step in the status
+        line and the undo menu: "Bereich <action>: <label>".
         """
         specs = [
             spec if isinstance(spec, TaskSpec) else TaskSpec(str(spec[0]).strip().upper(), spec[1], bool(spec[2]) if len(spec) > 2 else False)
@@ -167,7 +169,7 @@ class UiIntentControllerRegionsMixin:
             return None
         label = next(r.assigned_area_codes[0] for r in result.exam.regions if r.region_id == result.region_id)
         return self._save_region_edit(
-            exam, result, description=f"Bereich gespeichert: {label}", note=note, task_text=task_text, beside=beside
+            exam, result, description=f"Bereich {action}: {label}", note=note, task_text=task_text, beside=beside
         )
 
     def delete_region_immediate(self, *, exam: ExamProject, region_id: str) -> ExamProject:
@@ -193,11 +195,12 @@ class UiIntentControllerRegionsMixin:
         task_text: str | None = None,
         beside: StepPart | None = None,
     ) -> ExamProject | None:
-        """Confirm task changes and removed marks in one question, save ``result.exam``, record one history action.
+        """Confirm task changes, removed marks and marks left outside in one question, save ``result.exam``, record one history action.
 
         ``task_text`` is the section from `_task_change_text` (``None`` when
-        no existing task changes); removed marks add their own section. Both
-        are asked together, never as two dialogs in a row.
+        no existing task changes); removed marks and marks a moved box leaves
+        outside add their own sections. All are asked together, never as two
+        dialogs in a row.
 
         An edit that changes nothing (leaving the task field untouched) returns
         ``exam`` itself: no file write, no history action. Otherwise Strg+Z
@@ -212,8 +215,13 @@ class UiIntentControllerRegionsMixin:
                 "Diese Symbole gehören danach zu keiner Aufgabe ihres Bereichs mehr und werden entfernt:\n"
                 + bullet_listing(result.removed_marks, _MAX_LISTED)
             )
+        if result.stranded_marks:
+            sections.append(
+                "Diese Symbole liegen danach außerhalb ihres Bereichs und fehlen im PDF:\n"
+                + bullet_listing(result.stranded_marks, _MAX_LISTED)
+            )
         if sections:
-            title = "Aufgaben ändern?" if task_text else "Symbole werden entfernt"
+            title = "Aufgaben ändern?" if task_text else ("Symbole werden entfernt" if result.removed_marks else "Symbole außerhalb des Bereichs")
             question = "\n\n".join(sections) + "\n\nRückgängig ist mit Strg+Z möglich. Fortfahren?"
             if not messagebox.askyesno(title, question):
                 return None

@@ -16,9 +16,9 @@ grade placed outside its region was silently never exported.
 
 from __future__ import annotations
 
-from typing import Mapping, Protocol
+from typing import Mapping, NamedTuple, Protocol
 
-from korrektor.core.domain.models import PdfAnnotation
+from korrektor.core.domain.models import ExamProject, PdfAnnotation
 
 Box = tuple[float, float, float, float]
 
@@ -28,6 +28,21 @@ class RegionBox(Protocol):
 
     page_number: int
     box: Box
+
+
+class RegionArea(NamedTuple):
+    """The plainest `RegionBox`: where one region lies."""
+
+    page_number: int
+    box: Box
+
+
+def region_areas(exam: ExamProject) -> dict[str, RegionArea]:
+    """Page and box of every region of ``exam`` by ``region_id``."""
+    return {
+        region.region_id: RegionArea(region.page_number, (region.box.x0, region.box.y0, region.box.x1, region.box.y1))
+        for region in exam.regions
+    }
 
 
 def point_in_box(x: float, y: float, box: Box) -> bool:
@@ -62,3 +77,15 @@ def mark_is_inside(annotation: PdfAnnotation, templates: Mapping[str, RegionBox]
     """True if ``annotation`` has bounds and its anchor lies within them (what the PDF export burns in)."""
     bounds = mark_bounds(annotation, templates, page_box)
     return bounds is not None and point_in_box(annotation.x, annotation.y, bounds)
+
+
+def stranded_marks(before: ExamProject, after: ExamProject) -> list[PdfAnnotation]:
+    """Marks that lay inside their region in ``before`` and no longer do in ``after`` (a region was moved or redrawn).
+
+    Marks keep their place on the page when a region moves. These would then
+    be missing in the PDF, so the user is asked first. Marks that were outside
+    already, Seitenmarken and marks ``after`` no longer has are not reported.
+    """
+    old_areas, new_areas = region_areas(before), region_areas(after)
+    inside = {mark.annotation_id for mark in before.pdf_annotations if mark_is_inside(mark, old_areas, None)}
+    return [mark for mark in after.pdf_annotations if mark.annotation_id in inside and not mark_is_inside(mark, new_areas, None)]

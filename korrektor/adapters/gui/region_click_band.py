@@ -52,7 +52,7 @@ def draw_click_band(canvas: Any, coords: Rect, *, color: str, tags: Sequence[str
         coords: The frame in canvas pixels.
         color: The frame's outline colour (the band takes the same one).
         tags: The frame's tags (``"region"`` plus ``region:<id>``/``draft:<id>``),
-            so the existing item click selects the frame from the band too.
+            so a press on the band finds the frame (`_frame_at`).
         x_factor, y_factor: PDF points per canvas pixel; the band is 1 cm
             on the page whatever the zoom.
     """

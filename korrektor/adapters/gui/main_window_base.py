@@ -9,6 +9,7 @@ from korrektor.adapters.gui.commit_guard import CommitGuard
 from korrektor.adapters.gui.import_split_session import ImportSplitPending, ImportSplitSession
 from korrektor.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
+from korrektor.adapters.gui.main_window_region_gestures import DrawGesture, MoveGesture
 from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.view_models import ExamOverviewRow
@@ -87,8 +88,7 @@ class MainWindowBase(BwBaseWindow):
         self._reading_zoom_percent = 100
         self._x_factor = 1.0
         self._y_factor = 1.0
-        self._drag_start: tuple[float, float] | None = None
-        self._drag_rect_id: int | None = None
+        self._region_gesture: DrawGesture | MoveGesture | None = None  # running drag on the Zuschnitt page
         self._extra_popup: ui.Toplevel | None = None
         self._extra_popup_preview = None
         self._extra_popup_info_var: ui.StringVar | None = None
@@ -123,9 +123,7 @@ class MainWindowBase(BwBaseWindow):
         self._batch_export_section_vars: dict[str, ui.BooleanVar] = {}
         self._batch_export_export_button: widgets.Button | None = None
         self._canvas_image_id: int | None = None
-        self._redraw_target_region_kind: str | None = None
-        self._redraw_target_region_id: str | None = None
-        self._redraw_on_next_box: bool = False
+        self._redraw_target_region_id: str | None = None  # "Bereich neu ziehen" is armed for this region or draft
         self._correction_templates: dict[str, CorrectionTemplate] = {}
         self._correction_task_items: list[tuple[str, float]] = []
         self._correction_task_code: str | None = None

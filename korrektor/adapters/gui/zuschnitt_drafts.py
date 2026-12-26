@@ -140,10 +140,14 @@ class MainWindowZuschnittDraftsMixin:
         return StepPart(undo=lambda: put(before), redo=lambda: put(place))
 
     def _change_draft(self, draft: DraftRegion, place: DraftPlace | None, action: str) -> None:
-        """Draw, move or delete (``place=None``) a draft as one undo step named ``"<action>: <label>"``."""
+        """Draw, move or delete (``place=None``) a draft as one undo step named ``"<action>: <label>"`` (no step if it lies there)."""
+        if draft.draft_id in self._draft_regions and draft.place == place:
+            return
         part = self._draft_change(draft, place)
         part.redo()
-        self._controller.record_draft_step(f"{action}: {_draft_label(draft)}", part)
+        description = f"{action}: {_draft_label(draft)}"
+        self._controller.record_draft_step(description, part)
+        self._status_var.set(description)
 
     def _discard_drafts(self) -> None:
         """The exam is closed or another one opened: its open drafts and their undo steps go."""

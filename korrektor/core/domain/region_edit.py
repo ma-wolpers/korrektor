@@ -12,6 +12,8 @@ One authoritative path for every region edit (Superseiten and Einzelseiten):
    tasks are kept in natural order.
 5. Marks and "Fertig" entries made invalid are removed
    (`cleanup_after_region_change`) and described, so the caller can ask.
+   Marks left outside a moved box are only described (`stranded_marks`):
+   they keep their place.
 6. `validate_regions` - an `ExamStructureError` means "reject the edit".
 
 The caller saves ``result.exam`` as one history action (full payload
@@ -20,9 +22,11 @@ snapshot before/after), so the cleanup is undone together with the edit.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import uuid4
 
+from korrektor.core.domain.mark_bounds import stranded_marks
+from korrektor.core.domain.mark_labels import mark_location_line
 from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, TaskDefinition
 from korrektor.core.domain.task_regions import (
     cleanup_after_region_change,
@@ -38,12 +42,13 @@ from korrektor.core.domain.validation import validate_regions
 
 @dataclass(frozen=True)
 class RegionEditResult:
-    """The edited exam copy, the region it is about, and what the edit removed."""
+    """The edited exam copy, the region it is about, what the edit removed and which marks it left outside their region."""
 
     exam: ExamProject
     region_id: str
     removed_marks: tuple[str, ...]
     pruned_tasks: tuple[str, ...]
+    stranded_marks: tuple[str, ...] = ()
 
 
 def region_placement_error(exam: ExamProject, student_pdf: str, page_number: int) -> str | None:
@@ -109,7 +114,10 @@ def apply_region_upsert(
                 is_read_complete=True,
             )
         )
-    return _finish(result, target_id)
+    finished = _finish(result, target_id)
+    names = {student.pdf_filename: student.display_name for student in exam.students}
+    stranded = tuple(mark_location_line(mark, names.get(mark.student_pdf, mark.student_pdf)) for mark in stranded_marks(exam, finished.exam))
+    return replace(finished, stranded_marks=stranded)
 
 
 def apply_region_delete(exam: ExamProject, region_id: str) -> RegionEditResult:
