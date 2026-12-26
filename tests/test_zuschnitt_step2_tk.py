@@ -282,7 +282,7 @@ def test_an_empty_draft_stays_open_without_a_message(step2_window):
 
     window._quick_tasks_entry.event_generate("<FocusOut>")
     settle(window)
-    assert window._commit_reading_fields_if_possible() is True  # "Speichern" with an empty editor
+    assert window._commit_reading_fields_if_possible() is True  # an empty editor is no error
     assert list(window._draft_regions) == [draft_id]
     assert "Bereich bleibt offen" in window._status_var.get()
 

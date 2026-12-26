@@ -41,8 +41,7 @@ class MainWindowTaskChecklistMixin:
     With a linked Blattwerk exam the list offers the catalog's codes grouped
     by task (number and title from the `.kbw`, at most four per row), then
     the exam's other tasks (`catalog_tasks.checklist_groups`); a tick still
-    writes only the code - the catalog points are filled when saving. The
-    checklist and "Speichern" are always shown together (`_place_task_checklist`).
+    writes only the code - the catalog points are filled when saving.
 
     The list has its full height and no scrolling of its own: it sits in the
     editor column, which already scrolls as a whole (`_reading_editor_panel`)
@@ -73,19 +72,16 @@ class MainWindowTaskChecklistMixin:
         return self._detail_submode == "extra" or (exam is not None and exam.blattwerk is not None)
 
     def _place_task_checklist(self) -> None:
-        """Show or hide the checklist together with "Speichern".
+        """Show or hide the checklist (`_task_checklist_wanted`).
 
-        The only place that packs either of the two; called by
+        The only place that packs it; called by
         `_set_detail_submode` and on every checklist refresh, so linking or
         removing a `.kbw` while Schritt 1 is open updates the view at once.
         """
         if self._task_checklist_wanted():
             self._task_checklist_frame.pack(fill=ui.X, pady=(6, 0), before=self._region_actions)
-            self._save_region_button.pack_forget()
-            self._save_region_button.pack(side=ui.LEFT, before=self._delete_region_button)
         else:
             self._task_checklist_frame.pack_forget()
-            self._save_region_button.pack_forget()
 
     def _refresh_task_checklist(self) -> None:
         """Rebuild the checkboxes from `checklist_groups` and tick those named in the editor text.

@@ -106,25 +106,15 @@ class MainWindowRegionEditorMixin:
 
         self._region_actions = widgets.Frame(self._regions_editor, style="Surface.TFrame")
         self._region_actions.pack(fill=ui.X, pady=(6, 0))
-        # Shown together with the task checklist (`_place_task_checklist`). Everything is saved
-        # without it (Enter, leaving the field or the region, a tick).
-        self._save_region_button = widgets.Button(
-            self._region_actions,
-            text="Speichern",
-            style="TButton",
-            command=self._commit_reading_fields_if_possible,
-        )
-        self._save_region_button.pack(side=ui.LEFT)
-        self._attach_hover_help(self._save_region_button, label="Aufgaben des Bereichs speichern", shortcut=ENTER)
-
-        self._delete_region_button = widgets.Button(
+        # No "Speichern": everything that moves on from the field or the region saves it (`MainWindowRegionFormMixin`).
+        delete_region_button = widgets.Button(
             self._region_actions,
             text="Löschen",
             style="TButton",
             command=self._delete_selected_region,
         )
-        self._delete_region_button.pack(side=ui.LEFT, padx=(8, 0))
-        self._attach_hover_help(self._delete_region_button, label="Aktiven Bereich löschen", intent=UiIntent.DETAIL_DELETE)
+        delete_region_button.pack(side=ui.LEFT)
+        self._attach_hover_help(delete_region_button, label="Aktiven Bereich löschen", intent=UiIntent.DETAIL_DELETE)
 
         redraw_region_button = widgets.Button(
             self._region_actions,

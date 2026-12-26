@@ -12,11 +12,11 @@ class MainWindowRegionFormMixin:
     reads the task editor (shorthand, points optional for existing tasks)
     and calls `upsert_region_immediate` with the region's/draft's
     ``student_pdf`` ("" = Superseiten-Bereich, else Einzelseiten-Bereich).
-    It runs on Enter, on leaving the field, via "Speichern", on a tick in the
-    checklist, and before anything moves on from the selected region without
-    taking the focus from the field: another frame clicked or drawn, page,
-    Abgabe or step changed, Zuschnitt left. A draft with
-    an empty editor is left alone without a message: it may stay open until
+    It runs on Enter, on leaving the field, on a tick in the checklist, and
+    before anything moves on from the selected region without taking the
+    focus from the field: another frame clicked or drawn, page, Abgabe or
+    step changed, Zuschnitt left. That is why there is no "Speichern" button.
+    A draft with an empty editor is left alone without a message: it may stay open until
     "Zuschnitt abschließen", which lists every open draft
     (`MainWindowZuschnittDraftsMixin`).
     """
@@ -96,7 +96,7 @@ class MainWindowRegionFormMixin:
     def _commit_reading_fields_if_possible(self) -> bool:
         """Persist the task editor's content for the selected region or draft (both Zuschnitt steps).
 
-        Single commit path (Enter, <FocusOut>, "Speichern"); a draft becomes
+        Single commit path (all triggers: see the class); a draft becomes
         a region on success and stays a draft on any rejection. A draft with
         an empty editor is not committed at all - no dialog, only a status
         hint - because leaving the field right after drawing (to draw the

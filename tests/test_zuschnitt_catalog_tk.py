@@ -43,7 +43,6 @@ def test_step1_offers_the_catalog_grouped_and_saving_takes_its_points(catalog_wi
     window = catalog_window
     assert window._reading_mode_title_var.get() == "Zuschnitt · Schritt 1: Superseiten"
     assert window._task_checklist_frame.winfo_manager() == "pack"
-    assert window._save_region_button.winfo_manager() == "pack"
     assert list(window._task_check_boxes) == ["1A", "1B", "2"]
     assert window._task_check_boxes["1B"].cget("text") == "1B (3 P.)"
 
@@ -95,4 +94,3 @@ def test_step1_without_catalog_keeps_its_plain_layout(catalog_window):
     window._refresh_region_editor()
     settle(window)
     assert window._task_checklist_frame.winfo_manager() == ""
-    assert window._save_region_button.winfo_manager() == ""
