@@ -12,7 +12,7 @@ from korrektor.infrastructure.pdf.student_page import student_page
 from bw_gui.files import query
 from bw_gui.runtime import ui
 
-READING_PAGE_WIDTH = 520.0  # pixel width of a page on the Zuschnitt canvas
+READING_PAGE_WIDTH = 520.0  # pixel width of a page on the Zuschnitt canvas at 100 % zoom
 
 
 class MainWindowPageRenderMixin:
@@ -132,11 +132,15 @@ class MainWindowPageRenderMixin:
 
         try:
             page = student_page(document, student, page_number)
-            scale = READING_PAGE_WIDTH / max(page.rect.width, 1.0)
+            scale = self._reading_page_width() / max(page.rect.width, 1.0)
             self._show_reading_page(page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False), page.rect)
         except Exception as exc:
             self._clear_reading_page()
             self._reading_info_var.set(f"Fehler beim PDF-Rendering: {exc}")
+
+    def _reading_page_width(self) -> float:
+        """Pixel width a Zuschnitt page is rendered with at the current zoom level."""
+        return READING_PAGE_WIDTH * self._reading_zoom_percent / 100
 
     def _show_reading_page(self, pixmap: fitz.Pixmap, page_rect: fitz.Rect) -> None:
         """Put a rendered page (single PDF or Superseite) on the Zuschnitt canvas and draw its frames on top.
@@ -144,7 +148,9 @@ class MainWindowPageRenderMixin:
         The one place that sets what belongs to a shown page: the image, the
         scroll region and the factors PDF points per pixel
         (``_x_factor``/``_y_factor``) every canvas <-> PDF conversion of the
-        Zuschnitt uses.
+        Zuschnitt uses. The canvas always asks for the size of the page at
+        100 %: asking for the zoomed size would shift the divider to the task
+        column when the view is opened again.
 
         Args:
             pixmap: The page image, colour or grey.
@@ -154,7 +160,10 @@ class MainWindowPageRenderMixin:
         self._y_factor = page_rect.height / max(pixmap.height, 1)
         self._render_photo = ui.PhotoImage(master=self.tk_root, data=pixmap.tobytes("ppm"), format="ppm")
         self._clear_reading_page()
-        self._reading_canvas.configure(width=pixmap.width, height=pixmap.height, scrollregion=(0, 0, pixmap.width, pixmap.height))
+        unzoomed = 100 / self._reading_zoom_percent
+        self._reading_canvas.configure(
+            width=round(pixmap.width * unzoomed), height=round(pixmap.height * unzoomed), scrollregion=(0, 0, pixmap.width, pixmap.height)
+        )
         self._canvas_image_id = self._reading_canvas.create_image(0, 0, anchor=ui.NW, image=self._render_photo)
         self._redraw_region_frames()
 

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from korrektor.adapters.bootstrap.wiring import GuiDependencies
 from korrektor.app_info import APP_INFO
+from korrektor.adapters.gui.canvas_zoom import zoom_text
 from korrektor.adapters.gui.commit_guard import CommitGuard
 from korrektor.adapters.gui.import_split_session import ImportSplitPending, ImportSplitSession
 from korrektor.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
@@ -83,6 +84,7 @@ class MainWindowBase(BwBaseWindow):
         self._pending_student_names: dict[str, str] = {}
         self._pdf_documents = PdfDocumentCache()  # every view opens student PDFs through this (S2)
         self._render_photo: ui.PhotoImage | None = None
+        self._reading_zoom_percent = 100
         self._x_factor = 1.0
         self._y_factor = 1.0
         self._drag_start: tuple[float, float] | None = None
@@ -261,7 +263,8 @@ class MainWindowBase(BwBaseWindow):
         self._superpage_var = ui.BooleanVar(value=False)
         # Zuschnitt Schritt 2: also walk pages that carry a Superseiten-Bereich.
         self._extra_all_pages_var = ui.BooleanVar(value=False)
-        self._correction_zoom_info_var = ui.StringVar(value="Zoom: 100%")
+        self._correction_zoom_info_var = ui.StringVar(value=zoom_text(self._correction_zoom_percent))
+        self._reading_zoom_info_var = ui.StringVar(value=zoom_text(self._reading_zoom_percent))
         self._correction_comment_var = ui.StringVar(value="")
         self._correction_marker_color_name_var = ui.StringVar(
             value=self._marker_color_name_for_hex(self._default_annotation_color_hex)

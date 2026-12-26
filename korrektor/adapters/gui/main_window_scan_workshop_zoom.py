@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from korrektor.adapters.gui.canvas_zoom import handle_canvas_wheel, stepped_zoom_percent
+from korrektor.adapters.gui.canvas_zoom import center_canvas_on, handle_canvas_wheel, stepped_zoom_percent
 
 
 class MainWindowScanWorkshopZoomMixin:
@@ -31,14 +31,11 @@ class MainWindowScanWorkshopZoomMixin:
         self._center_scan_on_crosshair()
 
     def _center_scan_on_crosshair(self) -> None:
-        """Scroll so the crosshair sits in the middle of the canvas (Tk clamps at the scroll-region edges)."""
-        view, session = self._scan_view, self._scan_session
-        canvas = view.canvas
+        """Scroll so the crosshair sits in the middle of the canvas (`center_canvas_on`)."""
+        view = self._scan_view
         left, top, width, height = view.image_box
-        total_width, total_height = view.scroll_size
-        fraction_x, fraction_y = session.crosshair
-        canvas.xview_moveto(max(0.0, (left + fraction_x * width - canvas.winfo_width() / 2) / total_width))
-        canvas.yview_moveto(max(0.0, (top + fraction_y * height - canvas.winfo_height() / 2) / total_height))
+        fraction_x, fraction_y = self._scan_session.crosshair
+        center_canvas_on(view.canvas, left + fraction_x * width, top + fraction_y * height, view.scroll_size)
 
     def _on_scan_mousewheel(self, event):
         """Wheel over the page: scroll (Shift sideways), Strg zooms; ``None`` outside the Scan-Werkstatt."""

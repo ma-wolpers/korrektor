@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from korrektor.adapters.gui.canvas_zoom import handle_canvas_wheel
 from korrektor.adapters.gui.main_window_types import DraftRegion
 from korrektor.adapters.gui.region_click_band import draw_click_band
 
 from bw_gui.runtime import bind_canvas_item, bind_drag, bind_wheel, ui, widgets
+from bw_gui.runtime.idle_render import IdleRenderScheduler
 from bw_gui.theming import theme_canvas
 from bw_gui.widgets import ScrollableFrame
 
@@ -53,6 +53,7 @@ class MainWindowReadingCanvasMixin:
             on_end=self._on_canvas_release,
             on_cancel=self._on_canvas_drag_cancel,
         )
+        self._reading_zoom_renders = IdleRenderScheduler(self._reading_canvas)
         bind_wheel(self._reading_canvas, self._on_canvas_mousewheel)
         # Regions and drafts carry the shared "region" tag (grey Superseiten only "superseite"):
         # one stable hook instead of a tag_bind per redrawn rectangle id.
@@ -243,8 +244,3 @@ class MainWindowReadingCanvasMixin:
             self._status_var.set("Bereich markiert. Aufgaben eintragen - wird beim Verlassen des Feldes gespeichert.")
         self._focus_reading_task_input()
 
-    def _on_canvas_mousewheel(self, event):
-        """Mouse wheel over the reading canvas: scroll, Shift sideways (`handle_canvas_wheel`; no zoom, so Strg+Rad also scrolls)."""
-        if not self._reading_active and not self._extra_mode_active:
-            return None
-        return handle_canvas_wheel(self._reading_canvas, event)

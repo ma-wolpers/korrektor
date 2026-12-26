@@ -1,11 +1,11 @@
 """Zoom and wheel mechanics shared by the page canvases (Korrekturmodus, Scan-Werkstatt, Zuschnitt).
 
-One source for the zoom range, the step of one key press / wheel notch and
-the wheel behaviour (Strg+Rad zooms where the view has a zoom, Shift+Rad
-scrolls sideways, the plain wheel scrolls vertically), so every page canvas
-zooms and scrolls the same way. What
-100 % means is up to each view (Korrekturmodus: its base scale; Scan-
-Werkstatt: the whole page fitted into the canvas).
+One source for the zoom range, the step of one key press / wheel notch, the
+text of the level and the wheel behaviour (Strg+Rad zooms, Shift+Rad scrolls
+sideways, the plain wheel scrolls vertically), so every page canvas zooms and
+scrolls the same way. What 100 % means is up to each view (Korrekturmodus and
+Zuschnitt: a fixed page width; Scan-Werkstatt: the whole page fitted into the
+canvas).
 """
 
 from __future__ import annotations
@@ -27,12 +27,28 @@ def stepped_zoom_percent(current: int, delta: int) -> int:
     return max(ZOOM_MIN_PERCENT, min(ZOOM_MAX_PERCENT, current + delta))
 
 
-def handle_canvas_wheel(canvas: Any, event: Any, change_zoom: Callable[[int], None] | None = None) -> EventResult:
-    """Wheel over a page canvas (``WheelEvent``): scroll along `wheel_axis` (Shift = sideways); Strg zooms if the view can.
+def zoom_text(percent: int) -> str:
+    """The zoom level as shown beside the zoom buttons."""
+    return f"Zoom: {percent}%"
 
-    With ``change_zoom`` (Korrekturmodus, Scan-Werkstatt) Strg+wheel calls
-    ``change_zoom(delta)`` once per notch; without it (Zuschnitt, no zoom)
-    Strg+wheel simply scrolls. Works in whole notches (``whole_steps``;
+
+def center_canvas_on(canvas: Any, x: float, y: float, content_size: tuple[float, float]) -> None:
+    """Scroll ``canvas`` so that canvas point ``(x, y)`` sits in its middle (Tk clamps at the scroll-region edges).
+
+    Args:
+        canvas: The page canvas; its scroll region starts at ``(0, 0)``.
+        x, y: The point in canvas coordinates.
+        content_size: Width and height of the scroll region.
+    """
+    width, height = content_size
+    canvas.xview_moveto(max(0.0, (x - canvas.winfo_width() / 2) / max(width, 1.0)))
+    canvas.yview_moveto(max(0.0, (y - canvas.winfo_height() / 2) / max(height, 1.0)))
+
+
+def handle_canvas_wheel(canvas: Any, event: Any, change_zoom: Callable[[int], None]) -> EventResult:
+    """Wheel over a page canvas (``WheelEvent``): scroll along `wheel_axis` (Shift = sideways), Strg zooms.
+
+    Strg+wheel calls ``change_zoom(delta)`` once per notch. Works in whole notches (``whole_steps``;
     positive = towards the content end / zoom out). Unknown modifier state
     scrolls normally (the harmless case). Always ``HANDLED`` - the caller
     decides beforehand whether its view is active.
@@ -41,7 +57,7 @@ def handle_canvas_wheel(canvas: Any, event: Any, change_zoom: Callable[[int], No
     if steps == 0:
         return EventResult.HANDLED
     modifiers = event.modifiers if isinstance(event.modifiers, KeyModifiers) else NO_MODIFIERS
-    if modifiers.control and change_zoom is not None:
+    if modifiers.control:
         for _ in range(abs(steps)):
             change_zoom(-ZOOM_STEP_PERCENT if steps > 0 else ZOOM_STEP_PERCENT)
     elif wheel_axis(event) is Axis.HORIZONTAL:

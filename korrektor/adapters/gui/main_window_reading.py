@@ -31,6 +31,9 @@ class MainWindowReadingMixin:
         back_to_detail_button.pack(side=ui.LEFT)
         self._attach_hover_help(back_to_detail_button, label="Zur Klausurdetailansicht zurück", intent=UiIntent.GLOBAL_ESCAPE)
 
+        # In the row both steps share, so there is one set of buttons.
+        self._build_zoom_controls(reading_nav, self._reading_zoom_info_var).pack(side=ui.LEFT, padx=(8, 0))
+
         self._finish_reading_button = widgets.Button(
             reading_nav,
             text="Zuschnitt abschließen",
@@ -164,7 +167,9 @@ class MainWindowReadingMixin:
 
     def _render_superposed_page(self, *, students: Sequence[StudentExam], page_number: int) -> int:
         """Show the Superseite composite on the Zuschnitt canvas; returns how many people's pages it holds (0 = none)."""
-        built = self._build_superposed_pixmap(students=students, page_number=page_number)
+        built = self._build_superposed_pixmap(
+            students=students, page_number=page_number, target_width=self._reading_page_width()
+        )
         if built is None:
             self._clear_reading_page()
             self._reading_info_var.set("Superseite: Keine renderbaren Seiten vorhanden")

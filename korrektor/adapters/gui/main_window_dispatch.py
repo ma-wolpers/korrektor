@@ -176,15 +176,17 @@ class MainWindowDispatchMixin:
         return EventResult.HANDLED
 
     def _zoom_active_view(self, delta: int | None):
-        """Strg++/-/0: zoom the active page canvas (Korrekturmodus or Scan-Werkstatt); ``delta=None`` resets to 100 %.
+        """Strg++/-/0 and the zoom buttons: zoom the active page canvas; ``delta=None`` resets to 100 %.
 
-        One key binding serves both views (they share the PREVIEW mode, so a
+        One key binding serves Korrekturmodus, Scan-Werkstatt and Zuschnitt (they share the PREVIEW mode, so a
         second binding of the same key would collide); ``None`` elsewhere.
         """
         if self._active_view == "correction" and self._correction_mode_active:
             change, reset = self._change_correction_zoom, self._reset_correction_zoom
         elif self._scan_active():
             change, reset = self._change_scan_zoom, self._reset_scan_zoom
+        elif self._zuschnitt_step() is not None:
+            change, reset = self._change_reading_zoom, self._reset_reading_zoom
         else:
             return None
         if delta is None:

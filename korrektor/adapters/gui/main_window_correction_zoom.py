@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from korrektor.adapters.gui.canvas_zoom import handle_canvas_wheel, stepped_zoom_percent
+from korrektor.adapters.gui.canvas_zoom import handle_canvas_wheel, stepped_zoom_percent, zoom_text
 
 
 class MainWindowCorrectionZoomMixin:
     """Korrekturmodus zoom (range, step and wheel behaviour shared via `canvas_zoom`)."""
 
     def _refresh_correction_zoom_label(self) -> None:
-        self._correction_zoom_info_var.set(f"Zoom: {self._correction_zoom_percent}%")
+        self._correction_zoom_info_var.set(zoom_text(self._correction_zoom_percent))
 
     def _change_correction_zoom(self, delta: int) -> None:
         """Change the correction zoom level, cancelling any active Supersymbol filter."""

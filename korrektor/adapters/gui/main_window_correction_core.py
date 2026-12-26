@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from korrektor.adapters.gui.canvas_zoom import ZOOM_STEP_PERCENT
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS
 from korrektor.adapters.gui.ui_intents import UiIntent
@@ -36,37 +35,7 @@ class MainWindowCorrectionCoreMixin:
 
         self._build_correction_nav_dropdowns(correction_actions)
 
-        correction_zoom_actions = widgets.Frame(correction_actions, style="Surface.TFrame")
-        correction_zoom_actions.pack(side=ui.RIGHT)
-        widgets.Label(correction_zoom_actions, textvariable=self._correction_zoom_info_var, style="Muted.TLabel").pack(side=ui.RIGHT, padx=(8, 0))
-        reset_correction_zoom_button = widgets.Button(
-            correction_zoom_actions,
-            text="100%",
-            style="TButton",
-            command=self._reset_correction_zoom,
-        )
-        reset_correction_zoom_button.pack(side=ui.RIGHT)
-        self._attach_hover_help(reset_correction_zoom_button, label="Korrektur-Zoom auf 100% setzen", intent=UiIntent.CORRECTION_ZOOM_RESET)
-
-        zoom_in_correction_button = widgets.Button(
-            correction_zoom_actions,
-            text="+",
-            style="TButton",
-            command=lambda: self._change_correction_zoom(ZOOM_STEP_PERCENT),
-            width=3,
-        )
-        zoom_in_correction_button.pack(side=ui.RIGHT, padx=(8, 0))
-        self._attach_hover_help(zoom_in_correction_button, label="Korrektur-Zoom vergrößern", intent=UiIntent.CORRECTION_ZOOM_IN)
-
-        zoom_out_correction_button = widgets.Button(
-            correction_zoom_actions,
-            text="-",
-            style="TButton",
-            command=lambda: self._change_correction_zoom(-ZOOM_STEP_PERCENT),
-            width=3,
-        )
-        zoom_out_correction_button.pack(side=ui.RIGHT, padx=(8, 0))
-        self._attach_hover_help(zoom_out_correction_button, label="Korrektur-Zoom verkleinern", intent=UiIntent.CORRECTION_ZOOM_OUT)
+        self._build_zoom_controls(correction_actions, self._correction_zoom_info_var).pack(side=ui.RIGHT)
         self._build_correction_step_button(correction_actions)
         # Formerly at the bottom of the right column (footer removed with the module panel).
         save_comments_button = widgets.Button(

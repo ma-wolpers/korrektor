@@ -57,7 +57,7 @@ def test_registry_keys_match_the_former_texts(korrektor_window):
 def test_tooltips_read_the_key_when_shown(korrektor_window):
     texts = {tooltip.current_text() for tooltip in korrektor_window._hover_tooltips}
     assert "Neue Klausur erstellen\nShortcut: Strg+N" in texts
-    assert "Korrektur-Zoom auf 100% setzen\nShortcut: Strg+0" in texts
+    assert "Zoom auf 100% setzen\nShortcut: Strg+0" in texts
 
 
 def test_local_key_constants_show_the_former_texts():

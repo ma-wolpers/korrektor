@@ -42,8 +42,3 @@ def test_ctrl_wheel_zooms_per_notch_and_plain_shift_or_tilt_wheel_scrolls():
     handle_canvas_wheel(canvas, _wheel(0, control=True), zooms.append)
     assert canvas.calls == [("y", 3, "units"), ("x", -1, "units"), ("x", 2, "units")] and len(zooms) == 2
 
-
-def test_without_zoom_ctrl_wheel_just_scrolls():
-    canvas = _Canvas()
-    assert handle_canvas_wheel(canvas, _wheel(1, control=True)) is EventResult.HANDLED
-    assert canvas.calls == [("y", 1, "units")]

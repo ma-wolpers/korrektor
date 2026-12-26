@@ -36,6 +36,8 @@ def step2_window(korrektor_window, tmp_path):
     window._extra_all_pages_var.set(False)
     window.open_exam_detail(window.deps.exam_repository.load_exam(exam_file), exam_file)
     window._start_reading_mode()
+    window._reading_canvas.xview_moveto(0)
+    window._reading_canvas.yview_moveto(0)  # the window is shared: the last test may have scrolled
     settle(window)
     yield window
     window._draft_regions.clear()
@@ -483,6 +485,58 @@ def test_selecting_and_saving_never_renders_the_page_again(step2_window, monkeyp
     window._delete_selected_region()
     settle(window)
     assert not canvas.find_withtag("region") and rendered == []
+
+
+def test_zoom_keeps_the_middle_the_regions_and_the_level_in_both_steps(step2_window):
+    """Strg++ enlarges page and frames together around the middle; boxes stay in PDF points; Schritt 2 keeps the level."""
+    window = step2_window
+    canvas = window._reading_canvas
+    try:
+        _draw(window, (100, 100), (220, 220))
+        draft = window._draft_regions[window._selected_region_id]
+        box, width, requested = draft.box, window._render_photo.width(), canvas.cget("width")
+        canvas.yview_moveto(0.2)
+        middle = canvas.canvasy(canvas.winfo_height() / 2) * window._y_factor
+
+        for _ in range(10):
+            window._on_ctrl_plus_key(None)
+        settle(window)
+        assert window._reading_zoom_info_var.get() == "Zoom: 200%"
+        assert window._render_photo.width() == pytest.approx(2 * width, abs=2) and canvas.cget("width") == requested
+        assert canvas.canvasy(canvas.winfo_height() / 2) * window._y_factor == pytest.approx(middle, abs=3)
+        outline = next(i for i in canvas.find_withtag("region") if not canvas.itemcget(i, "stipple"))
+        assert draft.box == box and canvas.coords(outline) == pytest.approx([200, 200, 440, 440], abs=3)
+
+        window._toggle_zuschnitt_step()
+        settle(window, 150)
+        assert window._render_photo.width() == pytest.approx(2 * width, abs=2)
+        window._on_ctrl_zero_key(None)
+        settle(window)
+        assert window._reading_zoom_percent == 100 and window._render_photo.width() == width
+    finally:
+        window._reset_reading_zoom()
+        settle(window)
+
+
+def test_a_fast_wheel_turn_renders_the_superseite_once(step2_window, monkeypatch):
+    """Three notches in a row are one rendering (`IdleRenderScheduler`)."""
+    window = step2_window
+    window._superpage_var.set(True)
+    window._on_superpage_toggle()
+    settle(window)
+    shown: list[bool] = []
+    show = window._show_reading_page
+    monkeypatch.setattr(window, "_show_reading_page", lambda *args: (shown.append(True), show(*args)))
+    try:
+        for _ in range(3):
+            window._change_reading_zoom(10)
+        settle(window)
+        assert shown == [True] and window._reading_zoom_percent == 130
+    finally:
+        window._reset_reading_zoom()
+        settle(window)
+        window._superpage_var.set(False)
+        window._on_superpage_toggle()
 
 
 def _click_region_row(window, region_id: str) -> None:

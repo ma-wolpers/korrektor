@@ -74,6 +74,8 @@ from korrektor.adapters.gui.main_window_batch_export import MainWindowBatchExpor
 from korrektor.adapters.gui.main_window_course_grades import MainWindowCourseGradesMixin
 from korrektor.adapters.gui.main_window_reading_canvas import MainWindowReadingCanvasMixin
 from korrektor.adapters.gui.main_window_reading import MainWindowReadingMixin
+from korrektor.adapters.gui.main_window_reading_zoom import MainWindowReadingZoomMixin
+from korrektor.adapters.gui.main_window_zoom_controls import MainWindowZoomControlsMixin
 from korrektor.adapters.gui.main_window_zuschnitt_navigation import MainWindowZuschnittNavigationMixin
 from korrektor.adapters.gui.main_window_correction_core import MainWindowCorrectionCoreMixin
 from korrektor.adapters.gui.main_window_correction_navigation import MainWindowCorrectionNavigationMixin
@@ -153,6 +155,8 @@ class MainWindow(
     MainWindowCourseGradesMixin,
     MainWindowReadingCanvasMixin,
     MainWindowReadingMixin,
+    MainWindowReadingZoomMixin,
+    MainWindowZoomControlsMixin,
     MainWindowZuschnittNavigationMixin,
     MainWindowCorrectionCoreMixin,
     MainWindowCorrectionNavigationMixin,
