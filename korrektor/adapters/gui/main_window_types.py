@@ -5,6 +5,10 @@ from dataclasses import dataclass
 from korrektor.core.domain.models import TaskDefinition
 
 
+DraftPlace = tuple[str, int, tuple[float, float, float, float]]
+"""Where a draft lies: ``(student_pdf, page_number, box)``."""
+
+
 @dataclass(slots=True)
 class DraftRegion:
     """A box drawn in the Zuschnitt whose tasks are not saved yet (window memory only, see `zuschnitt_drafts`).
@@ -22,6 +26,11 @@ class DraftRegion:
     box: tuple[float, float, float, float]
     area_codes: list[str]
     typed_text: str = ""
+
+    @property
+    def place(self) -> DraftPlace:
+        """The part of a draft that undo/redo restores; ``typed_text`` stays as it is."""
+        return self.student_pdf, self.page_number, self.box
 
 
 @dataclass(slots=True)

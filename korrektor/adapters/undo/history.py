@@ -4,6 +4,18 @@ from dataclasses import dataclass
 from typing import Callable
 
 
+@dataclass(frozen=True, slots=True)
+class StepPart:
+    """Undo and redo of one change that lives outside the exam file (an open Zuschnitt draft).
+
+    It is a step of its own (`record_draft_step`) or goes along with a change
+    of the exam file in one step (``beside`` of `_record_exam_payload_action`).
+    """
+
+    undo: Callable[[], None]
+    redo: Callable[[], None]
+
+
 @dataclass(slots=True)
 class HistoryAction:
     """One undo/redo-capable entry on the session-local history stack.
@@ -34,6 +46,9 @@ class HistoryAction:
     scan_exam_id: str | None = None
     """Set to the ``exam_id`` if the step was made in the Scan-Werkstatt of that exam and leaves its person
     list alone: such a step can also be undone from within the Werkstatt (`UndoScope.reaches`)."""
+    drafts_only: bool = False
+    """The step changed only open Zuschnitt drafts, which exist in the window alone; it is dropped
+    together with them (`UndoHistory.discard`)."""
 
 
 class UndoHistory:
@@ -49,6 +64,11 @@ class UndoHistory:
         self._redo_stack.clear()
         if len(self._undo_stack) > self._max_entries:
             self._undo_stack = self._undo_stack[-self._max_entries :]
+
+    def discard(self, belongs: Callable[[HistoryAction], bool]) -> None:
+        """Drop every step (undo and redo) for which ``belongs`` is true - what it changed no longer exists."""
+        self._undo_stack = [action for action in self._undo_stack if not belongs(action)]
+        self._redo_stack = [action for action in self._redo_stack if not belongs(action)]
 
     def can_undo(self) -> bool:
         return bool(self._undo_stack)

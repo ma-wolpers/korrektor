@@ -1,48 +1,11 @@
-"""Real-Tk checks of Zuschnitt Schritt 2 "Einzelseiten" (synthetic data, shared `korrektor_window`)."""
+"""Real-Tk checks of Zuschnitt Schritt 2 "Einzelseiten" (fixture `step2_window`)."""
 
 from __future__ import annotations
 
 import pytest
-from tk_test_support import build_pdf, settle
+from tk_test_support import click_at, draw_box, settle
 
-from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, UnscoredPage, utc_now_iso
-
-
-@pytest.fixture
-def step2_window(korrektor_window, tmp_path):
-    """Anna and Ben, 2 pages each; Superseiten-Bereich A on page 2 (task 1A), Ben has an Einzelseiten-Bereich on page 1."""
-    window = korrektor_window
-    folder = tmp_path / "exam"
-    folder.mkdir()
-    for name in ("Anna", "Ben"):
-        build_pdf(folder / f"{name}.pdf", 2, name)
-    now = utc_now_iso()
-    exam = ExamProject(
-        exam_id="exam-step2",
-        exam_name="Mathe",
-        folder_path=str(folder),
-        created_at=now,
-        updated_at=now,
-        standard_page_count=2,
-        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", pdf_page_count=2) for n in ("Anna", "Ben")],
-        regions=[
-            RegionAssignment(region_id="r2", student_pdf="", page_number=2, box=RegionBox(0, 0, 100, 100), task_codes=["1A"], assigned_area_codes=["A"]),
-            RegionAssignment(region_id="x-ben", student_pdf="Ben.pdf", page_number=1, box=RegionBox(0, 0, 50, 50), task_codes=["1A"], assigned_area_codes=["B"]),
-        ],
-        tasks=[TaskDefinition(code="1A", name="1A", max_points=2.0), TaskDefinition(code="1B", name="1B", max_points=1.0, is_bonus=True)],
-    )
-    exam.regions[0].task_codes = ["1A", "1B"]
-    exam_file = window.deps.exam_repository.save_exam(exam)
-    window._extra_all_pages_var.set(False)
-    window.open_exam_detail(window.deps.exam_repository.load_exam(exam_file), exam_file)
-    window._start_reading_mode()
-    window._reading_canvas.xview_moveto(0)
-    window._reading_canvas.yview_moveto(0)  # the window is shared: the last test may have scrolled
-    settle(window)
-    yield window
-    window._draft_regions.clear()
-    window._return_to_overview()
-    window.update()
+from korrektor.core.domain.models import UnscoredPage
 
 
 def _editor(window) -> str:
@@ -237,7 +200,7 @@ def test_undo_shows_the_restored_tasks_in_the_editor_and_on_the_page(step2_windo
 def test_undo_of_a_superseiten_region_updates_the_walk_of_step_two(step2_window):
     """Undoing a Superseiten-Bereich in Schritt 2 brings its page back into the walk."""
     window = step2_window
-    _draw(window, (20, 20), (120, 90))
+    draw_box(window, (20, 20), (120, 90))
     window._quick_tasks_var.set("1A")
     assert window._commit_reading_fields_if_possible()  # page 1 now has a Superseiten-Bereich, so has page 2
     window._extra_all_pages_var.set(False)
@@ -294,19 +257,10 @@ def test_page_change_keeps_the_scroll_height_in_both_steps(step2_window):
     scroll_and_turn(lambda: window._change_extra_page(1))
 
 
-def _draw(window, start: tuple[int, int], end: tuple[int, int]) -> None:
-    """Drag a box on the reading canvas from ``start`` to ``end`` (canvas pixels)."""
-    canvas = window._reading_canvas
-    canvas.event_generate("<ButtonPress-1>", x=start[0], y=start[1])
-    canvas.event_generate("<B1-Motion>", x=end[0], y=end[1])
-    canvas.event_generate("<ButtonRelease-1>", x=end[0], y=end[1])
-    settle(window)
-
-
 def test_an_empty_draft_stays_open_without_a_message(step2_window):
     """Leaving the task field right after drawing (next box, Escape, page) no longer shows "Ungültige Eingabe"."""
     window = step2_window
-    _draw(window, (20, 20), (120, 90))
+    draw_box(window, (20, 20), (120, 90))
     draft_id = window._selected_region_id
     assert window._selected_region_kind == "draft"
 
@@ -325,12 +279,12 @@ def test_finish_is_refused_while_drafts_are_open_and_lists_them(step2_window, mo
     errors: list[tuple[str, str]] = []
     monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **_: errors.append((title, text)))
     monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda *a, **k: True)
-    _draw(window, (20, 20), (120, 90))
+    draw_box(window, (20, 20), (120, 90))
     super_id = window._selected_region_id
     super_label = window._draft_regions[super_id].area_codes[0]
     window._toggle_zuschnitt_step()
     settle(window, 150)
-    _draw(window, (200, 20), (300, 90))
+    draw_box(window, (200, 20), (300, 90))
     single_label = window._draft_regions[window._selected_region_id].area_codes[0]
 
     window._finish_reading_mode()
@@ -349,27 +303,30 @@ def test_finish_is_refused_while_drafts_are_open_and_lists_them(step2_window, mo
 
 
 def test_redraw_moves_a_draft_and_keeps_its_typed_tasks(step2_window, monkeypatch):
-    """"Bereich neu ziehen" also works for a draft: same id and label, new box, the typed text stays; no undo step."""
+    """"Bereich neu ziehen" also works for a draft: same id and label, new box, the typed text stays; one undo step."""
     from korrektor.adapters.gui import dialog_services
 
     window = step2_window
     errors: list[str] = []
     monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **_: errors.append(text))
-    _draw(window, (20, 20), (120, 90))
+    draw_box(window, (20, 20), (120, 90))
     draft_id = window._selected_region_id
     label = window._draft_regions[draft_id].area_codes
     old_box = window._draft_regions[draft_id].box
     window._quick_tasks_var.set("1A")
-    last_action = window.deps.undo_history.peek_undo()
 
     window._arm_redraw_selected_region()
-    _draw(window, (200, 200), (300, 300))
+    draw_box(window, (200, 200), (300, 300))
     settle(window)
     assert list(window._draft_regions) == [draft_id] and window._selected_region_id == draft_id
     draft = window._draft_regions[draft_id]
     assert draft.box != old_box and draft.box[0] > old_box[0] and draft.area_codes == label
     assert window._quick_tasks_var.get() == "1A" and errors == []
-    assert window.deps.undo_history.peek_undo() is last_action
+    new_box = draft.box
+    assert window._controller.undo()
+    assert draft.box == old_box and window._quick_tasks_var.get() == "1A"
+    assert window._controller.redo()
+    assert draft.box == new_box and window._quick_tasks_var.get() == "1A"
 
 
 def _add_draft(window, draft_id: str, student_pdf: str, page: int, label: str) -> None:
@@ -445,35 +402,26 @@ def test_reloading_the_same_exam_keeps_drafts_that_still_fit(step2_window):
     assert "1 offene(r) Bereich(e)" in window._status_var.get()
 
 
-def _click(window, x: int, y: int) -> None:
-    """Move onto ``(x, y)`` (Tk picks the "current" item on motion) and click there."""
-    canvas = window._reading_canvas
-    canvas.event_generate("<Motion>", x=x, y=y)
-    canvas.event_generate("<ButtonPress-1>", x=x, y=y)
-    canvas.event_generate("<ButtonRelease-1>", x=x, y=y)
-    settle(window)
-
-
 def test_the_click_band_selects_a_frame_and_its_middle_stays_free(step2_window):
     """A click 5 px inside the edge (within the 1 cm band) selects the frame; a click in the middle does not."""
     window = step2_window
-    _draw(window, (20, 20), (220, 220))
+    draw_box(window, (20, 20), (220, 220))
     first = window._selected_region_id
-    _draw(window, (300, 20), (400, 120))
+    draw_box(window, (300, 20), (400, 120))
     second = window._selected_region_id
     band_items = [item for item in window._reading_canvas.find_withtag(f"draft:{first}") if window._reading_canvas.itemcget(item, "stipple")]
     assert len(band_items) == 4
 
-    _click(window, 120, 120)  # middle of the first frame
+    click_at(window, 120, 120)  # middle of the first frame
     assert window._selected_region_id == second and len(window._draft_regions) == 2
-    _click(window, 25, 120)  # 5 px inside its left edge
+    click_at(window, 25, 120)  # 5 px inside its left edge
     assert window._selected_region_id == first
 
 
 def test_selecting_and_saving_never_renders_the_page_again(step2_window, monkeypatch):
     """The page image stays while only frames change (a Superseite takes seconds to render)."""
     window = step2_window
-    _draw(window, (20, 20), (120, 90))
+    draw_box(window, (20, 20), (120, 90))
     rendered: list[bool] = []
     monkeypatch.setattr(window, "_show_reading_page", lambda *args: rendered.append(True))
     window._quick_tasks_var.set("1A")
@@ -492,7 +440,7 @@ def test_zoom_keeps_the_middle_the_regions_and_the_level_in_both_steps(step2_win
     window = step2_window
     canvas = window._reading_canvas
     try:
-        _draw(window, (100, 100), (220, 220))
+        draw_box(window, (100, 100), (220, 220))
         draft = window._draft_regions[window._selected_region_id]
         box, width, requested = draft.box, window._render_photo.width(), canvas.cget("width")
         canvas.yview_moveto(0.2)
@@ -561,9 +509,9 @@ def test_a_rejected_draft_input_comes_back_when_the_draft_is_selected_again(step
     window = step2_window
     errors: list[str] = []
     monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **_: errors.append(text))
-    _draw(window, (20, 20), (120, 90))
+    draw_box(window, (20, 20), (120, 90))
     first = window._selected_region_id
-    _draw(window, (200, 200), (300, 300))
+    draw_box(window, (200, 200), (300, 300))
     second = window._selected_region_id
     window._select_region_by_id(first)
     window._quick_tasks_entry.focus_force()
@@ -580,7 +528,7 @@ def test_a_rejected_draft_input_comes_back_when_the_draft_is_selected_again(step
 def test_typed_draft_text_survives_drawing_the_next_box_and_shows_in_the_list(step2_window):
     """Typing (keys, no commit) then drawing another box - which does not take the focus - keeps the text with the draft."""
     window = step2_window
-    _draw(window, (20, 20), (120, 90))
+    draw_box(window, (20, 20), (120, 90))
     first = window._selected_region_id
     entry = window._quick_tasks_entry
     entry.focus_force()
@@ -590,7 +538,7 @@ def test_typed_draft_text_survives_drawing_the_next_box_and_shows_in_the_list(st
     settle(window)
     assert _editor(window) == "1A"
 
-    _draw(window, (200, 200), (300, 300))
+    draw_box(window, (200, 200), (300, 300))
     assert window._selected_region_id != first and _editor(window) == ""
     assert window._draft_regions[first].typed_text == "1A"
     row = next(row for row, (_kind, item_id) in window._region_tree_rows.items() if item_id == first)
@@ -604,11 +552,11 @@ def test_form_mode_text_stays_with_its_draft_and_shows_on_one_line_in_the_quick_
     window = step2_window
     window._assignment_mode_var.set("form")
     try:
-        _draw(window, (20, 20), (120, 90))
+        draw_box(window, (20, 20), (120, 90))
         first = window._selected_region_id
         window._form_tasks_text.insert("1.0", "1A\n1B")
         settle(window)
-        _draw(window, (200, 200), (300, 300))
+        draw_box(window, (200, 200), (300, 300))
         assert window._draft_regions[first].typed_text == "1A\n1B"
 
         window._select_region_by_id(first)

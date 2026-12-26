@@ -103,3 +103,44 @@ def korrektor_window(tmp_path_factory):
     main_window.update()
     yield main_window
     main_window.destroy()
+
+
+@pytest.fixture
+def step2_window(korrektor_window, tmp_path):
+    """Anna and Ben, 2 pages each; Superseiten-Bereich A on page 2 (task 1A), Ben has an Einzelseiten-Bereich on page 1."""
+    from tk_test_support import build_pdf, settle
+
+    from korrektor.core.domain.models import ExamProject, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+
+    window = korrektor_window
+    folder = tmp_path / "exam"
+    folder.mkdir()
+    for name in ("Anna", "Ben"):
+        build_pdf(folder / f"{name}.pdf", 2, name)
+    now = utc_now_iso()
+    exam = ExamProject(
+        exam_id="exam-step2",
+        exam_name="Mathe",
+        folder_path=str(folder),
+        created_at=now,
+        updated_at=now,
+        standard_page_count=2,
+        students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", pdf_page_count=2) for n in ("Anna", "Ben")],
+        regions=[
+            RegionAssignment(region_id="r2", student_pdf="", page_number=2, box=RegionBox(0, 0, 100, 100), task_codes=["1A"], assigned_area_codes=["A"]),
+            RegionAssignment(region_id="x-ben", student_pdf="Ben.pdf", page_number=1, box=RegionBox(0, 0, 50, 50), task_codes=["1A"], assigned_area_codes=["B"]),
+        ],
+        tasks=[TaskDefinition(code="1A", name="1A", max_points=2.0), TaskDefinition(code="1B", name="1B", max_points=1.0, is_bonus=True)],
+    )
+    exam.regions[0].task_codes = ["1A", "1B"]
+    exam_file = window.deps.exam_repository.save_exam(exam)
+    window._extra_all_pages_var.set(False)
+    window.open_exam_detail(window.deps.exam_repository.load_exam(exam_file), exam_file)
+    window._start_reading_mode()
+    window._reading_canvas.xview_moveto(0)
+    window._reading_canvas.yview_moveto(0)  # the window is shared: the last test may have scrolled
+    settle(window)
+    yield window
+    window._draft_regions.clear()
+    window._return_to_overview()
+    window.update()

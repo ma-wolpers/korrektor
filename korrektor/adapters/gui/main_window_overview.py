@@ -164,7 +164,7 @@ class MainWindowOverviewMixin:
         if same_exam:  # reload (undo/redo): open Zuschnitt drafts stay where they still fit
             self._keep_placeable_drafts(exam)
         else:
-            self._draft_regions.clear()
+            self._discard_drafts()
         self._hide_correction_controls()
         self._close_extra_popup()
         self._selected_region_id = None

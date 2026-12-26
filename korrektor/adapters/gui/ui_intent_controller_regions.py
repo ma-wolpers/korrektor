@@ -3,6 +3,7 @@ from __future__ import annotations
 from korrektor.adapters.gui import blattwerk_texts
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
+from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.catalog_tasks import catalog_deviations, with_catalog_points
 from korrektor.core.domain.models import ExamProject, RegionBox
 from korrektor.core.domain.page_coverage import pages_missing_markings
@@ -110,6 +111,7 @@ class UiIntentControllerRegionsMixin:
         task_specs: list,
         area_codes: list[str] | None = None,
         region_id: str | None = None,
+        beside: StepPart | None = None,
     ) -> ExamProject | None:
         """Create or change a region (``student_pdf == ""`` = Superseiten, else Einzelseiten); see the class docstring.
 
@@ -119,7 +121,8 @@ class UiIntentControllerRegionsMixin:
         here, the only place that fills them). Explicit points that differ
         from the `.kbw` are kept and named in the status line.
         ``area_codes[0]`` is the preferred display label of a new region (the
-        draft's label).
+        draft's label). ``beside`` is undone and redone with this step (the
+        draft that becomes the region).
         """
         specs = [
             spec if isinstance(spec, TaskSpec) else TaskSpec(str(spec[0]).strip().upper(), spec[1], bool(spec[2]) if len(spec) > 2 else False)
@@ -164,7 +167,7 @@ class UiIntentControllerRegionsMixin:
             return None
         label = next(r.assigned_area_codes[0] for r in result.exam.regions if r.region_id == result.region_id)
         return self._save_region_edit(
-            exam, result, description=f"Bereich gespeichert: {label}", note=note, task_text=task_text
+            exam, result, description=f"Bereich gespeichert: {label}", note=note, task_text=task_text, beside=beside
         )
 
     def delete_region_immediate(self, *, exam: ExamProject, region_id: str) -> ExamProject:
@@ -181,7 +184,14 @@ class UiIntentControllerRegionsMixin:
         return exam if updated is None else updated
 
     def _save_region_edit(
-        self, exam: ExamProject, result: RegionEditResult, *, description: str, note: str, task_text: str | None = None
+        self,
+        exam: ExamProject,
+        result: RegionEditResult,
+        *,
+        description: str,
+        note: str,
+        task_text: str | None = None,
+        beside: StepPart | None = None,
     ) -> ExamProject | None:
         """Confirm task changes and removed marks in one question, save ``result.exam``, record one history action.
 
@@ -218,6 +228,7 @@ class UiIntentControllerRegionsMixin:
             exam_id=updated.exam_id,
             before_payload=before_payload,
             after_payload=updated.to_dict(),
+            beside=beside,
         )
         self.refresh_exam_overview()
         extras = [note] if note else []

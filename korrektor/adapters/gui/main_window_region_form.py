@@ -129,6 +129,7 @@ class MainWindowRegionFormMixin:
             student_pdf, page_number, labels, region_id = region.student_pdf, region.page_number, region.assigned_area_codes, region.region_id
         else:
             box, student_pdf, page_number, labels, region_id = draft.box, draft.student_pdf, draft.page_number, draft.area_codes, None
+        draft_becomes_region = None if draft is None else self._draft_change(draft, None)
         before_ids = {item.region_id for item in self._current_exam.regions}
         updated = self._controller.upsert_region_immediate(
             exam=self._current_exam,
@@ -138,12 +139,13 @@ class MainWindowRegionFormMixin:
             task_specs=task_specs,
             area_codes=labels,
             region_id=region_id,
+            beside=draft_becomes_region,
         )
         if updated is None:
             return False
         persisted_id = region_id or next((item.region_id for item in reversed(updated.regions) if item.region_id not in before_ids), None)
-        if draft is not None:
-            del self._draft_regions[draft.draft_id]
+        if draft_becomes_region is not None:
+            draft_becomes_region.redo()
         self._current_exam = updated
         self._refresh_region_editor()
         if persisted_id:
@@ -152,11 +154,11 @@ class MainWindowRegionFormMixin:
         return True
 
     def _delete_selected_region(self) -> None:
-        """Delete the selected draft (local) or region (one undo step; orphaned tasks/marks go with it)."""
+        """Delete the selected draft or region, one undo step each (orphaned tasks/marks go with a region)."""
         if self._current_exam is None or self._selected_region_id is None:
             return
         if self._selected_region_id in self._draft_regions:
-            del self._draft_regions[self._selected_region_id]
+            self._change_draft(self._draft_regions[self._selected_region_id], None, "Offener Bereich gelöscht")
         elif self._controller is not None:
             self._current_exam = self._controller.delete_region_immediate(exam=self._current_exam, region_id=self._selected_region_id)
             self._apply_detail_labels(self._current_exam)

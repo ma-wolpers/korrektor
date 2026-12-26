@@ -226,7 +226,7 @@ class MainWindowReadingCanvasMixin:
             box=box,
             area_codes=[self._next_area_label()],
         )
-        self._draft_regions[draft_id] = draft
+        self._change_draft(draft, draft.place, "Bereich gezogen")
 
         self._selected_region_id = draft_id
         self._selected_region_kind = "draft"

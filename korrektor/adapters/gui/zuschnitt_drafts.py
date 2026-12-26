@@ -17,6 +17,11 @@ Lifecycle (binding, see docs/ARCHITEKTUR.md "Zuschnitt"):
   (`MainWindowReadingMixin._finish_reading_mode`).
 * Closing the exam or the program asks first and discards them only on
   "Ja" (`MainWindowZuschnittDraftsMixin._confirm_discard_drafts`).
+* Drawing, moving, redrawing and deleting a draft are undo steps
+  (`MainWindowZuschnittDraftsMixin._change_draft`). Undo restores where the
+  draft lies and whether it exists; the typed text stays with it. Saving is
+  one step for both: Strg+Z removes the region and brings the draft back.
+  Discarding the drafts drops their steps too (`_discard_drafts`).
 * Reloading the same exam (undo/redo of a lifecycle step) keeps every draft
   that can still lie where it was (`drafts_still_placeable`).
 
@@ -37,7 +42,8 @@ from typing import Mapping
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
-from korrektor.adapters.gui.main_window_types import DraftRegion
+from korrektor.adapters.gui.main_window_types import DraftPlace, DraftRegion
+from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.region_edit import region_placement_error
 
@@ -107,7 +113,43 @@ def drafts_still_placeable(exam: ExamProject, drafts: Mapping[str, DraftRegion])
 
 
 class MainWindowZuschnittDraftsMixin:
-    """Window side of the draft lifecycle: keep typed text, refuse "Zuschnitt abschließen", ask before discarding, keep on reload."""
+    """Window side of the draft lifecycle: change drafts undoably, keep typed text, refuse "Zuschnitt abschließen", ask before discarding, keep on reload."""
+
+    def _draft_change(self, draft: DraftRegion, place: DraftPlace | None) -> StepPart:
+        """The change "``draft`` lies at ``place``" (``None`` = is gone) and its undo; nothing happens yet.
+
+        Every change of `_draft_regions` by the user goes through the returned
+        part: ``redo()`` makes it, `_change_draft` records it as a step, saving
+        hands it to `upsert_region_immediate` (``beside``). It works on the
+        draft object itself, so a draft that comes back has the text typed for
+        it. In another exam (steps of a saved region outlive closing it) it
+        does nothing.
+        """
+        exam_id = self._current_exam.exam_id
+        before = draft.place if draft.draft_id in self._draft_regions else None
+
+        def put(target: DraftPlace | None) -> None:
+            if self._current_exam is None or self._current_exam.exam_id != exam_id:
+                return
+            if target is None:
+                self._draft_regions.pop(draft.draft_id, None)
+                return
+            draft.student_pdf, draft.page_number, draft.box = target
+            self._draft_regions[draft.draft_id] = draft
+
+        return StepPart(undo=lambda: put(before), redo=lambda: put(place))
+
+    def _change_draft(self, draft: DraftRegion, place: DraftPlace | None, action: str) -> None:
+        """Draw, move or delete (``place=None``) a draft as one undo step named ``"<action>: <label>"``."""
+        part = self._draft_change(draft, place)
+        part.redo()
+        self._controller.record_draft_step(f"{action}: {_draft_label(draft)}", part)
+
+    def _discard_drafts(self) -> None:
+        """The exam is closed or another one opened: its open drafts and their undo steps go."""
+        self._draft_regions.clear()
+        if self._controller is not None:
+            self._controller.forget_draft_steps()
 
     def _remember_draft_text(self) -> None:
         """Copy the task editor's current text into the selected draft (no-op unless a draft is selected).

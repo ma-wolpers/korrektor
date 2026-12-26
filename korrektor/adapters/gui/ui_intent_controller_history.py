@@ -6,7 +6,7 @@ from pathlib import Path
 
 from bw_gui.files import atomic_write_bytes, delete_file, query, read_bytes
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.adapters.undo import HistoryAction, UndoHistory, UndoScope
+from korrektor.adapters.undo import HistoryAction, StepPart, UndoHistory, UndoScope
 
 
 @dataclass(frozen=True)
@@ -139,7 +139,15 @@ class UiIntentControllerHistoryMixin:
             self._app.refresh_exam_content_in_place()
 
     def _record_history_action(
-        self, *, description: str, undo, redo, context: str = "content", confirm_text: str | None = None, scan_exam_id: str | None = None
+        self,
+        *,
+        description: str,
+        undo,
+        redo,
+        context: str = "content",
+        confirm_text: str | None = None,
+        scan_exam_id: str | None = None,
+        drafts_only: bool = False,
     ) -> None:
         """Push one step onto the app-wide history; the arguments are the fields of `HistoryAction`."""
         self._deps.undo_history.push(
@@ -150,8 +158,17 @@ class UiIntentControllerHistoryMixin:
                 context=context,
                 confirm_text=confirm_text,
                 scan_exam_id=scan_exam_id,
+                drafts_only=drafts_only,
             )
         )
+
+    def record_draft_step(self, description: str, part: StepPart) -> None:
+        """Record a change of an open Zuschnitt draft the window has already made (no file involved)."""
+        self._record_history_action(description=description, undo=part.undo, redo=part.redo, drafts_only=True)
+
+    def forget_draft_steps(self) -> None:
+        """The open drafts are gone (exam closed or changed): drop their steps, saved regions keep theirs."""
+        self._deps.undo_history.discard(lambda action: action.drafts_only)
 
     @staticmethod
     def _read_bytes_or_none(path: Path) -> bytes | None:
@@ -180,6 +197,7 @@ class UiIntentControllerHistoryMixin:
         before_payload: dict[str, object],
         after_payload: dict[str, object],
         context: str = "content",
+        beside: StepPart | None = None,
     ) -> None:
         """Push one undo/redo entry that replays the given exam JSON snapshots.
 
@@ -193,14 +211,22 @@ class UiIntentControllerHistoryMixin:
         changed) since every current caller of this method mutates an
         already-open exam's content — see `HistoryAction.context` for what
         the two values mean.
+
+        `beside` runs after the file was written, in both directions: an open
+        draft that became a region with this step comes back on undo.
         """
         # The snapshot itself says where the exam lives (folder_path is always
         # the folder the exam was loaded from), so no registry lookup is needed.
         exam_file = self._deps.exam_repository.exam_file_for_folder(Path(str(after_payload["folder_path"])))
 
+        def write(payload: dict[str, object], also: Callable[[], None] | None) -> None:
+            self._write_exam_payload(exam_file, payload)
+            if also is not None:
+                also()
+
         self._record_history_action(
             description=description,
-            undo=lambda: self._write_exam_payload(exam_file, before_payload),
-            redo=lambda: self._write_exam_payload(exam_file, after_payload),
+            undo=lambda: write(before_payload, beside and beside.undo),
+            redo=lambda: write(after_payload, beside and beside.redo),
             context=context,
         )

@@ -29,6 +29,20 @@ def test_push_undo_redo_cycle() -> None:
     assert state == ["a"]
 
 
+def test_discard_drops_matching_steps_from_both_stacks_and_keeps_the_order() -> None:
+    history = UndoHistory()
+    for name, drafts_only in (("region-1", False), ("draft-1", True), ("region-2", False), ("draft-2", True), ("region-3", False)):
+        history.push(HistoryAction(description=name, undo=lambda: None, redo=lambda: None, drafts_only=drafts_only))
+    history.undo()
+    history.undo()
+
+    history.discard(lambda action: action.drafts_only)
+    assert history.peek_undo() == "region-2" and history.peek_redo() == "region-3"
+    history.undo()
+    history.undo()
+    assert not history.can_undo()
+
+
 def test_push_clears_redo_stack() -> None:
     history = UndoHistory()
     state: list[str] = []

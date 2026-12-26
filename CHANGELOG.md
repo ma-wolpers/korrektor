@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Strg+Z gilt im Zuschnitt auch für offene (blaue) Rahmen.** Ziehen, neu ziehen und löschen lassen sich zurücknehmen und wiederholen. Schon getippte Aufgaben bleiben am Rahmen. Nach dem Speichern holt Strg+Z den offenen Rahmen samt Text zurück.
 - **Zoom im Zuschnitt.** In beiden Schritten vergrößern und verkleinern Strg+Mausrad, Strg++ und Strg+− oder die Knöpfe über der Seite; Strg+0 setzt auf 100 % zurück. Die Bildmitte bleibt stehen, und die Stufe bleibt beim Blättern erhalten.
   - Die Superseite einer großen Klasse braucht beim ersten Mal je Zoomstufe ein paar Sekunden.
 - **Strg+Z im Zuschnitt zeigt das Ergebnis sofort.** Liste, Aufgabenfeld und Seite passen nach Rückgängig und Wiederholen wieder zusammen. Wer das Aufgabenfeld verlässt, ohne etwas zu ändern, erzeugt keinen leeren Schritt mehr, den Strg+Z erst abarbeiten müsste.

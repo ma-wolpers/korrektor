@@ -9,9 +9,9 @@ class MainWindowRegionRedrawMixin:
     """"Bereich neu ziehen": arm a redraw for the selected region or draft and apply it on the next drawn box.
 
     Works the same for Superseiten- and Einzelseiten-Bereiche (schema v2: both
-    are regions). A saved region is changed through `upsert_region_immediate`
-    (one undo step); a draft lives only in the window (`_draft_regions`), so it
-    just takes the new box - no saving, no undo step.
+    are regions). Either way it is one undo step: a saved region is changed
+    through `upsert_region_immediate`, a draft, which lives only in the window,
+    through `_change_draft`.
     """
 
     def _arm_redraw_selected_region(self) -> None:
@@ -94,7 +94,7 @@ class MainWindowRegionRedrawMixin:
         if problem:
             messagebox.showerror("Bereich nicht möglich", problem)
             return True
-        draft.box, draft.page_number, draft.student_pdf = box, page_number, target_pdf
+        self._change_draft(draft, (target_pdf, page_number, box), "Bereich neu gezogen")
         self._refresh_region_editor()
         self._select_region_by_id(draft.draft_id)
         label = draft.area_codes[0] if draft.area_codes else "ohne Namen"

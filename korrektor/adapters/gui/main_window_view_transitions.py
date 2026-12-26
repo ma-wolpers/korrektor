@@ -82,7 +82,7 @@ class MainWindowViewTransitionsMixin:
         self._selected_region_id = None
         self._selected_region_kind = None
         self._clear_pending_redraw()
-        self._draft_regions.clear()
+        self._discard_drafts()
         self._detail_name.set("-")
         self._detail_pages.set("Standardseiten: -")
         self._detail_students.set("Schüler:innen: -")
