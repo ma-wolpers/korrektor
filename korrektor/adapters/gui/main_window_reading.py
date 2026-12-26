@@ -163,24 +163,14 @@ class MainWindowReadingMixin:
         return max(max(student.place_count, 1) for student in self._current_exam.students)
 
     def _render_superposed_page(self, *, students: Sequence[StudentExam], page_number: int) -> int:
-        """Render the Superseite composite onto the reading canvas (Einlesemodus/Namenmodus)."""
+        """Show the Superseite composite on the Zuschnitt canvas; returns how many people's pages it holds (0 = none)."""
         built = self._build_superposed_pixmap(students=students, page_number=page_number)
         if built is None:
-            self._reading_canvas.delete("all")
+            self._clear_reading_page()
             self._reading_info_var.set("Superseite: Keine renderbaren Seiten vorhanden")
             return 0
         pixmap, reference_rect, source_count = built
-
-        pgm_header = f"P5 {pixmap.width} {pixmap.height} 255\n".encode("ascii")
-        self._render_photo = ui.PhotoImage(master=self.tk_root, data=pgm_header + pixmap.samples, format="ppm")
-
-        self._x_factor = reference_rect.width / max(pixmap.width, 1)
-        self._y_factor = reference_rect.height / max(pixmap.height, 1)
-        self._reading_canvas.configure(width=pixmap.width, height=pixmap.height)
-        self._reading_canvas.delete("all")
-        self._canvas_image_id = self._reading_canvas.create_image(0, 0, anchor=ui.NW, image=self._render_photo)
-        self._reading_canvas.configure(scrollregion=(0, 0, pixmap.width, pixmap.height))
-        self._draw_existing_regions("", page_number)
+        self._show_reading_page(pixmap, reference_rect)
         return source_count
 
     def _focus_reading_task_input(self) -> None:

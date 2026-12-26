@@ -147,14 +147,22 @@ class MainWindowExtraPagesMixin:
         return self._current_exam.students[student_index], page_number
 
     def _render_current_extra_page(self) -> None:
-        """Render the page and update the info line and the "ohne Bewertung" controls."""
+        """Render the page, then its state (`_refresh_extra_page_state`)."""
+        target = self._current_extra_target()
+        if target is None:
+            return
+        student, page_number = target
+        self._sync_extra_nav_dropdowns()
+        self._render_pdf_page(student=student, page_number=page_number)
+        self._refresh_extra_page_state()
+
+    def _refresh_extra_page_state(self) -> None:
+        """Info line and "ohne Bewertung" controls of the shown page (they follow the regions, not the image)."""
         target = self._current_extra_target()
         if target is None:
             return
         student, page_number = target
         exam = self._current_exam
-        self._sync_extra_nav_dropdowns()
-        self._render_pdf_page(student=student, page_number=page_number)
         labels = [
             region.assigned_area_codes[0]
             for region in exam.regions

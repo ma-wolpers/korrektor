@@ -258,6 +258,7 @@ class MainWindowDispatchMixin:
         return student, self._reading_page
 
     def _rerender_active_page(self) -> None:
+        """Render the shown Zuschnitt page again with its frames; for changed regions alone see `_refresh_page_regions`."""
         if self._extra_mode_active:
             self._render_current_extra_page()
             return

@@ -107,7 +107,7 @@ class MainWindowViewTransitionsMixin:
             self._correction_finished_all_var.set(False)
         self._hide_correction_controls()
         self._close_extra_popup()
-        self._reading_canvas.delete("all")
+        self._clear_reading_page()
         if hasattr(self, "_correction_canvas"):
             self._correction_canvas.delete("all")
         self._active_region_var.set("-")

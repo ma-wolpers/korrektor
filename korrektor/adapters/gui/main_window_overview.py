@@ -160,7 +160,7 @@ class MainWindowOverviewMixin:
         self._refresh_grading_scale_assignment_choices()
         self._status_var.set(f"Detailansicht: {exam.exam_name}")
         self._reading_info_var.set("Zuschnitt: bereit")
-        self._reading_canvas.delete("all")
+        self._clear_reading_page()
         if same_exam:  # reload (undo/redo): open Zuschnitt drafts stay where they still fit
             self._keep_placeable_drafts(exam)
         else:

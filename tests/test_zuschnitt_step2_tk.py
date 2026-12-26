@@ -468,6 +468,23 @@ def test_the_click_band_selects_a_frame_and_its_middle_stays_free(step2_window):
     assert window._selected_region_id == first
 
 
+def test_selecting_and_saving_never_renders_the_page_again(step2_window, monkeypatch):
+    """The page image stays while only frames change (a Superseite takes seconds to render)."""
+    window = step2_window
+    _draw(window, (20, 20), (120, 90))
+    rendered: list[bool] = []
+    monkeypatch.setattr(window, "_show_reading_page", lambda *args: rendered.append(True))
+    window._quick_tasks_var.set("1A")
+    assert window._commit_reading_fields_if_possible()
+    region_id = window._selected_region_id
+    settle(window)
+    canvas = window._reading_canvas
+    assert canvas.find_withtag(f"region:{region_id}") and len(canvas.find_withtag("region")) == 5  # outline + 4 band strips
+    window._delete_selected_region()
+    settle(window)
+    assert not canvas.find_withtag("region") and rendered == []
+
+
 def _click_region_row(window, region_id: str) -> None:
     """Click the region list row of ``region_id`` like the mouse (the list takes the focus from the task field)."""
     tree = window._regions_tree

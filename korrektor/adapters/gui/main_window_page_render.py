@@ -12,13 +12,15 @@ from korrektor.infrastructure.pdf.student_page import student_page
 from bw_gui.files import query
 from bw_gui.runtime import ui
 
+READING_PAGE_WIDTH = 520.0  # pixel width of a page on the Zuschnitt canvas
+
 
 class MainWindowPageRenderMixin:
     """Page rendering shared by Zuschnitt, Extraseiten and Namen: single page, Superseite composite, wheel direction.
 
-    Moved out of `main_window_region_editor.py` (file-size rule) without changes;
-    `_build_superposed_pixmap` stays the pure computation and the display functions
-    keep their own coordinate conventions (see docs/ARCHITEKTUR.md).
+    `_build_superposed_pixmap` is the pure computation; the Zuschnitt shows it, like a
+    single PDF page, through `_show_reading_page`. The correction canvas keeps its
+    own coordinate convention (see docs/ARCHITEKTUR.md).
     """
 
     def _build_superposed_pixmap(
@@ -26,7 +28,7 @@ class MainWindowPageRenderMixin:
         *,
         students: Sequence[StudentExam],
         page_number: int,
-        target_width: float = 520.0,
+        target_width: float = READING_PAGE_WIDTH,
     ) -> tuple[fitz.Pixmap, fitz.Rect, int] | None:
         """Composite one whole page across many students' PDFs into a dark-wins grayscale pixmap.
 
@@ -116,35 +118,47 @@ class MainWindowPageRenderMixin:
         self._pdf_documents.preload(Path(self._current_exam.folder_path) / student.pdf_filename)
 
     def _render_pdf_page(self, *, student: StudentExam, page_number: int) -> None:
+        """Show one page of one person's PDF on the Zuschnitt canvas (both steps)."""
         if self._current_exam is None:
             return
 
         pdf_path = Path(self._current_exam.folder_path) / student.pdf_filename
         if not query.exists(pdf_path):
             self._reading_info_var.set(f"Datei fehlt: {student.pdf_filename}")
-            self._reading_canvas.delete("all")
+            self._clear_reading_page()
             return
 
         document = self._pdf_documents.document(pdf_path)
 
         try:
             page = student_page(document, student, page_number)
-            page_rect = page.rect
-            target_width = 520.0
-            scale = target_width / max(page_rect.width, 1.0)
-            pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-
-            self._x_factor = page_rect.width / max(pix.width, 1)
-            self._y_factor = page_rect.height / max(pix.height, 1)
-
-            self._render_photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
-            self._reading_canvas.configure(width=pix.width, height=pix.height)
-            self._reading_canvas.delete("all")
-            self._canvas_image_id = self._reading_canvas.create_image(0, 0, anchor=ui.NW, image=self._render_photo)
-            self._reading_canvas.configure(scrollregion=(0, 0, pix.width, pix.height))
+            scale = READING_PAGE_WIDTH / max(page.rect.width, 1.0)
+            self._show_reading_page(page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False), page.rect)
         except Exception as exc:
-            self._reading_canvas.delete("all")
+            self._clear_reading_page()
             self._reading_info_var.set(f"Fehler beim PDF-Rendering: {exc}")
-            return
 
-        self._draw_existing_regions(student.pdf_filename, page_number)
+    def _show_reading_page(self, pixmap: fitz.Pixmap, page_rect: fitz.Rect) -> None:
+        """Put a rendered page (single PDF or Superseite) on the Zuschnitt canvas and draw its frames on top.
+
+        The one place that sets what belongs to a shown page: the image, the
+        scroll region and the factors PDF points per pixel
+        (``_x_factor``/``_y_factor``) every canvas <-> PDF conversion of the
+        Zuschnitt uses.
+
+        Args:
+            pixmap: The page image, colour or grey.
+            page_rect: The page in PDF points (for the Superseite the reference page).
+        """
+        self._x_factor = page_rect.width / max(pixmap.width, 1)
+        self._y_factor = page_rect.height / max(pixmap.height, 1)
+        self._render_photo = ui.PhotoImage(master=self.tk_root, data=pixmap.tobytes("ppm"), format="ppm")
+        self._clear_reading_page()
+        self._reading_canvas.configure(width=pixmap.width, height=pixmap.height, scrollregion=(0, 0, pixmap.width, pixmap.height))
+        self._canvas_image_id = self._reading_canvas.create_image(0, 0, anchor=ui.NW, image=self._render_photo)
+        self._redraw_region_frames()
+
+    def _clear_reading_page(self) -> None:
+        """Empty the Zuschnitt canvas; without a page `_redraw_region_frames` draws nothing."""
+        self._reading_canvas.delete("all")
+        self._canvas_image_id = None

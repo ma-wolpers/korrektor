@@ -83,7 +83,7 @@ class MainWindowRegionFormMixin:
             self._active_region_var.set(region.assigned_area_codes[0] if region.assigned_area_codes else "-")
             self._show_task_specs_in_editor([(task.code, task.max_points, task.is_bonus) for task in tasks_of_region(self._current_exam, region)])
         self._sync_task_checklist_from_editor()
-        self._rerender_active_page()
+        self._refresh_page_regions()
 
     def _commit_reading_fields_if_possible(self) -> bool:
         """Persist the task editor's content for the selected region or draft (both Zuschnitt steps).
@@ -149,7 +149,6 @@ class MainWindowRegionFormMixin:
         if persisted_id:
             self._select_region_by_id(persisted_id)
         self._apply_detail_labels(updated)
-        self._rerender_active_page()
         return True
 
     def _delete_selected_region(self) -> None:
@@ -165,7 +164,7 @@ class MainWindowRegionFormMixin:
             return
         self._clear_region_selection()
         self._refresh_region_editor()
-        self._rerender_active_page()
+        self._refresh_page_regions()
 
     def _on_delete_region_key(self, _event: object) -> None:
         """Entf: Scan-Werkstatt page, correction mark, "ohne Bewertung" (Schritt 2 without selection) or region."""

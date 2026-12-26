@@ -58,37 +58,60 @@ class MainWindowReadingCanvasMixin:
         # one stable hook instead of a tag_bind per redrawn rectangle id.
         bind_canvas_item(self._reading_canvas, "region", on_click=self._on_canvas_region_click)
 
-    def _draw_existing_regions(self, student_pdf: str, page_number: int) -> None:
-        """Draw the regions of this page plus open drafts (the name field lives in the naming window).
+    def _refresh_page_regions(self) -> None:
+        """Regions, drafts or the selection changed, the page did not: redraw the frames (Schritt 2 also its state line).
+
+        The page image stays. Rendering it again costs seconds for the
+        Superseite of a big class (every scan is decoded), so only a changed
+        page, zoom level or PDF goes through `_rerender_active_page`.
+        """
+        self._redraw_region_frames()
+        if self._extra_mode_active:
+            self._refresh_extra_page_state()
+
+    def _redraw_region_frames(self) -> None:
+        """Draw the regions of the shown page plus open drafts, replacing the frames drawn before.
 
         Schritt 1: Superseiten-Bereiche (editable). Schritt 2: the student's
         Einzelseiten-Bereiche (editable) and - when the page also carries
         Superseiten-Bereiche - those in grey, not selectable, so it is
-        visible where they lie.
+        visible where they lie. (The name field lives in the naming window.)
         """
-        if not self._current_exam:
+        self._reading_canvas.delete("region")
+        self._reading_canvas.delete("superseite")
+        context = self._current_canvas_context()
+        if context is None or self._canvas_image_id is None:
             return
+        student, page_number = context
         step2 = self._extra_mode_active
         for region in self._current_exam.regions:
             if region.page_number != page_number:
                 continue
-            if region.student_pdf and (not step2 or region.student_pdf != student_pdf):
+            if region.student_pdf and (not step2 or region.student_pdf != student.pdf_filename):
                 continue
-            coords = (region.box.x0 / self._x_factor, region.box.y0 / self._y_factor, region.box.x1 / self._x_factor, region.box.y1 / self._y_factor)
+            coords = self._box_to_canvas((region.box.x0, region.box.y0, region.box.x1, region.box.y1))
             if step2 and not region.student_pdf:
                 self._reading_canvas.create_rectangle(*coords, outline="#9ca3af", dash=(3, 3), width=2, tags=("superseite",))
                 label = region.assigned_area_codes[0] if region.assigned_area_codes else ""
-                self._reading_canvas.create_text(coords[0] + 4, coords[1] + 4, anchor=ui.NW, text=f"{label} (Superseite)", fill="#6b7280")
+                self._reading_canvas.create_text(
+                    coords[0] + 4, coords[1] + 4, anchor=ui.NW, text=f"{label} (Superseite)", fill="#6b7280", tags=("superseite",)
+                )
                 continue
             is_selected = self._selected_region_kind == "region" and region.region_id == self._selected_region_id
             self._draw_selectable_frame(coords, color="#0b8f59", selected=is_selected, tag=f"region:{region.region_id}")
 
         for draft in self._draft_regions.values():
-            if draft.page_number != page_number or draft.student_pdf != (student_pdf if step2 else ""):
+            if draft.page_number != page_number or draft.student_pdf != (student.pdf_filename if step2 else ""):
                 continue
-            coords = (draft.box[0] / self._x_factor, draft.box[1] / self._y_factor, draft.box[2] / self._x_factor, draft.box[3] / self._y_factor)
             is_selected = self._selected_region_kind == "draft" and draft.draft_id == self._selected_region_id
-            self._draw_selectable_frame(coords, color="#1f6feb", selected=is_selected, tag=f"draft:{draft.draft_id}", dash=(4, 2))
+            self._draw_selectable_frame(
+                self._box_to_canvas(draft.box), color="#1f6feb", selected=is_selected, tag=f"draft:{draft.draft_id}", dash=(4, 2)
+            )
+
+    def _box_to_canvas(self, box: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+        """A box in PDF points as canvas pixels of the shown page."""
+        x0, y0, x1, y1 = box
+        return x0 / self._x_factor, y0 / self._y_factor, x1 / self._x_factor, y1 / self._y_factor
 
     def _draw_selectable_frame(self, coords, *, color: str, selected: bool, tag: str, dash: tuple[int, int] | None = None) -> None:
         """One clickable frame (region or draft): the 1 cm click band (`draw_click_band`), then the outline on top.
@@ -117,7 +140,6 @@ class MainWindowReadingCanvasMixin:
             return
         region_id = region_tag.split(":", 1)[1]
         self._select_region_by_id(region_id)
-        self._rerender_active_page()
 
     def _on_canvas_press(self, event: object) -> None:
         if not self._reading_active and not self._extra_mode_active:
@@ -192,7 +214,6 @@ class MainWindowReadingCanvasMixin:
             self._reading_canvas.delete(self._drag_rect_id)
             self._drag_rect_id = None
             self._drag_start = None
-            self._rerender_active_page()
             return
 
         draft_id = f"draft-{uuid4().hex[:10]}"
@@ -213,7 +234,7 @@ class MainWindowReadingCanvasMixin:
         self._refresh_region_editor()
         self._select_region_by_id(draft_id)
 
-        self._rerender_active_page()
+        self._reading_canvas.delete(self._drag_rect_id)
         self._drag_rect_id = None
         self._drag_start = None
         if self._extra_mode_active:
