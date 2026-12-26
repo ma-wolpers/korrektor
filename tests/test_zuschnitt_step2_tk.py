@@ -215,6 +215,41 @@ def test_checklist_follows_the_exam_after_undo_and_redo(step2_window, monkeypatc
     assert "7A" in window._task_check_vars and offered_matches_exam()
 
 
+def test_undo_shows_the_restored_tasks_in_the_editor_and_on_the_page(step2_window, monkeypatch):
+    """After Strg+Z the selected region stays selected with its old tasks; leaving the field then adds no step."""
+    from korrektor.adapters.gui import dialog_services
+
+    window = step2_window
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda *a, **k: True)
+    window._select_region_by_id("r2")
+    before = _editor(window)
+    window._quick_tasks_var.set("1A; 1B; 7a:2")
+    assert window._commit_reading_fields_if_possible() and "7A" in _editor(window)
+
+    assert window._controller.undo()
+    settle(window)
+    assert window._selected_region_id == "r2" and _editor(window) == before
+    assert window._commit_reading_fields_if_possible() and window._controller.can_redo()
+
+
+def test_undo_of_a_superseiten_region_updates_the_walk_of_step_two(step2_window):
+    """Undoing a Superseiten-Bereich in Schritt 2 brings its page back into the walk."""
+    window = step2_window
+    _draw(window, (20, 20), (120, 90))
+    window._quick_tasks_var.set("1A")
+    assert window._commit_reading_fields_if_possible()  # page 1 now has a Superseiten-Bereich, so has page 2
+    window._extra_all_pages_var.set(False)
+    window._toggle_zuschnitt_step()
+    settle(window, 150)
+    assert window._extra_sequence == [(0, 1), (0, 2), (1, 1), (1, 2)]  # nothing uncovered: all pages
+
+    window._on_extra_all_pages_switch(True)
+    window._extra_all_pages_var.set(False)
+    assert window._controller.undo()
+    settle(window)
+    assert window._extra_sequence == [(0, 1), (1, 1)]
+
+
 def test_all_pages_switch_walks_superseiten_pages_and_shows_them_grey(step2_window):
     window = step2_window
     window._toggle_zuschnitt_step()

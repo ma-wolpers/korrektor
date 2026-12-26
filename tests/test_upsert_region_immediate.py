@@ -101,6 +101,18 @@ def test_declined_point_change_leaves_everything_unchanged(tmp_path, dialogs) ->
     assert _reload(controller).tasks[0].max_points == 5.0 and not controller.can_undo()
 
 
+def test_an_edit_without_any_change_is_no_step_and_keeps_redo(tmp_path, dialogs) -> None:
+    """Leaving the task field untouched must not add an undo step or drop what Strg+Y would redo."""
+    controller, exam = _setup(tmp_path)
+    moved = _upsert(controller, exam, [("1A", None)], region_id="r-a", box=(5, 5, 60, 60))
+    assert controller.undo() and controller.can_redo()
+    exam = _reload(controller)
+
+    assert _upsert(controller, exam, [("1A", 5.0)], region_id="r-a", box=(0, 0, 100, 100)) is exam
+    assert controller.can_redo() and not controller.can_undo()
+    assert moved.regions[0].box.x0 == 5 and _reload(controller).updated_at == exam.updated_at
+
+
 def test_max_points_change_rejected_once_task_is_scored(tmp_path, dialogs) -> None:
     controller, exam = _setup(tmp_path)
     controller._deps.score_repository.save_score(exam=exam, student_id="alice", task_code="1A", points=3.0, max_points=5.0)

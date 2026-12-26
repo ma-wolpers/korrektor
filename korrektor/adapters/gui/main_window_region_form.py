@@ -17,6 +17,38 @@ class MainWindowRegionFormMixin:
     (`MainWindowZuschnittDraftsMixin`).
     """
 
+    def _clear_region_selection(self) -> None:
+        """Nothing selected any more: forget the selection and empty the task editor (list and page are the caller's job)."""
+        self._selected_region_id = None
+        self._selected_region_kind = None
+        self._active_region_var.set("-")
+        self._show_task_specs_in_editor([])
+
+    def _refresh_zuschnitt_after_reload(self) -> None:
+        """Bring the shown Zuschnitt step up to date after the exam was reloaded in place (undo/redo).
+
+        Called after `_refresh_region_editor` rebuilt the list. The selected
+        region or draft is selected again if it still exists, so the task
+        editor shows its restored tasks; without that the next commit on
+        leaving the field would write the old text back and undo the undo.
+        Otherwise the selection is cleared. In Schritt 2 an undone
+        Superseiten-Bereich changes which pages are walked: then the walk is
+        rebuilt, keeping the position (`_on_extra_all_pages_switch`).
+        """
+        step = self._zuschnitt_step()
+        if step is None:
+            return
+        if step == "extra":
+            sequence = self._build_extra_sequence(self._current_exam)
+            if sequence != self._extra_sequence:
+                self._on_extra_all_pages_switch(bool(self._extra_all_pages_var.get()) or not sequence)
+                return
+        if any(region_id == self._selected_region_id for _kind, region_id in self._region_tree_rows.values()):
+            self._select_region_by_id(self._selected_region_id)
+        else:
+            self._clear_region_selection()
+        self._rerender_active_page()
+
     def _on_region_selected(self, _event: object) -> None:
         """Show the selected region's/draft's tasks in the editor and highlight it on the page."""
         if self._current_exam is None:
@@ -131,10 +163,7 @@ class MainWindowRegionFormMixin:
             self._apply_detail_labels(self._current_exam)
         else:
             return
-        self._selected_region_id = None
-        self._selected_region_kind = None
-        self._active_region_var.set("-")
-        self._show_task_specs_in_editor([])
+        self._clear_region_selection()
         self._refresh_region_editor()
         self._rerender_active_page()
 

@@ -135,10 +135,7 @@ class MainWindowExtraPagesMixin:
 
     def _show_current_extra_page(self) -> None:
         """New page: clear the selection, refresh list/checklist and render."""
-        self._selected_region_id = None
-        self._selected_region_kind = None
-        self._active_region_var.set("-")
-        self._show_task_specs_in_editor([])
+        self._clear_region_selection()
         self._refresh_region_editor()
         self._render_current_extra_page()
 

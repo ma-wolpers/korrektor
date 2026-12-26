@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Strg+Z im Zuschnitt zeigt das Ergebnis sofort.** Liste, Aufgabenfeld und Seite passen nach Rückgängig und Wiederholen wieder zusammen. Wer das Aufgabenfeld verlässt, ohne etwas zu ändern, erzeugt keinen leeren Schritt mehr, den Strg+Z erst abarbeiten müsste.
 - **Die Auto-Korrektur der Scan-Werkstatt heißt jetzt „Auto-Justierung“.** Der alte Name klang, als würde Korrektor die Klausur bewerten. Sie sortiert, dreht und richtet die Scans aus wie bisher.
 - **Behoben: Ein handbeschriebenes Blatt konnte in der Scan-Werkstatt als Klausurseite gelten.** Mit Vorlage-PDF prüft Korrektor jetzt, ob der Druck der Vorlage wirklich auf dem Scan steht. Nur dann wird die Seite dieser Grundseite zugeordnet. Eng beschriebene Klausurseiten werden dadurch auch besser erkannt.
   - Hat eine Vorlagenseite fast keinen Druck außer der Kopfzeile, bleibt die Prüfung schwach. Solche Treffer sind als „unsicher“ markiert.

@@ -224,10 +224,9 @@ class MainWindowOverviewMixin:
         against a stale `annotation_id` on its own, so no extra handling is
         needed here for that case.
 
-        Only the Korrekturmodus gets a targeted re-render here (the only
-        mode this milestone's undo/redo-capable mutations - Supersymbol,
-        annotation edits from Meilenstein 0.3/1.3/3.x - actually run in);
-        `_apply_detail_labels`/`_refresh_region_tree` are refreshed
+        The Zuschnitt (`_refresh_zuschnitt_after_reload`), the Scan-Werkstatt
+        and the Korrekturmodus get a targeted re-render here;
+        `_apply_detail_labels`/`_refresh_region_editor` are refreshed
         unconditionally since they are cheap and harmless regardless of the
         active view (same two calls `open_exam_detail` already makes).
         """
@@ -242,6 +241,7 @@ class MainWindowOverviewMixin:
         self._current_exam = self.deps.exam_repository.load_exam(exam_file)
         self._apply_detail_labels(self._current_exam)
         self._refresh_region_editor()
+        self._refresh_zuschnitt_after_reload()
         self._refresh_scan_workshop_after_reload()
         self._refresh_grading_scale_assignment_choices()
         # The evaluation window shows feedback-page status and scores: reload it too

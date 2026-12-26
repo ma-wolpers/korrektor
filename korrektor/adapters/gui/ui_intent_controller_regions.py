@@ -188,7 +188,14 @@ class UiIntentControllerRegionsMixin:
         ``task_text`` is the section from `_task_change_text` (``None`` when
         no existing task changes); removed marks add their own section. Both
         are asked together, never as two dialogs in a row.
+
+        An edit that changes nothing (leaving the task field untouched) returns
+        ``exam`` itself: no file write, no history action. Otherwise Strg+Z
+        would first run steps without any effect, and the step would clear redo.
         """
+        before_payload = exam.to_dict()
+        if result.exam.to_dict() == before_payload:
+            return exam
         sections = [task_text] if task_text else []
         if result.removed_marks:
             sections.append(
@@ -200,7 +207,6 @@ class UiIntentControllerRegionsMixin:
             question = "\n\n".join(sections) + "\n\nRückgängig ist mit Strg+Z möglich. Fortfahren?"
             if not messagebox.askyesno(title, question):
                 return None
-        before_payload = exam.to_dict()
         try:
             exam_file = self._deps.exam_repository.save_exam(result.exam)
         except ExamConflictError as exc:
