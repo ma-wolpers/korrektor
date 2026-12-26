@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Kurze Aussetzer der Maus zerteilen keinen Rahmen mehr.** Lässt etwa eine Bluetooth-Maus die Taste beim Ziehen kurz los (bis 250 ms), geht derselbe Zug weiter, im Zuschnitt beim Zeichnen und Verschieben und beim Namensbereich. Dauert der Aussetzer länger, endet der Zug wie beim Loslassen.
 - **Im Zuschnitt ist kein Enter mehr nötig.** Der Rahmen wird gespeichert, sobald du den nächsten zeichnest, einen anderen anklickst, blätterst, den Schritt wechselst oder den Zuschnitt verlässt. Ein Häkchen in der Aufgabenliste speichert sofort. Stimmt eine Eingabe nicht, kommt eine Meldung, und du bleibst beim Rahmen.
 - **Entf löscht im Zuschnitt den ausgewählten Rahmen, auch wenn der Cursor im Aufgabenfeld steht.** Text löschst du dort mit der Rücktaste. Strg+Z und Strg+Y wirken jetzt ebenfalls im Aufgabenfeld.
 - **Rahmen im Zuschnitt anklicken und verschieben.** Ein Klick auf den Randstreifen eines Rahmens setzt den Cursor gleich in sein Aufgabenfeld. Ziehen am Randstreifen verschiebt den Rahmen, er bleibt dabei auf der Seite. In der Mitte eines Rahmens zeichnest du wie bisher einen neuen, mit Alt auch auf dem Randstreifen.

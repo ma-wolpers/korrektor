@@ -13,6 +13,7 @@ from korrektor.core.domain.models import ExamProject
 from korrektor.infrastructure.pdf.student_page import student_page
 from bw_gui.files import query
 from bw_gui.contracts.key_spec import KeySpec
+from bw_gui.contracts.pointer import DRAG_RESUME_MS
 from bw_gui.theming import theme_canvas
 
 from bw_gui.runtime import bind_drag, on_destroy, on_focus_change, on_resize, ui, widgets
@@ -126,6 +127,7 @@ class MainWindowNamingMixin:
             on_move=self._on_naming_canvas_drag,
             on_end=self._on_naming_canvas_release,
             on_cancel=self._on_naming_canvas_cancel,
+            resume_within=DRAG_RESUME_MS,
         )
         on_resize(canvas, lambda _event: self._schedule_naming_render())
 

@@ -39,11 +39,7 @@ def test_draw_einzelseiten_region_and_tick_an_existing_task(step2_window):
     window = step2_window
     window._toggle_zuschnitt_step()
     settle(window, 150)
-    canvas = window._reading_canvas
-    canvas.event_generate("<ButtonPress-1>", x=20, y=20)
-    canvas.event_generate("<B1-Motion>", x=120, y=90)
-    canvas.event_generate("<ButtonRelease-1>", x=120, y=90)
-    settle(window)
+    draw_box(window, (20, 20), (120, 90))
     assert window._selected_region_kind == "draft"
 
     window._task_check_boxes["1B"].invoke()  # the tick saves, no Enter
@@ -123,11 +119,7 @@ def test_a_whole_task_ticks_its_subtasks_and_is_saved_as_them(step2_window):
     window._toggle_zuschnitt_step()
     settle(window, 150)
     window._draft_regions.clear()
-    canvas = window._reading_canvas
-    canvas.event_generate("<ButtonPress-1>", x=20, y=20)
-    canvas.event_generate("<B1-Motion>", x=120, y=90)
-    canvas.event_generate("<ButtonRelease-1>", x=120, y=90)
-    settle(window)
+    draw_box(window, (20, 20), (120, 90))
 
     window._quick_tasks_var.set("1")
     window._sync_task_checklist_from_editor()

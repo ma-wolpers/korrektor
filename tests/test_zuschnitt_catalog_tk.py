@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from blattwerk_fixtures import manifest
-from tk_test_support import build_pdf, settle
+from tk_test_support import build_pdf, draw_box, settle
 
 from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
 from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
@@ -39,14 +39,6 @@ def catalog_window(korrektor_window, tmp_path):
     window.update()
 
 
-def _draw_region(window) -> None:
-    canvas = window._reading_canvas
-    canvas.event_generate("<ButtonPress-1>", x=20, y=20)
-    canvas.event_generate("<B1-Motion>", x=120, y=90)
-    canvas.event_generate("<ButtonRelease-1>", x=120, y=90)
-    settle(window)
-
-
 def test_step1_offers_the_catalog_grouped_and_saving_takes_its_points(catalog_window):
     window = catalog_window
     assert window._reading_mode_title_var.get() == "Zuschnitt · Schritt 1: Superseiten"
@@ -55,7 +47,7 @@ def test_step1_offers_the_catalog_grouped_and_saving_takes_its_points(catalog_wi
     assert list(window._task_check_boxes) == ["1A", "1B", "2"]
     assert window._task_check_boxes["1B"].cget("text") == "1B (3 P.)"
 
-    _draw_region(window)
+    draw_box(window, (20, 20), (120, 90))
     assert window._selected_region_kind == "draft"
     window._quick_tasks_var.set("1")
     window._sync_task_checklist_from_editor()
@@ -69,7 +61,7 @@ def test_step1_offers_the_catalog_grouped_and_saving_takes_its_points(catalog_wi
 
 def test_deviating_points_are_kept_and_named_below_the_checklist(catalog_window):
     window = catalog_window
-    _draw_region(window)
+    draw_box(window, (20, 20), (120, 90))
     window._quick_tasks_var.set("1b:4")
     window._sync_task_checklist_from_editor()
     assert window._task_checklist_hint_var.get().startswith("Anders als in Blattwerk: 1B 4 P (kbw 3 P)")
@@ -86,7 +78,7 @@ def test_checklist_shows_all_tasks_and_survives_region_and_page_changes(catalog_
     assert window._task_check_boxes["2"].winfo_ismapped()  # last task visible without scrolling the list
     boxes = dict(window._task_check_boxes)
 
-    _draw_region(window)
+    draw_box(window, (20, 20), (120, 90))
     window._change_reading_page(1)
     settle(window)
     assert window._task_check_boxes == boxes  # same widgets: nothing rebuilt, nothing jumps

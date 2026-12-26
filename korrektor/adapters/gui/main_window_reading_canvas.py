@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from korrektor.adapters.gui.region_click_band import draw_click_band
 
+from bw_gui.contracts.pointer import DRAG_RESUME_MS
 from bw_gui.runtime import bind_drag, bind_wheel, ui, widgets
 from bw_gui.runtime.idle_render import IdleRenderScheduler
 from bw_gui.theming import theme_canvas
@@ -49,6 +50,7 @@ class MainWindowReadingCanvasMixin:
             on_move=self._on_canvas_drag,
             on_end=self._on_canvas_release,
             on_cancel=self._on_canvas_drag_cancel,
+            resume_within=DRAG_RESUME_MS,
         )
         self._reading_zoom_renders = IdleRenderScheduler(self._reading_canvas)
         bind_wheel(self._reading_canvas, self._on_canvas_mousewheel)

@@ -32,6 +32,7 @@ def _drag(view, x0, y0, x1, y1):
     view.canvas.event_generate("<ButtonPress-1>", x=x0, y=y0)
     view.canvas.event_generate("<B1-Motion>", x=x1, y=y1)
     view.canvas.event_generate("<ButtonRelease-1>", x=x1, y=y1)
+    view.popup.event_generate("<FocusOut>")  # ends the wait for a mouse that only dropped out
 
 
 def test_naming_window_sets_field_captures_names_and_renames(korrektor_window, tmp_path, monkeypatch):

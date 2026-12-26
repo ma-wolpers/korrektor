@@ -219,6 +219,28 @@ def test_a_cancelled_move_puts_the_frame_back(step2_window):
     assert window.deps.undo_history.peek_undo_action() is step
 
 
+@pytest.mark.parametrize("moving", [False, True])
+def test_a_mouse_that_drops_out_for_a_moment_makes_one_drag(step2_window, moving):
+    """Button up and down again within the bridge: one frame drawn or moved once, one undo step (user wish, Bluetooth mouse)."""
+    window = step2_window
+    region = _saved_region(window) if moving else None
+    steps = len(window.deps.undo_history._undo_stack)
+    canvas, start = window._reading_canvas, ((105, 160) if moving else (240, 100))
+    for sequence, dx, time in (
+        ("<ButtonPress-1>", 0, 1000), ("<B1-Motion>", 20, 1010), ("<ButtonRelease-1>", 20, 1020),
+        ("<ButtonPress-1>", 24, 1100), ("<B1-Motion>", 40, 1110), ("<ButtonRelease-1>", 40, 1120),
+        ("<ButtonPress-1>", 44, 1250), ("<B1-Motion>", 60, 1260), ("<ButtonRelease-1>", 60, 1270),
+    ):
+        canvas.event_generate(sequence, x=start[0] + dx, y=start[1] + dx, time=time)
+    settle(window, 330)
+    assert len(window.deps.undo_history._undo_stack) == steps + 1
+    if moving:
+        assert not window._draft_regions and _box(window, region)[0] == pytest.approx(160 * window._x_factor, abs=3)
+    else:
+        (draft,) = window._draft_regions.values()
+        assert draft.box[2] - draft.box[0] == pytest.approx(60 * window._x_factor, abs=3)
+
+
 def test_draw_move_save_move_delete_undoes_and_redoes_completely(step2_window):
     """The whole chain back to the start and forward again, one state per step."""
     window = step2_window
