@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Neuer Einstellungs-Abschnitt „Darstellung“, gleich in allen Programmen.** Er ersetzt „Anzeige“ und enthält Theme, Farbstärke (Dezent, Mittel, Kräftig), Skalierung (90 bis 130 %, wirkt beim nächsten Start), die Schrift der Textfelder, „Bewegung reduzieren“ und „Fenstergröße merken“. Die Knöpfe des Einstellungsfensters heißen jetzt „Abbrechen“, „Anwenden“ und „Speichern“; „Alle Standard“ und „Tab-Standard“ setzen auf die Standardwerte zurück.
+  - **Das Theme bleibt jetzt erhalten.** Bisher startete Korrektor immer mit Sand & Terracotta, eine Wahl im Ansicht-Menü galt nur bis zum Schließen.
+  - „Fenstergröße merken“ öffnet das Fenster in der Größe und an der Stelle vom letzten Mal. Liegt diese Stelle auf keinem Bildschirm mehr (anderer Rechner, Monitor abgesteckt), öffnet es maximiert.
+  - Im Schulpilot-Fenster fehlt der Abschnitt: Dort gilt die Darstellung für alle Module und steht unter „Schulpilot-Einstellungen“.
 - **Kurze Aussetzer der Maus zerteilen keinen Rahmen mehr.** Lässt etwa eine Bluetooth-Maus die Taste beim Ziehen kurz los (bis 250 ms), geht derselbe Zug weiter, im Zuschnitt beim Zeichnen und Verschieben und beim Namensbereich. Dauert der Aussetzer länger, endet der Zug wie beim Loslassen.
 - **Im Zuschnitt ist kein Enter mehr nötig.** Der Rahmen wird gespeichert, sobald du den nächsten zeichnest, einen anderen anklickst, blätterst, den Schritt wechselst oder den Zuschnitt verlässt. Ein Häkchen in der Aufgabenliste speichert sofort. Stimmt eine Eingabe nicht, kommt eine Meldung, und du bleibst beim Rahmen.
 - **Entf löscht im Zuschnitt den ausgewählten Rahmen, auch wenn der Cursor im Aufgabenfeld steht.** Text löschst du dort mit der Rücktaste. Strg+Z und Strg+Y wirken jetzt ebenfalls im Aufgabenfeld.

@@ -231,7 +231,7 @@ class MainWindowMenuMixin:
                         ),
                     ),
                 ),
-                *self._text_font_settings_sections(),
+                *self._appearance_sections(),
                 self._export_settings_section(),
                 SharedSettingsSectionSpec(
                     key="debug",
@@ -259,7 +259,7 @@ class MainWindowMenuMixin:
             "scan_rotation_step_deg": f"{self._scan_rotation_step_deg:g}",
             "scan_shift_step_cm": f"{self._scan_shift_step_cm:g}",
             "runtime_offline": bool(self._shortcut_debug_offline_var.get()),
-            **self._text_font_dialog_values(),
+            **self._appearance_dialog_values(),
             **self._export_settings_dialog_values(),
         }
 
@@ -297,7 +297,7 @@ class MainWindowMenuMixin:
             payload.get("scan_rotation_step_deg", self._scan_rotation_step_deg)
         )
         self._scan_shift_step_cm = clamp_scan_shift_step(payload.get("scan_shift_step_cm", self._scan_shift_step_cm))
-        self._take_text_font_from_payload(payload)
+        self._take_appearance_from_payload(payload)
         self._take_export_settings_from_payload(payload)
 
         try:
@@ -312,8 +312,7 @@ class MainWindowMenuMixin:
                     default_annotation_pdf_font_size=self._default_annotation_font_size,
                     scan_rotation_step_deg=self._scan_rotation_step_deg,
                     scan_shift_step_cm=self._scan_shift_step_cm,
-                    text_font_family=self._text_font_family,
-                    text_font_size=self._text_font_size,
+                    appearance=dict(self._appearance),
                     export_open_after=self._export_open_after,
                     export_locked_target_policy=self._export_locked_target_policy,
                 )
@@ -336,8 +335,9 @@ class MainWindowMenuMixin:
     def _open_settings_dialog(self) -> None:
         """Open shared tabbed settings dialog for runtime UI options.
 
-        The text font fields are ``live_apply``: ``on_live_apply`` applies them while
-        the user picks, ``on_commit`` (also sent by Cancel after a live change) stores them.
+        The live fields of the section „Darstellung“ (theme, intensity, text font) act while
+        the user picks (``on_live_apply``); ``on_commit`` (also sent by Cancel after a live
+        change) stores the section with the other settings.
         """
 
         spec = self._build_settings_dialog_spec()
@@ -348,6 +348,6 @@ class MainWindowMenuMixin:
             theme_key=self._tooltip_theme_key,
             spec=spec,
             initial_values=self._settings_dialog_values(),
-            on_live_apply=self._apply_text_font_live,
+            on_live_apply=self._apply_appearance_live,
             on_commit=self._apply_settings_dialog_payload,
         )

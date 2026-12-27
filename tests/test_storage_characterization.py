@@ -65,7 +65,8 @@ class TestGoldenBytes:
     def test_settings_file(self, tmp_path):
         repo = _settings_repo(tmp_path)
         index = tmp_path / "Klausurlisten Ä"
-        repo.save(replace(repo.load(), exam_index_dir=index, text_font_family="Consolas", text_font_size=11))
+        repo.save(replace(repo.load(), exam_index_dir=index,
+                          appearance={"text_font_family": "Consolas", "text_font_size": 11}))
         settings_file = Path(repo._settings_file)
 
         assert settings_file.read_bytes() == _json_bytes(
@@ -75,8 +76,7 @@ class TestGoldenBytes:
                 "default_annotation_pdf_font_size": 14.0,
                 "scan_rotation_step_deg": 2.0,
                 "scan_shift_step_cm": 0.5,
-                "text_font_family": "Consolas",
-                "text_font_size": 11,
+                "appearance": {"text_font_family": "Consolas", "text_font_size": 11},
                 "export_open_after": None,
                 "export_locked_target_policy": None,
                 "correction_panel_layout": None,

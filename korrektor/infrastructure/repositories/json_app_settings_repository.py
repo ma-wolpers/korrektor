@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from bw_gui.files import AppPaths, atomic_write_json, ensure_dir, query, read_json_or_default
@@ -15,10 +15,11 @@ class AppRuntimeSettings:
     scan_rotation_step_deg: float = 2.0
     # Scan-Werkstatt: Strg+Shift+Pfeile step in cm (product decision: default 0.5, allowed 0.1-5).
     scan_shift_step_cm: float = 0.5
-    # Font of all text fields as raw values (None = not set). Choice, default and limits
-    # live only in bw-gui (bw_gui.dialogs.text_font_settings); the GUI layer normalizes.
-    text_font_family: str | None = None
-    text_font_size: int | None = None
+    # Section "Darstellung" (theme, intensity, scaling, text font, reduce motion, window
+    # geometry) as raw JSON scalars; keys, choices and defaults live only in bw-gui
+    # (bw_gui.dialogs.appearance_settings), the GUI layer normalizes. Read-only: callers
+    # pass a new dict through replace().
+    appearance: dict[str, object] = field(default_factory=dict)
     # bw-gui export settings ("PDFs nach dem Export automatisch öffnen", "Gesperrte
     # Zieldatei") as raw values (None = not set); keys, values and defaults live only in
     # bw-gui (bw_gui.dialogs.export_settings), the GUI layer normalizes.
@@ -43,14 +44,27 @@ def raw_panel_keys(value: object) -> tuple[str, ...] | None:
     return tuple(item for item in value if isinstance(item, str) and item)
 
 
-def raw_text_font_family(value: object) -> str | None:
-    """Stored text font family: a non-empty string, otherwise ``None`` (type check only, no defaults)."""
-    return value.strip() if isinstance(value, str) and value.strip() else None
+_LEGACY_APPEARANCE_KEYS = ("text_font_family", "text_font_size")
+"""Stored at the top level before 2026-12-27; read once into ``appearance``, never written there again."""
 
 
-def raw_text_font_size(value: object) -> int | None:
-    """Stored text font size: an int (not a bool), otherwise ``None`` (type check only, no limits)."""
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
+def raw_appearance(value: object, legacy: dict | None = None) -> dict[str, object]:
+    """Stored appearance values: string keys with JSON scalars only (type check, no defaults).
+
+    Args:
+        value: The stored ``appearance`` object (anything else counts as empty).
+        legacy: The whole stored file; its old top-level text font keys are taken over
+            when ``appearance`` does not hold them yet (migration, idempotent).
+    """
+    result = {
+        key: item for key, item in (value.items() if isinstance(value, dict) else ())
+        if isinstance(key, str) and (item is None or isinstance(item, (str, int, float, bool)))
+    }
+    for key in _LEGACY_APPEARANCE_KEYS:
+        old = (legacy or {}).get(key)
+        if key not in result and isinstance(old, (str, int)) and not isinstance(old, bool):
+            result[key] = old
+    return result
 
 
 def raw_export_open_after(value: object) -> bool | None:
@@ -150,8 +164,7 @@ class JsonAppSettingsRepository:
             default_annotation_pdf_font_size=default_size,
             scan_rotation_step_deg=clamp_scan_rotation_step(raw.get("scan_rotation_step_deg", 2.0)),
             scan_shift_step_cm=clamp_scan_shift_step(raw.get("scan_shift_step_cm", 0.5)),
-            text_font_family=raw_text_font_family(raw.get("text_font_family")),
-            text_font_size=raw_text_font_size(raw.get("text_font_size")),
+            appearance=raw_appearance(raw.get("appearance"), raw),
             export_open_after=raw_export_open_after(raw.get("export_open_after")),
             export_locked_target_policy=raw_export_locked_target_policy(raw.get("export_locked_target_policy")),
             correction_panel_layout=raw_panel_key(raw.get("correction_panel_layout")),
@@ -160,7 +173,7 @@ class JsonAppSettingsRepository:
         )
 
     def save(self, settings: AppRuntimeSettings) -> AppRuntimeSettings:
-        """Write all runtime settings atomically (Scan-Werkstatt steps, raw text font, raw export settings and correction panel included).
+        """Write all runtime settings atomically (Scan-Werkstatt steps, raw appearance, raw export settings and correction panel included).
 
         Callers that change only some values pass ``dataclasses.replace(load(), ...)``
         (see `save_exam_index_dir`), so a value they do not know is never dropped.
@@ -176,8 +189,7 @@ class JsonAppSettingsRepository:
             "default_annotation_pdf_font_size": size,
             "scan_rotation_step_deg": clamp_scan_rotation_step(settings.scan_rotation_step_deg),
             "scan_shift_step_cm": clamp_scan_shift_step(settings.scan_shift_step_cm),
-            "text_font_family": raw_text_font_family(settings.text_font_family),
-            "text_font_size": raw_text_font_size(settings.text_font_size),
+            "appearance": raw_appearance(settings.appearance),
             "export_open_after": raw_export_open_after(settings.export_open_after),
             "export_locked_target_policy": raw_export_locked_target_policy(settings.export_locked_target_policy),
             "correction_panel_layout": raw_panel_key(settings.correction_panel_layout),
@@ -194,8 +206,7 @@ class JsonAppSettingsRepository:
             default_annotation_pdf_font_size=size,
             scan_rotation_step_deg=clamp_scan_rotation_step(settings.scan_rotation_step_deg),
             scan_shift_step_cm=clamp_scan_shift_step(settings.scan_shift_step_cm),
-            text_font_family=payload["text_font_family"],
-            text_font_size=payload["text_font_size"],
+            appearance=payload["appearance"],
             export_open_after=payload["export_open_after"],
             export_locked_target_policy=payload["export_locked_target_policy"],
         )

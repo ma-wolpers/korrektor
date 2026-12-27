@@ -226,6 +226,7 @@ class MainWindowZuschnittDraftsMixin:
         """
         if not self._confirm_closing_exam():
             return False
+        self._flush_window_geometry()  # „Fenstergröße merken“: the size at closing
         return self._on_main_window_close()
 
     def _keep_placeable_drafts(self, exam: ExamProject) -> None:

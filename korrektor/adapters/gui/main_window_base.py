@@ -10,6 +10,7 @@ from korrektor.adapters.gui.import_split_session import ImportSplitPending, Impo
 from korrektor.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
 from korrektor.adapters.gui.main_window_region_gestures import DrawGesture, MoveGesture
+from korrektor.adapters.gui.main_window_appearance import KORREKTOR_DEFAULT_THEME
 from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.view_models import ExamOverviewRow
@@ -44,7 +45,7 @@ class MainWindowBase(BwBaseWindow):
         _geometry = _cfg.geometry if _cfg else "1180x740"
         _min_width = _cfg.min_width if _cfg else 980
         _min_height = _cfg.min_height if _cfg else 640
-        self._tooltip_theme_key = "sand_terracotta"
+        self._tooltip_theme_key = KORREKTOR_DEFAULT_THEME  # until the window exists (then: its theme)
 
         self._rows_by_tree_id: dict[str, ExamOverviewRow] = {}
         self._controller = None
@@ -143,8 +144,7 @@ class MainWindowBase(BwBaseWindow):
         self._default_annotation_font_size = self._normalize_marker_font_size(settings.default_annotation_pdf_font_size)
         self._scan_rotation_step_deg = settings.scan_rotation_step_deg
         self._scan_shift_step_cm = settings.scan_shift_step_cm
-        self._text_font_family = settings.text_font_family  # raw; normalized by bw-gui on apply
-        self._text_font_size = settings.text_font_size
+        self._appearance = dict(settings.appearance)  # raw; normalized by bw-gui on apply
         self._export_open_after = settings.export_open_after  # raw; normalized by bw-gui on apply
         self._export_locked_target_policy = settings.export_locked_target_policy
         self._correction_selected_annotation_id: str | None = None
@@ -236,7 +236,8 @@ class MainWindowBase(BwBaseWindow):
         super().__init__(
             title=_title,
             geometry=_geometry,
-            theme_key=self._tooltip_theme_key,
+            theme_key=self._stored_theme_key(),
+            appearance=self._appearance,  # scaling, intensity, text font, motion: before the first style
             min_width=_min_width,
             min_height=_min_height,
             on_close=self._on_close_requested,  # open drafts first, then the PDF flush
@@ -286,9 +287,9 @@ class MainWindowBase(BwBaseWindow):
         # embedded in Schulpilot's ModuleHost (one window, one theme; bw-gui contract invariant 5).
         self._tooltip_theme_key = normalize_theme_key(self.theme_key)
         self._build_styles()
-        self._apply_stored_text_font()  # before the text fields are built
         self._apply_stored_export_settings()
         self._build_layout(frame)
+        self._start_window_geometry_memory()
         self.after_idle(self._initial_load)
 
     def open_settings(self) -> None:
@@ -297,4 +298,5 @@ class MainWindowBase(BwBaseWindow):
     def apply_theme(self, theme_key: str) -> None:
         super().apply_theme(theme_key)
         self._tooltip_theme_key = normalize_theme_key(theme_key)
+        self._remember_theme(self._tooltip_theme_key)  # menu and settings dialog alike; standalone only
         self._build_styles()

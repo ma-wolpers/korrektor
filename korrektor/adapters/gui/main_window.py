@@ -98,7 +98,7 @@ from korrektor.adapters.gui.main_window_exam_details import MainWindowExamDetail
 from korrektor.adapters.gui.main_window_submissions import MainWindowSubmissionsMixin
 from korrektor.adapters.gui.main_window_menu import MainWindowMenuMixin
 from korrektor.adapters.gui.main_window_export_settings import MainWindowExportSettingsMixin
-from korrektor.adapters.gui.main_window_text_font import MainWindowTextFontMixin
+from korrektor.adapters.gui.main_window_appearance import MainWindowAppearanceMixin
 from korrektor.adapters.gui.main_window_overview import MainWindowOverviewMixin
 from korrektor.adapters.gui.main_window_view_state import MainWindowViewStateMixin
 from korrektor.adapters.gui.main_window_view_transitions import MainWindowViewTransitionsMixin
@@ -177,7 +177,7 @@ class MainWindow(
     MainWindowShortcutTableMixin,
     MainWindowShortcutsMixin,
     MainWindowMenuMixin,
-    MainWindowTextFontMixin,
+    MainWindowAppearanceMixin,
     MainWindowExportSettingsMixin,
     MainWindowExamDetailsMixin,
     MainWindowSubmissionsMixin,
