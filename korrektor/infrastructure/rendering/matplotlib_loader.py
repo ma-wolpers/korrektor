@@ -23,6 +23,9 @@ from functools import lru_cache
 from types import ModuleType
 from typing import Any
 
+MATHTEXT_RC = {"mathtext.fontset": "dejavusans", "text.usetex": False}
+"""matplotlib settings of every formula in Korrektor (comments, Erwartungshorizont): one look, never LaTeX."""
+
 
 @dataclass(frozen=True)
 class MatplotlibKit:
@@ -32,6 +35,7 @@ class MatplotlibKit:
     Figure: Any
     FigureCanvasAgg: Any
     FontProperties: Any
+    MathTextParser: Any
     PdfPages: Any
 
 
@@ -52,11 +56,13 @@ def matplotlib_kit() -> MatplotlibKit:
     from matplotlib.backends.backend_pdf import PdfPages
     from matplotlib.figure import Figure
     from matplotlib.font_manager import FontProperties
+    from matplotlib.mathtext import MathTextParser
 
     return MatplotlibKit(
         matplotlib=matplotlib,
         Figure=Figure,
         FigureCanvasAgg=FigureCanvasAgg,
         FontProperties=FontProperties,
+        MathTextParser=MathTextParser,
         PdfPages=PdfPages,
     )

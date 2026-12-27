@@ -100,6 +100,30 @@ def test_horizon_follows_the_task_and_hides_for_codes_outside_the_kbw(linked_cor
     assert frame.winfo_manager() == ""
 
 
+def test_formulas_are_pictures_and_unsupported_ones_stay_readable(korrektor_window, tmp_path, monkeypatch):
+    """``kind="math"`` of the manifest: ``$`` and ``$$`` set in the line, in both modes; a matrix keeps its source."""
+    monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
+    catalog = manifest()
+    matrix = r"$$\begin{pmatrix}1\\2\end{pmatrix}$$"
+    first, second = catalog["tasks"][0]["expectations"]
+    for expectation, sources in ((first, ("$x^2$", r"$$\frac{6}{10}$$")), (second, (matrix,))):
+        expectation["runs"] = [{"kind": "text", "text": "Term ", "bold": False, "italic": False}]
+        expectation["runs"] += [{"kind": "math", "text": source, "bold": False, "italic": False} for source in sources]
+    window = korrektor_window
+    _open_linked(window, tmp_path, catalog)
+    try:
+        text = window._expectation_view.text
+        assert len(text.image_names()) == 2
+        assert _shown(window) == ["1  Term   (1 P)", f"2  Term {matrix}  (1 P)"]
+        window._scoring_mode_switch.invoke()
+        settle(window, 150)
+        assert len(text.image_names()) == 2
+        assert sorted(window._expectation_boxes) == [1, 2]
+        assert text.yview() == (0.0, 1.0)
+    finally:
+        _close(window)
+
+
 def test_abhakeliste_digit_keys_tick_and_points_follow(linked_correction):
     """1A (2 P) matches the kbw: switches 1 and 2, digit 2 ticks, points read-only; 1B (1 P here, 3 P in the kbw) stays on the points field."""
     window = linked_correction

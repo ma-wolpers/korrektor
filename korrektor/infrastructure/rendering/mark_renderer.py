@@ -52,7 +52,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 from korrektor.core.domain.annotation_sync import normalize_rotation_deg
 from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY
 from korrektor.infrastructure.rendering.mark_fonts import TEXT_FONT_PATH, font_for_char, font_for_text
-from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
+from korrektor.infrastructure.rendering.matplotlib_loader import MATHTEXT_RC, matplotlib_kit
 from korrektor.infrastructure.rendering.mark_shapes import DRAWN_SHAPES, TRANSPARENT, crop_to_ink, draw_combo
 
 EXPORT_DPI = 600
@@ -208,7 +208,7 @@ def _render_text(content: str, color: tuple[int, int, int, int], size_pt: float,
     dpi = 72.0 * px_per_pt
     figure = kit.Figure(dpi=dpi)
     kit.FigureCanvasAgg(figure)
-    with kit.matplotlib.rc_context({"mathtext.fontset": "dejavusans", "text.usetex": False}):
+    with kit.matplotlib.rc_context(MATHTEXT_RC):
         figure.text(
             0, 0, content, color=tuple(c / 255 for c in color), parse_math=parse_math,
             fontproperties=kit.FontProperties(fname=TEXT_FONT_PATH, size=size_pt),

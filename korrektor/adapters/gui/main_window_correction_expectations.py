@@ -17,20 +17,24 @@ current code; otherwise the row is removed from the grid and the form looks
 as before. The content comes from `expectation_horizon.horizon_sections`
 (sections and the one numbering) and is written with bw-gui's doc tags
 (`insert_runs`), so bold/italic of the `.kbw` (``!!Operator!!``, ``*…*``)
-survive and colours follow the theme.
+survive and colours follow the theme. Formulas of the `.kbw` (``$…$`` and
+``$$…$$``) are set as pictures in the line (`formula_image`, bw-gui ``ImageRun``);
+one that cannot be set stays readable as its source.
 """
 
 from __future__ import annotations
 
+from functools import partial
 from typing import NamedTuple
 
 from korrektor.core.domain.blattwerk_catalog import CatalogTask, Expectation, points_text
 from korrektor.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, HorizonItem, HorizonSection, horizon_sections
 from korrektor.core.domain.expectation_scoring import is_counted, max_count
 from korrektor.core.domain.models import SCORING_CHECKLIST
+from korrektor.infrastructure.rendering.formula_renderer import render_formula
 
 from bw_gui.runtime import ui, widgets
-from bw_gui.widgets import Checkbox, CountBox, Switch, TextRun, ZoomableDocText, insert_runs
+from bw_gui.widgets import Checkbox, CountBox, ImageRun, InlineImage, Switch, TextRun, ZoomableDocText, insert_runs
 
 _NOTES_TITLE = "Zur ganzen Aufgabe"
 
@@ -60,10 +64,22 @@ def section_title(section: HorizonSection) -> str | None:
     return None
 
 
-def expectation_runs(expectation: Expectation) -> list[TextRun]:
-    """Kind symbol, the text with its emphasis, then the points: "Fs Schleife: *wiederhole* (1 P)"."""
-    runs = [TextRun(f"{expectation.kind_symbol} ")] if expectation.kind_symbol else []
-    runs += [TextRun(run.text, bold=run.bold, italic=run.italic, code=run.kind == "code") for run in expectation.runs]
+def formula_image(source: str, em_px: float, color_hex: str) -> InlineImage | None:
+    """The formula ``source`` as a picture for bw-gui's text line, or ``None`` if it cannot be set (`render_formula`)."""
+    formula = render_formula(source, em_px, color_hex)
+    if formula is None:
+        return None
+    return InlineImage(formula.png, formula.width_px, formula.height_px, formula.depth_px)
+
+
+def expectation_runs(expectation: Expectation) -> list[TextRun | ImageRun]:
+    """Kind symbol, the text with its emphasis and formulas, then the points: "Fs Schleife: *wiederhole* (1 P)"."""
+    runs: list[TextRun | ImageRun] = [TextRun(f"{expectation.kind_symbol} ")] if expectation.kind_symbol else []
+    for run in expectation.runs:
+        if run.kind == "math":
+            runs.append(ImageRun(run.text, partial(formula_image, run.text)))
+        else:
+            runs.append(TextRun(run.text, bold=run.bold, italic=run.italic, code=run.kind == "code"))
     if expectation.points is not None:
         runs.append(TextRun(f"  ({points_text(expectation.points)} P)"))
     return runs
@@ -189,7 +205,7 @@ class MainWindowCorrectionExpectationsMixin:
         text.window_create(ui.END, window=box)
         self._expectation_boxes[item.number] = ExpectationBox(index, box, variable, is_counted(item.expectation))
 
-    def _insert_expectation_line(self, runs: list[TextRun], *, block_tag: str = "list_item") -> None:
+    def _insert_expectation_line(self, runs: list[TextRun | ImageRun], *, block_tag: str = "list_item") -> None:
         """One line of the horizon (``list_item`` = hanging indent for wrapped text)."""
         text = self._expectation_view.text
         insert_runs(text, runs, block_tag=block_tag)
