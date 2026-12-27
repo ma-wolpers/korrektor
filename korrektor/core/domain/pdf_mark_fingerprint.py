@@ -3,7 +3,8 @@
 The stamps in one student PDF (``mark_stamps``) depend on exactly these things:
 
 * the marks of that PDF - every field (position, symbol, colour, size, rotation,
-  text; a Superposition's text after ``refresh_live_contents``),
+  text; a Superposition's text after ``refresh_live_contents``) and the formulas
+  of a comment as they are drawn (``formula_source.mathtext_comment``),
 * the boxes of the regions that can hold them (Superseiten-Bereiche and that
   PDF's own Einzelseiten-Bereiche): a mark outside its bounds is not burnt in,
 * which places are missing in the scan (they decide on which PDF page a mark lands),
@@ -22,6 +23,7 @@ import json
 from dataclasses import dataclass
 from typing import Iterable
 
+from korrektor.core.domain.formula_source import mathtext_comment
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment
 
 STAMP_FORMAT_VERSION = 1
@@ -40,9 +42,10 @@ def marks_fingerprint(
 ) -> str:
     """SHA-256 (hex) over the marks, the given regions' geometry, the missing pages and ``STAMP_FORMAT_VERSION``.
 
-    Without missing pages the digest is the one of older versions, so
-    updating Korrektor does not rewrite every PDF.
+    Without missing pages and translated formulas the digest is the one of
+    older versions, so updating Korrektor does not rewrite every PDF.
     """
+    annotations = list(annotations)
     payload = {
         "version": STAMP_FORMAT_VERSION,
         "marks": sorted((annotation.to_dict() for annotation in annotations), key=lambda item: str(item["annotation_id"])),
@@ -52,8 +55,16 @@ def marks_fingerprint(
     }
     if missing := sorted(missing_pages):
         payload["missing_pages"] = missing
+    if formulas := _translated_comments(annotations):
+        payload["formulas"] = formulas
     encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def _translated_comments(annotations: Iterable[PdfAnnotation]) -> list[list[str]]:
+    """``[annotation_id, drawn text]`` of every comment that is drawn differently from how it is typed."""
+    drawn = ((item, mathtext_comment(item.content)) for item in annotations if item.annotation_type == "text")
+    return sorted([item.annotation_id, text] for item, text in drawn if text != item.content)
 
 
 def pdf_fingerprints(exam: ExamProject) -> dict[str, PdfMarks]:

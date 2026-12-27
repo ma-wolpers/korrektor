@@ -11,48 +11,25 @@ below the baseline; the text view aligns it (bw-gui ``InlineImage``).
 ``$$`` is set inside the line like ``$``, because the points follow in the same
 line. Its fractions get the large (display) form, as on the printed sheet.
 
-Blattwerk prints with MathJax, which knows more LaTeX than mathtext.
-``mathtext_source`` translates the common differences (``\le``, ``\tfrac``,
-``\frac12``, ``\sqrt2``, ``\bigl`` …).
-GRENZE: environments (``\begin{…}``: matrices, aligned) and rare commands are not
-supported by mathtext; ``render_formula`` returns ``None`` and the view shows the
-source as typed, so nothing is lost.
+What mathtext writes differently from Blattwerk's MathJax is translated by
+``formula_source``. ``render_formula`` returns ``None`` for a formula mathtext cannot
+set (GRENZE there), and the view shows the source as typed, so nothing is lost.
 """
 
 from __future__ import annotations
 
 import io
-import re
 from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
 from PIL import Image, ImageColor
 
+from korrektor.core.domain.formula_source import mathtext_source
 from korrektor.infrastructure.rendering.matplotlib_loader import MATHTEXT_RC, matplotlib_kit
 
 _OVERSAMPLING = 4
 """Formulas are drawn this much larger and scaled down: smoother at text size, baseline exact to a fraction of a pixel."""
-
-_COMMAND = re.compile(r"\\[A-Za-z]+")
-_TOKEN = re.compile(r"\\[A-Za-z]+|\\.|.")
-_SHORT_FRACTION = re.compile(r"(\\[dt]?frac)\s*([0-9A-Za-z])\s*([0-9A-Za-z])")
-_SHORT_ROOT = re.compile(r"\\sqrt\s*([0-9A-Za-z])")
-_MATHTEXT_COMMANDS = {
-    r"\le": r"\leq",
-    r"\ge": r"\geq",
-    r"\implies": r"\Longrightarrow",
-    r"\iff": r"\Longleftrightarrow",
-    r"\tfrac": r"\frac",
-    r"\lvert": "|",
-    r"\rvert": "|",
-    r"\lVert": r"\|",
-    r"\rVert": r"\|",
-    # Pure size and style hints: the formula reads the same without them.
-    **{rf"\{size}{side}": "" for size in ("big", "Big", "bigg", "Bigg") for side in ("", "l", "r", "m")},
-    **dict.fromkeys((r"\displaystyle", r"\textstyle", r"\limits", r"\nolimits"), ""),
-}
-"""LaTeX commands mathtext does not know -> what it draws instead."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,43 +40,6 @@ class RenderedFormula:
     width_px: int
     height_px: int
     depth_px: int
-
-
-def mathtext_source(source: str) -> str:
-    r"""Blattwerk's formula source as one mathtext expression ``$…$``.
-
-    Strips the delimiters, joins lines, translates the commands of
-    ``_MATHTEXT_COMMANDS`` and the short forms ``\frac12`` and ``\sqrt2``. In a
-    ``$$`` formula the outermost fractions become ``\dfrac``; one inside braces
-    (exponent, root, another fraction) and ``\tfrac`` stay small, as in LaTeX.
-
-    Args:
-        source: The formula with its delimiters, exactly as the manifest has it.
-
-    Returns:
-        The expression for matplotlib, always between single ``$``.
-    """
-    text = source.strip()
-    display = len(text) >= 4 and text.startswith("$$") and text.endswith("$$")
-    if display:
-        text = text[2:-2]
-    elif len(text) >= 2 and text.startswith("$") and text.endswith("$"):
-        text = text[1:-1]
-    text = _SHORT_FRACTION.sub(r"\1{\2}{\3}", " ".join(text.split()))
-    text = _SHORT_ROOT.sub(r"\\sqrt{\1}", text)
-    if display:  # before the translation, which turns \tfrac into \frac
-        text = _with_large_fractions(text)
-    return f"${_COMMAND.sub(lambda match: _MATHTEXT_COMMANDS.get(match[0], match[0]), text)}$"
-
-
-def _with_large_fractions(text: str) -> str:
-    r"""``\frac`` outside all braces as ``\dfrac`` (escaped braces ``\{`` do not count)."""
-    parts = []
-    depth = 0
-    for token in _TOKEN.findall(text):
-        depth += {"{": 1, "}": -1}.get(token, 0)
-        parts.append(r"\dfrac" if token == r"\frac" and depth == 0 else token)
-    return "".join(parts)
 
 
 @lru_cache(maxsize=512)

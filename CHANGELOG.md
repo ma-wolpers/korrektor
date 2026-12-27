@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **Formeln im Erwartungshorizont.** Formeln aus der Blattwerk-Klausur (`$…$` und `$$…$$`) erscheinen beim Korrigieren gesetzt statt als Quelltext, auch in der Abhakeliste. Farbe und Größe passen zum Text; ist eine Formel breiter als die Spalte, wird sie kleiner gezeichnet. Matrizen und andere `\begin{…}`-Umgebungen gehen nicht und bleiben als Quelltext stehen.
+- **Mehr Formel-Schreibweisen in Kommentaren.** Formeln zwischen `$` verstehen jetzt auch `\le`, `\ge`, `\tfrac`, `\frac12`, `\sqrt2`, `\implies`, `\iff` und `\bigl( \bigr)`. `$$…$$` setzt Brüche größer. Schon eingefügte Kommentare mit diesen Schreibweisen erscheinen nun ebenfalls gesetzt; nur ihre PDFs gelten dadurch als noch nicht aktuell und werden neu geschrieben.
 - **Korrektor startet schneller.** Die Zeichenbibliothek für Diagramme, Kommentare und die Symbollegende lädt erst, wenn sie gebraucht wird, und sonst nach ein paar Sekunden ohne Eingabe im Hintergrund (Start ohne sie rund 0,4 s kürzer).
 - **Aufgaben auf eigenem Papier automatisch zuschneiden.** „Aufgaben erkennen…“ in Zuschnitt-Schritt 2 liest alle offenen Seiten und schlägt für jede gefundene Aufgabe („Aufgabe 4“, „2a)“, „b)“ …) einen Rahmen bis zur nächsten vor. Gespeichert wird erst, was du bestätigst.
   - Die Aufgabenliste kommt aus der Blattwerk-Klausur. Ohne sie tippst du die Aufgaben einmal ein, z. B. „1a-c:2; 2a:3“.

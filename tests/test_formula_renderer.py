@@ -7,28 +7,12 @@ import io
 import pytest
 from PIL import Image
 
-from korrektor.infrastructure.rendering.formula_renderer import mathtext_source, render_formula
+from korrektor.infrastructure.rendering.formula_renderer import render_formula
 
 BLACK = "#000000"
 
 
-@pytest.mark.parametrize(("source", "expected"), [
-    (r"$x^2$", r"$x^2$"),
-    (r"$$x^2$$", r"$x^2$"),
-    ("$$a\n  = b$$", r"$a = b$"),
-    (r"$a \le b \ge c \leq d$", r"$a \leq b \geq c \leq d$"),
-    (r"$\left(x\right)$", r"$\left(x\right)$"),
-    (r"$\bigl(x\bigr)$", r"$(x)$"),
-    (r"$\frac12+\sqrt2$", r"$\frac{1}{2}+\sqrt{2}$"),
-    (r"$\frac{1}{2}$", r"$\frac{1}{2}$"),
-])
-def test_source_is_translated_for_mathtext(source, expected):
-    assert mathtext_source(source) == expected
-
-
-def test_display_formulas_get_large_outer_fractions_only():
-    assert mathtext_source(r"$$\frac{\frac{1}{2}}{3}+x^{\frac{1}{2}}+\tfrac12$$") == r"$\dfrac{\frac{1}{2}}{3}+x^{\frac{1}{2}}+\frac{1}{2}$"
-    assert mathtext_source(r"$$\{\frac{1}{2}\}$$") == r"$\{\dfrac{1}{2}\}$"
+def test_display_formulas_have_large_fractions():
     assert render_formula(r"$$\frac{1}{2}$$", 14.0, BLACK).height_px > render_formula(r"$\frac{1}{2}$", 14.0, BLACK).height_px
 
 

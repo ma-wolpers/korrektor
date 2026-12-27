@@ -97,6 +97,7 @@ def test_formula_is_typeset_and_differs_from_literal_text():
 
 def test_several_formulas_in_one_comment():
     assert validate_mark_text("aus $a=1$ folgt $b^2=2$") is None
+    assert validate_mark_text(r"nur $x \le \tfrac12$ und $$\frac12$$") is None
     assert render_mark_image(_style("aus $a=1$ folgt $b^2=2$", kind="text"), 1.0).width > 0
 
 

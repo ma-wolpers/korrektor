@@ -21,7 +21,8 @@ symbol's catalog ``scale`` (evens out glyphs that are naturally small or large).
   removed △) is drawn as plain glyph text, so no stored mark ever disappears.
 * ``annotation_type == "text"``: the comment, set by matplotlib (Segoe UI Semibold / Segoe UI Symbol (``mark_fonts``)).
   Text between unescaped ``$…$`` is matplotlib mathtext (any number of formulas per
-  comment, mixed with text; ``\\$`` is a literal dollar). An odd number of unescaped
+  comment, mixed with text; ``\\$`` is a literal dollar), after ``formula_source``
+  translated what mathtext writes differently from LaTeX (``\\le``, ``$$…$$`` …). An odd number of unescaped
   ``$`` or an invalid formula draws the comment as typed, ``$`` visible, so it is
   recognisable that nothing was set (``validate_mark_text`` explains why).
 
@@ -50,6 +51,7 @@ from typing import Any
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from korrektor.core.domain.annotation_sync import normalize_rotation_deg
+from korrektor.core.domain.formula_source import mathtext_comment
 from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY
 from korrektor.infrastructure.rendering.mark_fonts import TEXT_FONT_PATH, font_for_char, font_for_text
 from korrektor.infrastructure.rendering.matplotlib_loader import MATHTEXT_RC, matplotlib_kit
@@ -200,11 +202,13 @@ def _render_glyph(content: str, color: tuple[int, int, int, int], em: float) -> 
 
 
 def _render_text(content: str, color: tuple[int, int, int, int], size_pt: float, px_per_pt: float, *, parse_math: bool) -> Image.Image:
-    """Comment text via matplotlib (``parse_math`` = mathtext between ``$``), cropped to its ink.
+    """Comment text via matplotlib (``parse_math`` = formulas between ``$``, see ``formula_source``), cropped to its ink.
 
     matplotlib is loaded here, at the first comment, not with the module (see module docstring).
     """
     kit = matplotlib_kit()
+    if parse_math:
+        content = mathtext_comment(content)
     dpi = 72.0 * px_per_pt
     figure = kit.Figure(dpi=dpi)
     kit.FigureCanvasAgg(figure)

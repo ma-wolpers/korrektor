@@ -12,7 +12,7 @@ from korrektor.core.domain.models import (
     StudentExam,
     utc_now_iso,
 )
-from korrektor.core.domain.pdf_mark_fingerprint import marks_fingerprint, pdf_fingerprints
+from korrektor.core.domain.pdf_mark_fingerprint import _translated_comments, marks_fingerprint, pdf_fingerprints
 
 
 def _mark(mark_id: str, pdf: str = "Alice.pdf", x: float = 10.0, content: str = "✓") -> PdfAnnotation:
@@ -48,6 +48,16 @@ def test_moving_a_mark_or_changing_its_text_changes_the_digest() -> None:
     assert marks_fingerprint([_mark("a", x=11.0)], regions) != base
     assert marks_fingerprint([_mark("a", content="7/10")], regions) != base
     assert marks_fingerprint([replace(_mark("a"), color_hex="#000000")], regions) != base
+
+
+def test_only_comments_with_translated_formulas_leave_the_old_digest() -> None:
+    """The digest of every other mark is the one older versions recorded, so an update does not rewrite those PDFs."""
+    regions = [_region()]
+    old = "eb6aa6835b1f47f222914b0e92ecad889e8dd00f10d9d14ec441292669afb14e"
+    assert marks_fingerprint([_mark("a", content="Ableitung $x^2$ gut")], regions) == old
+    typed, drawn = _mark("a", content=r"$x \le 1$"), _mark("a", content=r"$x \leq 1$")
+    assert _translated_comments([typed]) == [["a", r"$x \leq 1$"]]
+    assert _translated_comments([drawn, replace(typed, annotation_type="symbol")]) == []
 
 
 def test_changing_the_region_geometry_changes_the_digest() -> None:
