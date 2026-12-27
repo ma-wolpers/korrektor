@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Korrektor startet schneller.** Die Zeichenbibliothek für Diagramme, Kommentare und die Symbollegende lädt erst, wenn sie gebraucht wird, und sonst nach ein paar Sekunden ohne Eingabe im Hintergrund (Start ohne sie rund 0,4 s kürzer).
 - **Neuer Einstellungs-Abschnitt „Darstellung“, gleich in allen Programmen.** Er ersetzt „Anzeige“ und enthält Theme, Farbstärke (Dezent, Mittel, Kräftig), Skalierung (90 bis 130 %, wirkt beim nächsten Start), die Schrift der Textfelder, „Bewegung reduzieren“ und „Fenstergröße merken“. Die Knöpfe des Einstellungsfensters heißen jetzt „Abbrechen“, „Anwenden“ und „Speichern“; „Alle Standard“ und „Tab-Standard“ setzen auf die Standardwerte zurück.
   - **Das Theme bleibt jetzt erhalten.** Bisher startete Korrektor immer mit Sand & Terracotta, eine Wahl im Ansicht-Menü galt nur bis zum Schließen.
   - „Fenstergröße merken“ öffnet das Fenster in der Größe und an der Stelle vom letzten Mal. Liegt diese Stelle auf keinem Bildschirm mehr (anderer Rechner, Monitor abgesteckt), öffnet es maximiert.

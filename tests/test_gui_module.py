@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from bw_gui.files import app_context
 from bw_gui.hosting import ModuleHost
+from bw_gui.runtime import pending_preloads
 from bw_gui.runtime._module_slot import SLOT_BUILT
 from bw_gui.testing.tk_root import create_tk_root, default_root
 from bw_gui.testing.window_state import changed_window_wide_state, window_wide_state
@@ -29,6 +30,8 @@ def test_korrektor_builds_into_a_module_host(tmp_path):
             before = window_wide_state(host.tk_root)
             host.add_module("korrektor", "Korrektor", lambda: build_window(tmp_path / "program"))
             window = host.show("korrektor")
+            # queued for idle time; checked before any event processing, which could already run it
+            assert "korrektor.matplotlib" in pending_preloads(host.tk_root)
             host.tk_root.update()  # runs the window's initial load on the idle queue
             assert host.slots["korrektor"].state == SLOT_BUILT
             assert window.tk_root is host.tk_root  # no root of its own

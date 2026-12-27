@@ -9,6 +9,11 @@ both fall back to matplotlib's bundled DejaVu Sans Bold, which covers every glyp
 Choice per character: the letter font if it has the glyph, else the symbol font, else
 DejaVu (``font_for_char``); a whole string uses the first font that covers all of it
 (``font_for_text``), so "[…]" stays in one font.
+
+matplotlib is loaded only when it is needed (``matplotlib_loader``): for the glyph
+check (``_has_glyph``) and, where Segoe is missing, for the DejaVu path
+(``fallback_font_path``). Importing this module stays cheap, so the Korrektor
+window starts without it.
 """
 
 from __future__ import annotations
@@ -19,11 +24,15 @@ from pathlib import Path
 
 from bw_gui.files import query
 
-import matplotlib
-from matplotlib.ft2font import FT2Font
+from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
 
 _WINDOWS_FONTS = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
-FALLBACK_FONT_PATH = os.path.join(matplotlib.get_data_path(), "fonts", "ttf", "DejaVuSans-Bold.ttf")
+
+
+@lru_cache(maxsize=None)
+def fallback_font_path() -> str:
+    """matplotlib's bundled DejaVu Sans Bold, which covers every glyph (loads matplotlib)."""
+    return os.path.join(matplotlib_kit().matplotlib.get_data_path(), "fonts", "ttf", "DejaVuSans-Bold.ttf")
 
 
 def _existing(path: Path) -> str | None:
@@ -31,15 +40,18 @@ def _existing(path: Path) -> str | None:
     return str(path) if query.is_file(path) else None
 
 
-TEXT_FONT_PATH = _existing(_WINDOWS_FONTS / "seguisb.ttf") or FALLBACK_FONT_PATH
-SYMBOL_FONT_PATH = _existing(_WINDOWS_FONTS / "seguisym.ttf") or FALLBACK_FONT_PATH
-USES_SEGOE = TEXT_FONT_PATH != FALLBACK_FONT_PATH and SYMBOL_FONT_PATH != FALLBACK_FONT_PATH
+_SEGOE_TEXT = _existing(_WINDOWS_FONTS / "seguisb.ttf")
+_SEGOE_SYMBOL = _existing(_WINDOWS_FONTS / "seguisym.ttf")
+# The fallback is looked up only where a Segoe file is missing (not on Windows).
+TEXT_FONT_PATH = _SEGOE_TEXT or fallback_font_path()
+SYMBOL_FONT_PATH = _SEGOE_SYMBOL or fallback_font_path()
+USES_SEGOE = _SEGOE_TEXT is not None and _SEGOE_SYMBOL is not None
 
 
 @lru_cache(maxsize=None)
 def _has_glyph(font_path: str, char: str) -> bool:
-    """True if ``font_path`` contains a glyph for ``char``."""
-    return FT2Font(font_path).get_char_index(ord(char)) != 0
+    """True if ``font_path`` contains a glyph for ``char`` (loads matplotlib on first use)."""
+    return matplotlib_kit().FT2Font(font_path).get_char_index(ord(char)) != 0
 
 
 def font_for_char(char: str) -> str:
@@ -47,7 +59,7 @@ def font_for_char(char: str) -> str:
     for path in (TEXT_FONT_PATH, SYMBOL_FONT_PATH):
         if _has_glyph(path, char):
             return path
-    return FALLBACK_FONT_PATH
+    return fallback_font_path()
 
 
 def font_for_text(text: str) -> str:
@@ -55,4 +67,4 @@ def font_for_text(text: str) -> str:
     for path in (TEXT_FONT_PATH, SYMBOL_FONT_PATH):
         if all(_has_glyph(path, char) for char in text if not char.isspace()):
             return path
-    return FALLBACK_FONT_PATH
+    return fallback_font_path()

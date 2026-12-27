@@ -8,6 +8,7 @@ from korrektor.adapters.gui.canvas_zoom import zoom_text
 from korrektor.adapters.gui.commit_guard import CommitGuard
 from korrektor.adapters.gui.import_split_session import ImportSplitPending, ImportSplitSession
 from korrektor.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
+from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
 from korrektor.adapters.gui.main_window_region_gestures import DrawGesture, MoveGesture
 from korrektor.adapters.gui.main_window_appearance import KORREKTOR_DEFAULT_THEME
@@ -19,7 +20,7 @@ from bw_gui.contracts.hsm import build_ui_hsm_contract
 from bw_gui.contracts.keybinding import KeybindingRegistry
 from bw_gui.dialogs import ScrollablePopupWindow
 
-from bw_gui.runtime import BwBaseWindow, ui, widgets
+from bw_gui.runtime import BwBaseWindow, preload_when_idle, ui, widgets
 from bw_gui.widgets import Switch
 from bw_gui.menu import section_spec
 from bw_gui.theming import normalize_theme_key
@@ -291,6 +292,8 @@ class MainWindowBase(BwBaseWindow):
         self._build_layout(frame)
         self._start_window_geometry_memory()
         self.after_idle(self._initial_load)
+        # matplotlib loads at the first mark/chart; warm it up once the user is idle (matplotlib_loader).
+        preload_when_idle(frame, "korrektor.matplotlib", matplotlib_kit)
 
     def open_settings(self) -> None:
         self._open_settings_dialog()

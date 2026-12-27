@@ -2,18 +2,15 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import matplotlib
 from bw_gui.files import atomic_write_bytes
 
-matplotlib.use("Agg")  # noqa: E402 - must run before any other matplotlib import/use in this process;
-# korrektor never embeds a live matplotlib canvas in Tkinter (a rendered
-# PNG is shown instead, see main_window_evaluation_person.py), so a
-# non-interactive backend is always correct here and avoids pulling in a
-# GUI-toolkit-specific matplotlib backend as an accidental extra dependency.
+from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
 
-from matplotlib.axes import Axes  # noqa: E402
-from matplotlib.figure import Figure  # noqa: E402
+if TYPE_CHECKING:  # matplotlib loads at the first chart (matplotlib_loader, also sets the Agg backend)
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure
 
 
 def draw_radar(axes: Axes, values: list[tuple[str, float]], *, title: str = "") -> None:
@@ -86,7 +83,7 @@ def render_count_bar_chart(values: list[tuple[str, int]], *, title: str = "", xl
     Counterpart of ``render_bar_chart`` for frequencies; the counts come finished from the
     domain (``exam_evaluation.points_histogram``).
     """
-    fig = Figure(figsize=(6.0, 3.2))
+    fig = matplotlib_kit().Figure(figsize=(6.0, 3.2))
     axes = fig.add_subplot(111)
     if not values:
         axes.text(0.5, 0.5, "Keine Daten", ha="center", va="center", transform=axes.transAxes)
@@ -108,7 +105,7 @@ def render_radar_chart(values: list[tuple[str, float]], *, title: str = "") -> F
     so repeated calls in this long-running GUI process never leak into
     pyplot's global figure registry.
     """
-    fig = Figure(figsize=(5.0, 5.0))
+    fig = matplotlib_kit().Figure(figsize=(5.0, 5.0))
     axes = fig.add_subplot(111, polar=True)
     draw_radar(axes, values, title=title)
     fig.tight_layout()
@@ -117,7 +114,7 @@ def render_radar_chart(values: list[tuple[str, float]], *, title: str = "") -> F
 
 def render_bar_chart(values: list[tuple[str, float]], *, title: str = "") -> Figure:
     """Render a standalone bar chart Figure. See `render_radar_chart`."""
-    fig = Figure(figsize=(6.0, 4.0))
+    fig = matplotlib_kit().Figure(figsize=(6.0, 4.0))
     axes = fig.add_subplot(111)
     draw_bar(axes, values, title=title)
     fig.tight_layout()

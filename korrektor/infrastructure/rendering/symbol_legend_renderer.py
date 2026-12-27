@@ -18,17 +18,18 @@ import io
 import textwrap
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import numpy
 from bw_gui.files import atomic_write_bytes
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.figure import Figure
-from matplotlib.font_manager import FontProperties
 
 from korrektor.core.domain.symbol_usage import SymbolUsage
 from korrektor.infrastructure.rendering.mark_fonts import TEXT_FONT_PATH, font_for_text
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
+from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
+
+if TYPE_CHECKING:  # matplotlib loads at the first legend (matplotlib_loader)
+    from matplotlib.figure import Figure
+    from matplotlib.font_manager import FontProperties
 
 A4_INCHES = (8.27, 11.69)
 ROWS_PER_PAGE = 18
@@ -42,11 +43,13 @@ def _font(size: float, bold: bool = False, text: str = "") -> FontProperties:
     """Font at ``size`` points: the marks' letter font, or - if ``text`` needs glyphs it lacks
     (an older symbol's name is the symbol itself, e.g. △) - the font that covers ``text``."""
     path = font_for_text(text) if text else TEXT_FONT_PATH
-    return FontProperties(fname=path, size=size, weight="bold" if bold else "normal")
+    return matplotlib_kit().FontProperties(fname=path, size=size, weight="bold" if bold else "normal")
 
 
 def _draw_rows(figure: Figure, entries: Sequence[SymbolUsage], title: str, color_hex: str, height_in: float) -> None:
     """Header plus one row per entry, laid out in inches from the top of ``figure``."""
+    import numpy  # comes with matplotlib, which is loaded by now
+
     width_in = figure.get_figwidth()
     figure.text(0.6 / width_in, 1 - 0.45 / height_in, "Symbole in der Korrektur", fontproperties=_font(16, bold=True))
     figure.text(0.6 / width_in, 1 - 0.75 / height_in, title, fontproperties=_font(10), color="#555555")
@@ -67,8 +70,8 @@ def legend_pages(entries: Sequence[SymbolUsage], *, title: str, color_hex: str) 
     pages = []
     chunks = [entries[start:start + ROWS_PER_PAGE] for start in range(0, len(entries), ROWS_PER_PAGE)] or [[]]
     for chunk in chunks:
-        figure = Figure(figsize=A4_INCHES)
-        FigureCanvasAgg(figure)
+        figure = matplotlib_kit().Figure(figsize=A4_INCHES)
+        matplotlib_kit().FigureCanvasAgg(figure)
         _draw_rows(figure, chunk, title, color_hex, A4_INCHES[1])
         pages.append(figure)
     return pages
@@ -77,8 +80,8 @@ def legend_pages(entries: Sequence[SymbolUsage], *, title: str, color_hex: str) 
 def legend_image(entries: Sequence[SymbolUsage], *, title: str, color_hex: str) -> Figure:
     """One tall figure with every row (for PNG)."""
     height = _HEADER_INCHES + len(entries) * _ROW_INCHES + 0.4
-    figure = Figure(figsize=(A4_INCHES[0], height))
-    FigureCanvasAgg(figure)
+    figure = matplotlib_kit().Figure(figsize=(A4_INCHES[0], height))
+    matplotlib_kit().FigureCanvasAgg(figure)
     _draw_rows(figure, entries, title, color_hex, height)
     return figure
 
@@ -96,7 +99,7 @@ def write_symbol_legend(entries: Sequence[SymbolUsage], output_path: Path, *, ti
     if output_path.suffix.lower() == ".png":
         legend_image(entries, title=title, color_hex=color_hex).savefig(buffer, format="png", dpi=150)
     else:
-        with PdfPages(buffer) as pdf:
+        with matplotlib_kit().PdfPages(buffer) as pdf:
             for page in legend_pages(entries, title=title, color_hex=color_hex):
                 pdf.savefig(figure=page)  # a figure, not a path: the pages go into ``buffer``
     atomic_write_bytes(output_path, buffer.getvalue())

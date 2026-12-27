@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from matplotlib.figure import Figure
+from typing import TYPE_CHECKING
 
 from korrektor.core.domain.report_sections import (
     ABSENT_TEXT,
@@ -18,6 +18,10 @@ from korrektor.core.domain.student_result import (
     task_competency_percentages,
 )
 from korrektor.infrastructure.rendering.competency_chart_renderer import draw_bar, draw_radar
+from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
+
+if TYPE_CHECKING:  # matplotlib loads at the first report (matplotlib_loader)
+    from matplotlib.figure import Figure
 
 
 def _headline_parts(result: StudentResult, sections: frozenset[str]) -> list[str]:
@@ -83,7 +87,7 @@ def render_student_result_report(
     *state* for a caller to reach is enforced one layer up (the
     zentraler-Exportmodus controller/GUI), not by this renderer.
     """
-    fig = Figure(figsize=(8.27, 11.69))  # A4 portrait, in inches
+    fig = matplotlib_kit().Figure(figsize=(8.27, 11.69))  # A4 portrait, in inches
     fig.suptitle(result.display_name, fontsize=16, fontweight="bold")
 
     headline = _headline_parts(result, sections)

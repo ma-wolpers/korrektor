@@ -25,6 +25,10 @@ symbol's catalog ``scale`` (evens out glyphs that are naturally small or large).
   ``$`` or an invalid formula draws the comment as typed, ``$`` visible, so it is
   recognisable that nothing was set (``validate_mark_text`` explains why).
 
+matplotlib is loaded inside ``_render_text`` only (the first comment or formula,
+``matplotlib_loader``), so importing this module - which the GUI does for
+``MarkStyle`` and ``validate_mark_text`` - does not load it at start.
+
 Caching (all keys are immutable values, never ids, so a changed text, colour, size,
 rotation, mirroring or zoom always yields a new key and no stale image can appear):
 
@@ -38,21 +42,17 @@ from __future__ import annotations
 
 import io
 import math
-import os
 import re
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
-import matplotlib
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.figure import Figure
-from matplotlib.font_manager import FontProperties
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from korrektor.core.domain.annotation_sync import normalize_rotation_deg
 from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY
 from korrektor.infrastructure.rendering.mark_fonts import TEXT_FONT_PATH, font_for_char, font_for_text
+from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
 from korrektor.infrastructure.rendering.mark_shapes import DRAWN_SHAPES, TRANSPARENT, crop_to_ink, draw_combo
 
 EXPORT_DPI = 600
@@ -200,14 +200,18 @@ def _render_glyph(content: str, color: tuple[int, int, int, int], em: float) -> 
 
 
 def _render_text(content: str, color: tuple[int, int, int, int], size_pt: float, px_per_pt: float, *, parse_math: bool) -> Image.Image:
-    """Comment text via matplotlib (``parse_math`` = mathtext between ``$``), cropped to its ink."""
+    """Comment text via matplotlib (``parse_math`` = mathtext between ``$``), cropped to its ink.
+
+    matplotlib is loaded here, at the first comment, not with the module (see module docstring).
+    """
+    kit = matplotlib_kit()
     dpi = 72.0 * px_per_pt
-    figure = Figure(dpi=dpi)
-    FigureCanvasAgg(figure)
-    with matplotlib.rc_context({"mathtext.fontset": "dejavusans", "text.usetex": False}):
+    figure = kit.Figure(dpi=dpi)
+    kit.FigureCanvasAgg(figure)
+    with kit.matplotlib.rc_context({"mathtext.fontset": "dejavusans", "text.usetex": False}):
         figure.text(
             0, 0, content, color=tuple(c / 255 for c in color), parse_math=parse_math,
-            fontproperties=FontProperties(fname=TEXT_FONT_PATH, size=size_pt),
+            fontproperties=kit.FontProperties(fname=TEXT_FONT_PATH, size=size_pt),
         )
         buffer = io.BytesIO()
         figure.savefig(buffer, format="png", dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.05)
