@@ -33,7 +33,6 @@ class MatplotlibKit:
     FigureCanvasAgg: Any
     FontProperties: Any
     PdfPages: Any
-    FT2Font: Any
 
 
 @lru_cache(maxsize=1)
@@ -53,7 +52,6 @@ def matplotlib_kit() -> MatplotlibKit:
     from matplotlib.backends.backend_pdf import PdfPages
     from matplotlib.figure import Figure
     from matplotlib.font_manager import FontProperties
-    from matplotlib.ft2font import FT2Font
 
     return MatplotlibKit(
         matplotlib=matplotlib,
@@ -61,5 +59,4 @@ def matplotlib_kit() -> MatplotlibKit:
         FigureCanvasAgg=FigureCanvasAgg,
         FontProperties=FontProperties,
         PdfPages=PdfPages,
-        FT2Font=FT2Font,
     )

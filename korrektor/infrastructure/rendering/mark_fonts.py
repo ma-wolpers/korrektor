@@ -10,10 +10,12 @@ Choice per character: the letter font if it has the glyph, else the symbol font,
 DejaVu (``font_for_char``); a whole string uses the first font that covers all of it
 (``font_for_text``), so "[…]" stays in one font.
 
-matplotlib is loaded only when it is needed (``matplotlib_loader``): for the glyph
-check (``_has_glyph``) and, where Segoe is missing, for the DejaVu path
-(``fallback_font_path``). Importing this module stays cheap, so the Korrektor
-window starts without it.
+Whether a font has a glyph is read from its character map (``cmap`` via fontTools,
+``_font_cmap``, once per font, ~0.02 s), not through matplotlib's ``FT2Font``: the
+marker palette draws its symbols while the window is built, and importing
+matplotlib there cost ~0.2 s at every start (measured 2026-12-27). matplotlib is
+loaded only where Segoe is missing, for the DejaVu path (``fallback_font_path``,
+``matplotlib_loader``). Importing this module stays cheap.
 """
 
 from __future__ import annotations
@@ -49,9 +51,21 @@ USES_SEGOE = _SEGOE_TEXT is not None and _SEGOE_SYMBOL is not None
 
 
 @lru_cache(maxsize=None)
+def _font_cmap(font_path: str) -> frozenset[int]:
+    """Code points ``font_path`` maps to a glyph (its best Unicode ``cmap``; empty without one).
+
+    Read once per font with fontTools; ``lazy=True`` parses only the tables asked for,
+    and the context manager closes the file again.
+    """
+    from fontTools.ttLib import TTFont
+
+    with TTFont(font_path, lazy=True) as font:
+        return frozenset(font.getBestCmap() or {})
+
+
 def _has_glyph(font_path: str, char: str) -> bool:
-    """True if ``font_path`` contains a glyph for ``char`` (loads matplotlib on first use)."""
-    return matplotlib_kit().FT2Font(font_path).get_char_index(ord(char)) != 0
+    """True if ``font_path`` contains a glyph for ``char`` (same answer as FreeType's char index)."""
+    return ord(char) in _font_cmap(font_path)
 
 
 def font_for_char(char: str) -> str:
