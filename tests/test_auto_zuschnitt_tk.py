@@ -230,6 +230,29 @@ def test_captions_tell_what_to_look_at(window, monkeypatch):
     assert window._draft_caption(draft) == "1A"
 
 
+def _page_captions(window) -> set[str]:
+    """The texts written into the frames of the shown page."""
+    canvas = window._reading_canvas
+    return {canvas.itemcget(item, "text") for item in canvas.find_withtag("region") if canvas.type(item) == "text"}
+
+
+def test_a_frame_keeps_its_caption_when_it_is_saved(window):
+    _recognise(window)
+    assert _page_captions(window) == {"2A", "2B"}
+
+    draft = _draft(window, "Anna.pdf", 1, "2A")
+    window._save_drafts([(draft, window._read_draft(draft)[0])])
+    settle(window)
+    (region,) = window._current_exam.regions
+    assert _page_captions(window) == {window._region_caption(region), "2B"}
+    listed = {window._regions_tree.item(row, "values")[1] for row in window._regions_tree.get_children()}
+    assert listed == _page_captions(window)
+
+    window._controller.undo()
+    settle(window)
+    assert _page_captions(window) == {"2A", "2B"}
+
+
 def test_a_cancelled_task_list_starts_nothing(window, monkeypatch):
     monkeypatch.setattr(auto.simpledialog, "askstring", lambda *_a, **_k: None)
     window._auto_button.invoke()

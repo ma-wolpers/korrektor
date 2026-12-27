@@ -242,7 +242,10 @@ def test_all_pages_switch_walks_superseiten_pages_and_shows_them_grey(step2_wind
     assert window._extra_sequence == [(0, 1), (0, 2), (1, 1), (1, 2)]
     window._change_extra_page(1)  # Anna, page 2 (Superseiten-Bereich A)
     settle(window, 150)
-    assert window._reading_canvas.find_withtag("superseite")
+    canvas = window._reading_canvas
+    captions = [canvas.itemcget(item, "text") for item in canvas.find_withtag("superseite") if canvas.type(item) == "text"]
+    shared = [region for region in window._current_exam.regions if not region.student_pdf and region.page_number == 2]
+    assert captions == [f"{window._region_caption(region)} (Superseite)" for region in shared] and shared[0].task_codes[0] in captions[0]
     assert "Superseite" in window._reading_info_var.get()
     assert str(window._unscored_switch.cget("state")) == "disabled"
     window._on_extra_all_pages_switch(False)
@@ -446,7 +449,7 @@ def test_selecting_and_saving_never_renders_the_page_again(step2_window, monkeyp
     region_id = window._selected_region_id
     settle(window)
     canvas = window._reading_canvas
-    assert canvas.find_withtag(f"region:{region_id}") and len(canvas.find_withtag("region")) == 5  # outline + 4 band strips
+    assert canvas.find_withtag(f"region:{region_id}") and len(canvas.find_withtag("region")) == 7  # outline + 4 band strips + caption on white
     window._delete_selected_region()
     settle(window)
     assert not canvas.find_withtag("region") and rendered == []

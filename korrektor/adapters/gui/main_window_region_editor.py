@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from korrektor.adapters.gui.local_keys import ACCEPT_PAGE, DELETE, ENTER, ESCAPE, bind_widget_keys
 from korrektor.adapters.gui.ui_intents import UiIntent
+from korrektor.core.domain.models import RegionAssignment
 from korrektor.core.domain.task_spec import format_task_specs
 
 from bw_gui.runtime import on_focus_change, on_text_modified, on_treeview_select, treeview_selection, ui, widgets
@@ -171,7 +172,7 @@ class MainWindowRegionEditorMixin:
         for region in self._current_exam.regions:
             if region.student_pdf != student_pdf or (step2 and region.page_number != page_number):
                 continue
-            tasks_text = format_task_specs(self._specs_of_region(region)) or "-"
+            tasks_text = self._region_caption(region) or "-"
             row_id = self._regions_tree.insert("", ui.END, values=(self._format_area_label(region.assigned_area_codes), tasks_text, region.page_number))
             self._region_tree_rows[row_id] = ("region", region.region_id)
 
@@ -181,6 +182,10 @@ class MainWindowRegionEditorMixin:
             tasks_text = self._draft_caption(draft) or "-"
             row_id = self._regions_tree.insert("", ui.END, values=(f"{self._format_area_label(draft.area_codes)}*", tasks_text, draft.page_number))
             self._region_tree_rows[row_id] = ("draft", draft.draft_id)
+
+    def _region_caption(self, region: RegionAssignment) -> str:
+        """Tasks of a saved region with their points, for list and page (open frames: `_draft_caption`)."""
+        return format_task_specs(self._specs_of_region(region))
 
     def _select_region_by_id(self, region_id: str) -> None:
         for row_id, candidate in self._region_tree_rows.items():

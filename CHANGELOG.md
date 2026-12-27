@@ -6,6 +6,7 @@
   - Die Aufgabenliste kommt aus der Blattwerk-Klausur. Ohne sie tippst du die Aufgaben einmal ein, z. B. „1a-c:2; 2a:3“.
   - „Seite übernehmen“ (Strg+Enter) speichert alle Rahmen der Seite und geht zur nächsten. Einzelne bestätigst du mit Enter oder einem Häkchen, Entf löscht einen falschen. Blättern allein speichert keinen Vorschlag.
   - Fehlt vor einem „c)“ die Aufgabennummer, steht dort „C – Nummer fehlt“. Ergänzt du sie, passen sich die folgenden Vorschläge dieser Person an. Ein „?“ steht an Vorschlägen, bei denen Korrektor unsicher ist.
+  - In jedem Rahmen steht oben rechts, welche Aufgaben er enthält, auch nach dem Speichern und bei Superseiten. Die grauen Superseiten-Rahmen in Schritt 2 nennen jetzt ebenfalls die Aufgaben statt nur „A“.
   - „Vorschläge verwerfen“ entfernt alles, was du noch nicht bestätigt oder verändert hast. Strg+Z nimmt auch das zurück.
   - In den Übungsklausuren stimmten gut 8 von 10 Marken, etwa jeder zehnte Vorschlag war falsch. Bitte jede Seite kurz ansehen.
 - **Korrektor lernt die Schreibweisen deiner Klassen.** Aus gespeicherten Einzelseiten-Bereichen merkt er sich, wie „2a)“ oder „Aufg. 3“ bei dir aussehen. Das geschieht beim Bestätigen von Vorschlägen von selbst.

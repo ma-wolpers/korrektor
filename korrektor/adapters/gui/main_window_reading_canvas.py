@@ -89,13 +89,11 @@ class MainWindowReadingCanvasMixin:
             coords = self._box_to_canvas((region.box.x0, region.box.y0, region.box.x1, region.box.y1))
             if step2 and not region.student_pdf:
                 self._reading_canvas.create_rectangle(*coords, outline="#9ca3af", dash=(3, 3), width=2, tags=("superseite",))
-                label = region.assigned_area_codes[0] if region.assigned_area_codes else ""
-                self._reading_canvas.create_text(
-                    coords[0] + 4, coords[1] + 4, anchor=ui.NW, text=f"{label} (Superseite)", fill="#6b7280", tags=("superseite",)
-                )
+                self._draw_caption(coords, f"{self._region_caption(region)} (Superseite)".lstrip(), color="#6b7280", tags=("superseite",))
                 continue
             is_selected = self._selected_region_kind == "region" and region.region_id == self._selected_region_id
             self._draw_selectable_frame(coords, color="#0b8f59", selected=is_selected, tag=f"region:{region.region_id}")
+            self._draw_caption(coords, self._region_caption(region), color="#0b6b43", tags=("region", f"region:{region.region_id}"))
 
         for draft in self._draft_regions.values():
             if draft.page_number != page_number or draft.student_pdf != (student.pdf_filename if step2 else ""):
@@ -103,14 +101,18 @@ class MainWindowReadingCanvasMixin:
             is_selected = self._selected_region_kind == "draft" and draft.draft_id == self._selected_region_id
             coords, tag = self._box_to_canvas(draft.box), f"draft:{draft.draft_id}"
             self._draw_selectable_frame(coords, color="#1f6feb", selected=is_selected, tag=tag, dash=(4, 2))
-            if caption := self._draft_caption(draft):
-                self._draw_caption(coords, caption, tag=tag)
+            self._draw_caption(coords, self._draft_caption(draft), color="#1f4fa3", tags=("region", tag))
         self._keep_move_after_redraw()
 
-    def _draw_caption(self, coords, text: str, *, tag: str) -> None:
-        """Tasks of an open frame in its upper right corner, where little is written; part of the frame for clicks and moves."""
-        tags = ("region", tag)
-        label = self._reading_canvas.create_text(coords[2] - 8, coords[1] + 6, anchor=ui.NE, text=text, fill="#1f4fa3", tags=tags)
+    def _draw_caption(self, coords, text: str, *, color: str, tags: tuple[str, ...]) -> None:
+        """Tasks of a frame in its upper right corner, where little is written; nothing without tasks.
+
+        ``tags`` are those of the frame, so the caption is clicked and moved
+        with it (or not selectable, like the grey Superseiten frames).
+        """
+        if not text:
+            return
+        label = self._reading_canvas.create_text(coords[2] - 8, coords[1] + 6, anchor=ui.NE, text=text, fill=color, tags=tags)
         x0, y0, x1, y1 = self._reading_canvas.bbox(label)
         self._reading_canvas.create_rectangle(x0 - 4, y0 - 2, x1 + 4, y1 + 2, fill="#ffffff", outline="", tags=tags)
         self._reading_canvas.tag_raise(label)
