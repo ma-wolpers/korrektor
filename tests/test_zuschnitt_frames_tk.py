@@ -19,7 +19,11 @@ def _redo(window) -> None:
 def _outlines(window) -> list[str]:
     """``region:<id>``/``draft:<id>`` of every frame drawn on the page."""
     canvas = window._reading_canvas
-    return [canvas.gettags(item)[1] for item in canvas.find_withtag("region") if not canvas.itemcget(item, "stipple")]
+    return [
+        canvas.gettags(item)[1]
+        for item in canvas.find_withtag("region")
+        if canvas.type(item) == "rectangle" and canvas.itemcget(item, "outline")  # not the click band, not the caption
+    ]
 
 
 def test_drawing_and_deleting_a_draft_are_undo_steps_that_keep_its_text(step2_window):

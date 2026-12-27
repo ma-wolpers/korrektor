@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from korrektor.adapters.gui.local_keys import DELETE, ENTER, ESCAPE, bind_widget_keys
+from korrektor.adapters.gui.local_keys import ACCEPT_PAGE, DELETE, ENTER, ESCAPE, bind_widget_keys
 from korrektor.adapters.gui.ui_intents import UiIntent
-from korrektor.adapters.gui.zuschnitt_drafts import one_line_tasks
 from korrektor.core.domain.task_spec import format_task_specs
 
 from bw_gui.runtime import on_focus_change, on_text_modified, on_treeview_select, treeview_selection, ui, widgets
@@ -87,7 +86,8 @@ class MainWindowRegionEditorMixin:
         bind_widget_keys(
             self._form_tasks_text,
             ((ESCAPE, "reading.form_tasks.escape", self._on_reading_fields_escape),
-             (DELETE, "reading.form_tasks.delete", self._on_reading_fields_delete)),
+             (DELETE, "reading.form_tasks.delete", self._on_reading_fields_delete),
+             (ACCEPT_PAGE, "reading.form_tasks.accept_page", self._on_accept_page_key)),
         )
         # A selected draft keeps what the editor shows, however it changed (keys, paste, undo, code).
         self._quick_tasks_var.trace_add("write", lambda *_args: self._remember_draft_text())
@@ -147,10 +147,13 @@ class MainWindowRegionEditorMixin:
         (regions and ``exam.tasks``), so refreshing only the list - as the
         undo/redo reload and opening an exam once did - left the checklist
         offering tasks that no longer exist ("vorhandene Aufgabe" without
-        any region). Callers never refresh one of the two alone.
+        any region). Callers never refresh one of the two alone. The texts of
+        open suggestions follow the same exam, so they come first.
         """
+        self._refresh_suggestions()
         self._refresh_region_tree()
         self._refresh_task_checklist()
+        self._refresh_auto_bar()
 
     def _refresh_region_tree(self) -> None:
         """List Superseiten-Bereiche (Schritt 1) or the current Einzelseite's regions (Schritt 2), plus drafts.
@@ -175,7 +178,7 @@ class MainWindowRegionEditorMixin:
         for draft in self._draft_regions.values():
             if draft.student_pdf != student_pdf or (step2 and draft.page_number != page_number):
                 continue
-            tasks_text = one_line_tasks(draft.typed_text) or "-"
+            tasks_text = self._draft_caption(draft) or "-"
             row_id = self._regions_tree.insert("", ui.END, values=(f"{self._format_area_label(draft.area_codes)}*", tasks_text, draft.page_number))
             self._region_tree_rows[row_id] = ("draft", draft.draft_id)
 

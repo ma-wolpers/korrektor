@@ -9,7 +9,8 @@ Lifecycle (binding, see docs/ARCHITEKTUR.md "Zuschnitt"):
 
 * Leaving the task field with an empty editor keeps the draft without a
   message (`MainWindowRegionFormMixin._commit_reading_fields_once`); so does
-  a bare letter whose task number is still missing (`codes_without_number`).
+  a bare letter whose task number is still missing (`codes_without_number`)
+  and an unconfirmed suggestion of "Aufgaben erkennen" (`zuschnitt_suggestions`).
 * What is typed for a draft stays with it (``DraftRegion.typed_text``,
   `MainWindowZuschnittDraftsMixin._remember_draft_text`), also when saving
   rejected it: selecting another region, drawing the next box or turning
@@ -155,6 +156,7 @@ class MainWindowZuschnittDraftsMixin:
     def _discard_drafts(self) -> None:
         """The exam is closed or another one opened: its open drafts and their undo steps go."""
         self._draft_regions.clear()
+        self._forget_read_pages()
         if self._controller is not None:
             self._controller.forget_draft_steps()
 
@@ -199,7 +201,8 @@ class MainWindowZuschnittDraftsMixin:
         messagebox.showerror(
             "Zuschnitt nicht abgeschlossen",
             "Diese Bereiche haben noch keine gespeicherten Aufgaben:\n"
-            f"{listing}\n\nBitte Aufgaben eintragen oder den Bereich löschen.",
+            f"{listing}\n\nBitte Aufgaben eintragen oder den Bereich löschen."
+            + ("\nVorschläge: in Schritt 2 „Seite übernehmen“ oder „Vorschläge verwerfen“." if self._unconfirmed_on() else ""),
         )
         return True
 
@@ -234,6 +237,7 @@ class MainWindowZuschnittDraftsMixin:
 
     def _keep_placeable_drafts(self, exam: ExamProject) -> None:
         """On reloading the same exam: keep the drafts that still fit ``exam``, name dropped ones in the status line."""
+        self._forget_read_pages()
         self._draft_regions, dropped = drafts_still_placeable(exam, self._draft_regions)
         if dropped:
             self._status_var.set(f"{dropped} offene(r) Bereich(e) passen nicht mehr zur Klausur und wurden verworfen.")

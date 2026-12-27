@@ -101,10 +101,19 @@ class MainWindowReadingCanvasMixin:
             if draft.page_number != page_number or draft.student_pdf != (student.pdf_filename if step2 else ""):
                 continue
             is_selected = self._selected_region_kind == "draft" and draft.draft_id == self._selected_region_id
-            self._draw_selectable_frame(
-                self._box_to_canvas(draft.box), color="#1f6feb", selected=is_selected, tag=f"draft:{draft.draft_id}", dash=(4, 2)
-            )
+            coords, tag = self._box_to_canvas(draft.box), f"draft:{draft.draft_id}"
+            self._draw_selectable_frame(coords, color="#1f6feb", selected=is_selected, tag=tag, dash=(4, 2))
+            if caption := self._draft_caption(draft):
+                self._draw_caption(coords, caption, tag=tag)
         self._keep_move_after_redraw()
+
+    def _draw_caption(self, coords, text: str, *, tag: str) -> None:
+        """Tasks of an open frame in its upper right corner, where little is written; part of the frame for clicks and moves."""
+        tags = ("region", tag)
+        label = self._reading_canvas.create_text(coords[2] - 8, coords[1] + 6, anchor=ui.NE, text=text, fill="#1f4fa3", tags=tags)
+        x0, y0, x1, y1 = self._reading_canvas.bbox(label)
+        self._reading_canvas.create_rectangle(x0 - 4, y0 - 2, x1 + 4, y1 + 2, fill="#ffffff", outline="", tags=tags)
+        self._reading_canvas.tag_raise(label)
 
     def _box_to_canvas(self, box: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
         """A box in PDF points as canvas pixels of the shown page."""

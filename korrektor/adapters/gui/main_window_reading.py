@@ -182,11 +182,22 @@ class MainWindowReadingMixin:
         return source_count
 
     def _focus_reading_task_input(self) -> None:
-        """Move focus into the Aufgaben/Punkte editor after a region is drawn."""
+        """Move focus into the Aufgaben/Punkte editor after a region is drawn or clicked.
+
+        With a bare letter ("C") in it the cursor stands before it, so the
+        missing number can be typed at once; otherwise all is selected.
+        """
+        number_missing = self._current_exam is not None and self._codes_without_number(self._parse_task_editor_text(self._task_editor_text()).items)
         if self._assignment_mode_var.get() == "form":
             self._form_tasks_text.focus_set()
+            if number_missing:
+                self._form_tasks_text.mark_set(ui.INSERT, "1.0")
+            return
+        self._quick_tasks_entry.focus_set()
+        if number_missing:
+            self._quick_tasks_entry.selection_clear()
+            self._quick_tasks_entry.icursor(0)
         else:
-            self._quick_tasks_entry.focus_set()
             self._quick_tasks_entry.selection_range(0, ui.END)
 
     def _next_area_label(self) -> str:

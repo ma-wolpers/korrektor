@@ -151,7 +151,7 @@ def test_darkest_channel_keeps_light_pens_and_drops_korrektor_marks():
     page.draw_rect(fitz.Rect(10, 10, 30, 30), color=(0.2, 0.6, 1), fill=(0.2, 0.6, 1))
     page.add_rect_annot(fitz.Rect(60, 60, 90, 90)).update(fill_color=(1, 0, 0))
 
-    raster = rasterize_darkest(document, 1, 1.0)
+    raster = rasterize_darkest(document.load_page(0), 1.0)
 
     assert raster.shape == (100, 100)
     assert raster[20, 20] < 60

@@ -182,7 +182,7 @@ def _joined(evidence: Sequence[MarkEvidence]) -> list[dict[Written, float]]:
 def _same_row(evidence: Sequence[MarkEvidence], one: int, other: int) -> bool:
     """Do two places stand on one line, so that only one of them can be a mark?"""
     a, b = evidence[one], evidence[other]
-    return a.page == b.page and abs(a.y - b.y) < _ROW_DISTANCE * max(a.size, b.size)
+    return one == other or (a.page == b.page and abs(a.y - b.y) < _ROW_DISTANCE * max(a.size, b.size))
 
 
 class _Chains:

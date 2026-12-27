@@ -43,7 +43,8 @@ class MainWindowDispatchMixin:
                 return
 
             if self._reading_active or self._extra_mode_active:
-                self._leave_reading_view()
+                if not self._cancel_auto_zuschnitt():
+                    self._leave_reading_view()
                 return
 
             if self._active_view == "scan_workshop":
@@ -79,7 +80,7 @@ class MainWindowDispatchMixin:
         corrected right away; leaving it here would trigger <FocusOut> and
         thus a second commit with the same error message (see `CommitGuard`).
         """
-        if self._commit_reading_fields_if_possible():
+        if self._commit_reading_fields_if_possible(confirm=True):
             self.root.focus_set()
 
     def _on_reading_fields_escape(self, _event: object) -> None:

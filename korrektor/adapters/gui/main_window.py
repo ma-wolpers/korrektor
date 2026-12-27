@@ -91,6 +91,8 @@ from korrektor.adapters.gui.main_window_region_gestures import MainWindowRegionG
 from korrektor.adapters.gui.main_window_region_redraw import MainWindowRegionRedrawMixin
 from korrektor.adapters.gui.main_window_region_specs import MainWindowRegionSpecsMixin
 from korrektor.adapters.gui.zuschnitt_drafts import MainWindowZuschnittDraftsMixin
+from korrektor.adapters.gui.zuschnitt_suggestions import MainWindowZuschnittSuggestionsMixin
+from korrektor.adapters.gui.main_window_auto_zuschnitt import MainWindowAutoZuschnittMixin
 from korrektor.adapters.gui.main_window_shortcuts_debug import MainWindowShortcutsDebugMixin
 from korrektor.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
 from korrektor.adapters.gui.main_window_shortcut_table import MainWindowShortcutTableMixin
@@ -173,6 +175,8 @@ class MainWindow(
     MainWindowRegionRedrawMixin,
     MainWindowRegionSpecsMixin,
     MainWindowZuschnittDraftsMixin,
+    MainWindowZuschnittSuggestionsMixin,
+    MainWindowAutoZuschnittMixin,
     MainWindowShortcutsDebugMixin,
     MainWindowShortcutTableMixin,
     MainWindowShortcutsMixin,

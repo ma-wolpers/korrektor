@@ -113,6 +113,26 @@
 - Jede solche Seite trägt Einzelseiten-Bereiche oder ist "ohne Bewertung" (`unscored_pages`), sonst offen (`open_pages`, Flag in der Übersicht). Eine Seite mit Einzelseiten-Bereich wird nie "ohne Bewertung" markiert. `pages_missing_markings` ersetzt die alte Regel "jede Standardseite braucht einen Bereich".
 - "Für alle Personen (Seite N)" nur für Seitenzahlen ohne Bereich bei allen; `plan_page_for_all` schließt zugeordnete Seiten (und bei der Zuordnung auch bewusste "ohne Bewertung"-Marken) immer aus.
 
+## Aufgaben erkennen (automatischer Zuschnitt, Schritt 2)
+
+Vom Scan zum vorgeschlagenen Rahmen, jede Stufe kennt nur die vorige:
+
+| Stufe | Modul | Ergebnis |
+|---|---|---|
+| Tinte ohne Karo, gerade gerechnet | `infrastructure/imaging/writing_ink.py` | `PageInk` |
+| Stellen, an denen eine Marke stehen kann | `mark_candidates.py` | `MarkCandidate`, einheitlicher Zeilenanfang |
+| Zeichen lesen (Netz, nur numpy) | `mark_classifier.py`, `mark_model.npz` | `MarkReading` |
+| Seite zusammenfassen | `mark_reader.py` | `ReadPage` mit `MarkEvidence` |
+| Reihenfolge über alle Seiten einer Person | `core/domain/mark_sequence.py` | `FoundMark` (`2C`, `2` oder `C`) |
+| Rahmen von Marke zu Marke | `core/domain/mark_regions.py` | `SuggestedRegion` |
+
+- `core/domain/mark_suggestions.py` verbindet die beiden letzten Stufen und nimmt `SettledFrame`s entgegen: gespeicherte Bereiche und offene Rahmen mit eigenem Text der Lehrkraft. In ihnen zählt nur noch deren Aufgabe.
+- `mark_reading_run.py` liest viele Seiten: Zeichnen im UI-Thread (PyMuPDF), Rechnen in zwei Threads. Gesteuert wird der Generator von `sliced_run.SlicedRun`. Eine unlesbare Seite kostet nur ihre eigenen Vorschläge.
+- Ein Vorschlag ist ein `DraftRegion` mit `suggestion`. **Unbestätigt** (`unconfirmed`) heißt: Text und Lage sind noch wie vorgeschlagen. Nur unbestätigte werden beim Weiterklicken nicht gespeichert, neu abgeleitet, ersetzt oder verworfen.
+- `_refresh_suggestions` läuft am Anfang jedes `_refresh_region_editor` und ändert nur Texte. Gerechnet wird nur, wenn sich für die Person etwas geändert hat (`_derived_from`).
+- Gelesene Seiten (`_read_pages`) bleiben im Speicher, bis die Klausur geschlossen oder neu geladen wird.
+- Das Modell ist austauschbar: Training in `tools/autozuschnitt/` (außerhalb des Programms, mit PyTorch), Messung mit `python -m tools.autozuschnitt.evaluate`, Herkunft der Trainingsbilder in `mark_model_quelle.md`.
+
 ## Blattwerk-Klausur (Addon)
 
 - **Quelle:** Blattwerk (Nachbar-Repo) ist die einzige Quelle für Nummerierung, Punkte und Erwartungen einer `.kbw`. Weil Blattwerk eigenes Repo mit eigener `.venv` ist und hier nicht installiert wird, liest `infrastructure/blattwerk/blattwerk_bridge.BlattwerkBridge` (aus der Verdrahtung, `deps.blattwerk`) das „Klausur-Manifest“ über Blattwerks CLI (`python -m blattwerk.cli.exam_manifest_cli --file X` mit Blattwerks `.venv` über `bw_gui.files.run_program`, Fundort wie bw-gui: `<parent>/blattwerk`, sonst eine Ebene höher; den Programmordner übergibt das Startskript `korrektor.py` an `korrektor.app.run`). Jeder Fehler wird zu `BlattwerkUnavailable` mit deutscher Meldung. Vertrag und Versionsregel stehen in Blattwerk `blattwerk/core/exam_manifest.py`; `tests/test_blattwerk_catalog.py` prüft ihn gegen das echte Nachbar-Blattwerk (übersprungen, wenn es fehlt).

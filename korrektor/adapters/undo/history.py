@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Callable
 
@@ -14,6 +15,16 @@ class StepPart:
 
     undo: Callable[[], None]
     redo: Callable[[], None]
+
+    @classmethod
+    def joined(cls, parts: Sequence[StepPart]) -> StepPart:
+        """Several changes as one, undone in reverse order."""
+
+        def run_all(steps: list[Callable[[], None]]) -> None:
+            for step in steps:
+                step()
+
+        return cls(undo=lambda: run_all([part.undo for part in reversed(parts)]), redo=lambda: run_all([part.redo for part in parts]))
 
 
 @dataclass(slots=True)

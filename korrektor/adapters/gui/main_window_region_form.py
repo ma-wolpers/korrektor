@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 from korrektor.adapters.gui.zuschnitt_drafts import MISSING_NUMBER_HINT, OPEN_DRAFT_HINT, one_line_tasks
-from korrektor.core.domain.catalog_tasks import reference_codes
 from korrektor.core.domain.task_regions import tasks_of_region
-from korrektor.core.domain.task_spec import codes_without_number, format_task_specs
+from korrektor.core.domain.task_spec import format_task_specs
 
 
 class MainWindowRegionFormMixin:
@@ -20,7 +19,8 @@ class MainWindowRegionFormMixin:
     A draft with an empty editor or a bare letter ("C", task number missing)
     is left alone without a message: it may stay open until
     "Zuschnitt abschließen", which lists every open draft
-    (`MainWindowZuschnittDraftsMixin`).
+    (`MainWindowZuschnittDraftsMixin`). An unconfirmed suggestion is only
+    saved with ``confirm=True`` (Enter, tick), see `zuschnitt_suggestions`.
     """
 
     def _specs_of_region(self, region) -> list[tuple[str, float, bool]]:
@@ -95,7 +95,7 @@ class MainWindowRegionFormMixin:
         self._sync_task_checklist_from_editor()
         self._refresh_page_regions()
 
-    def _commit_reading_fields_if_possible(self) -> bool:
+    def _commit_reading_fields_if_possible(self, *, confirm: bool = False) -> bool:
         """Persist the task editor's content for the selected region or draft (both Zuschnitt steps).
 
         Single commit path (all triggers: see the class); a draft becomes
@@ -111,14 +111,17 @@ class MainWindowRegionFormMixin:
         focus change would otherwise call this method again via <FocusOut>
         and stack the same error.
 
+        Args:
+            confirm: The user means this very frame, so an unconfirmed suggestion is saved, too.
+
         Returns:
             ``False`` only if the input was rejected (a message was shown),
             ``True`` if it was saved or there was nothing to save; Enter
             leaves the field only on ``True``.
         """
-        return self._reading_commit_guard.run(self._commit_reading_fields_once)
+        return self._reading_commit_guard.run(lambda: self._commit_reading_fields_once(confirm))
 
-    def _commit_reading_fields_once(self) -> bool:
+    def _commit_reading_fields_once(self, confirm: bool) -> bool:
         """One commit attempt of `_commit_reading_fields_if_possible` (same return contract, see there).
 
         An untouched field of a saved region is done at once, without looking
@@ -130,17 +133,18 @@ class MainWindowRegionFormMixin:
         if region is not None and one_line_tasks(self._task_editor_text()) == format_task_specs(self._specs_of_region(region)):
             return True
         self._remember_draft_text()  # a rejected input must stay with its draft
+        draft = None if region is not None else self._draft_regions.get(self._selected_region_id)
+        if draft is not None and draft.unconfirmed and not confirm:
+            return True
         task_specs = self._read_task_specs_from_editor()
         if task_specs is None:
             return False
-
-        draft = None if region is not None else self._draft_regions.get(self._selected_region_id)
         if region is None and draft is None:
             return True
         if draft is not None and not task_specs:
             self._status_var.set(OPEN_DRAFT_HINT)
             return True
-        if draft is not None and (open_codes := codes_without_number(task_specs, reference_codes(self._current_exam))):
+        if draft is not None and (open_codes := self._codes_without_number(task_specs)):
             self._status_var.set(MISSING_NUMBER_HINT.format(codes=", ".join(open_codes), first=open_codes[0]))
             return True
         student_pdf, page_number, box = self._place_of(self._selected_region_id)

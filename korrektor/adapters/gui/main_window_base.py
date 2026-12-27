@@ -13,8 +13,10 @@ from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, 
 from korrektor.adapters.gui.main_window_region_gestures import DrawGesture, MoveGesture
 from korrektor.adapters.gui.main_window_appearance import KORREKTOR_DEFAULT_THEME
 from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
+from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.view_models import ExamOverviewRow
+from korrektor.core.domain.mark_suggestions import ReadPage
 from korrektor.core.domain.models import ExamProject
 from bw_gui.contracts.hsm import build_ui_hsm_contract
 from bw_gui.contracts.keybinding import KeybindingRegistry
@@ -57,6 +59,10 @@ class MainWindowBase(BwBaseWindow):
         self._selected_region_kind: str | None = None
         self._region_tree_rows: dict[str, tuple[str, str]] = {}
         self._draft_regions: dict[str, DraftRegion] = {}
+        # "Aufgaben erkennen": the running analysis, what it read per PDF and page, and what each person's texts were derived from.
+        self._auto_run: SlicedRun | None = None
+        self._read_pages: dict[str, dict[int, ReadPage]] = {}
+        self._derived_from: dict[str, tuple] = {}
         # One guard per field commit path: its own dialogs take the focus and
         # must not re-enter the commit via <FocusOut> (see `CommitGuard`).
         self._reading_commit_guard = CommitGuard()
@@ -211,6 +217,7 @@ class MainWindowBase(BwBaseWindow):
                 UiIntent.SCAN_RESET_POSITION,
                 UiIntent.SCAN_SUPERPAGE_TOGGLE,
                 UiIntent.SCAN_INSERT_MISSING,
+                UiIntent.DETAIL_ACCEPT_PAGE,
                 UiIntent.NAMING_PREV_PERSON,
                 UiIntent.NAMING_NEXT_PERSON,
                 UiIntent.NAMING_COMMIT,

@@ -220,11 +220,19 @@ class MainWindowExtraPagesMixin:
         if target is None or self._controller is None:
             return
         student, page_number = target
-        self._apply_updated_exam(
-            self._controller.set_pages_unscored_immediate(
-                exam=self._current_exam, student_pdfs=[student.pdf_filename], page_number=page_number, unscored=requested
-            )
+        self._set_pages_unscored([student.pdf_filename], page_number, requested)
+
+    def _set_pages_unscored(self, pdfs: list[str], page_number: int, unscored: bool) -> None:
+        """Save "ohne Bewertung" for page ``page_number`` of ``pdfs``; unconfirmed suggestions there go with it, in the same step."""
+        suggestions = self._unconfirmed_on({(pdf, page_number) for pdf in pdfs}) if unscored else None
+        updated = self._controller.set_pages_unscored_immediate(
+            exam=self._current_exam, student_pdfs=pdfs, page_number=page_number, unscored=unscored, beside=suggestions
         )
+        if updated is not None and suggestions is not None:
+            suggestions.redo()
+            self._clear_region_selection()
+        self._apply_updated_exam(updated)
+        self._refresh_region_editor()
 
     def _toggle_current_page_unscored(self) -> None:
         """Entf in Schritt 2 (nothing selected): toggle "Ohne Bewertung" - not for pages carrying a region."""
@@ -248,6 +256,4 @@ class MainWindowExtraPagesMixin:
         if not pdfs:
             self._render_current_extra_page()
             return
-        self._apply_updated_exam(
-            self._controller.set_pages_unscored_immediate(exam=self._current_exam, student_pdfs=pdfs, page_number=page_number, unscored=requested)
-        )
+        self._set_pages_unscored(pdfs, page_number, requested)

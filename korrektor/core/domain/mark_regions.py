@@ -38,6 +38,9 @@ _LEAST_MARK = 0.3
 """In writing sizes (about 5 mm): free edge on the left, least and most free edge above and below, height of a mark above its middle, width of writing that counts as text
 and, under a mark, as anything at all."""
 
+_UNSURE_BELOW = 0.7
+"""Suggestions with less certainty get a question mark. On the practice pages (persons for adjusting) that were 45 of 255, half of all wrong ones among them."""
+
 _CODE = re.compile(r"^(\d*)([A-Z]?)$")
 Box = tuple[float, float, float, float]
 """``x0, y0, x1, y1`` in points of the page."""
@@ -45,10 +48,11 @@ Box = tuple[float, float, float, float]
 
 @dataclass(frozen=True)
 class PlacedMark:
-    """A found mark on its page: ``code`` is ``2C``, ``2`` or ``C``."""
+    """A found mark on its page: ``code`` is ``2C``, ``2`` or ``C``, ``certainty`` as in `mark_sequence.FoundMark`."""
 
     y: float
     code: str
+    certainty: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -65,11 +69,17 @@ class WrittenPage:
 
 @dataclass(frozen=True)
 class SuggestedRegion:
-    """A frame to suggest: ``text`` is what the task field gets (``2A``, ``1A-C``, ``C`` or empty)."""
+    """A frame to suggest: ``text`` is what the task field gets (``2A``, ``1A-C``, ``C`` or empty), ``certainty`` that of its mark."""
 
     page: int
     box: Box
     text: str
+    certainty: float = 1.0
+
+    @property
+    def unsure(self) -> bool:
+        """Should the teacher look twice?"""
+        return self.certainty < _UNSURE_BELOW
 
 
 @dataclass(frozen=True)
@@ -149,12 +159,12 @@ def suggest_regions(pages: Sequence[WrittenPage], tasks: Sequence[str]) -> list[
     order = TaskOrder(tasks)
     sections = [section for page in pages for section in _sections(page)]
     regions: list[SuggestedRegion] = []
-    current = ""
+    current, certainty = "", 1.0
     introduced_from: float | None = None  # top of a heading that belongs to the next mark of the same page
     for index, section in enumerate(sections):
         if section.mark is not None:
             following = next((later for later in sections[index + 1 :] if later.mark is not None), None)
-            current = section.mark.code
+            current, certainty = section.mark.code, section.mark.certainty
             number, letter = _parts(current)
             if number and not letter:
                 own_text = section.written_width(below=section.mark.y + section.page.size) >= _LEAST_WRITING
@@ -167,5 +177,5 @@ def suggest_regions(pages: Sequence[WrittenPage], tasks: Sequence[str]) -> list[
                 section = replace(section, top=introduced_from)
                 introduced_from = None
         if box := _frame(section):
-            regions.append(SuggestedRegion(section.page.number, box, current))
+            regions.append(SuggestedRegion(section.page.number, box, current, certainty))
     return regions

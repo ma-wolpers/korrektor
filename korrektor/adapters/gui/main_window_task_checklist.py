@@ -186,9 +186,11 @@ class MainWindowTaskChecklistMixin:
             raise TaskChecklistRejected(code)
         items = [item for item in result.items if item.code != code]
         if requested:
+            open_letters = self._codes_without_number(items)  # "C", number missing: the tick is the answer
+            items = [item for item in items if item.code not in open_letters]
             items.append(TaskSpec(code, None))
         self._show_task_specs_in_editor(sorted(items, key=lambda item: task_sort_key(item.code)))
-        if items and not self._commit_reading_fields_if_possible():
+        if items and not self._commit_reading_fields_if_possible(confirm=True):
             self._show_task_text_in_editor(before)
             raise TaskChecklistRejected(code)
         self._sync_task_checklist_from_editor()

@@ -8,7 +8,7 @@ from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.catalog_tasks import catalog_deviations, with_planned_points
-from korrektor.core.domain.models import ExamProject, RegionBox
+from korrektor.core.domain.models import ExamProject, PlannedTask, RegionBox
 from korrektor.core.domain.page_coverage import pages_missing_markings
 from korrektor.core.domain.region_edit import RegionEdit, RegionEditResult, apply_region_delete, apply_region_upsert, region_placement_error
 from korrektor.core.domain.task_regions import TaskChangePlan, plan_task_changes, region_label
@@ -313,6 +313,25 @@ class UiIntentControllerRegionsMixin:
         )
         self.refresh_exam_overview()
         self._app.set_status("Zuschnitt abgeschlossen")
+        return updated
+
+    def set_task_plan_immediate(self, *, exam: ExamProject, specs: Sequence[TaskSpec]) -> ExamProject | None:
+        """Save the typed task list (`ExamProject.task_plan`, only without a Blattwerk exam); ``None`` = not saved.
+
+        One undo step; an unchanged list saves nothing.
+        """
+        plan = [PlannedTask(spec.code, spec.points, spec.bonus) for spec in specs]
+        if plan == exam.task_plan:
+            return exam
+        exam_file = self._save_exam_guarded(replace(exam, task_plan=plan))
+        if exam_file is None:
+            return None
+        updated = self._deps.exam_repository.load_exam(exam_file)
+        self._record_exam_payload_action(
+            description="Aufgabenliste", exam_id=updated.exam_id, before_payload=exam.to_dict(), after_payload=updated.to_dict()
+        )
+        self.refresh_exam_overview()
+        self._app.set_status("Aufgabenliste gespeichert")
         return updated
 
     def set_name_region_immediate(

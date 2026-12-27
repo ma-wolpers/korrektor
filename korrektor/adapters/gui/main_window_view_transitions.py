@@ -156,6 +156,7 @@ class MainWindowViewTransitionsMixin:
             self._regions_editor.pack(fill=ui.BOTH, pady=(10, 0))
             self._task_input_container.pack(fill=ui.X)
             self._extra_toolbar.pack(fill=ui.X, pady=(6, 0), before=self._reading_split)
+            self._auto_bar.pack(fill=ui.X, pady=(6, 0), before=self._reading_split)
             self._refresh_region_editor()
             return
 
@@ -163,6 +164,7 @@ class MainWindowViewTransitionsMixin:
         self._zuschnitt_step_button.configure(text="Schritt 2: Einzelseiten ►")
         self._zuschnitt_step_button.pack(side=ui.RIGHT, padx=(0, 8))
         self._extra_toolbar.pack_forget()
+        self._auto_bar.pack_forget()
         self._reading_toolbar.pack(fill=ui.X, before=self._reading_split)
         self._superpage_toggle.pack_forget()
         self._superpage_toggle.pack(side=ui.RIGHT)

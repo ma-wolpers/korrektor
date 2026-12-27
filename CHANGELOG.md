@@ -2,6 +2,12 @@
 
 ## Unreleased
 - **Korrektor startet schneller.** Die Zeichenbibliothek für Diagramme, Kommentare und die Symbollegende lädt erst, wenn sie gebraucht wird, und sonst nach ein paar Sekunden ohne Eingabe im Hintergrund (Start ohne sie rund 0,4 s kürzer).
+- **Aufgaben auf eigenem Papier automatisch zuschneiden.** „Aufgaben erkennen…“ in Zuschnitt-Schritt 2 liest alle offenen Seiten und schlägt für jede gefundene Aufgabe („Aufgabe 4“, „2a)“, „b)“ …) einen Rahmen bis zur nächsten vor. Gespeichert wird erst, was du bestätigst.
+  - Die Aufgabenliste kommt aus der Blattwerk-Klausur. Ohne sie tippst du die Aufgaben einmal ein, z. B. „1a-c:2; 2a:3“.
+  - „Seite übernehmen“ (Strg+Enter) speichert alle Rahmen der Seite und geht zur nächsten. Einzelne bestätigst du mit Enter oder einem Häkchen, Entf löscht einen falschen. Blättern allein speichert keinen Vorschlag.
+  - Fehlt vor einem „c)“ die Aufgabennummer, steht dort „C – Nummer fehlt“. Ergänzt du sie, passen sich die folgenden Vorschläge dieser Person an. Ein „?“ steht an Vorschlägen, bei denen Korrektor unsicher ist.
+  - „Vorschläge verwerfen“ entfernt alles, was du noch nicht bestätigt oder verändert hast. Strg+Z nimmt auch das zurück.
+  - In den Übungsklausuren stimmten gut 8 von 10 Marken, etwa jeder zehnte Vorschlag war falsch. Bitte jede Seite kurz ansehen.
 - **Ein bloßes „C“ im Zuschnitt löst keine Fehlermeldung mehr aus.** Der Rahmen bleibt offen, bis die Aufgabennummer dazukommt („2C“). „C:2“ legt weiterhin eine Aufgabe „C“ an.
 - **Klausurdateien bekommen ein neues Format.** Klausuren, die mit dieser Version gespeichert wurden, öffnet ein älterer Korrektor nicht mehr. Bitte Korrektor auf allen Rechnern aktualisieren.
 - **Neuer Einstellungs-Abschnitt „Darstellung“, gleich in allen Programmen.** Er ersetzt „Anzeige“ und enthält Theme, Farbstärke (Dezent, Mittel, Kräftig), Skalierung (90 bis 130 %, wirkt beim nächsten Start), die Schrift der Textfelder, „Bewegung reduzieren“ und „Fenstergröße merken“. Die Knöpfe des Einstellungsfensters heißen jetzt „Abbrechen“, „Anwenden“ und „Speichern“; „Alle Standard“ und „Tab-Standard“ setzen auf die Standardwerte zurück.

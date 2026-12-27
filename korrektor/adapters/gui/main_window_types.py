@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from korrektor.core.domain.mark_regions import SuggestedRegion
 from korrektor.core.domain.models import TaskDefinition
 
 
@@ -18,6 +19,8 @@ class DraftRegion:
     mirrors every change of the editor into it
     (`MainWindowZuschnittDraftsMixin._remember_draft_text`), so a rejected or
     not yet committed input comes back when the draft is selected again.
+    ``suggestion`` is what "Aufgaben erkennen" suggested here, ``None`` for a
+    frame drawn by hand (`zuschnitt_suggestions`).
     """
 
     draft_id: str
@@ -26,6 +29,12 @@ class DraftRegion:
     box: tuple[float, float, float, float]
     area_codes: list[str]
     typed_text: str = ""
+    suggestion: SuggestedRegion | None = None
+
+    @property
+    def unconfirmed(self) -> bool:
+        """Still exactly as suggested, text and place: the teacher has not said yes to it."""
+        return self.suggestion is not None and self.typed_text == self.suggestion.text and self.box == self.suggestion.box
 
     @property
     def place(self) -> DraftPlace:

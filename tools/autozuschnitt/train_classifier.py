@@ -27,7 +27,7 @@ from torch import nn
 from torch.nn import functional
 
 from korrektor.infrastructure.imaging import tuning
-from korrektor.infrastructure.imaging.mark_classifier import KINDS, LETTERS, MODEL_PATH, NUMBERS
+from korrektor.infrastructure.imaging.mark_classifier import KINDS, LETTERS, MODEL_FOLDER, MODEL_NAME, NUMBERS
 from tools.autozuschnitt.artificial_lines import examples
 from tools.autozuschnitt.glyphs import GlyphStore
 
@@ -216,7 +216,7 @@ def train(folder: Path, epochs: int, batch: int, rate: float, start: Path | None
                 print(f"  {epoch + 1}.{step:5d}/{steps} Fehler {running:.3f}, {(step + 1) * batch / (time.time() - begin):.0f} Bilder/s", flush=True)
         print(f"Durchgang {epoch + 1}: {test_report(net, *test)}, {time.time() - begin:.0f} s", flush=True)
         torch.save(net.state_dict(), folder / "net.pt")
-        np.savez_compressed(MODEL_PATH, **net.exported())
+        np.savez_compressed(MODEL_FOLDER.path_for_library(MODEL_NAME), **net.exported())
 
 
 def blend(first: Path, second: Path) -> None:
@@ -224,7 +224,7 @@ def blend(first: Path, second: Path) -> None:
     one, other = torch.load(first), torch.load(second)
     net = MarkNet()
     net.load_state_dict({name: (one[name] + value) / 2 if value.is_floating_point() else value for name, value in other.items()})
-    np.savez_compressed(MODEL_PATH, **net.exported())
+    np.savez_compressed(MODEL_FOLDER.path_for_library(MODEL_NAME), **net.exported())
 
 
 def main() -> None:

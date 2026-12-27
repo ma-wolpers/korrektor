@@ -20,11 +20,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
+from io import BytesIO
 
 import numpy as np
 
-MODEL_PATH = Path(__file__).with_name("mark_model.npz")
+from bw_gui.files import AssetRoot
+
+MODEL_FOLDER = AssetRoot(__file__)
+MODEL_NAME = "mark_model.npz"
 NUMBERS = 20
 LETTERS = "ABCDEFGHIJ"
 KINDS = 4
@@ -122,5 +125,5 @@ class MarkClassifier:
 @lru_cache(maxsize=1)
 def load_classifier() -> MarkClassifier:
     """The network shipped with Korrektor (loaded once)."""
-    with np.load(MODEL_PATH) as data:
+    with np.load(BytesIO(MODEL_FOLDER.read_bytes(MODEL_NAME))) as data:
         return MarkClassifier(dict(data))

@@ -16,6 +16,7 @@ class UiIntent:
     DETAIL_NAVIGATE_CTRL_UP = "detail.navigate_ctrl_up"
     DETAIL_NAVIGATE_CTRL_DOWN = "detail.navigate_ctrl_down"
     DETAIL_DELETE = "detail.delete"
+    DETAIL_ACCEPT_PAGE = "detail.accept_page"
     CORRECTION_TOGGLE_FINISHED = "correction.toggle_finished"
     CORRECTION_TOGGLE_FINISHED_ALL = "correction.toggle_finished_all"
     CORRECTION_SELECT_MARKER_TOOL = "correction.select_marker_tool"
