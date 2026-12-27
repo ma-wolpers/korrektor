@@ -14,6 +14,7 @@ Shapes (unrotated), with their size in em:
 * ``arrow_straight`` - arrow pointing right, 1.4 long
 * ``arrow_curved``   - half-circle arc from left over the top, head pointing down at the right end
 * ``jargon``         - empty speech bubble with its tail at the bottom left
+* ``partial``        - the ✓ glyph with a short stroke crossing its long arm (half ✓, half ✗)
 * ``example``        - "Bsp" over a bold "≠" over "Bew" (example is no proof)
 
 * ``smile``/``sad``/``shocked``/``heart`` - emojis in a slim hand-drawn style
@@ -31,6 +32,7 @@ from collections.abc import Callable
 from PIL import Image, ImageDraw, ImageFont
 
 from korrektor.infrastructure.rendering.mark_emoji_shapes import EMOJI_SHAPES
+from korrektor.infrastructure.rendering.mark_fonts import font_for_char
 
 Color = tuple[int, int, int, int]
 TRANSPARENT: Color = (0, 0, 0, 0)
@@ -133,6 +135,21 @@ def draw_example(em: float, color: Color, font_path: str) -> Image.Image:
     return image
 
 
+def draw_partial(em: float, color: Color, _font_path: str) -> Image.Image:
+    """The ✓ of "Richtig" with a short falling stroke across the middle of its long arm.
+
+    The stroke is a little thinner than those of the other shapes, so the tick
+    stays the main sign and the crossing does not fill up at screen size.
+    """
+    check, _offset = _ink_on_baseline("✓", ImageFont.truetype(font_for_char("✓"), max(1, round(em))), color)
+    margin = round(0.1 * em)
+    image = Image.new("RGBA", (check.width + 2 * margin, check.height + 2 * margin), TRANSPARENT)
+    image.paste(check, (margin, margin))
+    x, y, half = margin + 0.66 * check.width, margin + 0.42 * check.height, 0.17 * em
+    ImageDraw.Draw(image).line([(x - half, y - half), (x + half, y + half)], fill=color, width=max(2, round(em * 0.07)))
+    return image
+
+
 COMBO_GAP_EM = 0.07
 COMBO_COMPANIONS = frozenset("()[]∅")
 
@@ -196,6 +213,7 @@ DRAWN_SHAPES: dict[str, Callable[[float, Color, str], Image.Image]] = {
     "arrow_straight": draw_arrow_straight,
     "arrow_curved": draw_arrow_curved,
     "jargon": draw_jargon,
+    "partial": draw_partial,
     "example": draw_example,
     **EMOJI_SHAPES,
 }

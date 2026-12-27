@@ -22,9 +22,11 @@ def test_shortcuts_are_single_printable_characters_that_never_overlap():
 
 
 def test_user_decisions():
-    assert "△" not in SYMBOL_BY_CONTENT  # "Teilrichtig" removed
+    assert "△" not in SYMBOL_BY_CONTENT  # the former "Teilrichtig"; today's is the crossed tick
+    assert (SYMBOL_BY_KEY["partial"].label, SYMBOL_BY_KEY["partial"].shortcut) == ("Teilrichtig", "a")
     assert SYMBOL_BY_CONTENT["↻"].label == "Zirkelschluss"
     assert SYMBOL_BY_KEY["consequential"].content == "(✓)"
+    assert (SYMBOL_BY_KEY["consequential"].label, SYMBOL_BY_KEY["consequential"].shortcut) == ("Folgerichtig", "g")
     assert SYMBOL_BY_KEY["useless"].content == "✓∅"
     assert SYMBOL_BY_KEY["swap_h"].shortcut == "t" and SYMBOL_BY_KEY["swap_v"].shortcut == "T"
 

@@ -5,8 +5,8 @@ A symbol mark is stored as ``PdfAnnotation(annotation_type="symbol", content=...
 Unicode glyphs keep their glyph as ``content`` ("✓", "↻" …), so existing exams load
 unchanged. Symbols that are drawn as shapes use ``"sym:<key>"``.
 
-``content`` values that are not in this catalog (e.g. the removed "Teilrichtig" △)
-are still shown and exported: the renderer draws them as plain glyph text.
+``content`` values that are not in this catalog (e.g. △, the "Teilrichtig" of
+old exams; today's is the drawn ``sym:partial``) are still shown and exported: the renderer draws them as plain glyph text.
 
 ``shortcut`` is the canonical ``KeySpec`` character: a lowercase letter means the
 key without Shift, an uppercase letter means Shift + that key (bw-gui matches
@@ -47,6 +47,9 @@ class MarkSymbol:
 _PALETTE: tuple[MarkSymbol, ...] = (
     MarkSymbol("check", "✓", "Richtig", "r", "glyph", 0.96),
     MarkSymbol("wrong", "✗", "Falsch", "f", "glyph", 0.88),
+    # Tick whose long stroke is crossed: half right, half wrong. (✓) stays "Folgerichtig",
+    # as in the NRW list of correction marks for mathematics (user decision 2026-12-27).
+    MarkSymbol("partial", "sym:partial", "Teilrichtig", "a", "drawn", 0.96),
     MarkSymbol("consequential", "(✓)", "Folgerichtig", "g", "combo"),
     # Formerly "Folgefehler"; same glyph, so existing ↻ marks keep their look.
     MarkSymbol("circular", "↻", "Zirkelschluss", "z", "glyph", 1.17),
@@ -72,6 +75,7 @@ _PALETTE: tuple[MarkSymbol, ...] = (
 DESCRIPTIONS: dict[str, str] = {
     "check": "Dieser Schritt ist richtig.",
     "wrong": "Hier ist ein Fehler.",
+    "partial": "Ein Teil davon ist richtig, ein Teil fehlt oder ist falsch.",
     "consequential": "Mit einem früheren Fehler richtig weitergearbeitet – dieser Schritt zählt.",
     "circular": "Die Begründung setzt schon voraus, was gezeigt werden soll.",
     "swap_h": "Hier wurde etwas vertauscht (z. B. Reihenfolge oder Zuordnung nebeneinander).",
