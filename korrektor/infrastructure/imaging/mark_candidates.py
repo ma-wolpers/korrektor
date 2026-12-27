@@ -109,7 +109,12 @@ def find_candidates(mask: np.ndarray, components: Components, size: float) -> li
 
 
 def cut_strip(strength: np.ndarray, candidate: MarkCandidate) -> np.ndarray:
-    """The start of the line at one size: uint8 `STRIP_HEIGHT` × `STRIP_WIDTH`, 0 = paper; outside the page is paper."""
+    """The start of the line at one size: uint8 `STRIP_HEIGHT` × `STRIP_WIDTH`, 0 = paper; outside the page is paper.
+
+    Haze weaker than any writing becomes plain paper. Otherwise the model can
+    tell the artificial training lines apart by their background: it learned
+    "perfectly empty = no mark" and missed marks on clean pages.
+    """
     zoom = candidate.size / tuning.STRIP_CHARACTER_PX
     left = candidate.x - tuning.STRIP_LEAD * candidate.size
     top = candidate.y - tuning.STRIP_HEIGHT / 2 * zoom
@@ -122,4 +127,6 @@ def cut_strip(strength: np.ndarray, candidate: MarkCandidate) -> np.ndarray:
     if y0 < y1 and x0 < x1:
         part[y0 - first_row : y1 - first_row, x0 - first_column : x1 - first_column] = strength[y0:y1, x0:x1]
     box = (left - first_column, top - first_row, left - first_column + tuning.STRIP_WIDTH * zoom, top - first_row + tuning.STRIP_HEIGHT * zoom)
-    return np.asarray(Image.fromarray(part).resize((tuning.STRIP_WIDTH, tuning.STRIP_HEIGHT), Image.Resampling.BILINEAR, box=box))
+    strip = np.array(Image.fromarray(part).resize((tuning.STRIP_WIDTH, tuning.STRIP_HEIGHT), Image.Resampling.BILINEAR, box=box))
+    strip[strip < tuning.STRIP_HAZE] = 0
+    return strip

@@ -133,9 +133,13 @@ MARK_MIN_USUAL_INK = 60
 """Paper level of the darkest colour channel, contrast from which a pixel is ink, least contrast taken for "usual ink"."""
 
 LINE_SAMPLE_STEP_PX = 10
+LINE_SHEET_EDGE_PX = 24
 LINE_SAMPLE_RANK = 2
 LINE_BESIDE_SHARE = 0.85
-"""Ruling: of nine samples this far apart (±7 mm) all but this many must reach the level; beside a line this share of it is removed."""
+"""Ruling: of nine samples this far apart (±7 mm) all but this many must reach the level; beside a line this share of it is removed.
+
+Close to the edge of the sheet the samples move inwards, so that lines ending there are removed as well.
+"""
 
 MARK_MASK_LEVEL = 90
 """Share (of 255) of the usual ink from which a pixel belongs to a character."""
@@ -158,3 +162,29 @@ STRIP_WIDTH = 288
 STRIP_CHARACTER_PX = 18
 STRIP_LEAD = 0.6
 """Reading strip in pixels: one writing size becomes 18 px, the strip begins 0.6 sizes left of the candidate."""
+
+STRIP_HAZE = 16
+"""Strip values below this (of 255) are haze, not writing; changing it means training the model again."""
+
+MARK_BEHIND_INK = 0.25
+MARK_MARGIN_PERCENTILE = 10
+"""Ink (in squared writing sizes) to the left from which a place stands behind other writing; left edge of the page's line starts."""
+
+WRITING_MIN_SIZE = 0.2
+"""Ink smaller than this in both directions (in writing sizes) is a speck and does not stretch a frame."""
+
+WRITING_GROUP_CELL = 1.2
+WRITING_GROUP_WIDTH = 2.0
+"""Nor does ink that stands alone: grid cell in which neighbours are found and least added-up width of a group (writing sizes)."""
+
+MARK_READING_WEIGHT = 0.95
+MARK_READING_LIMIT = 10.0
+MARK_HOPELESS_ODDS = -3.0
+"""The model is surer than it should be on real pages: its log odds are scaled down and capped; readings below the last value are dropped."""
+
+MARK_PLACE_ODDS = -1.4
+MARK_FREE_INDENT = 3.3
+MARK_INDENT_PRICE = 0.23
+MARK_LOWEST_PLACE_ODDS = -5.6
+MARK_BEHIND_ODDS = -2.25
+"""Log odds of the place alone: at the left edge, from this indent on (writing sizes) falling to the lowest value, behind writing."""

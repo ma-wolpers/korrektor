@@ -68,10 +68,14 @@ def _running_level(contrast: np.ndarray, axis: int) -> np.ndarray:
     """The contrast that runs on along ``axis``: reached by seven of nine samples around each pixel, one pixel wider than found.
 
     Widening covers lines that wander by a pixel; there a little less is taken
-    away, so a stroke next to a line does not lose its edge.
+    away, so a stroke next to a line does not lose its edge. Close to the edge
+    of the sheet the samples come from further inside: a line ends there and
+    would otherwise leave a stub that looks like writing.
     """
-    step = tuning.LINE_SAMPLE_STEP_PX
-    samples = [_shifted(contrast, distance * step, axis) for distance in range(-4, 5)]
+    step, count = tuning.LINE_SAMPLE_STEP_PX, contrast.shape[axis]
+    inside = 4 * step + tuning.LINE_SHEET_EDGE_PX
+    middle = np.clip(np.arange(count), min(inside, count // 2), max(count - 1 - inside, count // 2))
+    samples = [np.take(contrast, np.clip(middle + distance * step, 0, count - 1), axis=axis) for distance in range(-4, 5)]
     for low, high in _SORT_OF_NINE:
         samples[low], samples[high] = np.minimum(samples[low], samples[high]), np.maximum(samples[low], samples[high])
     level = samples[tuning.LINE_SAMPLE_RANK]

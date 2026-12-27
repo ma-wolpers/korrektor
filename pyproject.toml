@@ -27,3 +27,7 @@ version = { attr = "korrektor.app_info.VERSION" }
 # Programme teilen sich in Schulpilot eine Umgebung.
 [tool.setuptools.packages.find]
 include = ["korrektor", "korrektor.*"]
+
+# Das Zeichenmodell des automatischen Zuschnitts mit seiner Quellenangabe.
+[tool.setuptools.package-data]
+"korrektor.infrastructure.imaging" = ["mark_model.npz", "mark_model_quelle.md"]
