@@ -8,7 +8,8 @@ region always has at least one task (`validation.validate_regions`).
 Lifecycle (binding, see docs/ARCHITEKTUR.md "Zuschnitt"):
 
 * Leaving the task field with an empty editor keeps the draft without a
-  message (`MainWindowRegionFormMixin._commit_reading_fields_once`).
+  message (`MainWindowRegionFormMixin._commit_reading_fields_once`); so does
+  a bare letter whose task number is still missing (`codes_without_number`).
 * What is typed for a draft stays with it (``DraftRegion.typed_text``,
   `MainWindowZuschnittDraftsMixin._remember_draft_text`), also when saving
   rejected it: selecting another region, drawing the next box or turning
@@ -51,6 +52,8 @@ LOST_DRAFTS_TEXT = "Diese Bereiche haben noch keine gespeicherten Aufgaben und g
 """Heading above the listing of drafts that closing the exam drops."""
 
 OPEN_DRAFT_HINT = "Bereich bleibt offen, bis Aufgaben eingetragen sind – „Zuschnitt abschließen“ erinnert daran."
+
+MISSING_NUMBER_HINT = "Aufgabennummer fehlt bei {codes} – der Bereich bleibt offen, z. B. 2{first} eintragen."
 
 
 def _draft_label(draft: DraftRegion) -> str:

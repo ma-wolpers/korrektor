@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from korrektor.adapters.gui.zuschnitt_drafts import OPEN_DRAFT_HINT, one_line_tasks
+from korrektor.adapters.gui.zuschnitt_drafts import MISSING_NUMBER_HINT, OPEN_DRAFT_HINT, one_line_tasks
+from korrektor.core.domain.catalog_tasks import reference_codes
 from korrektor.core.domain.task_regions import tasks_of_region
-from korrektor.core.domain.task_spec import format_task_specs
+from korrektor.core.domain.task_spec import codes_without_number, format_task_specs
 
 
 class MainWindowRegionFormMixin:
@@ -16,7 +17,8 @@ class MainWindowRegionFormMixin:
     before anything moves on from the selected region without taking the
     focus from the field: another frame clicked or drawn, page, Abgabe or
     step changed, Zuschnitt left. That is why there is no "Speichern" button.
-    A draft with an empty editor is left alone without a message: it may stay open until
+    A draft with an empty editor or a bare letter ("C", task number missing)
+    is left alone without a message: it may stay open until
     "Zuschnitt abschließen", which lists every open draft
     (`MainWindowZuschnittDraftsMixin`).
     """
@@ -137,6 +139,9 @@ class MainWindowRegionFormMixin:
             return True
         if draft is not None and not task_specs:
             self._status_var.set(OPEN_DRAFT_HINT)
+            return True
+        if draft is not None and (open_codes := codes_without_number(task_specs, reference_codes(self._current_exam))):
+            self._status_var.set(MISSING_NUMBER_HINT.format(codes=", ".join(open_codes), first=open_codes[0]))
             return True
         student_pdf, page_number, box = self._place_of(self._selected_region_id)
         labels, region_id = (region.assigned_area_codes, region.region_id) if region is not None else (draft.area_codes, None)

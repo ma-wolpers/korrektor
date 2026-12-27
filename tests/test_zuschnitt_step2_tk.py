@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from tk_test_support import click_at, draw_box, settle
 
+from korrektor.adapters.gui import dialog_services
 from korrektor.core.domain.models import UnscoredPage
 
 
@@ -593,3 +594,22 @@ def test_a_row_clicked_while_the_field_is_saved_stays_the_selected_one(step2_win
     _click_region_row(window, "r2")
     assert window._selected_region_id == "r2" and not window._draft_regions
     assert window._current_exam.regions[-1].task_codes == ["1A"]
+
+
+def test_a_letter_without_task_number_stays_open_until_the_number_is_there(step2_window, monkeypatch):
+    """"C" says which subtask, not of which task: no error, the draft waits; "C:2" still creates a task called C."""
+    window = step2_window
+    errors = []
+    monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, message, **_k: errors.append(title))
+    window._toggle_zuschnitt_step()
+    settle(window, 150)
+    draw_box(window, (20, 20), (120, 90))
+
+    window._show_task_text_in_editor("C")
+    assert window._commit_reading_fields_if_possible() and not errors
+    assert [draft.typed_text for draft in window._draft_regions.values()] == ["C"]
+    assert "Aufgabennummer fehlt bei C" in window._status_var.get()
+
+    window._show_task_text_in_editor("C:2")
+    assert window._commit_reading_fields_if_possible() and not errors
+    assert not window._draft_regions and window._current_exam.regions[-1].task_codes == ["C"]

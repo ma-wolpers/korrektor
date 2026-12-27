@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from korrektor.adapters.gui import blattwerk_texts
 from korrektor.adapters.gui.evaluation_format import task_label
-from korrektor.core.domain.catalog_tasks import ChecklistEntry, ChecklistGroup, catalog_deviations, checklist_groups
+from korrektor.core.domain.catalog_tasks import ChecklistEntry, ChecklistGroup, catalog_deviations, checklist_groups, planned_tasks
 from korrektor.core.domain.task_spec import TaskSpec, task_sort_key
 
 from bw_gui.runtime import on_key, ui, widgets
@@ -12,6 +12,7 @@ from bw_gui.widgets import Checkbox
 _COLUMNS = 4
 _OWN_TEXT = "Vorhandene Aufgaben anhaken:"
 _CATALOG_TEXT = "Aufgaben anhaken (Punkte aus der Blattwerk-Klausur):"
+_PLAN_TEXT = "Aufgaben anhaken (aus der Aufgabenliste):"
 _OTHER_GROUP_TEXT = "Weitere Aufgaben"
 
 
@@ -20,7 +21,7 @@ class TaskChecklistRejected(Exception):
 
 
 class MainWindowTaskChecklistMixin:
-    """Zuschnitt: tick tasks for the selected region (Schritt 2 always, Schritt 1 with a linked Blattwerk exam).
+    """Zuschnitt: tick tasks for the selected region (Schritt 2 always, Schritt 1 with a known task list).
 
     Contract (binding, A1): the task **text field is the only draft state**;
     the checklist is a view on it. A tick parses the current text; if that
@@ -38,10 +39,11 @@ class MainWindowTaskChecklistMixin:
     leaving the field does. The checkboxes are bw-gui `Checkbox`es whose tick
     applies directly (its rule R8: content, no submit action).
 
-    With a linked Blattwerk exam the list offers the catalog's codes grouped
-    by task (number and title from the `.kbw`, at most four per row), then
-    the exam's other tasks (`catalog_tasks.checklist_groups`); a tick still
-    writes only the code - the catalog points are filled when saving.
+    With a known task list (linked Blattwerk exam or typed,
+    `catalog_tasks.planned_tasks`) it offers those codes grouped by task
+    (number and, from the `.kbw`, title; at most four per row), then the
+    exam's other tasks (`catalog_tasks.checklist_groups`); a tick still
+    writes only the code - the planned points are filled when saving.
 
     The list has its full height and no scrolling of its own: it sits in the
     editor column, which already scrolls as a whole (`_reading_editor_panel`)
@@ -67,9 +69,9 @@ class MainWindowTaskChecklistMixin:
             on_key(widget, lambda _event: self._sync_task_checklist_from_editor(), phase="after")
 
     def _task_checklist_wanted(self) -> bool:
-        """Schritt 2 always; Schritt 1 only when the exam has a linked Blattwerk exam (its tasks to tick)."""
+        """Schritt 2 always; Schritt 1 only when the exam's tasks are known (`planned_tasks`)."""
         exam = self._current_exam
-        return self._detail_submode == "extra" or (exam is not None and exam.blattwerk is not None)
+        return self._detail_submode == "extra" or (exam is not None and bool(planned_tasks(exam)))
 
     def _place_task_checklist(self) -> None:
         """Show or hide the checklist (`_task_checklist_wanted`).
@@ -86,8 +88,8 @@ class MainWindowTaskChecklistMixin:
     def _refresh_task_checklist(self) -> None:
         """Rebuild the checkboxes from `checklist_groups` and tick those named in the editor text.
 
-        Without a catalog this is one ungrouped list of the exam's tasks (as
-        before); with one, each catalog task gets a heading row (``2 · Titel``)
+        Without a task list this is one ungrouped list of the exam's tasks;
+        with one, each planned task gets a heading row (``2 · Titel``)
         and its codes below, four per row, then "Weitere Aufgaben".
 
         The checkboxes are rebuilt only when the offered tasks (codes, points,
@@ -97,9 +99,9 @@ class MainWindowTaskChecklistMixin:
         """
         self._place_task_checklist()
         exam = self._current_exam
-        linked = exam is not None and exam.blattwerk is not None
+        title = _OWN_TEXT if exam is None or not planned_tasks(exam) else _PLAN_TEXT if exam.blattwerk is None else _CATALOG_TEXT
         groups = tuple(checklist_groups(exam)) if exam is not None else ()
-        shape = (linked, groups)
+        shape = (title, groups)
         if shape == self._task_checklist_shape:
             self._sync_task_checklist_from_editor()
             return
@@ -111,9 +113,9 @@ class MainWindowTaskChecklistMixin:
         self._task_check_boxes.clear()
         if exam is None:
             return
-        self._task_checklist_title_var.set(_CATALOG_TEXT if linked else _OWN_TEXT)
+        self._task_checklist_title_var.set(title)
         for group in groups:
-            self._add_checklist_group(group, grouped=linked)
+            self._add_checklist_group(group, grouped=title != _OWN_TEXT)
         if not self._task_check_vars:
             self._task_checklist_hint_var.set("Noch keine Aufgaben – in Schritt 1 festlegen oder hier mit Punkten eintippen (z. B. 4a:2).")
         self._sync_task_checklist_from_editor()
@@ -135,7 +137,7 @@ class MainWindowTaskChecklistMixin:
                 self._add_checklist_box(row, entry)
 
     def _add_checklist_box(self, row, entry: ChecklistEntry) -> None:
-        """One checkbox for ``entry`` (label with the points saving would use; "ohne Punkte" if the catalog has none)."""
+        """One checkbox for ``entry`` (label with the points saving would use; "ohne Punkte" if the task list has none)."""
         variable = ui.BooleanVar(value=False)
         text = task_label(entry.code, entry.points, entry.bonus) if entry.points is not None else f"{entry.code} (ohne Punkte)"
         box = Checkbox(

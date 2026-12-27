@@ -1,15 +1,17 @@
-"""Zuschnitt with a linked Blattwerk exam: references resolve from the catalog (pure, no GUI).
+"""Zuschnitt with a known task list: references resolve from it (pure, no GUI).
 
-The catalog (`ExamProject.blattwerk`) never creates tasks by itself - a task
-still comes into being when a region names it (tasks without a region are
+`planned_tasks` is the one source of what the exam is known to consist of: the
+catalog of the linked Blattwerk exam (`ExamProject.blattwerk`), else the list
+the user typed (`ExamProject.task_plan`). It never creates tasks by itself - a
+task still comes into being when a region names it (tasks without a region are
 pruned, `task_regions.prune_orphan_tasks`). It only fills what the user leaves
 out:
 
-- **Whole tasks:** `reference_codes` adds the catalog's codes to the exam's, so
+- **Whole tasks:** `reference_codes` adds the planned codes to the exam's, so
   `task_spec.expand_main_task_references` turns ``2`` into ``2A; 2B`` even
   before any of them exists.
-- **Points:** `with_catalog_points` gives a reference without points to a code
-  that is not yet a task of the exam the catalog's points and bonus marker.
+- **Points:** `with_planned_points` gives a reference without points to a code
+  that is not yet a task of the exam the planned points and bonus marker.
   It runs once, in the single region write path
   (`UiIntentControllerRegionsMixin.upsert_region_immediate`), never while the
   text is edited - so the editor keeps showing ``2A``, not ``2A:2``.
@@ -28,14 +30,35 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from korrektor.core.domain.models import ExamProject
-from korrektor.core.domain.task_spec import TaskSpec, task_sort_key
+from korrektor.core.domain.task_spec import TaskSpec, main_task_of, task_sort_key
 
 _EPSILON = 1e-9
 
 
 @dataclass(frozen=True, slots=True)
+class PlannedEntry:
+    """One code of the known task list: points (``None``: not known), bonus, its main task and that task's title ("" if typed)."""
+
+    code: str
+    points: float | None
+    bonus: bool
+    task: str
+    title: str
+
+
+def planned_tasks(exam: ExamProject) -> list[PlannedEntry]:
+    """The tasks the exam is known to have, in sheet order: Blattwerk's catalog, else the typed list, else nothing."""
+    if exam.blattwerk is not None:
+        return [
+            PlannedEntry(item.code, None if item.points is None else float(item.points), item.bonus, item.task, item.task_title)
+            for item in exam.blattwerk.catalog.tasks
+        ]
+    return [PlannedEntry(item.code, item.points, item.bonus, main_task_of(item.code), "") for item in exam.task_plan]
+
+
+@dataclass(frozen=True, slots=True)
 class ChecklistEntry:
-    """One tickable code: points and bonus as saving would produce them (``points=None``: the catalog has none)."""
+    """One tickable code: points and bonus as saving would produce them (``points=None``: the task list has none)."""
 
     code: str
     points: float | None
@@ -44,7 +67,7 @@ class ChecklistEntry:
 
 @dataclass(frozen=True, slots=True)
 class ChecklistGroup:
-    """Codes of one catalog task (``task`` = its number, ``title`` from the `.kbw`), or ``task=None`` for the exam's own tasks."""
+    """Codes of one planned task (``task`` = its number, ``title`` from the `.kbw`), or ``task=None`` for the exam's own tasks."""
 
     task: str | None
     title: str
@@ -63,37 +86,29 @@ class CatalogDeviation:
 
 
 def reference_codes(exam: ExamProject) -> list[str]:
-    """Codes a reference without points may name: the exam's tasks, then catalog codes not among them.
+    """Codes a reference without points may name: the exam's tasks, then planned codes not among them.
 
     Used as ``existing_codes`` of `expand_main_task_references`, so a whole
-    task (``2``) expands to its catalog subtasks as well as to existing ones.
+    task (``2``) expands to its planned subtasks as well as to existing ones.
     """
     codes = [task.code for task in exam.tasks]
-    if exam.blattwerk is None:
-        return codes
     known = set(codes)
-    return codes + [item.code for item in exam.blattwerk.catalog.tasks if item.code not in known]
+    return codes + [item.code for item in planned_tasks(exam) if item.code not in known]
 
 
-def with_catalog_points(exam: ExamProject, specs: Iterable[TaskSpec]) -> list[TaskSpec]:
-    """Fill points and bonus of references to codes that only the catalog knows (order kept).
+def with_planned_points(exam: ExamProject, specs: Iterable[TaskSpec]) -> list[TaskSpec]:
+    """Fill points and bonus of references to codes that only the task list knows (order kept).
 
     A spec keeps its own values if it has points, names an existing task of
-    the exam (which keeps its points), or the catalog has no points for it;
-    the last two stay "unknown" for `plan_task_changes` exactly as without a
-    catalog.
+    the exam (which keeps its points), or the list has no points for it; the
+    last one stays "unknown" for `plan_task_changes` exactly as without a list.
     """
-    specs = list(specs)
-    if exam.blattwerk is None:
-        return specs
     existing = {task.code for task in exam.tasks}
-    catalog = exam.blattwerk.catalog
+    planned = {item.code: item for item in planned_tasks(exam) if item.points is not None and item.code not in existing}
     result = []
     for spec in specs:
-        entry = catalog.task(spec.code) if spec.points is None and spec.code not in existing else None
-        if entry is not None and entry.points is not None:
-            spec = TaskSpec(spec.code, float(entry.points), entry.bonus)
-        result.append(spec)
+        entry = planned.get(spec.code) if spec.points is None else None
+        result.append(spec if entry is None else TaskSpec(spec.code, entry.points, entry.bonus))
     return result
 
 
@@ -113,28 +128,21 @@ def catalog_deviations(exam: ExamProject, specs: Iterable[TaskSpec]) -> list[Cat
 
 
 def checklist_groups(exam: ExamProject) -> list[ChecklistGroup]:
-    """What the Zuschnitt checklist offers: one group per catalog task in sheet order, then the other exam tasks.
+    """What the Zuschnitt checklist offers: one group per planned task in sheet order, then the other exam tasks.
 
     An entry shows the points saving would use: the existing task's points if
-    the exam already has the code, otherwise the catalog's. Without a catalog
-    there is a single group of the exam's tasks (the checklist as before).
+    the exam already has the code, otherwise the planned ones. Without a task
+    list there is a single group of the exam's tasks.
     """
     own = {task.code: task for task in exam.tasks}
     groups: list[ChecklistGroup] = []
     listed: set[str] = set()
-    if exam.blattwerk is not None:
-        for item in exam.blattwerk.catalog.tasks:
-            if groups and groups[-1].task == item.task:
-                group = groups.pop()
-            else:
-                group = ChecklistGroup(item.task, item.task_title, ())
-            task = own.get(item.code)
-            if task is not None:
-                entry = ChecklistEntry(item.code, task.max_points, task.is_bonus)
-            else:
-                entry = ChecklistEntry(item.code, None if item.points is None else float(item.points), item.bonus)
-            groups.append(ChecklistGroup(group.task, group.title, (*group.entries, entry)))
-            listed.add(item.code)
+    for item in planned_tasks(exam):
+        group = groups.pop() if groups and groups[-1].task == item.task else ChecklistGroup(item.task, item.title, ())
+        task = own.get(item.code)
+        entry = ChecklistEntry(item.code, item.points, item.bonus) if task is None else ChecklistEntry(item.code, task.max_points, task.is_bonus)
+        groups.append(ChecklistGroup(group.task, group.title, (*group.entries, entry)))
+        listed.add(item.code)
     rest = sorted((task for task in exam.tasks if task.code not in listed), key=lambda task: task_sort_key(task.code))
     if rest:
         groups.append(ChecklistGroup(None, "", tuple(ChecklistEntry(task.code, task.max_points, task.is_bonus) for task in rest)))

@@ -271,6 +271,15 @@ def _same_kind(before: str, after: str) -> bool:
     return (before.isdigit() and after.isdigit()) or (before.isalpha() and after.isalpha())
 
 
+def codes_without_number(items: Iterable[TaskSpec], known_codes: Iterable[str]) -> list[str]:
+    """Bare letters that only say which subtask is meant (``C``), not of which task.
+
+    With points (``C:2``) or as a known code it is a task called "C".
+    """
+    known = set(known_codes)
+    return [item.code for item in items if len(item.code) == 1 and item.code.isalpha() and item.points is None and item.code not in known]
+
+
 def subtask_codes(code: str, existing_codes: Iterable[str]) -> list[str]:
     """Those of ``existing_codes`` that lie below ``code``, in natural order.
 

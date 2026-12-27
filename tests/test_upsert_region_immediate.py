@@ -8,6 +8,8 @@ from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
 from korrektor.adapters.gui import ui_intent_controller as uic_module
 from korrektor.adapters.gui.ui_intent_controller import UiIntentController
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
+from korrektor.core.domain.region_edit import RegionEdit
+from korrektor.core.domain.task_spec import TaskSpec
 
 
 @pytest.fixture
@@ -317,3 +319,36 @@ def test_marks_a_moved_box_leaves_outside_are_named_and_asked_about_first(tmp_pa
     dialogs["asked"].clear()  # already outside before this move: nothing new to ask
     exam = updated
     assert move((55, 55, 155, 155)) is not None and dialogs["asked"] == []
+
+
+def _edits(*specs) -> list[RegionEdit]:
+    return [RegionEdit("Alice.pdf", 2, (0, 60.0 * i, 50, 60.0 * i + 50), items) for i, items in enumerate(specs)]
+
+
+def test_several_regions_are_one_step(tmp_path, dialogs) -> None:
+    controller, exam = _setup(tmp_path)
+
+    updated = controller.upsert_regions_immediate(exam=exam, edits=_edits([TaskSpec("2A", 3.0)], [TaskSpec("2A", None), TaskSpec("1A", None)]))
+
+    assert [region.task_codes for region in updated.regions] == [["1A"], ["2A"], ["2A", "1A"]]
+    assert controller._app.status_messages[-1] == "2 Bereiche gespeichert: B, C" and not dialogs["asked"]
+    controller.undo()
+    assert len(_reload(controller).regions) == 1
+    controller.redo()
+    assert len(_reload(controller).regions) == 3
+
+
+def test_one_rejected_region_keeps_all_of_them_out(tmp_path, dialogs) -> None:
+    controller, exam = _setup(tmp_path)
+
+    assert controller.upsert_regions_immediate(exam=exam, edits=_edits([TaskSpec("2A", 3.0)], [TaskSpec("9", None)])) is None
+    assert len(_reload(controller).regions) == 1 and len(dialogs["errors"]) == 1
+
+
+def test_point_changes_of_several_regions_are_one_question(tmp_path, dialogs) -> None:
+    controller, exam = _setup(tmp_path)
+
+    updated = controller.upsert_regions_immediate(exam=exam, edits=_edits([TaskSpec("1A", 8.0)], [TaskSpec("2A", 1.0)], [TaskSpec("2A", 2.0)]))
+
+    assert [(task.code, task.max_points) for task in updated.tasks] == [("1A", 8.0), ("2A", 2.0)]
+    assert len(dialogs["asked"]) == 1 and "1A: 5 → 8 P." in dialogs["asked"][0] and "2A: 1 → 2 P." in dialogs["asked"][0]

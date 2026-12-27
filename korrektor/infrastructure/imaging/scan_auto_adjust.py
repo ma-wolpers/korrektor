@@ -41,6 +41,7 @@ from korrektor.core.domain.scan_page_order import (
     unsure_neighbours,
 )
 from korrektor.infrastructure.imaging import tuning
+from korrektor.infrastructure.imaging.analysis_progress import Progress
 from korrektor.infrastructure.imaging.grundseiten_discovery import discover_references
 from korrektor.infrastructure.imaging.page_content import is_blank
 from korrektor.infrastructure.imaging.page_raster import rasterize_page
@@ -63,15 +64,6 @@ from korrektor.infrastructure.pdf.pdf_io import open_pdf
 from korrektor.infrastructure.pdf.pdf_sources import close_quietly
 
 _MM = 72.0 / 25.4
-
-
-@dataclass(frozen=True)
-class Progress:
-    """Where the run is: ``done`` of ``total`` work units, ``phase`` in words for the status line."""
-
-    done: int
-    total: int
-    phase: str
 
 
 @dataclass

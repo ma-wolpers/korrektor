@@ -22,6 +22,7 @@ snapshot before/after), so the cleanup is undone together with the edit.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from uuid import uuid4
 
@@ -38,6 +39,18 @@ from korrektor.core.domain.task_regions import (
 )
 from korrektor.core.domain.task_spec import TaskSpec
 from korrektor.core.domain.validation import validate_regions
+
+
+@dataclass(frozen=True)
+class RegionEdit:
+    """One region to create (``region_id=None``, ``label`` = preferred display label) or to change; ``student_pdf=""`` = Superseiten."""
+
+    student_pdf: str
+    page_number: int
+    box: tuple[float, float, float, float]
+    specs: Sequence[TaskSpec]
+    label: str | None = None
+    region_id: str | None = None
 
 
 @dataclass(frozen=True)

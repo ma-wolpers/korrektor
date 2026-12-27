@@ -1,9 +1,8 @@
 """Scan-Werkstatt: the "Auto-Justierung…" button - ask once, run the analysis in slices, fill the pending edits.
 
 The analysis (`run_auto_adjust`) is a generator that must run on the UI
-thread (PyMuPDF is not thread-safe). `_scan_auto_tick` advances it for up to
-`_SLICE_SECONDS` per Tk ``after`` tick and shows the progress in the status
-line, so the window stays responsive. While it runs, every Werkstatt edit
+thread (PyMuPDF is not thread-safe); `sliced_run.SlicedRun` runs it in slices, so
+the window stays responsive, and the status line shows the progress. While it runs, every Werkstatt edit
 is ignored (`_scan_active` is false) - the result replaces the pending
 edits, so edits made meanwhile would be lost silently. Esc / "Zurück zur
 Klausur" cancel it without changing anything.
@@ -11,26 +10,16 @@ Klausur" cancel it without changing anything.
 
 from __future__ import annotations
 
-import time
-from collections.abc import Generator
-from dataclasses import dataclass
 from pathlib import Path
 
 from korrektor.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
-from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, Progress, run_auto_adjust
+from korrektor.adapters.gui.sliced_run import SlicedRun
+from korrektor.infrastructure.imaging.analysis_progress import Progress
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, run_auto_adjust
 from bw_gui.dialogs import ChoiceOption
 
-_SLICE_SECONDS = 0.05
 _MAX_LISTED = 10
-
-
-@dataclass
-class ScanAutoRun:
-    """A running Auto-Justierung: the generator and the pending Tk ``after`` id."""
-
-    generator: Generator[Progress, None, AutoResult]
-    after_id: str | None = None
 
 
 class MainWindowScanWorkshopAutoMixin:
@@ -81,34 +70,25 @@ class MainWindowScanWorkshopAutoMixin:
                 return
             template = Path(raw)
         folder = Path(self._current_exam.folder_path)
-        self._scan_auto_run = ScanAutoRun(run_auto_adjust([(pdf, folder / pdf) for pdf in persons], template=template))
+        self._scan_auto_run = SlicedRun(
+            self._scan_view.canvas,
+            run_auto_adjust([(pdf, folder / pdf) for pdf in persons], template=template),
+            on_progress=self._show_scan_auto_progress,
+            on_done=self._finish_scan_auto_adjust,
+            on_failed=self._scan_auto_failed,
+        )
         self._status_var.set("Auto-Justierung startet … (Esc bricht ab)")
-        self._scan_auto_tick()
+        self._scan_auto_run.start()
 
-    def _scan_auto_tick(self) -> None:
-        """Advance the analysis for one time slice; finish, fail or schedule the next tick."""
-        run = self._scan_auto_run
-        if run is None:
-            return
-        run.after_id = None
-        deadline = time.perf_counter() + _SLICE_SECONDS
-        progress = None
-        try:
-            while time.perf_counter() < deadline:
-                progress = next(run.generator)
-        except StopIteration as stop:
-            self._scan_auto_run = None
-            self._finish_scan_auto_adjust(stop.value)
-            return
-        except Exception as exc:
-            self._scan_auto_run = None
-            messagebox.showerror("Auto-Justierung", f"Die Auto-Justierung ist fehlgeschlagen:\n{exc}\n\nEs wurde nichts verändert.")
-            self._status_var.set("Auto-Justierung fehlgeschlagen - nichts verändert")
-            return
-        if progress is not None:
-            percent = round(100 * progress.done / max(progress.total, 1))
-            self._status_var.set(f"Auto-Justierung: {progress.phase} … {percent} % (Esc bricht ab)")
-        run.after_id = self._scan_view.canvas.after(1, self._scan_auto_tick)
+    def _show_scan_auto_progress(self, progress: Progress) -> None:
+        """Status line while the analysis runs."""
+        self._status_var.set(f"Auto-Justierung: {progress} (Esc bricht ab)")
+
+    def _scan_auto_failed(self, exc: Exception) -> None:
+        """The analysis raised: nothing has changed yet, say so."""
+        self._scan_auto_run = None
+        messagebox.showerror("Auto-Justierung", f"Die Auto-Justierung ist fehlgeschlagen:\n{exc}\n\nEs wurde nichts verändert.")
+        self._status_var.set("Auto-Justierung fehlgeschlagen - nichts verändert")
 
     def _cancel_scan_auto_adjust(self) -> bool:
         """Stop a running Auto-Justierung (nothing changes); True if one was running."""
@@ -116,14 +96,13 @@ class MainWindowScanWorkshopAutoMixin:
         if run is None:
             return False
         self._scan_auto_run = None
-        if run.after_id is not None:
-            self._scan_view.canvas.after_cancel(run.after_id)
-        run.generator.close()
+        run.cancel()
         self._status_var.set("Auto-Justierung abgebrochen - nichts verändert")
         return True
 
     def _finish_scan_auto_adjust(self, result: AutoResult) -> None:
         """Fill the pending edits, jump to the first page to check, and summarise in one message."""
+        self._scan_auto_run = None
         session = self._scan_session
         if session is None:
             return

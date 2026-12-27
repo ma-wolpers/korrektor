@@ -77,10 +77,10 @@ class MainWindowRegionSpecsMixin:
         checklist, `MainWindowTaskChecklistMixin`), so both see the same codes:
         ``2`` becomes ``2A; 2B`` when the exam has these subtasks but no task
         ``2`` (`expand_main_task_references`); ``1-4`` is first a run of four
-        references, each replaced the same way. With a linked Blattwerk exam
-        the catalog's codes count as existing too (`reference_codes`), so
-        ``2`` expands to its catalog subtasks before any of them is a task;
-        their points are filled only when saving (`with_catalog_points` in
+        references, each replaced the same way. With a known task list
+        (Blattwerk or typed) its codes count as existing too (`reference_codes`),
+        so ``2`` expands to its planned subtasks before any of them is a task;
+        their points are filled only when saving (`with_planned_points` in
         `upsert_region_immediate`), never here - the text keeps ``2A``.
         """
         result = parse_task_specs(raw, require_points=False)

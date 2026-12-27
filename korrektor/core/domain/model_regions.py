@@ -6,6 +6,27 @@ from dataclasses import dataclass, field
 from typing import Any
 
 
+@dataclass(frozen=True, slots=True)
+class PlannedTask:
+    """One line of the exam's typed task list (`ExamProject.task_plan`): the code, its points if given, bonus.
+
+    A plan, not a task: a `TaskDefinition` still comes into being only when a
+    region names the code.
+    """
+
+    code: str
+    points: float | None = None
+    bonus: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"code": self.code, "points": self.points, "bonus": self.bonus}
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any]) -> "PlannedTask":
+        points = raw.get("points")
+        return cls(str(raw.get("code", "")).strip().upper(), None if points is None else float(points), bool(raw.get("bonus", False)))
+
+
 @dataclass(slots=True)
 class TaskDefinition:
     """One (sub)task of the exam.

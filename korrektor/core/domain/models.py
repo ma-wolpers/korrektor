@@ -9,6 +9,7 @@ from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
 from korrektor.core.domain.course_grades import CourseGrades
 from korrektor.core.domain.grading_scale import GradingScaleSnapshot
 from korrektor.core.domain.model_regions import (  # noqa: F401 - re-exported, stable import path
+    PlannedTask,
     RegionAssignment,
     RegionBox,
     TaskCategory,
@@ -17,9 +18,9 @@ from korrektor.core.domain.model_regions import (  # noqa: F401 - re-exported, s
 )
 from korrektor.core.domain.model_students import LiveValue, PdfAnnotation, PersonTaskCompletion, StudentExam  # noqa: F401
 
-# Exam data schema written by this version (3 = missing pages per person); older files
+# Exam data schema written by this version (4 = typed task list); older files
 # are upgraded by `schema_migration.migrate_schema`.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
@@ -71,6 +72,8 @@ class ExamProject:
     regions: list[RegionAssignment] = field(default_factory=list)
     # Aufgaben klausurweit (einzige Quelle für Codes und Punkte), natürlich sortiert.
     tasks: list[TaskDefinition] = field(default_factory=list)
+    # Eingetippte Aufgabenliste einer Klausur ohne Blattwerk; gelesen nur ueber `catalog_tasks.planned_tasks`.
+    task_plan: list[PlannedTask] = field(default_factory=list)
     # Einzelseiten bewusst "ohne Bewertung" (Zuschnitt Schritt 2).
     unscored_pages: list[UnscoredPage] = field(default_factory=list)
     # "Fertig" je Person+Aufgabe.
@@ -130,6 +133,7 @@ class ExamProject:
             "schema_version": SCHEMA_VERSION,
             "regions": [region.to_dict() for region in self.regions],
             "tasks": [task.to_dict() for task in self.tasks],
+            "task_plan": [task.to_dict() for task in self.task_plan],
             "person_task_completions": [item.to_dict() for item in self.person_task_completions],
             "task_comments": normalized_task_comments,
             "pdf_annotations": [annotation.to_dict() for annotation in self.pdf_annotations],
@@ -202,6 +206,7 @@ class ExamProject:
             students=[StudentExam.from_dict(item) for item in raw.get("students", [])],
             regions=regions,
             tasks=tasks,
+            task_plan=[PlannedTask.from_dict(item) for item in raw.get("task_plan", [])],
             unscored_pages=[UnscoredPage.from_dict(item) for item in raw.get("unscored_pages", [])],
             person_task_completions=completions,
             task_comments=task_comments,

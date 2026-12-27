@@ -146,6 +146,8 @@ def with_answers(changes: CatalogChanges, answers: Mapping[tuple[str, int], int 
 def apply_catalog(exam: ExamProject, link: BlattwerkLink, changes: CatalogChanges, *, take_points: bool) -> ExamProject:
     """A copy of ``exam`` with ``link``: points/bonus taken over if ``take_points``, ticks moved or dropped.
 
+    A typed task list goes: with a catalog that is the one source of the planned tasks.
+
     Ticks of ``dropped`` codes go away entirely; every other ticked code keeps
     its tick list, moved along `CatalogChanges.mapping` (a list emptied this
     way stays as a deliberate 0). Whoever loses a tick is no longer finished
@@ -154,6 +156,7 @@ def apply_catalog(exam: ExamProject, link: BlattwerkLink, changes: CatalogChange
     """
     result = ExamProject.from_dict(exam.to_dict())
     result.blattwerk = link
+    result.task_plan = []
     if take_points:
         by_code = {change.code: change for change in changes.changed}
         for task in result.tasks:

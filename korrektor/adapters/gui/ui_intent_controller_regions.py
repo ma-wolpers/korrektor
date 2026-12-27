@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import replace
+
 from korrektor.adapters.gui import blattwerk_texts
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.undo import StepPart
-from korrektor.core.domain.catalog_tasks import catalog_deviations, with_catalog_points
+from korrektor.core.domain.catalog_tasks import catalog_deviations, with_planned_points
 from korrektor.core.domain.models import ExamProject, RegionBox
 from korrektor.core.domain.page_coverage import pages_missing_markings
-from korrektor.core.domain.region_edit import RegionEditResult, apply_region_delete, apply_region_upsert, region_placement_error
+from korrektor.core.domain.region_edit import RegionEdit, RegionEditResult, apply_region_delete, apply_region_upsert, region_placement_error
 from korrektor.core.domain.task_regions import TaskChangePlan, plan_task_changes, region_label
 from korrektor.core.domain.task_spec import TaskSpec
 from korrektor.core.domain.validation import ExamConflictError, ExamStructureError
@@ -18,9 +21,9 @@ _MAX_LISTED = 12
 class UiIntentControllerRegionsMixin:
     """Regions (Superseiten and Einzelseiten) with their tasks - every edit is one undoable `_immediate` action.
 
-    Order of checks in `upsert_region_immediate` (binding): references
-    without points to codes only the linked Blattwerk exam knows get their
-    catalog points (`catalog_tasks.with_catalog_points`) -> placement (rule
+    Order of checks for every created or changed region
+    (`_checked_region_edit`, binding): references without points to codes
+    only the known task list has (Blattwerk or typed) get their planned points (`catalog_tasks.with_planned_points`) -> placement (rule
     A4) -> unknown codes -> point change of a scored task (rejected) -> code
     re-created with old CSV scores of a different maximum (rejected, A5) ->
     pure edit on a copy (`region_edit`) -> **one** confirmation listing point
@@ -117,9 +120,9 @@ class UiIntentControllerRegionsMixin:
         """Create or change a region (``student_pdf == ""`` = Superseiten, else Einzelseiten); see the class docstring.
 
         ``task_specs`` are `TaskSpec`s or ``(code, points | None[, bonus])`` tuples;
-        ``points=None`` references an existing task or, with a linked
-        Blattwerk exam, a catalog code (it gets the catalog's points and bonus
-        here, the only place that fills them). Explicit points that differ
+        ``points=None`` references an existing task or a code of the known task
+        list (it gets the planned points and bonus when saving, the only place
+        that fills them). Explicit points that differ
         from the `.kbw` are kept and named in the status line.
         ``area_codes[0]`` is the preferred display label of a new region (the
         draft's label). ``beside`` is undone and redone with this step (the
@@ -131,11 +134,58 @@ class UiIntentControllerRegionsMixin:
             for spec in task_specs
             if (spec.code if isinstance(spec, TaskSpec) else str(spec[0])).strip()
         ]
-        if not specs:
+        edit = RegionEdit(student_pdf, page_number, box, specs, label=(area_codes or [None])[0], region_id=region_id)
+        return self.upsert_regions_immediate(exam=exam, edits=[edit], beside=beside, action=action)
+
+    def upsert_regions_immediate(
+        self, *, exam: ExamProject, edits: Sequence[RegionEdit], beside: StepPart | None = None, action: str = "gespeichert"
+    ) -> ExamProject | None:
+        """Create or change several regions as one step: all or none, one question, one undo step.
+
+        Each edit is checked against the exam as the edits before it leave it
+        (class docstring for the order), so a task created by the first may be
+        named without points by the second. ``None`` = rejected or declined.
+        """
+        results: list[RegionEditResult] = []
+        notes: list[str] = []
+        changed: list[tuple[str, float, float]] = []
+        bonus_changed: list[tuple[str, bool, bool]] = []
+        for edit in edits:
+            before = results[-1].exam if results else exam
+            checked = self._checked_region_edit(before, edit)
+            if checked is None:
+                return None
+            result, plan, note = checked
+            results.append(result)
+            notes += [note] if note else []
+            changed += plan.changed
+            bonus_changed += plan.bonus_changed
+        if not results:
+            return exam
+        labels = [next(r.assigned_area_codes[0] for r in result.exam.regions if r.region_id == result.region_id) for result in results]
+        what = "Bereich" if len(labels) == 1 else f"{len(labels)} Bereiche"
+        merged = replace(
+            results[-1],
+            removed_marks=tuple(mark for result in results for mark in result.removed_marks),
+            pruned_tasks=tuple(code for result in results for code in result.pruned_tasks),
+            stranded_marks=tuple(mark for result in results for mark in result.stranded_marks),
+        )
+        return self._save_region_edit(
+            exam,
+            merged,
+            description=f"{what} {action}: {', '.join(labels)}",
+            note="; ".join(notes),
+            task_text=self._task_change_text(exam=exam, plan=TaskChangePlan((), tuple(changed), (), tuple(bonus_changed))),
+            beside=beside,
+        )
+
+    def _checked_region_edit(self, exam: ExamProject, edit: RegionEdit) -> tuple[RegionEditResult, TaskChangePlan, str] | None:
+        """All checks of one edit and the edit itself on a copy: result, task changes, status note; ``None`` = rejected (message shown)."""
+        if not edit.specs:
             messagebox.showerror("Ungültige Eingabe", "Bitte mindestens eine Aufgabe angeben, z. B. 4a:2 oder 4a-c:1,2,1 (Bonus: 2c:2?).")
             return None
-        specs = with_catalog_points(exam, specs)
-        problem = region_placement_error(exam, student_pdf, page_number)
+        specs = with_planned_points(exam, edit.specs)
+        problem = region_placement_error(exam, edit.student_pdf, edit.page_number)
         if problem:
             messagebox.showerror("Bereich nicht möglich", problem)
             return None
@@ -152,25 +202,14 @@ class UiIntentControllerRegionsMixin:
         note = self._check_recreated_tasks(exam=exam, plan=plan)
         if note is None:
             return None
-        note = "; ".join(filter(None, [note, blattwerk_texts.deviations_text(catalog_deviations(exam, specs))]))
-        task_text = self._task_change_text(exam=exam, plan=plan)
         try:
             result = apply_region_upsert(
-                exam,
-                region_id=region_id,
-                student_pdf=student_pdf,
-                page_number=page_number,
-                box=box,
-                specs=specs,
-                label=(area_codes or [None])[0],
+                exam, region_id=edit.region_id, student_pdf=edit.student_pdf, page_number=edit.page_number, box=edit.box, specs=specs, label=edit.label
             )
         except ExamStructureError as exc:
             messagebox.showerror("Bereich nicht gespeichert", str(exc))
             return None
-        label = next(r.assigned_area_codes[0] for r in result.exam.regions if r.region_id == result.region_id)
-        return self._save_region_edit(
-            exam, result, description=f"Bereich {action}: {label}", note=note, task_text=task_text, beside=beside
-        )
+        return result, plan, "; ".join(filter(None, [note, blattwerk_texts.deviations_text(catalog_deviations(exam, specs))]))
 
     def delete_region_immediate(self, *, exam: ExamProject, region_id: str) -> ExamProject:
         """Remove one region (other regions keep id and label); orphaned tasks and invalid marks go with it.

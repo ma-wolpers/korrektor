@@ -140,7 +140,8 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     # Region edits: `upsert_region_immediate`/`delete_region_immediate` save
     # through the shared tail-helper `_save_region_edit`
     # (ui_intent_controller_regions.py), which is itself tracked here and must
-    # call `_record_exam_payload_action` directly.
+    # call `_record_exam_payload_action` directly. `upsert_region_immediate` is
+    # the one-region case of `upsert_regions_immediate`, tracked here as well.
     # Annotation deletes: `delete_annotation_immediate`/`delete_annotations_immediate`
     # go through `_remove_annotations_immediate` (ui_intent_controller_annotations.py),
     # itself tracked here (``_immediate`` + `exam`) and calling
@@ -189,6 +190,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_create_exam_from_folder",
         "_create_exam_with_history",
         "_save_region_edit",
+        "upsert_regions_immediate",
         "_remove_annotations_immediate",
         "_save_ticks",
         "_save_person_ticks",
