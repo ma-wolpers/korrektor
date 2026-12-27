@@ -131,6 +131,8 @@ Vom Scan zum vorgeschlagenen Rahmen, jede Stufe kennt nur die vorige:
 - Ein Vorschlag ist ein `DraftRegion` mit `suggestion`. **Unbestätigt** (`unconfirmed`) heißt: Text und Lage sind noch wie vorgeschlagen. Nur unbestätigte werden beim Weiterklicken nicht gespeichert, neu abgeleitet, ersetzt oder verworfen.
 - `_refresh_suggestions` läuft am Anfang jedes `_refresh_region_editor` und ändert nur Texte. Gerechnet wird nur, wenn sich für die Person etwas geändert hat (`_derived_from`).
 - Gelesene Seiten (`_read_pages`) bleiben im Speicher, bis die Klausur geschlossen oder neu geladen wird.
+- **Lernen:** `core/domain/mark_samples.py` leitet aus gespeicherten Bereichen ab, welche Fundstelle welche Marke ist; `mark_learning.py` passt damit nur die letzte Schicht für Zahl und Buchstabe an, „Marke ja/nein“ bleibt beim ausgelieferten Modell. Speicher ist `gelernte_marken.json` in den App-Daten (`JsonMarkSampleRepository`), je Seite ersetzt und nie einzeln fortgeschrieben. Er enthält Bildausschnitte und Seiten-Hashes, keine Namen.
+- `_learn_from_open_exam` gleicht den Speicher vor jeder Erkennung und vor dem Schließen oder Neuladen der Klausur ab. „Handschrift aus bisherigen Klausuren lernen…“ läuft als eigener `SlicedRun` in jeder Ansicht (`main_window_mark_learning.py`).
 - Das Modell ist austauschbar: Training in `tools/autozuschnitt/` (außerhalb des Programms, mit PyTorch), Messung mit `python -m tools.autozuschnitt.evaluate`, Herkunft der Trainingsbilder in `mark_model_quelle.md`.
 
 ## Blattwerk-Klausur (Addon)

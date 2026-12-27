@@ -14,11 +14,14 @@ import pytest
 from PIL import Image
 
 from korrektor.adapters.gui import main_window_auto_zuschnitt as auto
+from korrektor.core.domain.mark_samples import MarkSample
 from korrektor.core.domain.mark_sequence import MarkEvidence
 from korrektor.core.domain.mark_suggestions import ReadPage
 from korrektor.core.domain.models import PlannedTask
 from korrektor.infrastructure.imaging import mark_reading_run
 from korrektor.infrastructure.imaging.analysis_progress import Progress
+from korrektor.infrastructure.imaging.mark_classifier import load_classifier
+from korrektor.infrastructure.imaging.mark_reader import ReadPlaces
 from test_mark_reader import _page as _page_image
 from tk_test_support import build_pdf, settle
 
@@ -62,10 +65,10 @@ def window(korrektor_window, tmp_path, monkeypatch):
     )
     window = korrektor_window
 
-    def read(places, _draw):
+    def read(places, _draw, _classifier):
         for done, _place in enumerate(places):
             yield Progress(done, len(places), "Aufgaben erkennen")
-        return {place: _page(place) for place in places}
+        return {place: ReadPlaces(_page(place), []) for place in places}
 
     monkeypatch.setattr(auto, "read_places", read)
     monkeypatch.setattr(auto.simpledialog, "askstring", lambda *_a, **_k: PLAN)
@@ -201,7 +204,7 @@ def test_unscored_page_takes_its_suggestions_along(window):
 
 
 def test_escape_stops_the_run_and_changes_nothing(window, monkeypatch):
-    def endless(places, _draw):
+    def endless(places, _draw, _classifier):
         while True:
             yield Progress(0, len(places), "Aufgaben erkennen")
 
@@ -268,7 +271,7 @@ def test_a_damaged_page_costs_only_its_own_suggestions():
             raise ValueError("kaputt")
         return np.full((600, 400), 255, dtype=np.uint8)
 
-    run = mark_reading_run.read_places([("a.pdf", 1), ("a.pdf", 2), ("b.pdf", 1)], draw)
+    run = mark_reading_run.read_places([("a.pdf", 1), ("a.pdf", 2), ("b.pdf", 1)], draw, load_classifier())
     steps = []
     while True:
         try:
@@ -276,5 +279,66 @@ def test_a_damaged_page_costs_only_its_own_suggestions():
         except StopIteration as stop:
             pages = stop.value
             break
-    assert set(pages) == {("a.pdf", 1), ("b.pdf", 1)} and pages["a.pdf", 1].evidence == []
+    assert set(pages) == {("a.pdf", 1), ("b.pdf", 1)} and pages["a.pdf", 1].page.evidence == []
     assert steps[-1] == Progress(3, 3, "Aufgaben erkennen")
+
+
+def _teach(window, monkeypatch, *, answer: bool = True) -> list[str]:
+    """Run "Handschrift aus bisherigen Klausuren lernen…" to its end; returns the messages shown."""
+    from korrektor.adapters.gui import main_window_mark_learning as learning
+
+    messages: list[str] = []
+    monkeypatch.setattr(learning.messagebox, "askyesno", lambda _title, text, **_: messages.append(text) or answer)
+    monkeypatch.setattr(learning.messagebox, "showinfo", lambda _title, text, **_: messages.append(text))
+    monkeypatch.setattr(learning, "samples_from", lambda read, frames, page: [MarkSample(page, (0, "A"), b"", b"", "m") for _frame in frames[:1]])
+
+    def read(places, _draw, _classifier):
+        yield Progress(0, len(places), "Aufgaben erkennen")
+        return {place: ReadPlaces(_page(place), []) for place in places}
+
+    monkeypatch.setattr(learning, "read_places", read)
+    window._menu_learn_from_exams()
+    settle(window, 150)
+    return messages
+
+
+def test_learning_from_earlier_exams_asks_reads_and_reports(window, monkeypatch):
+    repository = window.deps.mark_sample_repository
+    repository.clear()
+    assert _teach(window, monkeypatch) == ["Keine Klausur der Übersicht hat Einzelseiten-Bereiche."]
+
+    _recognise(window)
+    window._accept_page()
+    question, report = _teach(window, monkeypatch)
+    assert "1 Seite(n) aus 1 Klausur(en)" in question
+    assert report.startswith("2 Bereiche gelesen, 1 Marken gelernt, 1 ohne erkennbare Marke.")
+    assert len(repository.load()) == 1 and window._learn_run is None
+
+    monkeypatch.setattr("korrektor.adapters.gui.main_window_mark_learning.messagebox.askyesno", lambda *_a, **_k: True)
+    window._menu_forget_learned()
+    assert repository.load() == []
+
+
+def test_declining_the_question_reads_nothing(window, monkeypatch):
+    window.deps.mark_sample_repository.clear()
+    _recognise(window)
+    window._accept_page()
+
+    assert len(_teach(window, monkeypatch, answer=False)) == 1
+    assert window.deps.mark_sample_repository.load() == []
+
+
+def test_closing_the_exam_learns_from_what_is_saved_then(window, monkeypatch):
+    from korrektor.adapters.gui import main_window_mark_learning as learning
+
+    monkeypatch.setattr(learning, "samples_from", lambda read, frames, page: [MarkSample(page, (0, "A"), b"", b"", "m") for _frame in frames])
+    repository = window.deps.mark_sample_repository
+    repository.clear()
+    _recognise(window)
+    window._accept_page()
+    window._learn_from_open_exam()
+    assert len(repository.load()) == 2
+
+    window._controller.undo()  # the regions are gone, so is what they taught
+    window._learn_from_open_exam()
+    assert repository.load() == []

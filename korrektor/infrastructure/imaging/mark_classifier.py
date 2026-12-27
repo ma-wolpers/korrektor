@@ -18,6 +18,8 @@ from is written in ``mark_model_quelle.md`` next to them.
 
 from __future__ import annotations
 
+import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from io import BytesIO
@@ -25,6 +27,7 @@ from io import BytesIO
 import numpy as np
 
 from bw_gui.files import AssetRoot
+from korrektor.core.domain.mark_sequence import Written
 
 MODEL_FOLDER = AssetRoot(__file__)
 MODEL_NAME = "mark_model.npz"
@@ -34,6 +37,9 @@ KINDS = 4
 """Order of the "kind" outputs: no mark, number, letter, number with letter."""
 
 _BATCH = 32
+_HOLD = 30.0
+_LEARN_STEPS = 150
+"""How strongly learning holds on to the trained weights (about as much as 30 samples weigh), and its steps."""
 
 
 @dataclass(frozen=True)
@@ -83,6 +89,27 @@ def _convolve(images: np.ndarray, weight: np.ndarray, bias: np.ndarray, padding:
     return np.maximum(result, 0.0, out=result)
 
 
+def _adjusted(weight: np.ndarray, bias: np.ndarray, features: np.ndarray, classes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """An output layer that also fits the samples (``features`` -> ``classes``) but stays close to what it was.
+
+    Logistic regression with a penalty on the distance to the old weights,
+    solved by accelerated gradient descent; with few samples hardly anything changes.
+    """
+    if not len(classes):
+        return weight, bias
+    scale = float(np.sqrt((features**2).mean())) or 1.0
+    inputs = np.hstack([features / scale, np.ones((len(features), 1))])
+    old = np.vstack([weight * scale, bias]).astype(np.float64)
+    wanted = np.eye(old.shape[1])[classes]
+    step = 1 / (0.5 * np.linalg.eigvalsh(inputs.T @ inputs)[-1] + _HOLD)
+    current = ahead = old
+    for turn in range(_LEARN_STEPS):
+        error = np.exp(_log_softmax(inputs @ ahead)) - wanted
+        following = ahead - step * (inputs.T @ error + _HOLD * (ahead - old))
+        current, ahead = following, following + turn / (turn + 3) * (following - current)
+    return (current[:-1] / scale).astype(np.float32), current[-1].astype(np.float32)
+
+
 def _pool(images: np.ndarray) -> np.ndarray:
     """Largest value of every 2 × 2 block."""
     batch, height, width, channels = images.shape
@@ -90,10 +117,22 @@ def _pool(images: np.ndarray) -> np.ndarray:
 
 
 class MarkClassifier:
-    """The trained network. Create it with `load_classifier`."""
+    """The trained network. Create it with `load_classifier`; ``name`` changes with the shipped model."""
 
-    def __init__(self, weights: dict[str, np.ndarray]) -> None:
-        self._weights = {name: values.astype(np.float32) for name, values in weights.items()}
+    def __init__(self, weights: dict[str, np.ndarray], name: str) -> None:
+        self._weights = {key: values.astype(np.float32) for key, values in weights.items()}
+        self.name = name
+
+    def taught(self, features: np.ndarray, written: Sequence[Written]) -> MarkClassifier:
+        """This network with its outputs for numbers and letters adjusted to samples (`MarkReading.features` and what is written there)."""
+        size = self._weights["number.w"].shape[0]
+        numbers = np.array([number - 1 if number <= NUMBERS else -1 for number, _letter in written])
+        letters = np.array([LETTERS.index(letter) if letter and letter in LETTERS else -1 for _number, letter in written])
+        weights = dict(self._weights)
+        for head, seen, classes in (("number", features[:, :size], numbers), ("letter", features[:, size : 2 * size], letters)):
+            known = classes >= 0
+            weights[f"{head}.w"], weights[f"{head}.b"] = _adjusted(weights[f"{head}.w"], weights[f"{head}.b"], seen[known], classes[known])
+        return MarkClassifier(weights, self.name)
 
     def read(self, strips: list[np.ndarray]) -> list[MarkReading]:
         """Read strips of `STRIP_HEIGHT` × `STRIP_WIDTH` pixels (uint8, 0 = paper)."""
@@ -125,5 +164,6 @@ class MarkClassifier:
 @lru_cache(maxsize=1)
 def load_classifier() -> MarkClassifier:
     """The network shipped with Korrektor (loaded once)."""
-    with np.load(BytesIO(MODEL_FOLDER.read_bytes(MODEL_NAME))) as data:
-        return MarkClassifier(dict(data))
+    content = MODEL_FOLDER.read_bytes(MODEL_NAME)
+    with np.load(BytesIO(content)) as data:
+        return MarkClassifier(dict(data), hashlib.sha256(content).hexdigest()[:12])

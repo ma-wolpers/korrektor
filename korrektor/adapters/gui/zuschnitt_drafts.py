@@ -232,6 +232,9 @@ class MainWindowZuschnittDraftsMixin:
         """
         if not self._confirm_closing_exam():
             return False
+        self._learn_from_open_exam()
+        self._cancel_auto_zuschnitt()
+        self._cancel_learning()
         self._flush_window_geometry()  # „Fenstergröße merken“: the size at closing
         return self._on_main_window_close()
 

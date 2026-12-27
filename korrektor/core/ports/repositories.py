@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
 from korrektor.core.domain.grading_scale import GradingScale, GradingScaleUsageEntry
+from korrektor.core.domain.mark_samples import MarkSample
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.student_result import StudentResult
 from korrektor.core.domain.symbol_usage import SymbolUsage
@@ -45,6 +46,23 @@ class ExamRepository(Protocol):
 
     def restore_files(self, snapshot: dict[Path, bytes]) -> None:
         """Write deleted files back byte for byte."""
+        ...
+
+
+class MarkSampleRepository(Protocol):
+    """What was learned about handwritten task marks (`core/domain/mark_samples`), for all exams together."""
+
+    def load(self) -> list[MarkSample]:
+        ...
+
+    def replace_pages(self, pages: Collection[str], samples: Sequence[MarkSample]) -> None:
+        """Everything known about ``pages`` (`page_key`) is now ``samples``."""
+        ...
+
+    def save(self, samples: Sequence[MarkSample]) -> None:
+        ...
+
+    def clear(self) -> None:
         ...
 
 

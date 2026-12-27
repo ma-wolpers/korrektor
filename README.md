@@ -26,6 +26,15 @@ Startimplementation (M1/M2-Basis) ist vorhanden:
 - `start-korrektor.bat`
 - oder `python korrektor.py`
 
+## Aufgaben auf eigenem Papier zuschneiden
+
+Im Zuschnitt, Schritt 2 („Einzelseiten“), findet „Aufgaben erkennen…“ Marken wie „Aufgabe 4“ oder „2a)“ und schlägt Rahmen vor:
+1. Ist keine Blattwerk-Klausur verknüpft, einmal die Aufgabenliste eintippen, z. B. `1a-c:2; 2a:3`.
+2. Jede Seite prüfen: Rahmen verschieben, Entf löscht einen falschen. Bei „C – Nummer fehlt“ die Aufgabennummer ergänzen.
+3. „Seite übernehmen“ (Strg+Enter) speichert die Seite und geht zur nächsten. Vorher ist nichts gespeichert.
+
+Korrektor lernt aus bestätigten Bereichen dazu; ältere Klausuren liest er über das Menü „Klausur“ ein. Alles bleibt auf dem Rechner.
+
 ## Übungsseiten vorbereiten
 
 `start-uebungsseiten.bat` öffnet ein kleines Zusatzprogramm, das Schülerlösungen ohne Namen als Bilder exportiert:

@@ -135,6 +135,7 @@ class MainWindowOverviewMixin:
         (`_scan_edits_pending`).
         """
         same_exam = self._current_exam is not None and self._current_exam.exam_id == exam.exam_id
+        self._learn_from_open_exam()
         if self._current_exam is not None and not same_exam:
             self._flush_pending_pdfs()
         self._end_scan_session()

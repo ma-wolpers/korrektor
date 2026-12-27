@@ -18,7 +18,7 @@ from korrektor.core.domain.mark_suggestions import ReadPage
 from korrektor.infrastructure.imaging import tuning
 from korrektor.infrastructure.imaging.components import Components, find_components
 from korrektor.infrastructure.imaging.mark_candidates import MarkCandidate, cut_strip, find_candidates, writing_mask, writing_size
-from korrektor.infrastructure.imaging.mark_classifier import LETTERS, NUMBERS, MarkReading, load_classifier
+from korrektor.infrastructure.imaging.mark_classifier import LETTERS, NUMBERS, MarkClassifier, MarkReading, load_classifier
 from korrektor.infrastructure.imaging.writing_ink import MARK_SCALE, PageInk, page_ink
 
 
@@ -44,6 +44,14 @@ class PageReading:
     ink: PageInk
     writing: np.ndarray
     size: float
+    places: list[PlaceReading]
+
+
+@dataclass(frozen=True)
+class ReadPlaces:
+    """A read page for the order logic and, for learning, the candidates behind ``page.evidence`` (same order)."""
+
+    page: ReadPage
     places: list[PlaceReading]
 
 
@@ -105,8 +113,8 @@ def _among_writing(pieces: np.ndarray, size: float) -> np.ndarray:
     return kept
 
 
-def read_page(darkest: np.ndarray) -> PageReading:
-    """Find and read all candidate places of a page (darkest colour channel at `MARK_SCALE`)."""
+def read_page(darkest: np.ndarray, classifier: MarkClassifier | None = None) -> PageReading:
+    """Find and read all candidate places of a page (darkest colour channel at `MARK_SCALE`); without ``classifier`` with the shipped one."""
     ink = page_ink(darkest)
     mask = writing_mask(ink.strength)
     components = find_components(mask)
@@ -118,7 +126,7 @@ def read_page(darkest: np.ndarray) -> PageReading:
     margin = float(np.percentile(starts, tuning.MARK_MARGIN_PERCENTILE)) if starts else 0.0
     places = [
         PlaceReading(candidate, strip, reading, (candidate.x - margin) / size, later)
-        for candidate, strip, reading, later in zip(candidates, strips, load_classifier().read(strips), behind)
+        for candidate, strip, reading, later in zip(candidates, strips, (classifier or load_classifier()).read(strips), behind)
     ]
     return PageReading(ink, _written_pieces(mask, components, size), size, places)
 
@@ -129,7 +137,7 @@ def _place_odds(place: PlaceReading) -> float:
     return max(odds, tuning.MARK_LOWEST_PLACE_ODDS) + (tuning.MARK_BEHIND_ODDS if place.behind else 0.0)
 
 
-def _evidence(page: PageReading, number: int) -> list[MarkEvidence]:
+def _evidence(page: PageReading, number: int) -> list[tuple[MarkEvidence, PlaceReading]]:
     """Evidence of all places of page ``number`` that could be a mark, from top to bottom, in page points."""
     result = []
     for place in page.places:
@@ -146,12 +154,20 @@ def _evidence(page: PageReading, number: int) -> list[MarkEvidence]:
                     odds[task, letter] = value
         if odds:
             x, y = page.ink.page_point(place.candidate.x, place.candidate.y)
-            result.append(MarkEvidence(number, x, y, page.size / MARK_SCALE, odds))
-    return sorted(result, key=lambda evidence: evidence.y)
+            result.append((MarkEvidence(number, x, y, page.size / MARK_SCALE, odds), place))
+    return sorted(result, key=lambda item: item[0].y)
 
 
 def readable(page: PageReading, number: int) -> ReadPage:
-    """The page as the order and region logic of `core` takes it: page ``number``, everything in page points."""
+    """The page as the order and region logic of `core` takes it (`readable_places`)."""
+    return readable_places(page, number).page
+
+
+def readable_places(page: PageReading, number: int) -> ReadPlaces:
+    """Page ``number`` with everything in page points, and the candidates its evidence comes from."""
     writing: list[Box] = [(*page.ink.page_point(x0, y0), *page.ink.page_point(x1, y1)) for x0, y0, x1, y1 in page.writing]
     transform = page.ink.transform
-    return ReadPage(number, transform.source_width, transform.source_height, writing, page.size / MARK_SCALE, _evidence(page, number))
+    found = _evidence(page, number)
+    evidence = [item for item, _place in found]
+    read = ReadPage(number, transform.source_width, transform.source_height, writing, page.size / MARK_SCALE, evidence)
+    return ReadPlaces(read, [place for _item, place in found])

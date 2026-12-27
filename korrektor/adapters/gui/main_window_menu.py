@@ -139,6 +139,9 @@ class MainWindowMenuMixin:
             SharedMenuItem(type="command", label="Neue Abgaben aus dem Ordner übernehmen…", command=self._menu_add_submissions_from_folder),
             SharedMenuItem(type="command", label="Sammel-PDF in diese Klausur aufteilen…", command=self._menu_split_into_exam),
             SharedMenuItem(type="command", label="Leere Abgaben löschen…", command=self._menu_delete_submissions),
+            SharedMenuItem(type="separator"),
+            SharedMenuItem(type="command", label=self._learn_menu_label(), command=self._menu_learn_from_exams),
+            SharedMenuItem(type="command", label="Gelernte Handschrift löschen…", command=self._menu_forget_learned),
         )
 
     def _menu_items_mode(self):

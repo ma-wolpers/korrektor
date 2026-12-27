@@ -8,6 +8,10 @@
   - Fehlt vor einem „c)“ die Aufgabennummer, steht dort „C – Nummer fehlt“. Ergänzt du sie, passen sich die folgenden Vorschläge dieser Person an. Ein „?“ steht an Vorschlägen, bei denen Korrektor unsicher ist.
   - „Vorschläge verwerfen“ entfernt alles, was du noch nicht bestätigt oder verändert hast. Strg+Z nimmt auch das zurück.
   - In den Übungsklausuren stimmten gut 8 von 10 Marken, etwa jeder zehnte Vorschlag war falsch. Bitte jede Seite kurz ansehen.
+- **Korrektor lernt die Schreibweisen deiner Klassen.** Aus gespeicherten Einzelseiten-Bereichen merkt er sich, wie „2a)“ oder „Aufg. 3“ bei dir aussehen. Das geschieht beim Bestätigen von Vorschlägen von selbst.
+  - „Handschrift aus bisherigen Klausuren lernen…“ im Menü „Klausur“ liest auch deine älteren Zuschnitte. Fehlt die Marke im Rahmen, sucht Korrektor sie knapp darüber und links davon. Passt dort nichts zur Aufgabe, lernt er nichts daraus.
+  - Erwarte keine Wunder: In den Übungsklausuren stieg der Anteil richtiger Marken von 81 auf 84 %.
+  - Gespeichert werden nur kleine Bilder der Marken, ohne Namen und nur auf diesem Rechner. „Gelernte Handschrift löschen…“ entfernt alles.
 - **Ein bloßes „C“ im Zuschnitt löst keine Fehlermeldung mehr aus.** Der Rahmen bleibt offen, bis die Aufgabennummer dazukommt („2C“). „C:2“ legt weiterhin eine Aufgabe „C“ an.
 - **Klausurdateien bekommen ein neues Format.** Klausuren, die mit dieser Version gespeichert wurden, öffnet ein älterer Korrektor nicht mehr. Bitte Korrektor auf allen Rechnern aktualisieren.
 - **Neuer Einstellungs-Abschnitt „Darstellung“, gleich in allen Programmen.** Er ersetzt „Anzeige“ und enthält Theme, Farbstärke (Dezent, Mittel, Kräftig), Skalierung (90 bis 130 %, wirkt beim nächsten Start), die Schrift der Textfelder, „Bewegung reduzieren“ und „Fenstergröße merken“. Die Knöpfe des Einstellungsfensters heißen jetzt „Abbrechen“, „Anwenden“ und „Speichern“; „Alle Standard“ und „Tab-Standard“ setzen auf die Standardwerte zurück.

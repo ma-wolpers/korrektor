@@ -17,6 +17,7 @@ The read pages (`_read_pages`) are kept until the exam is closed or loaded again
 
 from __future__ import annotations
 
+from korrektor.adapters.gui.main_window_mark_learning import saved_frames
 from korrektor.adapters.gui.main_window_types import DraftRegion
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.zuschnitt_drafts import MISSING_NUMBER_HINT, OPEN_DRAFT_HINT, one_line_tasks
@@ -101,11 +102,7 @@ class MainWindowZuschnittSuggestionsMixin:
 
     def _settled_frames(self, pdf: str) -> list[SettledFrame]:
         """What is decided for one person: saved regions, and open frames with tasks of the teacher's own."""
-        frames = [
-            SettledFrame(region.page_number, (region.box.x0, region.box.y0, region.box.x1, region.box.y1), tuple(region.task_codes))
-            for region in self._current_exam.regions
-            if region.student_pdf == pdf
-        ]
+        frames = saved_frames(self._current_exam, pdf)
         for draft in self._draft_regions.values():
             if draft.student_pdf == pdf and not draft.unconfirmed:
                 items = self._parse_task_editor_text(draft.typed_text).items
@@ -114,7 +111,7 @@ class MainWindowZuschnittSuggestionsMixin:
 
     def _derive_suggestions(self, pdf: str) -> list[SuggestedRegion]:
         """Suggestions for all read pages of one person around what is settled."""
-        pages = [page for _number, page in sorted(self._read_pages.get(pdf, {}).items())]
+        pages = [read.page for (owner, _number), read in sorted(self._read_pages.items(), key=lambda item: item[0]) if owner == pdf]
         return suggest_zuschnitt(pages, sorted(reference_codes(self._current_exam), key=task_sort_key), self._settled_frames(pdf))
 
     def _refresh_suggestions(self) -> None:
@@ -125,9 +122,10 @@ class MainWindowZuschnittSuggestionsMixin:
         """
         if self._current_exam is None:
             return
+        read = {pdf for pdf, _number in self._read_pages}
         by_person: dict[str, list[DraftRegion]] = {}
         for draft in self._draft_regions.values():
-            if draft.unconfirmed and draft.student_pdf in self._read_pages:
+            if draft.unconfirmed and draft.student_pdf in read:
                 by_person.setdefault(draft.student_pdf, []).append(draft)
         for pdf, drafts in by_person.items():
             basis = (self._settled_frames(pdf), reference_codes(self._current_exam), [draft.draft_id for draft in drafts])

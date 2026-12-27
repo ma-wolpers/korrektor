@@ -8,6 +8,7 @@ from bw_gui.files import query
 from bw_gui.runtime import AppShellConfig
 from korrektor.adapters.undo import UndoHistory
 from korrektor.core.domain.progress import ProgressCalculator
+from korrektor.core.ports.repositories import MarkSampleRepository
 from korrektor.core.usecases.create_exam_usecase import CreateExamUseCase
 from korrektor.core.usecases.submissions_usecase import AddSubmissionsUseCase, DeleteSubmissionsUseCase
 from korrektor.core.usecases.adopt_exam_usecase import AdoptExamUseCase
@@ -25,6 +26,7 @@ from korrektor.infrastructure.repositories.csv_score_repository import CsvScoreR
 from korrektor.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, JsonAppSettingsRepository
 from korrektor.infrastructure.repositories.json_exam_repository import JsonExamRepository
 from korrektor.infrastructure.repositories.json_grading_scale_repository import JsonGradingScaleRepository
+from korrektor.infrastructure.repositories.mark_sample_repository import JsonMarkSampleRepository
 from korrektor.infrastructure.repositories.pdf_mark_state_repository import PdfMarkStateRepository
 from korrektor.infrastructure.repositories.pymupdf_scan_repository import PyMuPdfScanRepository
 from korrektor.infrastructure.rendering.symbol_legend_renderer import MatplotlibSymbolLegendExportRepository
@@ -50,6 +52,7 @@ class GuiDependencies:
     score_repository: CsvScoreRepository
     pdf_mark_state_repository: PdfMarkStateRepository
     grading_scale_repository: JsonGradingScaleRepository
+    mark_sample_repository: MarkSampleRepository
     settings_repository: JsonAppSettingsRepository
     runtime_settings: AppRuntimeSettings
     undo_history: UndoHistory
@@ -100,6 +103,7 @@ def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
         score_repository=score_repo,
         pdf_mark_state_repository=PdfMarkStateRepository(),
         grading_scale_repository=grading_scale_repo,
+        mark_sample_repository=JsonMarkSampleRepository(app_name=APP_INFO.appdata_folder, base_dir=base_dir),
         settings_repository=settings_repository,
         runtime_settings=runtime_settings,
         undo_history=undo_history,

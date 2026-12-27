@@ -69,6 +69,7 @@ class MainWindowViewTransitionsMixin:
         """
         if ask and not self._confirm_closing_exam():
             return False
+        self._learn_from_open_exam()
         self._flush_pending_pdfs()
         self._close_all_cached_documents()
         self._current_exam = None
