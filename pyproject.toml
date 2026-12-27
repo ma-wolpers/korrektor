@@ -1,6 +1,6 @@
 # Einzige Quelle für Paketdaten und Laufzeit-Abhängigkeiten (wie bei Mappenblick).
-# requirements.txt installiert nur bw-gui und dieses Programm bearbeitbar (-e .),
-# Schulpilot bindet es per `-e ../korrektor` ein. Nachbar-Repos (bw-gui) stehen
+# requirements.txt installiert nur bw-gui, stammbuch und dieses Programm bearbeitbar (-e .),
+# Schulpilot bindet es per `-e ../korrektor` ein. Nachbar-Repos (bw-gui, stammbuch) stehen
 # bewusst nicht hier: pip würde sie sonst auf PyPI suchen.
 # Die Version kommt aus korrektor/app_info.py (VERSION).
 [build-system]

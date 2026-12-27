@@ -10,7 +10,6 @@ from korrektor.core.domain.course_grade_import import (
     assignment_problem,
     match_grade_rows,
     match_strength,
-    name_words,
     parse_grade_table,
 )
 from korrektor.core.domain.course_grades import CourseGradeEntry, CourseGrades
@@ -40,11 +39,6 @@ def test_multiline_values_and_extra_columns_survive():
 def test_unusable_files_are_explained(text, message):
     with pytest.raises(GradeTableError, match=message):
         parse_grade_table(text)
-
-
-def test_name_words_normalize_and_flip_last_first():
-    assert name_words("Anna-Lena Müller") == ("anna", "lena", "mueller")
-    assert name_words("Núñez, José") == ("jose", "nunez")
 
 
 @pytest.mark.parametrize(

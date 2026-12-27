@@ -3,4 +3,6 @@
 # Programm selbst, jeweils bearbeitbar.
 # bw-gui (gemeinsames GUI-Toolkit) aus dem Nachbar-Checkout.
 -e ../bw-gui
+# Stammbuch (gemeinsame Regeln für Kurs, Schuljahr, Namen, Löschfristen).
+-e ../stammbuch
 -e .

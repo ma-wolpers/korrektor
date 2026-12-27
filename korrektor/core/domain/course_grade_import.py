@@ -10,7 +10,7 @@ wenn der Klausurname mit denselben Wörtern beginnt ("Anna" -> "Anna Müller",
 "Anna Lena" -> "Anna Lena Schmidt") oder, bei mehreren Wörtern, wenn das
 letzte CSV-Wort der Anfang eines späteren Worts des Klausurnamens ist
 ("Anna M" -> "Anna Müller"). Klausurnamen in der Form "Nachname, Vorname"
-werden vorher umgedreht. Verglichen wird normalisiert (``name_words``).
+werden vorher umgedreht. Verglichen wird normalisiert (``stammbuch.names.name_words``).
 Eindeutig zugeordnet wird nur, was ohne Raten passt; alles Übrige klärt der
 Zuordnungsdialog (Entscheidung der Nutzerin 2026-12-21).
 """
@@ -19,16 +19,13 @@ from __future__ import annotations
 
 import csv
 import io
-import re
-import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 from typing import Iterable
 
+from stammbuch.names import name_words
+
 _DELIMITERS = (";", ",", "\t")
-# Vor der Akzent-Entfernung, damit "Müller" und "Mueller" gleich werden.
-_TRANSLITERATION = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
-_SEPARATORS = re.compile(r"[\s\-_.]+")
 
 
 class GradeTableError(ValueError):
@@ -85,25 +82,6 @@ def parse_grade_table(text: str) -> GradeTable:
     if duplicates:
         raise GradeTableError("Diese Namen kommen mehrfach vor: " + ", ".join(duplicates))
     return GradeTable(value_title=records[0][1].strip(), rows=rows)
-
-
-def name_words(text: str) -> tuple[str, ...]:
-    """Normalisierte Wörter eines Namens: klein, ä/ö/ü/ß ausgeschrieben, Akzente weg, Bindestrich/Punkt trennen.
-
-    "Nachname, Vorname" wird zu "Vorname Nachname" umgedreht.
-
-    Args:
-        text: Name aus CSV oder Klausur.
-
-    Examples:
-        ``"Anna-Lena Müller"`` -> ``("anna", "lena", "mueller")``; ``"Núñez, José"`` -> ``("jose", "nunez")``.
-    """
-    if text.count(",") == 1:
-        last, first = text.split(",")
-        text = f"{first} {last}"
-    lowered = text.casefold().translate(_TRANSLITERATION)
-    plain = "".join(c for c in unicodedata.normalize("NFKD", lowered) if not unicodedata.combining(c))
-    return tuple(word for word in _SEPARATORS.split(plain) if word and not word.isdigit())
 
 
 def match_strength(csv_name: str, exam_name: str) -> int:
