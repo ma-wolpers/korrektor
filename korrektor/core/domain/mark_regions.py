@@ -10,8 +10,9 @@ the habits of people solving tasks:
   before; if that is unknown, the text stays empty.
 
 Frames do not take the whole width: up to the golden section of the page, or up
-to the end of the writing plus some room for comments (wish of the user,
-2026-12-27).
+to the end of the writing plus some room for comments, whichever is further
+right. There is plenty of room around the writing on the other sides as well,
+even if frames overlap because of it (wishes of the user, 2026-12-27).
 """
 
 from __future__ import annotations
@@ -24,14 +25,14 @@ from korrektor.core.domain.mark_sequence import TaskOrder
 from korrektor.core.domain.task_spec import TaskSpec, format_task_specs
 
 GOLDEN_SECTION = 0.618
-COMMENT_MARGIN = 0.08
-"""Least right edge of a frame and room for comments behind longer writing, as shares of the page width."""
+COMMENT_MARGIN = 0.12
+"""Least right edge of a frame and least room for comments behind the writing (2.5 cm on A4), as shares of the page width."""
 
-_PAD = 0.35
+_PAD = 1.5
 _MARK_HEAD = 0.75
 _LEAST_WRITING = 3.0
 _LEAST_MARK = 0.3
-"""In writing sizes: free edge around the writing, height of a mark above its middle, width of writing that counts as text
+"""In writing sizes: free edge around the writing (about 8 mm), height of a mark above its middle, width of writing that counts as text
 and, under a mark, as anything at all."""
 
 _CODE = re.compile(r"^(\d*)([A-Z]?)$")
@@ -114,16 +115,17 @@ def _heading_text(number: str, following: str | None, own_text: bool, order: Tas
 
 
 def _frame(section: _Section) -> Box | None:
-    """The frame around the writing of a section; ``None`` if there is hardly any."""
+    """The frame around the writing of a section; ``None`` if there is hardly any.
+
+    Only the sheet limits the free edge, so a frame reaches into its neighbours.
+    """
     page, writing = section.page, section.writing
     if section.written_width() < (_LEAST_WRITING if section.mark is None else _LEAST_MARK):
         return None
     pad = _PAD * page.size
-    right, edge = max(box[2] for box in writing), GOLDEN_SECTION * page.width
-    if right > edge:
-        edge = min(page.width, right + COMMENT_MARGIN * page.width)
-    top = max(section.top if section.mark else 0.0, min(box[1] for box in writing) - pad)
-    return max(0.0, min(box[0] for box in writing) - pad), top, edge, min(section.bottom, max(box[3] for box in writing) + pad)
+    left, top = (max(0.0, min(box[side] for box in writing) - pad) for side in (0, 1))
+    right = max(GOLDEN_SECTION * page.width, max(box[2] for box in writing) + COMMENT_MARGIN * page.width)
+    return left, top, min(page.width, right), min(page.height, max(box[3] for box in writing) + pad)
 
 
 def suggest_regions(pages: Sequence[WrittenPage], tasks: Sequence[str]) -> list[SuggestedRegion]:

@@ -24,8 +24,15 @@ def test_a_task_reaches_down_to_the_next_mark():
     first, second = suggest_regions([_page(1, {100: "2A", 130: None, 160: None, 200: "2B", 230: None})], TASKS)
 
     assert (first.text, second.text) == ("2A", "2B")
-    assert first.box[1] < 95 and 165 < first.box[3] <= second.box[1] < 195
-    assert 235 < second.box[3] < 250
+    assert first.box[1::2] == pytest.approx((95 - 15, 165 + 15))
+    assert second.box[1::2] == pytest.approx((195 - 15, 235 + 15))
+
+
+def test_frames_keep_their_room_even_if_they_overlap():
+    first, second = suggest_regions([_page(1, {10: "2A", 30: "2B"})], TASKS)
+
+    assert first.box[1] == 0.0  # the sheet ends there
+    assert first.box[3] == pytest.approx(35 - 20 + 15) and second.box[1] == pytest.approx(25 - 15)
 
 
 def test_a_heading_belongs_to_the_subtask_below():
@@ -63,7 +70,7 @@ def test_a_heading_at_the_foot_of_a_page_takes_the_task_of_the_next_page():
 
 @pytest.mark.parametrize(
     ("right", "edge"),
-    [(300.0, GOLDEN_SECTION * WIDTH), (450.0, 448.0 + COMMENT_MARGIN * WIDTH), (590.0, WIDTH)],
+    [(300.0, GOLDEN_SECTION * WIDTH), (350.0, 348.0 + COMMENT_MARGIN * WIDTH), (450.0, 448.0 + COMMENT_MARGIN * WIDTH), (590.0, WIDTH)],
 )
 def test_width_ends_at_the_golden_section_or_behind_the_writing(right, edge):
     (region,) = suggest_regions([_page(1, {100: "2A"}, right)], TASKS)
