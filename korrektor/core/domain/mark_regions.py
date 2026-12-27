@@ -9,14 +9,15 @@ the habits of people solving tasks:
 - Writing above the first mark of a page continues the last task of the page
   before; if that is unknown, the text stays empty.
 
-Frames do not take the whole width: up to the golden section of the page, or up
-to the end of the writing plus some room for comments, whichever is further
-right. There is plenty of room around the writing on the other sides as well,
-even if frames overlap because of it (wishes of the user, 2026-12-27).
+Room around the writing (wishes of the user, 2026-12-27): plenty to the sides, on
+the right for comments, but not always the whole width. Above and below a frame
+takes the free paper up to the next line and does not cut into it; where lines
+touch, a narrow edge stays and frames overlap a little.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -24,15 +25,17 @@ from dataclasses import dataclass, replace
 from korrektor.core.domain.mark_sequence import TaskOrder
 from korrektor.core.domain.task_spec import TaskSpec, format_task_specs
 
-GOLDEN_SECTION = 0.618
-COMMENT_MARGIN = 0.12
-"""Least right edge of a frame and least room for comments behind the writing (2.5 cm on A4), as shares of the page width."""
+LEAST_RIGHT_EDGE = 0.75
+COMMENT_MARGIN = 0.2
+"""Least right edge of a frame and least room for comments behind the writing (4 cm on A4), as shares of the page width."""
 
-_PAD = 1.5
+_SIDE_PAD = 2.0
+_LEAST_PAD = 0.35
+_MOST_PAD = 1.5
 _MARK_HEAD = 0.75
 _LEAST_WRITING = 3.0
 _LEAST_MARK = 0.3
-"""In writing sizes: free edge around the writing (about 8 mm), height of a mark above its middle, width of writing that counts as text
+"""In writing sizes (about 5 mm): free edge on the left, least and most free edge above and below, height of a mark above its middle, width of writing that counts as text
 and, under a mark, as anything at all."""
 
 _CODE = re.compile(r"^(\d*)([A-Z]?)$")
@@ -115,17 +118,25 @@ def _heading_text(number: str, following: str | None, own_text: bool, order: Tas
 
 
 def _frame(section: _Section) -> Box | None:
-    """The frame around the writing of a section; ``None`` if there is hardly any.
-
-    Only the sheet limits the free edge, so a frame reaches into its neighbours.
-    """
+    """The frame around the writing of a section; ``None`` if there is hardly any."""
     page, writing = section.page, section.writing
     if section.written_width() < (_LEAST_WRITING if section.mark is None else _LEAST_MARK):
         return None
-    pad = _PAD * page.size
-    left, top = (max(0.0, min(box[side] for box in writing) - pad) for side in (0, 1))
-    right = max(GOLDEN_SECTION * page.width, max(box[2] for box in writing) + COMMENT_MARGIN * page.width)
-    return left, top, min(page.width, right), min(page.height, max(box[3] for box in writing) + pad)
+    left, top = (min(box[side] for box in writing) for side in (0, 1))
+    right, bottom = (max(box[side] for box in writing) for side in (2, 3))
+    above = max((box[3] for box in page.writing if (box[1] + box[3]) / 2 < section.top), default=-math.inf)
+    below = min((box[1] for box in page.writing if (box[1] + box[3]) / 2 >= section.bottom), default=math.inf)
+
+    def pad(gap: float) -> float:
+        """Free edge towards a neighbouring line ``gap`` points away."""
+        return min(max(gap, _LEAST_PAD * page.size), _MOST_PAD * page.size)
+
+    return (
+        max(0.0, left - _SIDE_PAD * page.size),
+        max(0.0, top - pad(top - above)),
+        min(page.width, max(LEAST_RIGHT_EDGE * page.width, right + COMMENT_MARGIN * page.width)),
+        min(page.height, bottom + pad(below - bottom)),
+    )
 
 
 def suggest_regions(pages: Sequence[WrittenPage], tasks: Sequence[str]) -> list[SuggestedRegion]:

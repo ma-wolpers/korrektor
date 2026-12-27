@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from korrektor.core.domain.mark_regions import COMMENT_MARGIN, GOLDEN_SECTION, PlacedMark, WrittenPage, suggest_regions
+from korrektor.core.domain.mark_regions import COMMENT_MARGIN, LEAST_RIGHT_EDGE, PlacedMark, WrittenPage, suggest_regions
 
 TASKS = ["1A", "1B", "1C", "2A", "2B", "3", "4A", "4B"]
 WIDTH, HEIGHT, SIZE = 600.0, 800.0, 10.0
@@ -28,11 +28,17 @@ def test_a_task_reaches_down_to_the_next_mark():
     assert second.box[1::2] == pytest.approx((195 - 15, 235 + 15))
 
 
-def test_frames_keep_their_room_even_if_they_overlap():
+def test_a_frame_takes_the_free_paper_up_to_the_next_line_and_not_more():
     first, second = suggest_regions([_page(1, {10: "2A", 30: "2B"})], TASKS)
 
     assert first.box[1] == 0.0  # the sheet ends there
-    assert first.box[3] == pytest.approx(35 - 20 + 15) and second.box[1] == pytest.approx(25 - 15)
+    assert (first.box[3], second.box[1]) == pytest.approx((25, 15))  # the lines reach from 5 to 15 and from 25 to 35
+
+
+def test_a_narrow_edge_stays_where_lines_touch():
+    first, second = suggest_regions([_page(1, {10: "2A", 20: "2B"})], TASKS)
+
+    assert (first.box[3], second.box[1]) == pytest.approx((15 + 3.5, 15 - 3.5))
 
 
 def test_a_heading_belongs_to_the_subtask_below():
@@ -70,9 +76,9 @@ def test_a_heading_at_the_foot_of_a_page_takes_the_task_of_the_next_page():
 
 @pytest.mark.parametrize(
     ("right", "edge"),
-    [(300.0, GOLDEN_SECTION * WIDTH), (350.0, 348.0 + COMMENT_MARGIN * WIDTH), (450.0, 448.0 + COMMENT_MARGIN * WIDTH), (590.0, WIDTH)],
+    [(300.0, LEAST_RIGHT_EDGE * WIDTH), (400.0, 398.0 + COMMENT_MARGIN * WIDTH), (590.0, WIDTH)],
 )
-def test_width_ends_at_the_golden_section_or_behind_the_writing(right, edge):
+def test_width_leaves_room_for_comments(right, edge):
     (region,) = suggest_regions([_page(1, {100: "2A"}, right)], TASKS)
 
     assert region.box[2] == pytest.approx(edge)
