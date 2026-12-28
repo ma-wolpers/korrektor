@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from korrektor.core.domain.exam_retention import ExamOrigin
 from korrektor.core.domain.progress import ExamProgress, ProgressCalculator
 from korrektor.core.domain.validation import ExamStructureError
 from korrektor.core.ports.repositories import ExamRepository
@@ -20,6 +21,7 @@ class ExamOverview:
     reading_complete: bool
     has_unassigned_extra_pages: bool
     has_missing_page_markings: bool
+    origin: ExamOrigin
 
 
 @dataclass(slots=True)
@@ -67,6 +69,7 @@ class ListExamsUseCase:
                     reading_complete=exam.is_reading_complete,
                     has_unassigned_extra_pages=progress.has_unassigned_extra_pages,
                     has_missing_page_markings=progress.has_missing_page_markings,
+                    origin=ExamOrigin.of(exam),
                 )
             )
         return sorted(items, key=lambda item: item.exam_name.lower()), errors

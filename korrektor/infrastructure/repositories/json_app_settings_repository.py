@@ -30,6 +30,8 @@ class AppRuntimeSettings:
     correction_panel_layout: str | None = None
     correction_panel_collapsed: tuple[str, ...] | None = None
     correction_panel_tab: str | None = None
+    # Section "Löschfristen" as raw values; keys and defaults live only in stammbuch.retention.
+    retention: dict[str, object] = field(default_factory=dict)
 
 
 def raw_panel_key(value: object) -> str | None:
@@ -48,18 +50,23 @@ _LEGACY_APPEARANCE_KEYS = ("text_font_family", "text_font_size")
 """Stored at the top level before 2026-12-27; read once into ``appearance``, never written there again."""
 
 
+def raw_scalars(value: object) -> dict[str, object]:
+    """A stored section as raw values: string keys with JSON scalars only (type check, no defaults); anything else is empty."""
+    return {
+        key: item for key, item in (value.items() if isinstance(value, dict) else ())
+        if isinstance(key, str) and (item is None or isinstance(item, (str, int, float, bool)))
+    }
+
+
 def raw_appearance(value: object, legacy: dict | None = None) -> dict[str, object]:
-    """Stored appearance values: string keys with JSON scalars only (type check, no defaults).
+    """Stored appearance values (`raw_scalars`).
 
     Args:
         value: The stored ``appearance`` object (anything else counts as empty).
         legacy: The whole stored file; its old top-level text font keys are taken over
             when ``appearance`` does not hold them yet (migration, idempotent).
     """
-    result = {
-        key: item for key, item in (value.items() if isinstance(value, dict) else ())
-        if isinstance(key, str) and (item is None or isinstance(item, (str, int, float, bool)))
-    }
+    result = raw_scalars(value)
     for key in _LEGACY_APPEARANCE_KEYS:
         old = (legacy or {}).get(key)
         if key not in result and isinstance(old, (str, int)) and not isinstance(old, bool):
@@ -170,6 +177,7 @@ class JsonAppSettingsRepository:
             correction_panel_layout=raw_panel_key(raw.get("correction_panel_layout")),
             correction_panel_collapsed=raw_panel_keys(raw.get("correction_panel_collapsed")),
             correction_panel_tab=raw_panel_key(raw.get("correction_panel_tab")),
+            retention=raw_scalars(raw.get("retention")),
         )
 
     def save(self, settings: AppRuntimeSettings) -> AppRuntimeSettings:
@@ -197,6 +205,7 @@ class JsonAppSettingsRepository:
                 list(settings.correction_panel_collapsed) if settings.correction_panel_collapsed is not None else None
             ),
             "correction_panel_tab": raw_panel_key(settings.correction_panel_tab),
+            "retention": raw_scalars(settings.retention),
         }
         atomic_write_json(self._settings_file, payload)
         return replace(

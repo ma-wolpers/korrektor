@@ -82,6 +82,7 @@ class TestGoldenBytes:
                 "correction_panel_layout": None,
                 "correction_panel_collapsed": None,
                 "correction_panel_tab": None,
+                "retention": {},
             }
         )
         assert sorted(p.name for p in settings_file.parent.iterdir()) == ["settings.json"]

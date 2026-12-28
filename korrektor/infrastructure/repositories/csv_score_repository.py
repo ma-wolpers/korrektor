@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Mapping
 from pathlib import Path
 
 from bw_gui.files import atomic_write_bytes, query, read_bytes
@@ -108,6 +109,25 @@ class CsvScoreRepository(ScoreRepository):
             if student_scores:
                 scores[student_id] = student_scores
         return scores
+
+    def write_renamed_copy(self, folder: Path, target_folder: Path, persons: Mapping[str, tuple[str, str]]) -> None:
+        """Copy the points of ``folder`` for other ids and names.
+
+        Args:
+            folder: Exam folder to read.
+            target_folder: Where the copy goes; none is written without points.
+            persons: ``{student_id: (new id, new name)}`` in the order of the copy.
+                Rows of anybody else are left out (e.g. a submission deleted earlier).
+        """
+        rows, task_columns = self._read_rows(folder / SCORES_FILENAME)
+        by_id = {row.get("student_id", "").strip(): row for row in rows}
+        renamed = [
+            {**by_id[student_id], "student_id": new_id, "student_name": new_name}
+            for student_id, (new_id, new_name) in persons.items()
+            if student_id in by_id
+        ]
+        if renamed:
+            self._atomic_write(target_folder / SCORES_FILENAME, renamed, task_columns)
 
     def load_recorded_max_points(self, *, exam: ExamProject) -> dict[str, tuple[float, int]]:
         """``{task_code: (max_points stored with the scores, number of persons scored)}``.

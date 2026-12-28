@@ -104,6 +104,7 @@ class MainWindowMenuMixin:
                 label="PDF importieren & aufteilen...",
                 command=lambda: self.open_import_split_wizard(),
             ),
+            SharedMenuItem(type="command", label="Löschfristen…", command=self._menu_retention),
             # "Einstellungen" und "Beenden" hängt BwBaseWindow an.
         )
 
@@ -236,6 +237,7 @@ class MainWindowMenuMixin:
                 ),
                 *self._appearance_sections(),
                 self._export_settings_section(),
+                *self._retention_sections(),
                 SharedSettingsSectionSpec(
                     key="debug",
                     label="Debug",
@@ -264,6 +266,7 @@ class MainWindowMenuMixin:
             "runtime_offline": bool(self._shortcut_debug_offline_var.get()),
             **self._appearance_dialog_values(),
             **self._export_settings_dialog_values(),
+            **self._retention_dialog_values(),
         }
 
     def _apply_settings_dialog_payload(self, payload: dict[str, object]) -> None:
@@ -302,6 +305,7 @@ class MainWindowMenuMixin:
         self._scan_shift_step_cm = clamp_scan_shift_step(payload.get("scan_shift_step_cm", self._scan_shift_step_cm))
         self._take_appearance_from_payload(payload)
         self._take_export_settings_from_payload(payload)
+        self._take_retention_from_payload(payload)
 
         try:
             current_index_dir = query.real_path(Path(self._exam_index_dir_value))
@@ -318,6 +322,7 @@ class MainWindowMenuMixin:
                     appearance=dict(self._appearance),
                     export_open_after=self._export_open_after,
                     export_locked_target_policy=self._export_locked_target_policy,
+                    retention=dict(self._retention),
                 )
             )
             self._default_annotation_color_hex = self._normalize_marker_color_hex(
@@ -333,6 +338,7 @@ class MainWindowMenuMixin:
 
         self._shortcut_debug_offline_var.set(bool(payload.get("runtime_offline", self._shortcut_debug_offline_var.get())))
         self._refresh_shortcut_runtime_debug_dialog()
+        self._show_retention_hint()
         self.set_status("Einstellungen aktualisiert")
 
     def _open_settings_dialog(self) -> None:

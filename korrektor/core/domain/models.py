@@ -101,6 +101,8 @@ class ExamProject:
     course: CourseKey | None = None
     # Abschlussprüfungen werden zwei Jahre länger aufbewahrt (`exam_retention.FINAL_EXAM_HOLD_YEARS`).
     is_final_exam: bool = False
+    # Ohne Personenbezug (`exam_anonymization`): Kürzel statt Namen, Bereiche statt Seiten; unterliegt keiner Löschfrist mehr.
+    is_anonymized: bool = False
     # Freitext nur ohne Kurs (`ExamDetails.stripped`); gelesen wird über `class_label`/`subject_label`.
     school_class: str = ""
     subject: str = ""
@@ -164,6 +166,7 @@ class ExamProject:
             "unscored_pages": [page.to_dict() for page in self.unscored_pages],
             "course": str(self.course) if self.course else None,
             "is_final_exam": self.is_final_exam,
+            "is_anonymized": self.is_anonymized,
             "school_class": self.school_class,
             "subject": self.subject,
             "blattwerk": self.blattwerk.to_dict() if self.blattwerk is not None else None,
@@ -241,6 +244,7 @@ class ExamProject:
             task_category_assignments=task_category_assignments,
             course=CourseKey.parse(raw["course"]) if raw.get("course") else None,
             is_final_exam=bool(raw.get("is_final_exam", False)),
+            is_anonymized=bool(raw.get("is_anonymized", False)),
             school_class=str(raw.get("school_class", "")).strip(),
             subject=str(raw.get("subject", "")).strip(),
             blattwerk=BlattwerkLink.from_dict(raw.get("blattwerk")),

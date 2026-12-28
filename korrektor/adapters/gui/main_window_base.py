@@ -155,6 +155,7 @@ class MainWindowBase(BwBaseWindow):
         self._scan_rotation_step_deg = settings.scan_rotation_step_deg
         self._scan_shift_step_cm = settings.scan_shift_step_cm
         self._appearance = dict(settings.appearance)  # raw; normalized by bw-gui on apply
+        self._retention = dict(settings.retention)  # raw; read by stammbuch
         self._export_open_after = settings.export_open_after  # raw; normalized by bw-gui on apply
         self._export_locked_target_policy = settings.export_locked_target_policy
         self._correction_selected_annotation_id: str | None = None
@@ -242,6 +243,8 @@ class MainWindowBase(BwBaseWindow):
                 UiIntent.EXTRA_POPUP_PAGE_PREV,
                 UiIntent.EXTRA_POPUP_PAGE_NEXT,
                 UiIntent.EXPECTATION_EDITOR_SAVE,
+                UiIntent.RETENTION_REVIEW_PREV,
+                UiIntent.RETENTION_REVIEW_NEXT,
             ]
         )
 

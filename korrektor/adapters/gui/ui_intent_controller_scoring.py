@@ -12,6 +12,7 @@ from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.score_rules import points_error
 from korrektor.infrastructure.export_service import export_file_through_service
+from korrektor.infrastructure.repositories.csv_score_export_repository import score_export_filename
 from korrektor.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
 
 
@@ -241,13 +242,12 @@ class UiIntentControllerScoringMixin:
         return updated
 
     def export_scores_for_exam(self, *, exam: ExamProject) -> bool:
-        default_name = f"{exam.exam_name}_punkte_export.csv" if exam.exam_name.strip() else "punkte_export.csv"
         output_path_raw = filedialog.asksaveasfilename(
             title="Punkte exportieren",
             defaultextension=".csv",
             filetypes=[("CSV-Dateien", "*.csv"), ("Alle Dateien", "*.*")],
             initialdir=str(Path(exam.folder_path)),
-            initialfile=default_name,
+            initialfile=score_export_filename(exam),
         )
         if not output_path_raw:
             return False

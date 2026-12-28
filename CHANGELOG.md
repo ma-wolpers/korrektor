@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **Löschfristen für Klausuren.** Sechs Wochen nach dem Ende des Schuljahrs meldet Korrektor über der Übersicht, welche Klausuren fällig sind, zwei Wochen vorher kündigt er es an. Unter Datei → „Löschfristen…“ entscheidest du: löschen, mit Grund zurückstellen oder später. Von selbst wird nichts gelöscht.
+  - Es bleibt eine Klausur ohne Personen: nur die Aufgabenbereiche als neue PDFs, dazu Punkte, Kommentare und Häkchen. Statt der Namen stehen dort Zufallskürzel wie „Arbeit 7KQF“ in gemischter Reihenfolge, und Namen in Kommentaren werden ersetzt. Die Auswertung funktioniert weiter.
+  - Vorher siehst du alle Texte und alle neuen Seiten. Steht irgendwo noch ein Name, ziehst du mit der Maus darüber und die Stelle wird weiß. Erst nach dem letzten Blatt lassen sich die Originale löschen.
+  - Gelöscht werden dann die alten PDFs, die Sicherungen, die eingelesenen Noten und der Punkte-Export im Klausurordner. Dateien, die Korrektor nicht kennt, bleiben liegen und werden dir genannt. Exporte an anderen Orten, Cloud-Fassungen und Backups löschst du selbst.
+  - Klausuren ohne Kurs richten sich nach dem Anlagedatum, Abschlussprüfungen werden erst zwei Jahre später fällig.
+  - Fristen und ob überhaupt etwas übrig bleibt, stellst du unter Einstellungen → „Löschfristen“ ein.
+- **„Klausur löschen“ kann jetzt auch PDFs und Sicherungen endgültig löschen.** Das ist die dritte Wahl im Fenster und lässt sich nicht rückgängig machen.
 - **Klausur einem Kurs zuordnen.** In „Neue Klausur“ und „Klausurdaten bearbeiten“ gibt es das Feld „Kurs“, z. B. „Mat gr6 26-2“ wie im Kursplaner. Klasse und Fach kommen dann aus dem Kurs, auch in den Dateinamen des Sammelexports. Ohne Kurs trägst du beides wie bisher frei ein.
 - **Abschlussprüfungen kennzeichnen.** Im selben Fenster wählst du unter „Art“ zwischen Klausur und Abschlussprüfung.
 - **Erwartungshorizont bearbeiten.** „Bearbeiten…“ über dem Erwartungshorizont öffnet ein Fenster für die aktuelle Aufgabe. Dort änderst du Text, Punkte, Weg/Auswahl/Abzug und Art, fügst Erwartungen hinzu oder löschst sie. Auch Hinweise zur ganzen Aufgabe und die erste Erwartung einer Aufgabe gehen so.

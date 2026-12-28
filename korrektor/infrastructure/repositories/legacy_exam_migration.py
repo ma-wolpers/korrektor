@@ -7,6 +7,7 @@ from pathlib import Path
 from bw_gui.files import OnExisting, atomic_write_json, copy_file, find_files, move, query, read_json
 
 from korrektor.infrastructure.repositories.exam_registry import REGISTRY_FILENAME, ExamRegistry
+from korrektor.infrastructure.repositories.retention_ledger_repository import LEDGER_FILENAME
 
 MIGRATED_SUFFIX = ".migriert"
 
@@ -58,7 +59,7 @@ def migrate_legacy_index(
     """
     report = LegacyMigrationReport()
     for legacy_file in find_files(index_root, "*.json"):
-        if legacy_file.name == REGISTRY_FILENAME:
+        if legacy_file.name in {REGISTRY_FILENAME, LEDGER_FILENAME}:
             continue
         _migrate_one(legacy_file, registry, exam_file_for_folder, read_header, report)
     return report

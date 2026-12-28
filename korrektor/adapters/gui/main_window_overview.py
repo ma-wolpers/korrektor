@@ -15,10 +15,12 @@ from bw_gui.runtime import bind_click, treeview_selection, ui, widgets
 
 class MainWindowOverviewMixin:
     def _initial_load(self) -> None:
-        """Fill the overview; then show what the startup storage migration did (if anything)."""
+        """Finish interrupted deletions and fill the overview; then show what that or the startup storage migration did (if anything)."""
+        finished = ""
         if self._controller:
+            finished = self._finish_interrupted_deletions()
             self._controller.refresh_exam_overview()
-        notice = getattr(self.deps, "exam_storage_notice", None)
+        notice = getattr(self.deps, "exam_storage_notice", None) or finished
         if notice:
             self.set_status(notice)
 
@@ -55,6 +57,7 @@ class MainWindowOverviewMixin:
         delete_exam_button.pack(side=ui.LEFT, padx=(10, 0))
         self._attach_hover_help(delete_exam_button, label="Ausgewählte Klausur löschen", shortcut=None)
 
+        self._build_retention_hint()
         self._tree = widgets.Treeview(
             self._overview_view,
             columns=("name", "read", "corr", "regions", "done", "complete", "flags"),
@@ -109,6 +112,7 @@ class MainWindowOverviewMixin:
             treeview_selection.set(self._tree, [children[0]])
             self._tree.focus(children[0])
 
+        self._show_retention_hint()
         self._status_var.set(f"{len(rows)} Klausuren geladen")
 
     def get_selected_row(self) -> ExamOverviewRow | None:
@@ -184,6 +188,7 @@ class MainWindowOverviewMixin:
     def on_exam_index_dir_changed(self, index_root: Path) -> None:
         self._exam_index_dir_value = str(index_root)
         self._return_to_overview(ask=False)
+        self._finish_interrupted_deletions()
 
     def sync_current_exam_from_repository(self) -> None:
         """Reopen the current exam from disk after a "lifecycle" change (mode state is reset).

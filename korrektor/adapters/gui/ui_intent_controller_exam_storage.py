@@ -4,12 +4,15 @@ from datetime import datetime
 from pathlib import Path
 
 from korrektor.adapters.gui.dialog_services import choicedialog, messagebox
+from korrektor.adapters.gui.retention_texts import foreign_files_text
+from korrektor.adapters.gui.view_models import ExamOverviewRow
 from korrektor.core.usecases.adopt_exam_usecase import AdoptionAnalysis
 from bw_gui.files import atomic_write_bytes, read_bytes
 from bw_gui.dialogs import ChoiceOption
 
 _REMOVE_UNREGISTER = "unregister"
 _REMOVE_DELETE_DATA = "delete_data"
+_REMOVE_ERASE = "erase"
 _COPY_AS_NEW = "as_new"
 _COPY_SWITCH = "switch"
 
@@ -85,10 +88,11 @@ class UiIntentControllerExamStorageMixin:
         self._deps.exam_repository.registry.replace_all(entries)
 
     def delete_selected_exam(self) -> None:
-        """"Klausur entfernen": only from the overview, or delete the exam data in the folder (PDFs stay).
+        """"Klausur entfernen": only from the overview, delete the exam data in the folder (PDFs stay), or erase everything.
 
-        Both ways are undoable with complete states: the Klausurliste entry,
-        and for data deletion the byte-exact exam and score files.
+        The first two are undoable with complete states: the Klausurliste
+        entry, and for data deletion the byte-exact exam and score files.
+        Erasing (`_erase_selected_exam`) is final.
         """
         selected = self._app.get_selected_row()
         if selected is None:
@@ -108,9 +112,17 @@ class UiIntentControllerExamStorageMixin:
                     "Klausurdaten im Ordner löschen",
                     "Löscht korrektor_klausur.json und korrektor_scores.csv. Die PDFs und Sicherungen der Scan-Werkstatt bleiben im Ordner.",
                 ),
+                ChoiceOption(
+                    _REMOVE_ERASE,
+                    "Klausurdaten, PDFs und Sicherungen endgültig löschen",
+                    "Löscht auch die Arbeiten der Schüler:innen und alle Originale. Das lässt sich nicht rückgängig machen.",
+                ),
             ),
         )
         if choice is None:
+            return
+        if choice == _REMOVE_ERASE:
+            self._erase_selected_exam(selected)
             return
         repo = self._deps.exam_repository
         exam_file = selected.source_file
@@ -142,6 +154,31 @@ class UiIntentControllerExamStorageMixin:
         self._app.on_exam_deleted(selected.exam_id)
         self.refresh_exam_overview()
         self._app.set_status(status)
+
+    def _erase_selected_exam(self, selected: ExamOverviewRow) -> None:
+        """Ask once more, then delete the exam with PDFs and backups; name the files that stay.
+
+        The open exam is closed first: closing writes its pending marks into the PDFs.
+        """
+        if not messagebox.askyesno(
+            "Endgültig löschen?",
+            f"Alle Daten, PDFs und Sicherungen der Klausur „{selected.exam_name}“ werden gelöscht. "
+            "Rückgängig geht das nicht, auch frühere Schritte lassen sich danach nicht mehr zurücknehmen.",
+            icon="warning",
+            default="no",
+        ):
+            return
+        self._app.on_exam_deleted(selected.exam_id)
+        try:
+            left = self.erase_exam(selected.exam_id, selected.source_file)
+        except Exception as exc:
+            messagebox.showerror("Klausur nicht vollständig gelöscht", f"{exc}\n\nKorrektor macht beim nächsten Start weiter.")
+            self.refresh_exam_overview()
+            return
+        self.refresh_exam_overview()
+        self._app.set_status(f"Klausur endgültig gelöscht: {selected.exam_name}")
+        if left:
+            messagebox.showwarning("Dateien im Klausurordner", foreign_files_text({selected.exam_name: left}))
 
 
 def _format_timestamp(value: str) -> str:

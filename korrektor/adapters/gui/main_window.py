@@ -98,6 +98,7 @@ from korrektor.adapters.gui.main_window_shortcuts_debug import MainWindowShortcu
 from korrektor.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
 from korrektor.adapters.gui.main_window_shortcut_table import MainWindowShortcutTableMixin
 from korrektor.adapters.gui.main_window_exam_details import MainWindowExamDetailsMixin
+from korrektor.adapters.gui.main_window_retention import MainWindowRetentionMixin
 from korrektor.adapters.gui.main_window_submissions import MainWindowSubmissionsMixin
 from korrektor.adapters.gui.main_window_menu import MainWindowMenuMixin
 from korrektor.adapters.gui.main_window_export_settings import MainWindowExportSettingsMixin
@@ -187,6 +188,7 @@ class MainWindow(
     MainWindowExportSettingsMixin,
     MainWindowExamDetailsMixin,
     MainWindowSubmissionsMixin,
+    MainWindowRetentionMixin,
     MainWindowOverviewMixin,
     MainWindowViewStateMixin,
     MainWindowViewTransitionsMixin,

@@ -63,3 +63,5 @@ class UiIntent:
     EXTRA_POPUP_PAGE_PREV = "extra_popup.page_prev"
     EXTRA_POPUP_PAGE_NEXT = "extra_popup.page_next"
     EXPECTATION_EDITOR_SAVE = "expectation_editor.save"
+    RETENTION_REVIEW_PREV = "retention_review.prev"
+    RETENTION_REVIEW_NEXT = "retention_review.next"

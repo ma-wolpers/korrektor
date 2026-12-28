@@ -10,6 +10,11 @@ from korrektor.core.domain.models import ExamProject
 from korrektor.core.ports.repositories import ScoreExportRepository
 
 
+def score_export_filename(exam: ExamProject) -> str:
+    """File name proposed for the export; it is saved into the exam folder, so deletion looks for it there (`exam_erasure`)."""
+    return f"{exam.exam_name}_punkte_export.csv" if exam.exam_name.strip() else "punkte_export.csv"
+
+
 class CsvScoreExportRepository(ScoreExportRepository):
     def export_scores(
         self,

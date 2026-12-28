@@ -23,12 +23,14 @@ from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
 from korrektor.infrastructure.pdf.own_rewrites import OwnRewrites
 from korrektor.infrastructure.repositories.csv_score_export_repository import CsvScoreExportRepository
 from korrektor.infrastructure.repositories.csv_score_repository import CsvScoreRepository
+from korrektor.infrastructure.repositories.exam_erasure import ExamErasure
 from korrektor.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings, JsonAppSettingsRepository
 from korrektor.infrastructure.repositories.json_exam_repository import JsonExamRepository
 from korrektor.infrastructure.repositories.json_grading_scale_repository import JsonGradingScaleRepository
 from korrektor.infrastructure.repositories.mark_sample_repository import JsonMarkSampleRepository
 from korrektor.infrastructure.repositories.pdf_mark_state_repository import PdfMarkStateRepository
 from korrektor.infrastructure.repositories.pymupdf_scan_repository import PyMuPdfScanRepository
+from korrektor.infrastructure.repositories.retention_ledger_repository import RetentionLedgerRepository
 from korrektor.infrastructure.rendering.symbol_legend_renderer import MatplotlibSymbolLegendExportRepository
 from korrektor.infrastructure.rendering.matplotlib_student_result_export_repository import (
     MatplotlibStudentResultExportRepository,
@@ -51,6 +53,8 @@ class GuiDependencies:
     exam_repository: JsonExamRepository
     score_repository: CsvScoreRepository
     pdf_mark_state_repository: PdfMarkStateRepository
+    exam_erasure: ExamErasure
+    retention_ledger_repository: RetentionLedgerRepository
     grading_scale_repository: JsonGradingScaleRepository
     mark_sample_repository: MarkSampleRepository
     settings_repository: JsonAppSettingsRepository
@@ -80,6 +84,7 @@ def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
     migration_report = exam_repo.migrate_legacy_index()
     exam_storage_notice = migration_report.status_text() or exam_repo.registry.corruption_notice
     score_repo = CsvScoreRepository()
+    mark_state_repo = PdfMarkStateRepository()
     export_repo = CsvScoreExportRepository()
     student_result_export_repo = MatplotlibStudentResultExportRepository()
     scan_repo = PyMuPdfScanRepository()
@@ -101,7 +106,9 @@ def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
         set_reading_complete_usecase=SetReadingCompleteUseCase(exam_repo=exam_repo),
         exam_repository=exam_repo,
         score_repository=score_repo,
-        pdf_mark_state_repository=PdfMarkStateRepository(),
+        pdf_mark_state_repository=mark_state_repo,
+        exam_erasure=ExamErasure(exam_repo, score_repo, mark_state_repo),
+        retention_ledger_repository=RetentionLedgerRepository(lambda: exam_repo.index_root),
         grading_scale_repository=grading_scale_repo,
         mark_sample_repository=JsonMarkSampleRepository(app_name=APP_INFO.appdata_folder, base_dir=base_dir),
         settings_repository=settings_repository,
