@@ -230,7 +230,9 @@ class MainWindowReadingMixin:
         error dialog lists them (`_refuse_finish_with_open_drafts`). What is
         typed for the selected region or draft is committed first, since clicking a
         button does not take the focus from the task field (no FocusOut
-        commit); a rejected input stops here with its own message.
+        commit); a rejected input stops here with its own message. The view
+        also stays open when the controller did not finish (``None``: "Nein"
+        to missing Superseiten, or a save conflict).
         """
         if not self._current_exam or not self._controller:
             return
@@ -239,6 +241,8 @@ class MainWindowReadingMixin:
         if self._refuse_finish_with_open_drafts():
             return
         updated = self._controller.finish_reading_mode(exam=self._current_exam)
+        if updated is None:
+            return
         self._current_exam = updated
         self._apply_detail_labels(updated)
         self._reading_active = False

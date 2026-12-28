@@ -285,7 +285,12 @@ class UiIntentControllerRegionsMixin:
         self._app.set_status(" · ".join([description, *extras]))
         return updated
 
-    def finish_reading_mode(self, *, exam: ExamProject) -> ExamProject:
+    def finish_reading_mode(self, *, exam: ExamProject) -> ExamProject | None:
+        """Mark the Zuschnitt as complete, one undo step; ``None`` = not finished, the caller stays in the reading view.
+
+        ``None`` covers both ways out: "Nein" to the question about standard
+        pages without a region, and a save conflict (message shown).
+        """
         before_payload = exam.to_dict()
         # Standard pages without a region that are still open for someone
         # (a Deckblatt marked "ohne Bewertung" for everybody is not missing).
@@ -298,13 +303,13 @@ class UiIntentControllerRegionsMixin:
                 f"Es fehlen noch Markierungen auf Standardseiten: {joined}.\nTrotzdem abschließen?",
             )
             if not proceed:
-                return exam
+                return None
 
         try:
             updated = self._deps.set_reading_complete_usecase.execute(exam=exam, is_complete=True)
         except ExamConflictError as exc:
             messagebox.showerror("Speichern abgebrochen", str(exc))
-            return exam
+            return None
         self._record_exam_payload_action(
             description="Zuschnitt abgeschlossen",
             exam_id=updated.exam_id,

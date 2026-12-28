@@ -322,6 +322,34 @@ def test_finish_is_refused_while_drafts_are_open_and_lists_them(step2_window, mo
     assert window._current_exam.is_reading_complete
 
 
+@pytest.mark.parametrize("reason", ["declined", "conflict"])
+def test_an_unfinished_zuschnitt_stays_in_the_reading_view(step2_window, monkeypatch, reason):
+    """"Nein" to missing Superseiten and a save conflict both leave the reading view open and the exam unfinished."""
+    from korrektor.core.domain.validation import ExamConflictError
+
+    window = step2_window
+    questions: list[str] = []
+    errors: list[str] = []
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda title, text, **_: questions.append(text) or reason != "declined")
+    monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda title, text, **_: errors.append(text))
+    if reason == "conflict":
+
+        def refuse(_exam):
+            raise ExamConflictError("Konflikt")
+
+        monkeypatch.setattr(window.deps.exam_repository, "save_exam", refuse)
+    info = window._reading_info_var.get()
+
+    window._finish_reading_mode()
+    settle(window)
+
+    assert len(questions) == 1 and "Standardseiten: 1." in questions[0]
+    assert errors == (["Konflikt"] if reason == "conflict" else [])
+    assert window._reading_active and window._reading_canvas.winfo_ismapped()
+    assert window._reading_info_var.get() == info
+    assert not window._current_exam.is_reading_complete
+
+
 def test_redraw_moves_a_draft_and_keeps_its_typed_tasks(step2_window, monkeypatch):
     """"Bereich neu ziehen" also works for a draft: same id and label, new box, the typed text stays; one undo step."""
     from korrektor.adapters.gui import dialog_services
