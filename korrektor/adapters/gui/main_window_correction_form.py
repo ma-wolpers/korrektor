@@ -2,7 +2,17 @@ from __future__ import annotations
 
 from korrektor.adapters.gui.local_keys import ENTER, ESCAPE, bind_widget_keys
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_GRADE
+from korrektor.core.domain.blattwerk_catalog import parse_points_text, points_text
 from bw_gui.runtime import on_focus_change, ui, widgets
+
+
+def typed_points(stored: str) -> str:
+    """A stored points value as one types it ("2.00" -> "2", "1.50" -> "1,5"); a text that is no number stays as it is."""
+    try:
+        points = parse_points_text(stored)
+    except ValueError:
+        return stored
+    return "" if points is None else points_text(points)
 
 
 class MainWindowCorrectionFormMixin:
@@ -64,6 +74,21 @@ class MainWindowCorrectionFormMixin:
         self._attach_hover_help(insert_comment_button, label="Kommentar in der Vorschau-Mitte einfügen")
 
         self._correction_form_frame = correction_form
+
+    def _show_saved_points(self) -> None:
+        """Show the stored points of the current person and task in the points field (empty = unscored).
+
+        The one place that fills the field from the score CSV: on every switch of
+        person or task, after Strg+Z/Strg+Y and after every tick of the
+        Abhakeliste. The CSV keeps two decimals ("2.00"); the field shows the
+        points as one types them (`points_text`: "2", "1,5").
+        """
+        student = self._current_correction_student()
+        code, _max = self._selected_correction_task()
+        if self._controller is None or self._current_exam is None or student is None or code is None:
+            return
+        saved = self._controller.load_saved_points(exam=self._current_exam, student_id=student.student_id, task_code=code)
+        self._correction_points_var.set(typed_points(saved or ""))
 
     def _save_current_correction_score(self) -> bool:
         """Save the points field for the current person and task (Schritt 1 only; Schritt 2 has no points field).

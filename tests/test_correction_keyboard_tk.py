@@ -6,6 +6,7 @@ import pytest
 from test_correction_segments_tk import correction  # noqa: F401  (fixture)
 from tk_test_support import FOCUS_ONLY
 
+from korrektor.adapters.gui.main_window_correction_form import typed_points
 from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_KEY
 from bw_gui.testing.keys import press_key
 
@@ -175,6 +176,31 @@ def test_arrows_stay_in_the_comment_field_but_navigate_from_the_points_field(cor
     monkeypatch.setattr(window.root, "focus_get", lambda: window._correction_points_entry)
     getattr(window, handler)(None)
     assert (window._correction_cursor, window._selected_correction_task()[0]) != start
+
+
+@pytest.mark.parametrize("focused", ["_correction_points_entry", "_correction_canvas"])
+def test_arrows_select_the_points_of_the_next_person_so_digits_replace_them(correction, focused):
+    """Every switch by arrow key ends with the whole value selected, wherever the focus was before."""
+    window = correction
+    for student in window._current_exam.students:
+        for code in ("1A", "1B"):
+            window._controller.save_score_immediate(
+                exam=window._current_exam, student_id=student.student_id, task_code=code, points_text="1", max_points_text="1")
+    window._refresh_correction_task_meta(load_saved_points=True)
+    entry = window._correction_points_entry
+    for key in ("Right", "Left", "Down", "Up"):
+        before = (window._correction_cursor, window._correction_task_code)
+        getattr(window, focused).focus_set()
+        entry.selection_clear()
+        press_key(getattr(window, focused), key)
+        window.update()
+        assert (window._correction_cursor, window._correction_task_code) != before
+        assert entry.get() == "1" and entry.selection_get() == "1"
+
+
+@pytest.mark.parametrize(("stored", "shown"), [("2.00", "2"), ("10.00", "10"), ("0.00", "0"), ("1.50", "1,5"), ("0.25", "0,25"), ("", ""), ("?", "?")])
+def test_stored_points_are_shown_as_typed(stored, shown):
+    assert typed_points(stored) == shown
 
 
 def test_symbol_tooltips_name_the_shortcut(correction):

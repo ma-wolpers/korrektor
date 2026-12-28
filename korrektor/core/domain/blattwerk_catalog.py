@@ -118,7 +118,7 @@ def points_text(value: Decimal | float) -> str:
     """Points as the sheet writes them: decimal comma, real minus sign ("0,5", "−0,5", "2").
 
     The one points notation of the Blattwerk addon (dialogs, hints, horizon,
-    reasons of the Abhakeliste).
+    reasons of the Abhakeliste) and of the correction's points field.
     """
     return f"{float(value):g}".replace(".", ",").replace("-", "−")
 

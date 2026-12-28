@@ -169,8 +169,7 @@ class MainWindowCorrectionCoreMixin:
         student = self._current_correction_student()
         if student is None:
             return
-        existing_points = self._controller.load_saved_points(exam=self._current_exam, student_id=student.student_id, task_code=task_code)
+        self._show_saved_points()
         existing_comment = self._controller.load_saved_comment(exam=self._current_exam, student_id=student.student_id, task_code=task_code)
-        self._correction_points_var.set(existing_points if existing_points is not None else "")
         self._correction_comment_var.set(existing_comment if existing_comment is not None else "")
         self._refresh_correction_completion_controls()

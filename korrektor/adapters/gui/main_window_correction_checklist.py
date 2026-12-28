@@ -145,20 +145,6 @@ class MainWindowCorrectionChecklistMixin:
         self._show_saved_points()
         self._refresh_correction_completion_controls()
 
-    def _show_saved_points(self) -> None:
-        """Show the stored points of the current person and task in the (read-only) points field.
-
-        While the Abhakeliste scores a task the field is only a display of the
-        score CSV; called after every tick and on every horizon refresh
-        (task/person switch, Strg+Z/Strg+Y), so it never shows a stale value.
-        """
-        student = self._current_correction_student()
-        code, _max = self._selected_correction_task()
-        if self._controller is None or self._current_exam is None or student is None or code is None:
-            return
-        saved = self._controller.load_saved_points(exam=self._current_exam, student_id=student.student_id, task_code=code)
-        self._correction_points_var.set(saved or "")
-
     def _on_checklist_digit(self, digit: str):
         """Digit key in the Abhakeliste: expectation 1-9, ``0`` = 10 - toggles a tick, counts a deduction +1 (same path as a click)."""
         number = 10 if digit == "0" else int(digit)

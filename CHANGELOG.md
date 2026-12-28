@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Punkte stehen im Punktefeld so, wie du sie tippst.** Aus „2“ wird beim nächsten Aufruf nicht mehr „2.00“, aus „1,5“ nicht mehr „1.50“.
 - **Löschfristen für Klausuren.** Sechs Wochen nach dem Ende des Schuljahrs meldet Korrektor über der Übersicht, welche Klausuren fällig sind, zwei Wochen vorher kündigt er es an. Unter Datei → „Löschfristen…“ entscheidest du: löschen, mit Grund zurückstellen oder später. Von selbst wird nichts gelöscht.
   - Es bleibt eine Klausur ohne Personen: nur die Aufgabenbereiche als neue PDFs, dazu Punkte, Kommentare und Häkchen. Statt der Namen stehen dort Zufallskürzel wie „Arbeit 7KQF“ in gemischter Reihenfolge, und Namen in Kommentaren werden ersetzt. Die Auswertung funktioniert weiter.
   - Vorher siehst du alle Texte und alle neuen Seiten. Steht irgendwo noch ein Name, ziehst du mit der Maus darüber und die Stelle wird weiß. Erst nach dem letzten Blatt lassen sich die Originale löschen.

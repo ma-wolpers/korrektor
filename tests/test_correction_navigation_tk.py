@@ -45,7 +45,7 @@ def test_task_pick_saves_old_task_and_leaves_new_task_untouched(correction):
     assert window._correction_points_var.get() == ""
 
     _pick(window._correction_task_dropdown, "1A")
-    assert window._correction_points_var.get() == "1.50"
+    assert window._correction_points_var.get() == "1,5"
     assert window._correction_comment_var.get() == "gut"
 
 
@@ -198,7 +198,7 @@ def test_undo_of_a_score_reloads_the_points_field_so_the_next_switch_keeps_the_u
 
     assert window._controller.undo()
     settle(window)
-    assert window._correction_points_var.get() == "1.50"
+    assert window._correction_points_var.get() == "1,5"
 
     _pick(window._correction_task_dropdown, "1B")
     assert _saved(window, "anna", "1A")[0] == "1.50"
@@ -216,8 +216,8 @@ def test_menu_undo_commits_typed_points_first_and_undoes_exactly_them(correction
     window._menu_undo()
     settle(window)
     assert _saved(window, "anna", "1A")[0] == "1.00"
-    assert window._correction_points_var.get() == "1.00"
+    assert window._correction_points_var.get() == "1"
     window._menu_redo()
     settle(window)
     assert _saved(window, "anna", "1A")[0] == "2.00"
-    assert window._correction_points_var.get() == "2.00"
+    assert window._correction_points_var.get() == "2"

@@ -141,7 +141,7 @@ def test_abhakeliste_digit_keys_tick_and_points_follow(linked_correction):
     assert press_key(window._correction_canvas, "2", char="2")
     settle(window)
     assert window._current_exam.expectation_ticks == {"anna": {"1A": [1]}}
-    assert window._correction_points_var.get() == "1.00"
+    assert window._correction_points_var.get() == "1"
     assert window._expectation_boxes[2].box.cget("text") == "2"
 
     window._cycle_correction_task(1)
@@ -173,7 +173,7 @@ def test_ctrl_digit_ticks_for_everybody_like_alle_fertig_and_shows_the_superchec
     assert press_key(window._correction_canvas, "2", state=0x4)
     settle(window)
     assert window._current_exam.expectation_ticks == {"anna": {"1A": [1]}, "ben": {"1A": [1]}}
-    assert window._correction_points_var.get() == "1.00"
+    assert window._correction_points_var.get() == "1"
     assert _supercheck(window, 2) and not _supercheck(window, 1)
     assert window._status_var.get() == "Erwartung 2 bei 2 Abgaben abgehakt."
 
@@ -261,13 +261,13 @@ def test_a_deduction_per_mistake_counts_up_to_the_whole_task_and_wraps(korrektor
             assert press_key(window._correction_canvas, key, char=key)
             settle(window)
         assert window._current_exam.expectation_ticks == {"anna": {"1A": [0, 1, 2, 2]}}
-        assert window._correction_points_var.get() == "1.00" and counter.variable.get() == 2
+        assert window._correction_points_var.get() == "1" and counter.variable.get() == 2
         assert press_key(window._correction_canvas, "3", state=0x4)  # Ctrl: no group action, just +1
         settle(window)
         assert window._current_exam.expectation_ticks == {"anna": {"1A": [0, 1, 2, 2, 2]}}
         assert "ben" not in window._current_exam.expectation_ticks
         _count_click(window, 3)                                       # 4 = the whole task
-        assert window._correction_points_var.get() == "0.00"
+        assert window._correction_points_var.get() == "0"
         _count_click(window, 3)                                       # wraps to 0
         assert window._current_exam.expectation_ticks == {"anna": {"1A": [0, 1]}}
         _count_click(window, 3, state=0x1)                            # Shift: back from 0 to 4
