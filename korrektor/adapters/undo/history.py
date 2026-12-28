@@ -7,10 +7,11 @@ from typing import Callable
 
 @dataclass(frozen=True, slots=True)
 class StepPart:
-    """Undo and redo of one change that lives outside the exam file (an open Zuschnitt draft).
+    """Undo and redo of one change that lives outside the exam file (an open Zuschnitt draft, the linked `.kbw`).
 
     It is a step of its own (`record_draft_step`) or goes along with a change
-    of the exam file in one step (``beside`` of `_record_exam_payload_action`).
+    of the exam file in one step: after it (``beside`` of
+    `_record_exam_payload_action`) or, if it may refuse, before it (`before`).
     """
 
     undo: Callable[[], None]
@@ -25,6 +26,24 @@ class StepPart:
                 step()
 
         return cls(undo=lambda: run_all([part.undo for part in reversed(parts)]), redo=lambda: run_all([part.redo for part in parts]))
+
+    def before(self, rest: StepPart) -> StepPart:
+        """This part first, then ``rest``, in both directions: all or nothing.
+
+        For a part that may refuse (the file was changed by another program):
+        it raises before anything else changed. If ``rest`` fails, this part is
+        taken back, so the same step can be tried again.
+        """
+
+        def run(first: Callable[[], None], back: Callable[[], None], then: Callable[[], None]) -> None:
+            first()
+            try:
+                then()
+            except Exception:
+                back()
+                raise
+
+        return StepPart(undo=lambda: run(self.undo, self.redo, rest.undo), redo=lambda: run(self.redo, self.undo, rest.redo))
 
 
 @dataclass(slots=True)

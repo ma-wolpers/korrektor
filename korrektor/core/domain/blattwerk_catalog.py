@@ -11,9 +11,12 @@ nur im Zuschnitt (Aufgaben ohne Bereich werden entfernt,
 `task_regions.prune_orphan_tasks`). Der Katalog liefert dort Punkte, Bonus und
 Namen für Verweise ohne Punkte und in der Korrektur den Erwartungshorizont.
 
+Geändert werden Erwartungen nur in der `.kbw`, durch Blattwerk selbst
+(`blattwerk_edit_contract`); danach kommt der neue Katalog wie beim Neu-Einlesen herein.
+
 `BlattwerkLink` wird mit dem *rohen* Manifest in der Klausurdatei gespeichert
 (exakt, versioniert), damit die Klausur ohne Blattwerk und ohne die `.kbw`
-benutzbar bleibt; geändert wird er nur bewusst ("Neu einlesen").
+benutzbar bleibt; geändert wird er nur bewusst ("Neu einlesen", "Bearbeiten…").
 """
 
 from __future__ import annotations
@@ -120,6 +123,21 @@ def points_text(value: Decimal | float) -> str:
     return f"{float(value):g}".replace(".", ",").replace("-", "−")
 
 
+def parse_points_text(text: str) -> Decimal | None:
+    """Typed points (inverse of `points_text`): comma or dot, any minus sign; ``None`` for an empty text.
+
+    Raises:
+        ValueError: not a finite number.
+    """
+    cleaned = text.strip().replace("−", "-").replace(",", ".")
+    if not cleaned:
+        return None
+    value = decimal_or_none(cleaned)
+    if value is None or not value.is_finite():
+        raise ValueError(f"keine Punktzahl: {text!r}")
+    return value
+
+
 def catalog_from_manifest(manifest: Any) -> BlattwerkCatalog:
     """Check the manifest contract and build the catalog.
 
@@ -150,12 +168,12 @@ def _task(raw: dict) -> CatalogTask:
         task=str(raw.get("task", "")).strip(),
         subtask=raw.get("subtask") or None,
         task_title=str(raw.get("task_title") or "").strip(),
-        points=_decimal(raw.get("points")),
+        points=decimal_or_none(raw.get("points")),
         bonus=bool(raw.get("bonus", False)),
         afb=raw.get("afb") if isinstance(raw.get("afb"), int) else None,
         part=raw.get("part") or None,
         expectations=_expectations(raw.get("expectations")),
-        expectations_max=_decimal(raw.get("expectations_max")),
+        expectations_max=decimal_or_none(raw.get("expectations_max")),
     )
 
 
@@ -170,9 +188,9 @@ def _expectations(raw_items: Any) -> tuple[Expectation, ...]:
             index=int(raw.get("index", len(items))),
             plain=str(raw.get("plain") or "".join(run.text for run in runs)),
             runs=runs,
-            points=_decimal(raw.get("points")),
+            points=decimal_or_none(raw.get("points")),
             path=raw.get("path") or None,
-            cap=_decimal(raw.get("cap")),
+            cap=decimal_or_none(raw.get("cap")),
             deduction=bool(raw.get("deduction", False)),
             label=raw.get("label") or None,
             kind_symbol=raw.get("kind_symbol") or None,
@@ -182,7 +200,7 @@ def _expectations(raw_items: Any) -> tuple[Expectation, ...]:
     return tuple(items)
 
 
-def _decimal(raw: Any) -> Decimal | None:
+def decimal_or_none(raw: Any) -> Decimal | None:
     """Exact decimal from the manifest's strings; anything else is ``None``."""
     if raw is None or isinstance(raw, bool):
         return None

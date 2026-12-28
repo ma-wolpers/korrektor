@@ -98,19 +98,36 @@ def awarded(expectations: Iterable[Expectation], ticked: Iterable[int], maximum:
     return max(Decimal(0), min(Decimal(str(maximum)), total))
 
 
+def full_points(expectations: Iterable[Expectation]) -> Decimal | None:
+    """What all expectations together give (every one ticked, no deduction); ``None`` if none has points."""
+    items = list(expectations)
+    positive = [item.index for item in items if item.points is not None and role_of(item) != DEDUCTIONS]
+    return raw_total(items, positive) if positive else None
+
+
+def sum_problem(expectations: Iterable[Expectation], points: Decimal | None, name: str = "") -> str | None:
+    """Why the expectations do not add up to the task's ``points``, or ``None`` (also if none has points).
+
+    The one sum check: the Abhakeliste (`checklist_problem`) and the editor (`expectation_draft`) use it.
+
+    Args:
+        name: Task code to name in the message (empty where the task is obvious).
+    """
+    full = full_points(expectations)
+    if full is None or points is None or abs(full - points) <= _EPSILON:
+        return None
+    return f"Die Erwartungen{f' von {name}' if name else ''} ergeben {points_text(full)} P, die Aufgabe hat {points_text(points)} P"
+
+
 def checklist_problem(task: CatalogTask, max_points: float) -> str | None:
     """Why the Abhakeliste cannot score ``task`` with ``max_points`` in this exam, or ``None`` if it can."""
     if task.points is None:
         return f"Die Blattwerk-Klausur nennt für {task.code} keine Punkte."
-    positive = [item.index for item in task.expectations if item.points is not None and role_of(item) != DEDUCTIONS]
-    if not positive:
+    if full_points(task.expectations) is None:
         return f"Für {task.code} gibt es keine Erwartungen mit Punkten."
-    full = raw_total(task.expectations, positive)
-    if abs(full - task.points) > _EPSILON:
-        return (
-            f"Die Erwartungen von {task.code} ergeben {points_text(full)} P, die Aufgabe hat {points_text(task.points)} P "
-            "– bitte in Blattwerk angleichen."
-        )
+    problem = sum_problem(task.expectations, task.points, task.code)
+    if problem is not None:
+        return f"{problem} – bitte in Blattwerk angleichen."
     if abs(Decimal(str(max_points)) - task.points) > _EPSILON:
         return f"{task.code} hat in dieser Klausur {points_text(max_points)} P, in Blattwerk {points_text(task.points)} P."
     return None

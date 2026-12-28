@@ -198,6 +198,7 @@ class UiIntentControllerHistoryMixin:
         after_payload: dict[str, object],
         context: str = "content",
         beside: StepPart | None = None,
+        first: StepPart | None = None,
     ) -> None:
         """Push one undo/redo entry that replays the given exam JSON snapshots.
 
@@ -213,7 +214,8 @@ class UiIntentControllerHistoryMixin:
         the two values mean.
 
         `beside` runs after the file was written, in both directions: an open
-        draft that became a region with this step comes back on undo.
+        draft that became a region with this step comes back on undo. `first`
+        runs before it and may refuse the whole step (`StepPart.before`).
         """
         # The snapshot itself says where the exam lives (folder_path is always
         # the folder the exam was loaded from), so no registry lookup is needed.
@@ -224,9 +226,10 @@ class UiIntentControllerHistoryMixin:
             if also is not None:
                 also()
 
-        self._record_history_action(
-            description=description,
+        step = StepPart(
             undo=lambda: write(before_payload, beside and beside.undo),
             redo=lambda: write(after_payload, beside and beside.redo),
-            context=context,
         )
+        if first is not None:
+            step = first.before(step)
+        self._record_history_action(description=description, undo=step.undo, redo=step.redo, context=context)

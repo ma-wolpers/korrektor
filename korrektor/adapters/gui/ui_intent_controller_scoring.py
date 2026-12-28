@@ -8,6 +8,7 @@ from bw_gui.files import query, read_bytes
 
 from korrektor.adapters.gui.dialog_services import filedialog, messagebox
 from korrektor.adapters.gui.export_feedback import show_export_result
+from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.score_rules import points_error
 from korrektor.infrastructure.export_service import export_file_through_service
@@ -89,6 +90,11 @@ class UiIntentControllerScoringMixin:
             self._app.set_status(f"Punkte entfernt: {task_code.strip()} ist wieder unbewertet")
         return True
 
+    @staticmethod
+    def _score_file(exam: ExamProject) -> Path:
+        """The score CSV of ``exam`` (may not exist yet)."""
+        return Path(exam.folder_path) / SCORES_FILENAME
+
     def _write_score_csv(
         self, *, exam: ExamProject, student_id: str, task_code: str, points: float | None, max_points: float
     ) -> tuple[Path, bytes | None, bytes | None]:
@@ -106,7 +112,7 @@ class UiIntentControllerScoringMixin:
         step (`_record_score_action`) - e.g. one expectation ticked for many
         people at once.
         """
-        score_file = Path(exam.folder_path) / SCORES_FILENAME
+        score_file = self._score_file(exam)
         before_csv = self._read_bytes_or_none(score_file)
         for student_id, task_code, points, max_points in entries:
             self._deps.save_score_usecase.execute(
@@ -121,6 +127,7 @@ class UiIntentControllerScoringMixin:
         score_file: Path,
         csv_snapshots: tuple[bytes | None, bytes | None],
         exam_payloads: tuple[Path, dict, dict] | None = None,
+        first: StepPart | None = None,
     ) -> None:
         """One undo step for a score change and, optionally, the exam snapshot changed with it (Abhakeliste ticks).
 
@@ -129,6 +136,7 @@ class UiIntentControllerScoringMixin:
         ``(exam_file, before, after)``. Undo and redo always restore both
         together, so a tick and the points computed from it (or points typed
         by hand and the ticks they dropped) can never be undone separately.
+        ``first`` runs before them and may refuse the step (`StepPart.before`).
         """
         before_csv, after_csv = csv_snapshots
 
@@ -142,11 +150,14 @@ class UiIntentControllerScoringMixin:
             if exam_payloads is not None:
                 self._write_exam_payload(exam_payloads[0], exam_payloads[2])
 
-        self._record_history_action(description=description, undo=_undo, redo=_redo)
+        step = StepPart(undo=_undo, redo=_redo)
+        if first is not None:
+            step = first.before(step)
+        self._record_history_action(description=description, undo=step.undo, redo=step.redo)
 
     def load_saved_points(self, *, exam: ExamProject, student_id: str, task_code: str) -> str | None:
         """The stored points text of one person and task, or ``None`` (no file, no value, unreadable)."""
-        score_file = Path(exam.folder_path) / SCORES_FILENAME
+        score_file = self._score_file(exam)
         if not query.exists(score_file):
             return None
 

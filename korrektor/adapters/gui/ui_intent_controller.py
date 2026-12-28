@@ -22,6 +22,7 @@ from korrektor.adapters.gui.ui_intent_controller_exam_details import UiIntentCon
 from korrektor.adapters.gui.ui_intent_controller_submissions import UiIntentControllerSubmissionsMixin
 from korrektor.adapters.gui.ui_intent_controller_exam_evaluation import UiIntentControllerExamEvaluationMixin
 from korrektor.adapters.gui.ui_intent_controller_exam_storage import UiIntentControllerExamStorageMixin
+from korrektor.adapters.gui.ui_intent_controller_expectation_edit import UiIntentControllerExpectationEditMixin
 from korrektor.adapters.gui.ui_intent_controller_grading_scale import UiIntentControllerGradingScaleMixin
 from korrektor.adapters.gui.ui_intent_controller_grading_scale_transfer import UiIntentControllerGradingScaleTransferMixin
 from korrektor.adapters.gui.ui_intent_controller_history import UiIntentControllerHistoryMixin
@@ -45,6 +46,7 @@ class UiIntentController(
     UiIntentControllerBatchExportMixin,
     UiIntentControllerBlattwerkMixin,
     UiIntentControllerChecklistMixin,
+    UiIntentControllerExpectationEditMixin,
     UiIntentControllerGradingScaleMixin,
     UiIntentControllerGradingScaleTransferMixin,
     UiIntentControllerSuperpositionMixin,

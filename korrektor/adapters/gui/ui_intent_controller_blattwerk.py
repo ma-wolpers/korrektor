@@ -22,6 +22,7 @@ from korrektor.adapters.gui import blattwerk_texts as texts
 from korrektor.adapters.gui.blattwerk_link_reader import read_link
 from korrektor.adapters.gui.blattwerk_remap_form import ask_remap
 from korrektor.adapters.gui.dialog_services import choicedialog, messagebox
+from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError
 from korrektor.core.domain.blattwerk_sync import apply_catalog, catalog_changes, tick_scores, unlink, with_answers
 from korrektor.core.domain.models import ExamProject
@@ -76,7 +77,7 @@ class UiIntentControllerBlattwerkMixin:
         return apply_catalog(exam, link, changes, take_points=choice == _TAKE)
 
     def _save_exam_with_tick_scores(
-        self, changed: ExamProject, *, before_payload: dict, description: str
+        self, changed: ExamProject, *, before_payload: dict, description: str, first: StepPart | None = None
     ) -> tuple[ExamProject, int] | None:
         """Save ``changed`` and the points its ticks now give (`tick_scores`) as one undo step.
 
@@ -87,7 +88,31 @@ class UiIntentControllerBlattwerkMixin:
         through `_write_scores_csv` and recorded together with the exam
         (`_record_score_action`), like a tick. ``None`` = saving failed
         (message shown by `_save_exam_guarded`).
+
+        ``first`` is a change that belongs to the same step but lives in
+        another file (the edited `.kbw`). It is done here before everything
+        else, taken back if saving fails, and undone/redone with the step.
+
+        Raises:
+            Exception: Whatever ``first`` raises when it refuses, or a failed
+                write of the score CSV; the files are as before then.
         """
+        if first is not None:
+            first.redo()
+        try:
+            saved = self._write_exam_with_tick_scores(changed, before_payload=before_payload, description=description, first=first)
+        except Exception:
+            if first is not None:
+                first.undo()
+            raise
+        if saved is None and first is not None:
+            first.undo()
+        return saved
+
+    def _write_exam_with_tick_scores(
+        self, changed: ExamProject, *, before_payload: dict, description: str, first: StepPart | None
+    ) -> tuple[ExamProject, int] | None:
+        """Write the exam, then the scores, and record the step (`_save_exam_with_tick_scores`)."""
         exam_file = self._save_exam_guarded(changed)
         if exam_file is None:
             return None
@@ -95,15 +120,24 @@ class UiIntentControllerBlattwerkMixin:
         entries = tick_scores(updated, self._deps.score_repository.load_scores(exam=updated))
         if not entries:
             self._record_exam_payload_action(
-                description=description, exam_id=updated.exam_id, before_payload=before_payload, after_payload=updated.to_dict()
+                description=description, exam_id=updated.exam_id, before_payload=before_payload,
+                after_payload=updated.to_dict(), first=first,
             )
             return updated, 0
-        score_file, before_csv, after_csv = self._write_scores_csv(exam=updated, entries=entries)
+        csv_before = self._read_bytes_or_none(self._score_file(updated))
+        try:
+            score_file, before_csv, after_csv = self._write_scores_csv(exam=updated, entries=entries)
+        except Exception:
+            self._write_exam_payload(exam_file, before_payload)
+            if self._read_bytes_or_none(self._score_file(updated)) != csv_before:
+                self._restore_bytes(self._score_file(updated), csv_before)
+            raise
         self._record_score_action(
             description=description,
             score_file=score_file,
             csv_snapshots=(before_csv, after_csv),
             exam_payloads=(exam_file, before_payload, updated.to_dict()),
+            first=first,
         )
         return updated, len(entries)
 
@@ -114,12 +148,8 @@ class UiIntentControllerBlattwerkMixin:
         cannot be read (message shown), nothing changed or the user cancelled.
         Moved ticks keep their points in step (`_save_exam_with_tick_scores`).
         """
-        if exam.blattwerk is None:
-            messagebox.showinfo(texts.RELOAD_TITLE, texts.NO_LINK_TEXT)
-            return None
-        source = exam.blattwerk.source
-        if not query.is_file(source):
-            messagebox.showerror(texts.RELOAD_TITLE, f"Die Blattwerk-Klausur fehlt:\n{source}\n\nEinen anderen Pfad wählst du unter Klausur → Klausurdaten bearbeiten….")
+        source = self._linked_kbw(exam, title=texts.RELOAD_TITLE)
+        if source is None:
             return None
         try:
             link = read_link(source, self._deps.blattwerk)
@@ -129,6 +159,24 @@ class UiIntentControllerBlattwerkMixin:
         if link.manifest == exam.blattwerk.manifest:
             self._app.set_status(texts.UNCHANGED_TEXT)
             return None
+        return self._take_new_manifest(exam, link)
+
+    def _linked_kbw(self, exam: ExamProject, *, title: str) -> str | None:
+        """Path of the linked `.kbw`, or ``None`` with a message if there is no link or the file is missing."""
+        if exam.blattwerk is None:
+            messagebox.showinfo(title, texts.NO_LINK_TEXT)
+            return None
+        source = exam.blattwerk.source
+        if not query.is_file(source):
+            messagebox.showerror(title, f"Die Blattwerk-Klausur fehlt:\n{source}\n\nEinen anderen Pfad wählst du unter Klausur → Klausurdaten bearbeiten….")
+            return None
+        return source
+
+    def _take_new_manifest(self, exam: ExamProject, link: BlattwerkLink) -> ExamProject | None:
+        """Decide and save the changes of the re-read file ``link`` as one undo step; ``None`` if cancelled or not saved.
+
+        Shared by "Aus Blattwerk neu einlesen" and the start of editing a file that changed meanwhile.
+        """
         changed = self._exam_with_blattwerk(exam, link, title=texts.RELOAD_TITLE)
         if changed is None:
             return None
@@ -136,5 +184,5 @@ class UiIntentControllerBlattwerkMixin:
         if saved is None:
             return None
         updated, rescored = saved
-        self._app.set_status(texts.reloaded_status(Path(source).name, rescored))
+        self._app.set_status(texts.reloaded_status(Path(link.source).name, rescored))
         return updated

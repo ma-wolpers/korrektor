@@ -19,6 +19,9 @@ what was confirmed:
   partner is a question: reworded (ticks stay) or new / replaced (ticks
   dropped). Ticks dropped this way make the person's task "not finished"
   again; the points then follow the remaining ticks (`tick_scores`).
+  After editing in the Korrektor itself (``known_pairs``) nothing is guessed
+  or asked: the editor knows which expectation is which. A ticked one that was
+  deleted, or has no points any more, is **removed**.
 * **dropped**: ticked codes whose ticks cannot follow at all - no catalog
   before (first link), the code is gone, or its new expectations cannot
   score it (`checklist_problem`). All their ticks are dropped, the recorded
@@ -31,7 +34,7 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from korrektor.core.domain.blattwerk_catalog import BlattwerkCatalog, BlattwerkLink
+from korrektor.core.domain.blattwerk_catalog import BlattwerkCatalog, BlattwerkLink, Expectation
 from korrektor.core.domain.expectation_remap import RemapQuestion, auto_pairs, questions_for, remap_ticks
 from korrektor.core.domain.expectation_scoring import awarded, checklist_problem
 from korrektor.core.domain.models import ExamProject
@@ -49,13 +52,23 @@ class TaskChange:
 
 
 @dataclass(frozen=True, slots=True)
+class LostExpectation:
+    """A ticked expectation whose ticks are dropped: ``old`` as it was, ``ticked_by`` = number of people."""
+
+    code: str
+    old: Expectation
+    ticked_by: int
+
+
+@dataclass(frozen=True, slots=True)
 class CatalogChanges:
     """Everything a new catalog would change or affect (see module docstring).
 
     ``pairs``: code -> automatic old index -> new index, for every ticked code
     whose ticks can follow. ``answers``: ``(code, old index)`` -> chosen new
     index or ``None`` (new / replaced), set by `with_answers`; an unanswered
-    question counts as ``None``.
+    question counts as ``None``. ``removed``: ticked expectations known to be
+    gone (``known_pairs``), nothing to ask.
     """
 
     changed: tuple[TaskChange, ...] = ()
@@ -65,6 +78,7 @@ class CatalogChanges:
     pairs: dict[str, dict[int, int]] = field(default_factory=dict)
     questions: tuple[RemapQuestion, ...] = ()
     answers: dict[tuple[str, int], int | None] = field(default_factory=dict)
+    removed: tuple[LostExpectation, ...] = ()
 
     @property
     def needs_decision(self) -> bool:
@@ -72,9 +86,10 @@ class CatalogChanges:
         return bool(self.changed)
 
     @property
-    def lost(self) -> tuple[RemapQuestion, ...]:
-        """The questions answered "new / replaced": their ticks are dropped."""
-        return tuple(question for question in self.questions if self.answers.get((question.code, question.old.index)) is None)
+    def lost(self) -> tuple[LostExpectation, ...]:
+        """Every ticked expectation whose ticks are dropped: ``removed`` and the questions answered "new / replaced"."""
+        replaced = (question for question in self.questions if self.answers.get((question.code, question.old.index)) is None)
+        return (*self.removed, *(LostExpectation(question.code, question.old, question.ticked_by) for question in replaced))
 
     @property
     def moved(self) -> tuple[str, ...]:
@@ -89,14 +104,21 @@ class CatalogChanges:
 
     @property
     def is_empty(self) -> bool:
-        return not (self.changed or self.over_max or self.missing or self.dropped or self.questions or self.moved)
+        return not (self.changed or self.over_max or self.missing or self.dropped or self.questions or self.removed or self.moved)
 
 
-def catalog_changes(exam: ExamProject, new: BlattwerkCatalog, scores: dict[str, dict[str, float]]) -> CatalogChanges:
+def catalog_changes(
+    exam: ExamProject,
+    new: BlattwerkCatalog,
+    scores: dict[str, dict[str, float]],
+    known_pairs: Mapping[str, Mapping[int, int]] | None = None,
+) -> CatalogChanges:
     """Compare ``exam`` (its tasks, ticks and current catalog) with the catalog ``new``.
 
     ``scores``: recorded points ``{student_id: {code: points}}`` (score
-    repository), used for ``over_max``.
+    repository), used for ``over_max``. ``known_pairs``: code -> old index ->
+    new index where the assignment is known (`blattwerk_edit_contract.known_pairs`);
+    it replaces `auto_pairs` and the questions for these codes.
     """
     changed, missing, over_max = [], [], []
     for task in exam.tasks:
@@ -115,27 +137,36 @@ def catalog_changes(exam: ExamProject, new: BlattwerkCatalog, scores: dict[str, 
             for student, points in sorted(scores.items())
             if task.code in points and points[task.code] > new_points
         )
-    dropped, pairs, questions = _tick_changes(exam, new)
-    return CatalogChanges(tuple(changed), tuple(over_max), tuple(missing), dropped, pairs, questions)
+    ticks = _tick_changes(exam, new, known_pairs or {})
+    return replace(ticks, changed=tuple(changed), over_max=tuple(over_max), missing=tuple(missing))
 
 
-def _tick_changes(exam: ExamProject, new: BlattwerkCatalog) -> tuple[tuple[str, ...], dict[str, dict[int, int]], tuple[RemapQuestion, ...]]:
-    """``(dropped codes, automatic pairs, questions)`` for every ticked code (see module docstring)."""
+def _tick_changes(exam: ExamProject, new: BlattwerkCatalog, known_pairs: Mapping[str, Mapping[int, int]]) -> CatalogChanges:
+    """What happens to the ticks of every ticked code: only ``dropped``, ``pairs``, ``questions`` and ``removed`` are set."""
     old = exam.blattwerk.catalog if exam.blattwerk is not None else None
     ticked_by: dict[str, Counter[int]] = {}
     for codes in exam.expectation_ticks.values():
         for code, ticks in codes.items():
             ticked_by.setdefault(code, Counter()).update(set(ticks))
-    dropped, pairs, questions = [], {}, []
+    dropped, pairs, questions, removed = [], {}, [], []
     for code in sorted(ticked_by):
         old_entry = old.task(code) if old is not None else None
         new_entry = new.task(code)
         if old_entry is None or new_entry is None or checklist_problem(new_entry, float(new_entry.points or 0)) is not None:
             dropped.append(code)
             continue
+        if code in known_pairs:
+            tickable = {item.index for item in new_entry.expectations if item.points is not None}
+            pairs[code] = {old_index: new_index for old_index, new_index in known_pairs[code].items() if new_index in tickable}
+            removed.extend(
+                LostExpectation(code, item, ticked_by[code][item.index])
+                for item in old_entry.expectations
+                if ticked_by[code][item.index] and item.index not in pairs[code]
+            )
+            continue
         pairs[code] = auto_pairs(old_entry.expectations, new_entry.expectations)
         questions.extend(questions_for(code, old_entry.expectations, new_entry.expectations, pairs[code], ticked_by[code]))
-    return tuple(dropped), pairs, tuple(questions)
+    return CatalogChanges(dropped=tuple(dropped), pairs=pairs, questions=tuple(questions), removed=tuple(removed))
 
 
 def with_answers(changes: CatalogChanges, answers: Mapping[tuple[str, int], int | None]) -> CatalogChanges:

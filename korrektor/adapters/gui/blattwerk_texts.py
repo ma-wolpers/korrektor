@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.core.domain.blattwerk_catalog import Expectation, points_text
@@ -19,6 +19,11 @@ REMAP_INTRO = (
 )
 REMAP_DROP = "neu / ersetzt – Häkchen löschen"
 REMAP_TWICE = "Diese Erwartung ist schon einer anderen zugeordnet."
+EDIT_TITLE = "Erwartungshorizont bearbeiten"
+EDIT_STALE_TEXT = (
+    "Die Blattwerk-Klausur wurde seit dem letzten Einlesen geändert. Zum Bearbeiten muss der Korrektor sie zuerst neu einlesen. Jetzt einlesen?"
+)
+EDIT_BUSY_TEXT = "Die Blattwerk-Klausur wird gerade geändert. Bitte noch einmal versuchen."
 _LIST_LIMIT = 8
 _TEXT_LIMIT = 90
 
@@ -68,13 +73,9 @@ def catalog_changes_text(changes: CatalogChanges, display_names: Mapping[str, st
     if changes.moved:
         parts.append("Häkchen bleiben, die Erwartungen sind nur umformuliert oder umsortiert: " + ", ".join(changes.moved))
     if changes.lost:
-        lines = [
-            f"{question.code} „{shortened(question.old.plain, 60)}“ bei {question.ticked_by} {'Person' if question.ticked_by == 1 else 'Personen'}"
-            for question in changes.lost
-        ]
         parts.append(
             "Häkchen entfallen (Erwartung neu oder ersetzt). Die Punkte folgen den übrigen Häkchen, "
-            "die Abgabe ist dort wieder nicht fertig:\n" + bullet_listing(lines, _LIST_LIMIT)
+            "die Abgabe ist dort wieder nicht fertig:\n" + _lost_listing(changes)
         )
     if changes.dropped:
         parts.append(
@@ -84,6 +85,60 @@ def catalog_changes_text(changes: CatalogChanges, display_names: Mapping[str, st
     if changes.missing:
         parts.append("Nicht in der Blattwerk-Klausur (bleiben normale Aufgaben): " + ", ".join(changes.missing))
     return "\n\n".join(parts)
+
+
+def _lost_listing(changes: CatalogChanges) -> str:
+    """The expectations whose ticks are dropped, each with the number of people concerned."""
+    lines = [
+        f"{item.code} „{shortened(item.old.plain, 60)}“ bei {item.ticked_by} {'Person' if item.ticked_by == 1 else 'Personen'}"
+        for item in changes.lost
+    ]
+    return bullet_listing(lines, _LIST_LIMIT)
+
+
+def edit_consequences_text(
+    changes: CatalogChanges,
+    rescored: Sequence[tuple[str, str, float, float]],
+    scores: Mapping[str, Mapping[str, float]],
+    display_names: Mapping[str, str],
+) -> str:
+    """What saving an edited horizon does to ticks and scores, as a question ("" = nothing to ask).
+
+    Only consequences of the edit itself: points that already differed between
+    exam and `.kbw` are not brought up again.
+
+    Args:
+        changes: The edit's `catalog_changes`.
+        rescored: `tick_scores` after the edit: ``(student_id, code, new points, maximum)``.
+        scores: The recorded points before.
+        display_names: student_id -> name.
+    """
+    parts = []
+    if changes.lost:
+        parts.append("Diese Erwartungen sind abgehakt. Ihre Häkchen entfallen, die Aufgabe ist dort wieder nicht fertig:\n" + _lost_listing(changes))
+    if changes.dropped:
+        parts.append(
+            f"{', '.join(changes.dropped)}: Ohne Erwartungen mit Punkten entfallen alle Häkchen, "
+            "die Aufgabe ist dort wieder nicht fertig. Die Punkte bleiben."
+        )
+    if rescored:
+        lines = []
+        for student, code, points, _maximum in rescored:
+            old = scores.get(student, {}).get(code)
+            lines.append(f"{display_names.get(student, student)}, {code}: {'–' if old is None else points_text(old)} → {points_text(points)} P")
+        parts.append("Die Punkte folgen den Häkchen und ändern sich:\n" + bullet_listing(lines, _LIST_LIMIT))
+    return "\n\n".join([*parts, "Trotzdem speichern?"]) if parts else ""
+
+
+def edited_status(name: str, rescored: int, warnings: Sequence[str], backup_problem: str | None) -> str:
+    """Status line after saving an edited horizon: rescored people, Blattwerk's new warnings, a failed backup."""
+    parts = [f"Erwartungshorizont {name} gespeichert"]
+    if rescored:
+        parts.append(f"{rescored} Bewertung(en) aus den Häkchen neu berechnet")
+    if backup_problem:
+        parts.append(f"Sicherungskopie fehlgeschlagen: {backup_problem}")
+    parts.extend(f"Hinweis aus Blattwerk: {warning}" for warning in warnings)
+    return " – ".join(parts)
 
 
 def deviations_text(deviations: list[CatalogDeviation]) -> str:
