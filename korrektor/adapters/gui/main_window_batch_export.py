@@ -154,8 +154,8 @@ class MainWindowBatchExportMixin:
         stem = render_filename_template(
             self._batch_export_filename_template_var.get(),
             display_name=student.display_name,
-            school_class=self._current_exam.school_class,
-            subject=self._current_exam.subject,
+            school_class=self._current_exam.class_label,
+            subject=self._current_exam.subject_label,
             index=preview_index + 1,
         )
         preview_name = f"{stem}.pdf" if stem is not None else "(ungültiges Namensschema)"

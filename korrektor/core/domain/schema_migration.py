@@ -1,11 +1,12 @@
-"""Exam data schema v1 -> v2 -> v3 -> v4 on the raw JSON dict (pure, idempotent).
+"""Exam data schema v1 -> ... -> v5 on the raw JSON dict (pure, idempotent).
 
 `migrate_schema` is the one entry point; every step writes the version it
 produces (a literal, not `SCHEMA_VERSION`), so the steps chain.
 
-v4 adds ``task_plan`` (the typed task list of an exam without Blattwerk), v3
+v5 adds ``course``, ``is_final_exam`` and ``students[*].person_id``, v4
+added ``task_plan`` (the typed task list of an exam without Blattwerk), v3
 added ``students[*].missing_pages`` (places without a page in the scan). Older
-files have neither, so only the version changes; it is raised because an older
+files have none of these, so only the version changes; it is raised because an older
 Korrektor would silently drop the new data on its next save.
 
 v1: tasks inside each region (``regions[*].tasks``), whole-page
@@ -46,7 +47,7 @@ from korrektor.core.domain.task_spec import task_sort_key
 def migrate_schema(raw: dict[str, Any]) -> dict[str, Any]:
     """Upgrade ``raw`` to the current schema in place and return it (unknown versions stay untouched)."""
     raw = migrate_v1_tasks(raw)
-    for version in (2, 3):
+    for version in (2, 3, 4):
         if raw.get("schema_version") == version:
             raw["schema_version"] = version + 1
     return raw

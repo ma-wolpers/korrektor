@@ -114,7 +114,7 @@ def test_migration_is_idempotent_and_detects_the_current_schema() -> None:
     snapshot = copy.deepcopy(once)
 
     assert migrate_schema(once) == snapshot
-    assert ExamProject.from_dict(snapshot).to_dict()["schema_version"] == 4
+    assert ExamProject.from_dict(snapshot).to_dict()["schema_version"] == 5
     assert migrate_schema(_current(_base_raw_exam()).to_dict()) == _current(_base_raw_exam()).to_dict()
 
 
@@ -126,7 +126,8 @@ def test_a_v2_file_becomes_current_without_missing_pages_and_an_unknown_version_
 
     exam = _current(raw)
 
-    assert exam.to_dict()["schema_version"] == 4
+    assert exam.to_dict()["schema_version"] == 5
+    assert (exam.course, exam.is_final_exam) == (None, False)
     assert [student.missing_pages for student in exam.students] == [()]
     assert migrate_schema({"schema_version": 99}) == {"schema_version": 99}
 

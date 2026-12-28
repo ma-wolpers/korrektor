@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
+from stammbuch.course_key import CourseKey
+
 from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
 from korrektor.core.domain.models import ExamProject, utc_now_iso
 from korrektor.core.domain.submission_roster import build_student, standard_page_count_for
@@ -32,6 +34,8 @@ class CreateExamUseCase:
         subject: str = "",
         display_name_by_filename: Mapping[str, str] | None = None,
         blattwerk: BlattwerkLink | None = None,
+        course: CourseKey | None = None,
+        is_final_exam: bool = False,
     ) -> CreateExamResult:
         """Create and save a new exam from a folder with one PDF per student.
 
@@ -49,6 +53,8 @@ class CreateExamUseCase:
                 folder flow behaves exactly as before.
             blattwerk: Optional linked Blattwerk exam (already read and checked,
                 `BlattwerkLinkReader`); a new exam has no tasks, so nothing needs comparing.
+            course: Optional course the exam belongs to; replaces class and subject.
+            is_final_exam: Whether the exam is kept longer (final examination).
 
         Raises:
             ValueError: The folder already holds exam data
@@ -91,6 +97,8 @@ class CreateExamUseCase:
             school_class=school_class.strip(),
             subject=subject.strip(),
             blattwerk=blattwerk,
+            course=course,
+            is_final_exam=is_final_exam,
         )
         exam_file = self._exam_repo.save_exam(exam)
         return CreateExamResult(exam=exam, exam_file=exam_file)

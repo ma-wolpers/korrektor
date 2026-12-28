@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Klausur einem Kurs zuordnen.** In „Neue Klausur“ und „Klausurdaten bearbeiten“ gibt es das Feld „Kurs“, z. B. „Mat gr6 26-2“ wie im Kursplaner. Klasse und Fach kommen dann aus dem Kurs, auch in den Dateinamen des Sammelexports. Ohne Kurs trägst du beides wie bisher frei ein.
+- **Abschlussprüfungen kennzeichnen.** Im selben Fenster wählst du unter „Art“ zwischen Klausur und Abschlussprüfung.
 - **Erwartungshorizont bearbeiten.** „Bearbeiten…“ über dem Erwartungshorizont öffnet ein Fenster für die aktuelle Aufgabe. Dort änderst du Text, Punkte, Weg/Auswahl/Abzug und Art, fügst Erwartungen hinzu oder löschst sie. Auch Hinweise zur ganzen Aufgabe und die erste Erwartung einer Aufgabe gehen so.
   - Gespeichert wird direkt in der Blattwerk-Klausur (`.kbw`). Klausuren ohne `.kbw` haben den Knopf nicht. Blattwerk muss auf dem gleichen Stand sein.
   - Speichern (auch Strg+Enter) geht erst, wenn die Punkte zusammen die Punktzahl der Aufgabe ergeben. Sonst steht der Grund daneben.

@@ -5,11 +5,18 @@ from pathlib import Path
 import fitz
 import pytest
 from form_dialog_fake import FakeForm
+from stammbuch.course_key import CourseKey
 
 from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
 from korrektor.adapters.gui import dialog_services
 from korrektor.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
-from korrektor.adapters.gui.exam_details_form import FOLDER_EXISTS_TEXT, ask_exam_details_with_folder, folder_name_problem
+from korrektor.adapters.gui.exam_details_form import (
+    FOLDER_EXISTS_TEXT,
+    ask_exam_details_with_folder,
+    details_from_values,
+    exam_detail_fields,
+    folder_name_problem,
+)
 from korrektor.adapters.gui.ui_intent_controller import UiIntentController
 from korrektor.core.domain.exam_details import ExamDetails
 from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
@@ -77,6 +84,35 @@ def test_name_class_subject_change_is_one_content_step(tmp_path, errors):
     assert ExamDetails.of(reloaded) == ExamDetails("Mathe")
 
 
+def test_a_course_replaces_class_and_subject_and_one_undo_brings_them_back(tmp_path, errors):
+    controller, _app, exam = _setup(tmp_path)
+    typed = controller.edit_exam_details_immediate(exam=exam, details=ExamDetails("Mathe", "10a", "Mathe"), folder_name="Mathe alt")
+    assert (typed.class_label, typed.subject_label) == ("10a", "Mathe")
+
+    course = CourseKey.parse("Mat gr6 26-2")
+    updated = controller.edit_exam_details_immediate(
+        exam=typed, details=ExamDetails("Mathe", "10a", "Mathe", course=course, is_final_exam=True), folder_name="Mathe alt"
+    )
+
+    assert (updated.course, updated.is_final_exam) == (course, True)
+    assert (updated.school_class, updated.subject) == ("", ""), "sonst gäbe es zwei Antworten auf dieselbe Frage"
+    assert (updated.class_label, updated.subject_label) == ("gr6", "Mathematik")
+    assert controller.undo()
+    assert ExamDetails.of(controller._deps.exam_repository.load_exam(Path(exam.folder_path) / "korrektor_klausur.json")) == ExamDetails("Mathe", "10a", "Mathe")
+
+
+def test_the_form_reads_course_and_kind_and_rejects_half_a_course(tmp_path):
+    reader = BlattwerkLinkReader(BlattwerkBridge(tmp_path))
+    fields = {field.key: field for field in exam_detail_fields(ExamDetails("Mathe", course=CourseKey.parse("Mat gr6 26-2")), reader)}
+
+    assert fields["course"].initial == "Mat gr6 26-2" and fields["kind"].initial == "regular"
+    assert fields["course"].validate("") is None and fields["course"].validate(" Inf ma1 27-1 ") is None
+    assert "26-2" in fields["course"].validate("Mat gr6")
+
+    values = {key: field.initial for key, field in fields.items()} | {"course": " Inf ma1 27-1 ", "kind": "final", "subject": "alt"}
+    assert details_from_values(values) == ExamDetails("Mathe", course=CourseKey.parse("Inf ma1 27-1"), is_final_exam=True)
+
+
 def test_unchanged_details_save_nothing(tmp_path, errors):
     controller, app, exam = _setup(tmp_path)
 
@@ -138,6 +174,6 @@ def test_edit_form_asks_everything_at_once_and_rejects_a_taken_folder(tmp_path, 
 
     details, folder_name = ask_exam_details_with_folder("Klausurdaten bearbeiten", ExamDetails("Mathe"), folder, BlattwerkLinkReader(BlattwerkBridge(tmp_path)))
 
-    assert seen["keys"] == ["name", "school_class", "subject", "blattwerk", "folder"]
+    assert seen["keys"] == ["name", "course", "school_class", "subject", "kind", "blattwerk", "folder"]
     assert seen["taken"] == ("folder", FOLDER_EXISTS_TEXT) and seen["case_only"] is None
     assert details == ExamDetails("Mathe 10a") and folder_name == "Mathe 10a"

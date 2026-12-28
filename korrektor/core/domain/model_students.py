@@ -192,6 +192,8 @@ class StudentExam:
     """
     missing_pages: tuple[int, ...] = ()
     """Places without a page in the scan, ascending (checked by `validation.validate_regions`)."""
+    person_id: str = ""
+    """The person in Kartograph's register; empty while unknown. Korrektor itself never guesses it from the name."""
 
     @property
     def place_count(self) -> int:
@@ -237,6 +239,7 @@ class StudentExam:
             "page_count": self.pdf_page_count,
             "stats_report_appended": self.stats_report_appended,
             "missing_pages": list(self.missing_pages),
+            "person_id": self.person_id,
         }
 
     @classmethod
@@ -248,4 +251,5 @@ class StudentExam:
             pdf_page_count=int(raw.get("page_count", 0)),
             stats_report_appended=bool(raw.get("stats_report_appended", False)),
             missing_pages=tuple(sorted(int(page) for page in raw.get("missing_pages") or [])),
+            person_id=str(raw.get("person_id") or "").strip(),
         )

@@ -1,4 +1,4 @@
-"""Menü "Klausur" → "Klausurdaten bearbeiten…": name, Klasse, Fach and folder of an exam in one form."""
+"""Menü "Klausur" → "Klausurdaten bearbeiten…": details and folder of an exam in one form."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ class MainWindowExamDetailsMixin:
             self.refresh_exam_content_in_place()
 
     def _menu_edit_exam_details(self) -> None:
-        """Ask name, Klasse, Fach, Blattwerk-Klausur and folder name together, then save (and rename the folder) as one undo step.
+        """Ask the exam's details and folder name together, then save (and rename the folder) as one undo step.
 
         Refused while the Scan-Werkstatt has pending edits: a folder rename
         reopens the exam and would drop them.

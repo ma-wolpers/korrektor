@@ -1,8 +1,7 @@
-"""'Klausurdaten bearbeiten': name, Klasse, Fach, Blattwerk-Klausur and the exam folder stay changeable - every change undoable."""
+"""'Klausurdaten bearbeiten': name, Kurs, Klasse, Fach, Abschlussprüfung, Blattwerk-Klausur and the exam folder stay changeable - every change undoable."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 from bw_gui.files import FileServiceError
@@ -21,7 +20,7 @@ class UiIntentControllerExamDetailsMixin:
 
     History contract:
 
-    - Only name/Klasse/Fach changed: a "content" step with exam payload
+    - Only the details changed: a "content" step with exam payload
       snapshots (`_record_exam_payload_action`); the open view stays as it is.
     - Folder renamed: a "lifecycle" step that replays the rename and writes
       the full exam payload at the destination (`_replay_exam_folder_move`).
@@ -52,7 +51,7 @@ class UiIntentControllerExamDetailsMixin:
             self._app.set_status("Klausurdaten unverändert")
             return None
         before_payload = exam.to_dict()
-        changed = replace(exam, exam_name=details.name, school_class=details.school_class, subject=details.subject)
+        changed = details.applied_to(exam)
         if details.blattwerk_source != ExamDetails.of(exam).blattwerk_source:
             changed = self._exam_with_blattwerk(changed, blattwerk, title=blattwerk_texts.LINK_TITLE)
             if changed is None:

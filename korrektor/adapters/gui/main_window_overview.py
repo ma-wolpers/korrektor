@@ -264,8 +264,9 @@ class MainWindowOverviewMixin:
     def _apply_detail_labels(self, exam: ExamProject) -> None:
         progress = ProgressCalculator().compute(exam)
 
-        extras = [f"Klasse: {exam.school_class}"] * bool(exam.school_class) + [f"Fach: {exam.subject}"] * bool(exam.subject)
-        self._detail_name.set(" · ".join([f"Name: {exam.exam_name}", *extras]))
+        parts = (("Name", exam.exam_name), ("Kurs", exam.course), ("Klasse", exam.school_class), ("Fach", exam.subject))
+        extras = ["Abschlussprüfung"] if exam.is_final_exam else []
+        self._detail_name.set(" · ".join([*(f"{label}: {value}" for label, value in parts if value), *extras]))
         self._detail_pages.set(f"Standardseiten: {exam.standard_page_count}")
         incomplete = sum(bool(student.missing_pages) for student in exam.students)
         missing = f" (bei {incomplete} {'Person' if incomplete == 1 else 'Personen'} fehlen Seiten)" if incomplete else ""

@@ -198,6 +198,8 @@ class UiIntentControllerOverviewMixin:
                 subject=details.subject,
                 display_name_by_filename=display_name_by_filename,
                 blattwerk=blattwerk,
+                course=details.course,
+                is_final_exam=details.is_final_exam,
             )
         except Exception as exc:  # pragma: no cover - UI messaging
             messagebox.showerror("Fehler", str(exc))

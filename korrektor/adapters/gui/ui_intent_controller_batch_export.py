@@ -239,8 +239,8 @@ class UiIntentControllerBatchExportMixin:
             stem = render_filename_template(
                 filename_template,
                 display_name=student.display_name,
-                school_class=exam.school_class,
-                subject=exam.subject,
+                school_class=exam.class_label,
+                subject=exam.subject_label,
                 index=index_by_student_id[student.student_id],
             )
             if stem is None:

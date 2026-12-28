@@ -5,6 +5,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from stammbuch.course_key import CourseKey
+from stammbuch.subjects import subject_name_for_short
+
 from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
 from korrektor.core.domain.course_grades import CourseGrades
 from korrektor.core.domain.grading_scale import GradingScaleSnapshot
@@ -18,9 +21,9 @@ from korrektor.core.domain.model_regions import (  # noqa: F401 - re-exported, s
 )
 from korrektor.core.domain.model_students import LiveValue, PdfAnnotation, PersonTaskCompletion, StudentExam  # noqa: F401
 
-# Exam data schema written by this version (4 = typed task list); older files
+# Exam data schema written by this version (5 = course); older files
 # are upgraded by `schema_migration.migrate_schema`.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
@@ -94,8 +97,11 @@ class ExamProject:
     # ein Task hoechstens einer Kategorie, "kein Eintrag" = unkategorisiert.
     task_categories: list[TaskCategory] = field(default_factory=list)
     task_category_assignments: dict[str, str] = field(default_factory=dict)
-    # Optionale Klausur-Metadaten fuer den zentralen Exportmodus (Namensschema-Platzhalter
-    # {Klasse}/{Fach}) - bei der Anlage eingetragen, jederzeit über "Klausurdaten bearbeiten" änderbar, leer erlaubt.
+    # Kurs der Klausur; er nennt Fach, Lerngruppe und Schuljahr (daran haengt die Loeschfrist).
+    course: CourseKey | None = None
+    # Abschlussprüfungen werden zwei Jahre länger aufbewahrt (`exam_retention.FINAL_EXAM_HOLD_YEARS`).
+    is_final_exam: bool = False
+    # Freitext nur ohne Kurs (`ExamDetails.stripped`); gelesen wird über `class_label`/`subject_label`.
     school_class: str = ""
     subject: str = ""
     # Hinterlegte Blattwerk-Klausur (.kbw) mit Manifest-Schnappschuss; None = ohne Blattwerk.
@@ -107,6 +113,16 @@ class ExamProject:
     scoring_mode: str = SCORING_POINTS
     # Eingelesene Noten (z. B. Trendnote aus Kartograph) fuer die Feedbackseite; None = keine.
     course_grades: CourseGrades | None = None
+
+    @property
+    def class_label(self) -> str:
+        """Klasse for display and ``{Klasse}`` in file names: the learning group of the course, else the typed text."""
+        return self.course.group_name if self.course else self.school_class
+
+    @property
+    def subject_label(self) -> str:
+        """Fach for display and ``{Fach}`` in file names: the subject of the course, else the typed text."""
+        return subject_name_for_short(self.course.subject_short) if self.course else self.subject
 
     def to_dict(self) -> dict[str, Any]:
         normalized_task_comments: dict[str, dict[str, str]] = {}
@@ -146,6 +162,8 @@ class ExamProject:
             "task_categories": [category.to_dict() for category in self.task_categories],
             "task_category_assignments": dict(self.task_category_assignments),
             "unscored_pages": [page.to_dict() for page in self.unscored_pages],
+            "course": str(self.course) if self.course else None,
+            "is_final_exam": self.is_final_exam,
             "school_class": self.school_class,
             "subject": self.subject,
             "blattwerk": self.blattwerk.to_dict() if self.blattwerk is not None else None,
@@ -221,6 +239,8 @@ class ExamProject:
             ),
             task_categories=task_categories,
             task_category_assignments=task_category_assignments,
+            course=CourseKey.parse(raw["course"]) if raw.get("course") else None,
+            is_final_exam=bool(raw.get("is_final_exam", False)),
             school_class=str(raw.get("school_class", "")).strip(),
             subject=str(raw.get("subject", "")).strip(),
             blattwerk=BlattwerkLink.from_dict(raw.get("blattwerk")),
