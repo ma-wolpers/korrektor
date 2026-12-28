@@ -127,7 +127,7 @@ def checklist_problem(task: CatalogTask, max_points: float) -> str | None:
         return f"Für {task.code} gibt es keine Erwartungen mit Punkten."
     problem = sum_problem(task.expectations, task.points, task.code)
     if problem is not None:
-        return f"{problem} – bitte in Blattwerk angleichen."
+        return f"{problem} – bitte mit „Bearbeiten…“ angleichen."
     if abs(Decimal(str(max_points)) - task.points) > _EPSILON:
         return f"{task.code} hat in dieser Klausur {points_text(max_points)} P, in Blattwerk {points_text(task.points)} P."
     return None

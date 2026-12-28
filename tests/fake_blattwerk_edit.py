@@ -67,7 +67,7 @@ class FakeBlattwerk:
                 continue
             task = next(task for task in raw["tasks"] if task["code"] == edit["code"])
             task["expectations"] = [
-                {"index": position, "label": None, "runs": [], "plain": item["text"], "deduction": (item["points"] or "").startswith("-"),
+                {"index": position, "label": None, "plain": item["text"], "runs": [{"kind": "text", "text": item["text"], "bold": False, "italic": False}], "deduction": (item["points"] or "").startswith("-"),
                  "kind_symbol": None, "kind_label": None, **{key: item[key] for key in _VALUES}}
                 for position, item in enumerate(edit["items"])
             ]

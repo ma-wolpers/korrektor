@@ -62,3 +62,4 @@ class UiIntent:
     IMPORT_SPLIT_ORDER_CONFIRM = "import_split.order_confirm"
     EXTRA_POPUP_PAGE_PREV = "extra_popup.page_prev"
     EXTRA_POPUP_PAGE_NEXT = "extra_popup.page_next"
+    EXPECTATION_EDITOR_SAVE = "expectation_editor.save"

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from korrektor.adapters.gui.local_keys import ACCEPT_PAGE
+from korrektor.adapters.gui.local_keys import ACCEPT
 from korrektor.adapters.gui.ui_intents import UiIntent
 from bw_gui.contracts.key_spec import KeySpec
 from bw_gui.contracts.keybinding import UI_MODE_DIALOG, UI_MODE_EDITOR, UI_MODE_GLOBAL, UI_MODE_PREVIEW
@@ -111,7 +111,7 @@ class MainWindowShortcutTableMixin:
           intent=UiIntent.SCAN_SUPERPAGE_TOGGLE, modes=(UI_MODE_PREVIEW,))
         b(_k("Insert"), lambda _e: self._scan_insert_missing(), binding_id="scan.insert_missing",
           intent=UiIntent.SCAN_INSERT_MISSING, modes=(UI_MODE_PREVIEW,))
-        b(ACCEPT_PAGE, self._on_accept_page_key, binding_id="detail.accept_page",
+        b(ACCEPT, self._on_accept_page_key, binding_id="detail.accept_page",
           intent=UiIntent.DETAIL_ACCEPT_PAGE, modes=_DETAIL, allow_when_text_input=True)
         # Entf was a raw, ungated bind_all; GLOBAL keeps it active in every mode and
         # dialog (the handler itself checks text input and the active view).

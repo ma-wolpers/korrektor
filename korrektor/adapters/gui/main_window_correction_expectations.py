@@ -14,7 +14,8 @@ with a box - they belong to no single code, so they cannot be scored.
 
 Shown only when the exam has a linked Blattwerk exam whose catalog knows the
 current code; otherwise the row is removed from the grid and the form looks
-as before. The content comes from `expectation_horizon.horizon_sections`
+as before. "Bearbeiten…" in the title row opens the editor (`ExpectationEditor`);
+a task without expectations shows the row too, so the first one can be added. The content comes from `expectation_horizon.horizon_sections`
 (sections and the one numbering) and is written with bw-gui's doc tags
 (`insert_runs`), so bold/italic of the `.kbw` (``!!Operator!!``, ``*…*``)
 survive and colours follow the theme. Formulas of the `.kbw` (``$…$`` and
@@ -27,6 +28,7 @@ from __future__ import annotations
 from functools import partial
 from typing import NamedTuple
 
+from korrektor.adapters.gui.expectation_editor import ExpectationEditor
 from korrektor.core.domain.blattwerk_catalog import CatalogTask, Expectation, points_text
 from korrektor.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, HorizonItem, HorizonSection, horizon_sections
 from korrektor.core.domain.expectation_scoring import is_counted, max_count
@@ -37,6 +39,7 @@ from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Checkbox, CountBox, ImageRun, InlineImage, Switch, TextRun, ZoomableDocText, insert_runs
 
 _NOTES_TITLE = "Zur ganzen Aufgabe"
+_EMPTY_TEXT = "Noch keine Erwartungen."
 
 
 class ExpectationBox(NamedTuple):
@@ -101,6 +104,9 @@ class MainWindowCorrectionExpectationsMixin:
             title_row, text="Abhakeliste", variable=self._scoring_mode_var, on_change=self._on_scoring_mode_switched, takefocus=False
         )
         self._scoring_mode_switch.pack(side=ui.RIGHT)
+        self._edit_expectations_button = widgets.Button(title_row, text="Bearbeiten…", command=self._open_expectation_editor, takefocus=False)
+        self._edit_expectations_button.pack(side=ui.RIGHT, padx=(0, 8))
+        self._attach_hover_help(self._edit_expectations_button, label="Text und Punkte der Erwartungen in der Blattwerk-Klausur ändern")
         self._attach_hover_help(self._scoring_mode_switch, label="Punkte aus abgehakten Erwartungen berechnen (gilt für die ganze Klausur)")
         self._expectation_hint_var = ui.StringVar(value="")
         widgets.Label(frame, textvariable=self._expectation_hint_var, style="Muted.TLabel", wraplength=360, justify=ui.LEFT).pack(anchor=ui.W)
@@ -126,7 +132,7 @@ class MainWindowCorrectionExpectationsMixin:
         """Show the horizon of the current task, or hide the row when there is none."""
         task = self._current_catalog_task()
         notes = self._current_exam.blattwerk.catalog.notes_for(task.code) if task is not None else ()
-        if task is None or not (task.expectations or notes):
+        if task is None:
             self._clear_expectation_boxes()
             self._expectation_frame.grid_remove()
             return
@@ -152,6 +158,8 @@ class MainWindowCorrectionExpectationsMixin:
                     continue
                 lead = f"{item.number}  " if item.number is not None else "•  "
                 self._insert_expectation_line([TextRun(lead, bold=True), *expectation_runs(item.expectation)])
+        if not (task.expectations or notes):
+            self._insert_expectation_line([TextRun(_EMPTY_TEXT)], block_tag="body")
         if notes:
             self._insert_expectation_line([TextRun(_NOTES_TITLE, bold=True)], block_tag="body")
             for note in notes:
@@ -161,6 +169,36 @@ class MainWindowCorrectionExpectationsMixin:
         self._expectation_frame.grid()
         self._expectation_view.fit_height()
         self._sync_expectation_boxes()  # lock + Supercheck of the new boxes
+
+    def _open_expectation_editor(self) -> None:
+        """"Bearbeiten…": save the open fields, read the `.kbw` and open the editor for the current task.
+
+        The points are committed first because saving redraws the form from
+        storage. If the `.kbw` had changed, the controller re-reads it before
+        editing; the form then already shows the new state behind the window.
+        """
+        task = self._current_catalog_task()
+        if self._controller is None or task is None or not self._commit_points_if_possible():
+            return
+        started = self._controller.start_expectation_edit(exam=self._current_exam)
+        if started is None:
+            return
+        exam, version = started
+        if exam is not self._current_exam:
+            self.refresh_exam_content_in_place()
+        entry = exam.blattwerk.catalog.task(task.code)
+        if entry is None:
+            self.set_status(f"{task.code} steht nicht mehr in der Blattwerk-Klausur")
+            return
+        self._expectation_editor = ExpectationEditor(
+            self.root,
+            theme_key=self._tooltip_theme_key,
+            task=entry,
+            view=version.view,
+            save=lambda edits: self._controller.save_expectations_immediate(exam=exam, version=version, edits=edits, name=entry.code),
+            on_saved=self.refresh_exam_content_in_place,
+            key_context={"hsm_contract": self._hsm_contract, "on_dispatch": self._record_laufkern_intent_dispatch},
+        )
 
     def _clear_expectation_boxes(self) -> None:
         """Destroy the embedded boxes of the last task (deleting the text alone would leave the widgets)."""

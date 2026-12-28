@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from korrektor.adapters.gui.local_keys import ACCEPT_PAGE, DELETE, ENTER, ESCAPE, bind_widget_keys
+from korrektor.adapters.gui.local_keys import ACCEPT, DELETE, ENTER, ESCAPE, bind_widget_keys
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.models import RegionAssignment
 from korrektor.core.domain.task_spec import format_task_specs
@@ -88,7 +88,7 @@ class MainWindowRegionEditorMixin:
             self._form_tasks_text,
             ((ESCAPE, "reading.form_tasks.escape", self._on_reading_fields_escape),
              (DELETE, "reading.form_tasks.delete", self._on_reading_fields_delete),
-             (ACCEPT_PAGE, "reading.form_tasks.accept_page", self._on_accept_page_key)),
+             (ACCEPT, "reading.form_tasks.accept_page", self._on_accept_page_key)),
         )
         # A selected draft keeps what the editor shows, however it changed (keys, paste, undo, code).
         self._quick_tasks_var.trace_add("write", lambda *_args: self._remember_draft_text())

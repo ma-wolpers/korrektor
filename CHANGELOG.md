@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Erwartungshorizont bearbeiten.** „Bearbeiten…“ über dem Erwartungshorizont öffnet ein Fenster für die aktuelle Aufgabe. Dort änderst du Text, Punkte, Weg/Auswahl/Abzug und Art, fügst Erwartungen hinzu oder löschst sie. Auch Hinweise zur ganzen Aufgabe und die erste Erwartung einer Aufgabe gehen so.
+  - Gespeichert wird direkt in der Blattwerk-Klausur (`.kbw`). Klausuren ohne `.kbw` haben den Knopf nicht. Blattwerk muss auf dem gleichen Stand sein.
+  - Speichern (auch Strg+Enter) geht erst, wenn die Punkte zusammen die Punktzahl der Aufgabe ergeben. Sonst steht der Grund daneben.
+  - Häkchen bleiben bei ihrer Erwartung, auch wenn du sie umformulierst. Ändern sich dadurch Bewertungen oder entfallen Häkchen, fragt der Korrektor vorher und nennt die Betroffenen.
+  - Strg+Z nimmt alles zusammen zurück: Blattwerk-Klausur, Häkchen und Punkte. Wurde die `.kbw` inzwischen in Blattwerk geändert, bleibt sie unberührt und du bekommst eine Meldung.
+  - Neue Erwartungen stehen hinten, umsortieren geht nur in Blattwerk. Schon exportierte PDFs aus Blattwerk ändern sich nicht mit. Eine zweite Klausur mit derselben `.kbw` übernimmt die Änderung erst mit „Aus Blattwerk neu einlesen“.
 - **Formeln im Erwartungshorizont.** Formeln aus der Blattwerk-Klausur (`$…$` und `$$…$$`) erscheinen beim Korrigieren gesetzt statt als Quelltext, auch in der Abhakeliste. Farbe und Größe passen zum Text; ist eine Formel breiter als die Spalte, wird sie kleiner gezeichnet. Matrizen und andere `\begin{…}`-Umgebungen gehen nicht und bleiben als Quelltext stehen.
 - **Neues Symbol „Teilrichtig“ (Taste A):** ein Haken mit gekreuztem Strich, halb Haken, halb Kreuz. „(✓)“ bleibt „Folgerichtig“ (Taste G). Beide stehen mit ihrer Bedeutung in der Symbollegende. Wer dieselbe Klausur auf mehreren Rechnern korrigiert, braucht überall diesen Stand, ältere zeigen statt des Symbols den Text „sym:partial“.
 - **Mehr Formel-Schreibweisen in Kommentaren.** Formeln zwischen `$` verstehen jetzt auch `\le`, `\ge`, `\tfrac`, `\frac12`, `\sqrt2`, `\implies`, `\iff` und `\bigl( \bigr)`. `$$…$$` setzt Brüche größer. Schon eingefügte Kommentare mit diesen Schreibweisen erscheinen nun ebenfalls gesetzt; nur ihre PDFs gelten dadurch als noch nicht aktuell und werden neu geschrieben.

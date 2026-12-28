@@ -38,8 +38,12 @@ from bw_gui.runtime import WidgetShortcutBinder, WindowShortcutBinder
 ENTER = KeySpec.parse("Enter (tolerate: Shift)")
 ESCAPE = KeySpec.parse("Escape (tolerate: Shift)")
 DELETE = KeySpec.parse("Delete")  # exact: Shift+Entf stays "cut" in a text field
-ACCEPT_PAGE = KeySpec.parse("Ctrl+Enter")
-"""Main-window shortcut; bound on the form text as well, where Tk would insert a line break first."""
+ACCEPT = KeySpec.parse("Ctrl+Enter")
+"""Confirm the whole page or window (Zuschnitt page, expectation editor); bound on their text fields
+as well, where Tk would insert a line break first."""
+FIELD_NEXT = KeySpec.parse("Tab")
+FIELD_PREVIOUS = KeySpec.parse("Shift+Tab")
+"""Move between fields where a text field would otherwise insert a tab stop."""
 # Page keys of the popups that page through PDF pages (import wizard, Einzelseiten popup);
 # their binding tables and the hover help of their ◄/► buttons share these.
 PAGE_PREV_KEY = KeySpec.parse("Left (tolerate: Shift)")

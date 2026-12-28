@@ -142,7 +142,7 @@ def test_a_file_changed_meanwhile_is_never_overwritten(case):
     case.kbw.write_bytes(foreign)
     items = tuple(EditItem(i, raw) for i, raw in enumerate(version.view.targets[("1B", False)]))
     result = case.controller.save_expectations_immediate(exam=exam, version=version, edits=[TargetEdit("1B", False, items)], name="1B")
-    assert "inzwischen geändert" in result.problem and case.kbw.read_bytes() == foreign
+    assert result.problem == texts.EDIT_CHANGED_TEXT and case.kbw.read_bytes() == foreign and case.fake.requests == []
 
 
 def test_undo_refuses_after_a_foreign_change_and_can_be_tried_again(case):

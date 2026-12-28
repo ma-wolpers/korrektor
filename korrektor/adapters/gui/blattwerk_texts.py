@@ -23,6 +23,11 @@ EDIT_TITLE = "Erwartungshorizont bearbeiten"
 EDIT_STALE_TEXT = (
     "Die Blattwerk-Klausur wurde seit dem letzten Einlesen geändert. Zum Bearbeiten muss der Korrektor sie zuerst neu einlesen. Jetzt einlesen?"
 )
+EDIT_NOTATION_TEXT = "Schreibweise wie in Blattwerk: *kursiv*, $Formel$. Ohne Punkte ist eine Zeile nur ein Hinweis."
+EDIT_CHANGED_TEXT = (
+    "Die Blattwerk-Klausur wurde geändert, während dieses Fenster offen war. Es wurde nichts gespeichert. "
+    "Eigene Texte bei Bedarf kopieren, dann das Fenster schließen und neu öffnen."
+)
 EDIT_BUSY_TEXT = "Die Blattwerk-Klausur wird gerade geändert. Bitte noch einmal versuchen."
 _LIST_LIMIT = 8
 _TEXT_LIMIT = 90

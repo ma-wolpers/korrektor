@@ -241,6 +241,7 @@ class MainWindowBase(BwBaseWindow):
                 UiIntent.IMPORT_SPLIT_ORDER_CONFIRM,
                 UiIntent.EXTRA_POPUP_PAGE_PREV,
                 UiIntent.EXTRA_POPUP_PAGE_NEXT,
+                UiIntent.EXPECTATION_EDITOR_SAVE,
             ]
         )
 

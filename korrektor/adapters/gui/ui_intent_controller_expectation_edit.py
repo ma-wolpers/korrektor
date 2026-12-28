@@ -114,11 +114,14 @@ class UiIntentControllerExpectationEditMixin:
             name: Task code for the messages and the undo step.
         """
         try:
+            require_kbw_content(version.path, version.content)
             edited = edited_from_answer(self._deps.blattwerk.edit_expectations(version.path, edit_request(version.view, edits)))
             link = BlattwerkLink(exam.blattwerk.source, utc_now_iso(), edited.manifest)
             catalog = link.catalog
         except EditRefused as refusal:
             return ExpectationSaveResult(problem=str(refusal), target=refusal.target, position=refusal.position)
+        except KbwChangedError:
+            return ExpectationSaveResult(problem=texts.EDIT_CHANGED_TEXT)
         except (BlattwerkUnavailable, CatalogError, FileServiceError) as exc:
             return ExpectationSaveResult(problem=str(exc))
         scores = self._deps.score_repository.load_scores(exam=exam)
@@ -134,7 +137,9 @@ class UiIntentControllerExpectationEditMixin:
             saved = self._save_exam_with_tick_scores(
                 changed, before_payload=exam.to_dict(), description=f"Erwartungshorizont bearbeitet: {name}", first=_kbw_step(version, edited)
             )
-        except (KbwChangedError, FileServiceError) as exc:
+        except KbwChangedError:
+            return ExpectationSaveResult(problem=texts.EDIT_CHANGED_TEXT)
+        except FileServiceError as exc:
             return ExpectationSaveResult(problem=str(exc))
         if saved is None:
             return ExpectationSaveResult()
