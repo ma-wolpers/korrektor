@@ -77,8 +77,8 @@ def _no_unpatched_dialogs(monkeypatch):
 
 
 @pytest.fixture(scope="session")
-def korrektor_window(tmp_path_factory):
-    """One real `MainWindow` for all real-Tk tests of a run (synthetic data only).
+def _shared_window(tmp_path_factory):
+    """One real `MainWindow` for all real-Tk tests of a run (synthetic data only); tests use `korrektor_window`.
 
     ``APPDATA`` points to a temp folder while the dependencies are built, so
     the real settings and the real exam index are never read; the built
@@ -103,6 +103,18 @@ def korrektor_window(tmp_path_factory):
     main_window.update()
     yield main_window
     main_window.destroy()
+
+
+@pytest.fixture
+def korrektor_window(_shared_window):
+    """The shared `MainWindow` with an empty Klausurliste.
+
+    Every exam a test saves is registered there. Without the reset, tests that
+    look at all exams of the overview would depend on which tests ran before.
+    """
+    _shared_window.deps.exam_repository.registry.replace_all({})
+    _shared_window._controller.refresh_exam_overview()
+    return _shared_window
 
 
 @pytest.fixture
