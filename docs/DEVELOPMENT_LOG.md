@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Rückgängig nennt und zeigt den Ort (2026-12-29, Plan „Schnellere Korrekturansicht“ Schritt 1).** Neu: `core/domain/step_place.py` (`StepPlace`, rein), `main_window_correction_places.py`, Feld `HistoryAction.place`.
+  - Bei Markierungen gibt keine Aufrufstelle den Ort an: `StepPlace.of_marks` vergleicht die beiden Snapshots in `_save_annotation_mutation_immediate`. So fehlt nie eine Kopie einer Durchdrück-Gruppe.
+  - Der Ort hält nur IDs. Der Text entsteht erst beim Anzeigen (`_step_text`), ein umbenannter Name stimmt also auch im Menü. Aufgabe und Anzahl stehen deshalb nicht mehr in den Beschreibungen.
+  - Gesprungen wird nach dem Neuladen: Der Personenwechsel speichert das Punktefeld, und das hielt vorher noch den zurückgenommenen Wert.
+  - Das Supersymbol speichert jetzt über denselben Weg wie alle Markierungen. Damit nimmt es seine Zeichen auch zurück, wenn das Speichern scheitert; bisher blieben sie sichtbar, ohne gespeichert zu sein.
+  - Tests: `test_step_place.py`, `test_undo_places_tk.py`; gemeinsame Basis der Fenster-Attrappen in `app_fake.py`.
 - **Kein dunkler Saum mehr um Markierungen (2026-12-29, Nutzerentscheidung).** Löst `BAUSTELLE(dunkler-saum)` auf: Was bisher nur für Textmarker und Texte mit Hintergrund galt, gilt jetzt für alle Zeichen (`_in_one_colour` im Renderer, `_keep_colours` im Stempel), die Ausnahmen sind weg.
   - `STAMP_FORMAT_VERSION` ist 2, weil sich der Inhalt der PDF ändert. Jede Klausur schreibt ihre PDFs deshalb einmal neu.
   - Bei „(✓)“ und „✓∅“ lag der dunkle Rand schon im Bild selbst, weil `draw_combo` die Teile auf durchsichtiges Schwarz setzt. Auch das ist damit weg, die Vorschau ändert sich dort minimal.

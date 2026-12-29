@@ -110,7 +110,7 @@ class UiIntentControllerSuperpositionMixin:
         return self._apply_superposition_clones(
             exam=exam, page_number=page_number, target_students=resolved[0], content_by_student_id=resolved[1],
             live_value=value, color_hex=color_hex, font_size=font_size, x=x, y=y, text_paper=text_paper,
-            description_prefix=_DESCRIPTION_BY_KIND[value.kind],
+            description=_DESCRIPTION_BY_KIND[value.kind],
         )
 
     def refresh_live_contents(self, *, exam: ExamProject) -> tuple[ExamProject, list[tuple[PdfAnnotation, str]]]:
@@ -146,7 +146,7 @@ class UiIntentControllerSuperpositionMixin:
         x: float,
         y: float,
         text_paper: bool,
-        description_prefix: str,
+        description: str,
         live_value: LiveValue,
     ) -> ExamProject | None:
         """Shared tail: all values already resolved, only the clone-and-persist step remains (Seitenmarken)."""
@@ -163,6 +163,6 @@ class UiIntentControllerSuperpositionMixin:
 
         return self._save_annotation_mutation_immediate(
             exam=exam,
-            description=f"{description_prefix} ({len(clones)} Personen)",
+            description=description,
             before_payload=before_payload,
         )

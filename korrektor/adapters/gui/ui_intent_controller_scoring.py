@@ -11,6 +11,7 @@ from korrektor.adapters.gui.export_feedback import show_export_result
 from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.score_rules import points_error
+from korrektor.core.domain.step_place import StepPlace
 from korrektor.infrastructure.export_service import export_file_through_service
 from korrektor.infrastructure.repositories.csv_score_export_repository import score_export_filename
 from korrektor.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
@@ -78,10 +79,11 @@ class UiIntentControllerScoringMixin:
                     return False
                 payloads, dropped = (exam_file, before_payload, exam.to_dict()), True
             self._record_score_action(
-                description=f"Punkte {'gesetzt' if points is not None else 'entfernt'}: {task_code.strip()}",
+                description=f"Punkte {'gesetzt' if points is not None else 'entfernt'}",
                 score_file=score_file,
                 csv_snapshots=(before_csv, after_csv),
                 exam_payloads=payloads,
+                place=StepPlace(exam.exam_id, (student_id,), (code,)),
             )
         if dropped:
             self._app.set_status(f"Punkte von Hand gespeichert – die Häkchen der Abhakeliste für {task_code.strip().upper()} sind verworfen")
@@ -129,6 +131,7 @@ class UiIntentControllerScoringMixin:
         csv_snapshots: tuple[bytes | None, bytes | None],
         exam_payloads: tuple[Path, dict, dict] | None = None,
         first: StepPart | None = None,
+        place: StepPlace | None = None,
     ) -> None:
         """One undo step for a score change and, optionally, the exam snapshot changed with it (Abhakeliste ticks).
 
@@ -138,6 +141,8 @@ class UiIntentControllerScoringMixin:
         together, so a tick and the points computed from it (or points typed
         by hand and the ticks they dropped) can never be undone separately.
         ``first`` runs before them and may refuse the step (`StepPart.before`).
+        ``place`` is where the correction made it (`HistoryAction.place`), ``None``
+        for changes from elsewhere (new Blattwerk catalog).
         """
         before_csv, after_csv = csv_snapshots
 
@@ -154,7 +159,7 @@ class UiIntentControllerScoringMixin:
         step = StepPart(undo=_undo, redo=_redo)
         if first is not None:
             step = first.before(step)
-        self._record_history_action(description=description, undo=step.undo, redo=step.redo)
+        self._record_history_action(description=description, undo=step.undo, redo=step.redo, place=place)
 
     def load_saved_points(self, *, exam: ExamProject, student_id: str, task_code: str) -> str | None:
         """The stored points text of one person and task, or ``None`` (no file, no value, unreadable)."""
@@ -224,14 +229,11 @@ class UiIntentControllerScoringMixin:
             return None
         updated = self._deps.exam_repository.load_exam(exam_file)
         self._record_exam_payload_action(
-            description=(
-                f"Aufgabenkommentar gesetzt: {normalized_task}"
-                if normalized_comment
-                else f"Aufgabenkommentar entfernt: {normalized_task}"
-            ),
+            description=f"Aufgabenkommentar {'gesetzt' if normalized_comment else 'entfernt'}",
             exam_id=updated.exam_id,
             before_payload=before_payload,
             after_payload=updated.to_dict(),
+            place=StepPlace(updated.exam_id, (student_id,), (normalized_task,)),
         )
         self.refresh_exam_overview()
         self._app.set_status(

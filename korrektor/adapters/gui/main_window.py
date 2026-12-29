@@ -83,6 +83,7 @@ from korrektor.adapters.gui.main_window_zoom_controls import MainWindowZoomContr
 from korrektor.adapters.gui.main_window_zuschnitt_navigation import MainWindowZuschnittNavigationMixin
 from korrektor.adapters.gui.main_window_correction_core import MainWindowCorrectionCoreMixin
 from korrektor.adapters.gui.main_window_correction_navigation import MainWindowCorrectionNavigationMixin
+from korrektor.adapters.gui.main_window_correction_places import MainWindowCorrectionPlacesMixin
 from korrektor.adapters.gui.main_window_correction_segments import MainWindowCorrectionSegmentsMixin
 from korrektor.adapters.gui.main_window_correction_steps import MainWindowCorrectionStepsMixin
 from korrektor.adapters.gui.main_window_correction_results import MainWindowCorrectionResultsMixin
@@ -176,6 +177,7 @@ class MainWindow(
     MainWindowZuschnittNavigationMixin,
     MainWindowCorrectionCoreMixin,
     MainWindowCorrectionNavigationMixin,
+    MainWindowCorrectionPlacesMixin,
     MainWindowCorrectionSegmentsMixin,
     MainWindowCorrectionStepsMixin,
     MainWindowCorrectionResultsMixin,

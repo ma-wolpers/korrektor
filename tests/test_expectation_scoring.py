@@ -119,7 +119,7 @@ def test_one_expectation_for_several_people_is_one_undo_step_and_skips_points_by
     assert exam.expectation_ticks == {"alice": {"1B": [1]}, "bob": {"1B": [1]}}
     assert _points(controller, exam) == "2.00" and controller.load_saved_points(exam=exam, student_id="cleo", task_code="1B") == "1.50"
     assert controller.load_saved_points(exam=exam, student_id="bob", task_code="1B") == "2.00"
-    assert controller.undo_label() == "Erwartung 1B bei 1 Personen abgehakt"
+    assert controller.undo_label() == "Erwartung abgehakt („Mathe“, Bob, 1B)"
 
     exam, result = controller.set_expectation_for_persons_immediate(
         exam=exam, student_ids=["alice", "bob", "cleo"], task_code="1B", index=1, ticked=False
@@ -146,7 +146,7 @@ def test_a_counted_deduction_is_stored_once_per_mistake_and_bounded(linked, monk
     exam = controller.toggle_expectation_immediate(exam=exam, student_id="alice", task_code="1B", index=1)
     exam = controller.set_expectation_count_immediate(exam=exam, student_id="alice", task_code="1B", index=4, count=3)
     assert exam.expectation_ticks == {"alice": {"1B": [0, 1, 4, 4, 4]}} and _points(controller, exam) == "1.50"
-    assert controller.undo_label() == "Abzug 3× gezählt: 1B"
+    assert controller.undo_label() == "Abzug 3× gezählt („Mathe“, Alice, 1B)"
     exam = controller.toggle_expectation_immediate(exam=exam, student_id="alice", task_code="1B", index=4)  # untick: all gone
     assert exam.expectation_ticks == {"alice": {"1B": [0, 1]}}
 

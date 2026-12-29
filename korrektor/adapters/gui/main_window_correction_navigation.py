@@ -151,19 +151,25 @@ class MainWindowCorrectionNavigationMixin:
             return
         if self._current_correction_student() in skipped:
             cursor, _passed = self._next_correction_cursor(1, skipped)
-            self._correction_cursor = cursor % len(self._correction_student_indices)
-            self._student_cursor = self._correction_student_indices[self._correction_cursor]
-            self._refresh_active_student_label()
+            self._set_correction_cursor(cursor)
         self._status_var.set(f"Aufgabe {self._correction_task_code} wird übersprungen bei: {self._skipped_names(skipped)}")
+
+    def _set_correction_cursor(self, cursor: int) -> None:
+        """Make the person at ``cursor`` (wrapped) the current one; saves and renders nothing, that is up to the caller."""
+        self._correction_cursor = cursor % len(self._correction_student_indices)
+        self._student_cursor = self._correction_student_indices[self._correction_cursor]
+        self._refresh_active_student_label()
 
     def _skipped_names(self, students: list[StudentExam]) -> str:
         """"Ben (Seite fehlt), Cleo (kein Bereich)" for the status line."""
         return ", ".join(f"{student.display_name} ({self._absence_text(student)})" for student in students)
 
-    def _go_to_correction_task(self, code: str) -> None:
+    def _go_to_correction_task(self, code: str, *, cursor: int | None = None) -> None:
         """Switch to task ``code``: save the current task's entries, then show all regions of ``code``.
 
-        A person without the new task is left for the next one who has it. A code that is not a task, or the current one, changes nothing.
+        A person without the new task is left for the next one who has it, unless ``cursor``
+        says whom to show (the place of an undone step). A code that is not a task, or the
+        current one, changes nothing.
         """
         if not self._correction_mode_active or code == self._correction_task_code:
             return
@@ -171,7 +177,10 @@ class MainWindowCorrectionNavigationMixin:
             return
         self._commit_points_if_possible()
         self._correction_task_code = code
-        self._start_task_with_present_person()
+        if cursor is None:
+            self._start_task_with_present_person()
+        else:
+            self._set_correction_cursor(cursor)
         self._on_correction_task_switched()
         self._refresh_correction_nav_dropdowns()
         self._focus_first_input_field()
@@ -201,10 +210,8 @@ class MainWindowCorrectionNavigationMixin:
         self._cancel_supersymbol_filter()
         self._commit_points_if_possible()
         direction = -1 if cursor < self._correction_cursor else 1  # before wrapping: -1 → back, n → forward
-        self._correction_cursor = cursor % len(self._correction_student_indices)
-        self._student_cursor = self._correction_student_indices[self._correction_cursor]
+        self._set_correction_cursor(cursor)
         self._mark_selection.clear()
-        self._refresh_active_student_label()
         self._refresh_correction_task_meta(load_saved_points=True)
         self._render_correction_preview()
         if stick_to_bottom:

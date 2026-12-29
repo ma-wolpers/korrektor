@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from app_fake import AppWithoutOpenExam
+
 from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
 from korrektor.adapters.gui import ui_intent_controller as uic_module
 from korrektor.adapters.gui.main_window import CorrectionTemplate, MainWindow
@@ -26,7 +28,7 @@ def _no_real_dialogs(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(uic_module.messagebox, "showinfo", lambda *args, **kwargs: None)
 
 
-class _FakeApp:
+class _FakeApp(AppWithoutOpenExam):
     """Minimal stand-in for MainWindow: only what UiIntentController calls here."""
 
     def __init__(self) -> None:
@@ -132,7 +134,7 @@ def test_unknown_person_or_task_rejects_everything(tmp_path: Path) -> None:
     assert controller.set_persons_tasks_finished_immediate(exam=before, student_ids=["alice", "nobody"], task_codes=["1A"], is_finished=True) is None
     assert controller.set_persons_tasks_finished_immediate(exam=before, student_ids=["bob"], task_codes=["9Z"], is_finished=True) is None
     assert _pairs(_reload(controller)) == {("alice", "1A")}
-    assert controller.undo_label() == "Aufgabe 1A als fertig markiert"
+    assert controller.undo_label() == "Als fertig markiert („Mathe“, Alice, 1A)"
 
 
 def test_duplicate_student_ids_are_deduplicated(tmp_path: Path) -> None:

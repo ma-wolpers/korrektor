@@ -4,6 +4,7 @@ from typing import Sequence
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.models import ExamProject, PersonTaskCompletion
+from korrektor.core.domain.step_place import StepPlace
 
 
 class UiIntentControllerCompletionMixin:
@@ -89,16 +90,14 @@ class UiIntentControllerCompletionMixin:
         updated = self._deps.exam_repository.load_exam(exam_file)
         label = ", ".join(codes)
         state = "fertig" if is_finished else "offen"
-        if len(target_ids) == 1:
-            description = f"Aufgabe {label} als {state} markiert"
-        else:
-            description = f"Aufgabe {label}: {len(target_ids)} Personen als {state} markiert"
         self._record_exam_payload_action(
-            description=description,
+            description=f"Als {state} markiert",
             exam_id=updated.exam_id,
             before_payload=before_payload,
             after_payload=updated.to_dict(),
+            place=StepPlace(updated.exam_id, tuple(target_ids), tuple(codes)),
         )
         self.refresh_exam_overview()
-        self._app.set_status(description)
+        whom = "" if len(target_ids) == 1 else f": {len(target_ids)} Personen"
+        self._app.set_status(f"Aufgabe {label}{whom} als {state} markiert")
         return updated

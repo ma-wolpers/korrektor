@@ -33,6 +33,8 @@ class UiIntentControllerSupersymbolMixin:
         (`MainWindow._enable_selected_annotation_sync`), with the
         score-filtered student set as the clone target instead of the
         current correction student list. Persons whose scan lacks the page get none.
+        Saved like every other change of marks (`_save_annotation_mutation_immediate`):
+        if that fails, no mark stays behind.
         """
         if not matched_student_ids:
             return None
@@ -51,16 +53,8 @@ class UiIntentControllerSupersymbolMixin:
             return None
         exam.pdf_annotations.extend(clones)
 
-        exam_file = self._save_exam_guarded(exam)
-        if exam_file is None:
+        updated = self._save_annotation_mutation_immediate(exam=exam, description="Supersymbol gesetzt", before_payload=before_payload)
+        if updated is None:
             return None
-        updated = self._deps.exam_repository.load_exam(exam_file)
-        self._record_exam_payload_action(
-            description=f"Supersymbol gesetzt ({len(clones)} Personen)",
-            exam_id=updated.exam_id,
-            before_payload=before_payload,
-            after_payload=updated.to_dict(),
-        )
-        self.refresh_exam_overview()
         self._app.set_status(f"Supersymbol für {len(clones)} Person(en) gesetzt")
         return updated

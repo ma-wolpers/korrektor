@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Callable
 
+from korrektor.core.domain.step_place import StepPlace
+
 
 @dataclass(frozen=True, slots=True)
 class StepPart:
@@ -79,6 +81,9 @@ class HistoryAction:
     drafts_only: bool = False
     """The step changed only open Zuschnitt drafts, which exist in the window alone; it is dropped
     together with them (`UndoHistory.discard`)."""
+    place: StepPlace | None = None
+    """Where in the exam a step of the correction was made; undo and redo name it and go there. ``None`` for
+    everything that has no such place (exam details, Zuschnitt, grading scale, ...)."""
 
 
 class UndoHistory:

@@ -7,6 +7,8 @@ from pathlib import Path
 from bw_gui.files import atomic_write_bytes, delete_file, query, read_bytes
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.undo import HistoryAction, StepPart, UndoHistory, UndoScope
+from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.step_place import StepPlace
 
 
 @dataclass(frozen=True)
@@ -65,9 +67,34 @@ class UiIntentControllerHistoryMixin:
         return self._label_of_next(_REDO)
 
     def _label_of_next(self, direction: _Direction) -> str | None:
-        """Description of the step undo/redo would run now (menu text)."""
+        """Name of the step undo/redo would run now (menu text)."""
         step = self._next_step(direction)
-        return None if step is None else step[1].description
+        return None if step is None else self._step_text(step[1])
+
+    def _step_text(self, action: HistoryAction) -> str:
+        """What the step did and where: "Punkte gesetzt (Anna, 1A)".
+
+        The one text for status line, menu and questions. A step of an exam that is
+        not open names the exam first, since nothing on the screen shows it.
+        """
+        place = action.place
+        if place is None:
+            return action.description
+        exam, is_open = self._app.open_exam(), True
+        if exam is None or exam.exam_id != place.exam_id:
+            exam, is_open = self._stored_exam(place.exam_id), False
+        if exam is None:
+            return action.description
+        where = ", ".join(part for part in ("" if is_open else f"„{exam.exam_name}“", place.text(exam)) if part)
+        return f"{action.description} ({where})" if where else action.description
+
+    def _stored_exam(self, exam_id: str) -> ExamProject | None:
+        """The exam with this id from its folder, ``None`` if it cannot be read (then a text does without it)."""
+        exam_file = self._deps.exam_repository.exam_file_for_id(exam_id)
+        try:
+            return None if exam_file is None else self._deps.exam_repository.load_exam(exam_file)
+        except (ValueError, OSError):
+            return None
 
     def undo(self) -> bool:
         """Undo the newest step the open view allows; ``False`` if there is none, it was declined or it failed."""
@@ -78,7 +105,7 @@ class UiIntentControllerHistoryMixin:
         return self._run_next(_REDO)
 
     def _run_next(self, direction: _Direction) -> bool:
-        """Run `_next_step`: ask first where needed, report failures, refresh the view and name the step in the status line."""
+        """Run `_next_step`: ask first where needed, report failures, refresh the view, go to the step's place and name it."""
         step = self._next_step(direction)
         if step is None:
             self._app.set_status(self._nothing_text(direction))
@@ -93,7 +120,9 @@ class UiIntentControllerHistoryMixin:
             messagebox.showerror(f"{direction.title} nicht möglich", str(exc))
             return False
         self._refresh_after_history_action(context=action.context)
-        self._app.set_status(f"{direction.done}: {action.description}")
+        if action.place is not None:
+            self._app.show_step_place(action.place)
+        self._app.set_status(f"{direction.done}: {self._step_text(action)}")
         return True
 
     def _nothing_text(self, direction: _Direction) -> str:
@@ -113,7 +142,7 @@ class UiIntentControllerHistoryMixin:
         beyond_own_steps = self._undo_scope() is not None and history is self._deps.undo_history
         if not beyond_own_steps:
             return action.confirm_text
-        return f"{direction.title}: {action.description}\n\n{action.confirm_text or 'Fortfahren?'}"
+        return f"{direction.title}: {self._step_text(action)}\n\n{action.confirm_text or 'Fortfahren?'}"
 
     def _refresh_after_history_action(self, *, context: str) -> None:
         """Refresh the UI after an undo/redo, using the strategy the action's `context` calls for.
@@ -148,6 +177,7 @@ class UiIntentControllerHistoryMixin:
         confirm_text: str | None = None,
         scan_exam_id: str | None = None,
         drafts_only: bool = False,
+        place: StepPlace | None = None,
     ) -> None:
         """Push one step onto the app-wide history; the arguments are the fields of `HistoryAction`."""
         self._deps.undo_history.push(
@@ -159,6 +189,7 @@ class UiIntentControllerHistoryMixin:
                 confirm_text=confirm_text,
                 scan_exam_id=scan_exam_id,
                 drafts_only=drafts_only,
+                place=place,
             )
         )
 
@@ -199,6 +230,7 @@ class UiIntentControllerHistoryMixin:
         context: str = "content",
         beside: StepPart | None = None,
         first: StepPart | None = None,
+        place: StepPlace | None = None,
     ) -> None:
         """Push one undo/redo entry that replays the given exam JSON snapshots.
 
@@ -216,6 +248,8 @@ class UiIntentControllerHistoryMixin:
         `beside` runs after the file was written, in both directions: an open
         draft that became a region with this step comes back on undo. `first`
         runs before it and may refuse the whole step (`StepPart.before`).
+
+        `place` is where the correction made the change (`HistoryAction.place`).
         """
         # The snapshot itself says where the exam lives (folder_path is always
         # the folder the exam was loaded from), so no registry lookup is needed.
@@ -232,4 +266,4 @@ class UiIntentControllerHistoryMixin:
         )
         if first is not None:
             step = first.before(step)
-        self._record_history_action(description=description, undo=step.undo, redo=step.redo, context=context)
+        self._record_history_action(description=description, undo=step.undo, redo=step.redo, context=context, place=place)

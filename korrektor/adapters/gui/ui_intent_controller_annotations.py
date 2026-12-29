@@ -10,6 +10,7 @@ from korrektor.core.domain.annotation_sync import build_annotation_clones, sync_
 from korrektor.core.domain.mark_labels import counted_marks
 from korrektor.core.domain.mark_transform import Orientation, clamp_mark_size
 from korrektor.core.domain.models import ExamProject, PdfAnnotation
+from korrektor.core.domain.step_place import StepPlace
 
 MarkStyleChange = dict[str, Any]
 """New values by field name of `PdfAnnotation`."""
@@ -60,6 +61,7 @@ class UiIntentControllerAnnotationsMixin:
         it is one step for Strg+Z. If saving fails, the marks of ``before_payload`` come
         back, nothing is recorded and the user gets a message, so an unsaved change never
         stays on screen. A caller must not change anything but the marks therefore.
+        The place of the step comes from comparing both snapshots, no caller names it.
         """
         try:
             exam_file = self._deps.exam_repository.save_exam(exam)
@@ -69,11 +71,13 @@ class UiIntentControllerAnnotationsMixin:
             messagebox.showerror("Speichern fehlgeschlagen", f"Markierung konnte nicht gespeichert werden: {exc}")
             return None
 
+        after_payload = updated.to_dict()
         self._record_exam_payload_action(
             description=description,
             exam_id=updated.exam_id,
             before_payload=before_payload,
-            after_payload=updated.to_dict(),
+            after_payload=after_payload,
+            place=StepPlace.of_marks(updated, before_payload, after_payload),
         )
         self.refresh_exam_overview()
         return updated

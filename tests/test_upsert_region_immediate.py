@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from app_fake import AppWithoutOpenExam
+
 from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
 from korrektor.adapters.gui import ui_intent_controller as uic_module
 from korrektor.adapters.gui.ui_intent_controller import UiIntentController
@@ -21,7 +23,7 @@ def dialogs(monkeypatch: pytest.MonkeyPatch) -> dict:
     return seen
 
 
-class _FakeApp:
+class _FakeApp(AppWithoutOpenExam):
     def __init__(self) -> None:
         self.status_messages: list[str] = []
 

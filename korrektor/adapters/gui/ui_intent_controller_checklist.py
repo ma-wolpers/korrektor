@@ -9,6 +9,11 @@ from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.blattwerk_catalog import CatalogTask, points_text
 from korrektor.core.domain.expectation_scoring import awarded, checklist_problem, is_counted, max_count, with_count
 from korrektor.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, ExamProject, TaskDefinition
+from korrektor.core.domain.step_place import StepPlace
+
+
+_TICK_DESCRIPTIONS = {True: "Erwartung abgehakt", False: "Häkchen entfernt"}
+"""Undo step of a tick set or removed; for whom and in which task is said by its `StepPlace`."""
 
 
 @dataclass(frozen=True)
@@ -73,7 +78,7 @@ class UiIntentControllerChecklistMixin:
         ticked = index not in stored
         return self._save_person_ticks(
             exam=exam, task=task, entry=entry, student_id=student_id, ticks=with_count(stored, index, int(ticked)),
-            description=f"{'Erwartung abgehakt' if ticked else 'Häkchen entfernt'}: {task.code}",
+            description=_TICK_DESCRIPTIONS[ticked],
         )
 
     def set_expectation_count_immediate(
@@ -96,7 +101,7 @@ class UiIntentControllerChecklistMixin:
         stored = exam.expectation_ticks.get(student_id, {}).get(task.code, [])
         return self._save_person_ticks(
             exam=exam, task=task, entry=entry, student_id=student_id, ticks=with_count(stored, index, count),
-            description=f"Abzug {count}× gezählt: {task.code}",
+            description=f"Abzug {count}× gezählt",
         )
 
     def _save_person_ticks(
@@ -146,9 +151,7 @@ class UiIntentControllerChecklistMixin:
         result = BulkTickResult(changed=len(new_ticks), skipped_hand_points=hand)
         if not new_ticks:
             return exam, result
-        verb = "abgehakt" if ticked else "entfernt"
-        description = f"Erwartung {task.code} bei {len(new_ticks)} Personen {verb}"
-        return self._save_ticks(exam=exam, task=task, entry=entry, new_ticks=new_ticks, description=description), result
+        return self._save_ticks(exam=exam, task=task, entry=entry, new_ticks=new_ticks, description=_TICK_DESCRIPTIONS[ticked]), result
 
     def _checklist_target(
         self, *, exam: ExamProject, task_code: str, index: int, student_ids: Sequence[str]
@@ -202,5 +205,6 @@ class UiIntentControllerChecklistMixin:
             score_file=score_file,
             csv_snapshots=(before_csv, after_csv),
             exam_payloads=(exam_file, before_payload, updated.to_dict()),
+            place=StepPlace(updated.exam_id, tuple(new_ticks), (task.code,)),
         )
         return updated
