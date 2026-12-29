@@ -82,6 +82,9 @@ class TestGoldenBytes:
                 "correction_panel_layout": None,
                 "correction_panel_collapsed": None,
                 "correction_panel_tab": None,
+                "correction_bar_side": None,
+                "correction_bar_pinned": None,
+                "correction_bar_last_used": {},
                 "retention": {},
             }
         )

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import base64
 
-from korrektor.adapters.gui.main_window_correction_marker_palette import palette_icon_png
+from korrektor.adapters.gui.mark_pictures import mark_picture_png
 
 from bw_gui.runtime import ui, widgets
 
@@ -52,7 +52,7 @@ class MainWindowEvaluationSymbolsMixin:
             widgets.Label(frame, text="In dieser Klausur wurden noch keine Symbole mit fester Bedeutung gesetzt.", style="Muted.TLabel").pack(anchor=ui.W)
             return
         for index, usage in enumerate(usages):
-            png = palette_icon_png(usage.content, self._default_annotation_color_hex)
+            png = mark_picture_png(usage.content, self._default_annotation_color_hex)
             photo = ui.PhotoImage(master=self.tk_root, data=base64.b64encode(png).decode("ascii"), format="png")
             self._evaluation_photos[f"symbol_{index}"] = photo
             # Fixed icon column, so every text starts at the same x whatever the icon's width.

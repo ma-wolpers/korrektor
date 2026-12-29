@@ -37,7 +37,7 @@ def test_save_and_reload_custom_exam_index_dir(tmp_path: Path) -> None:
         default_exam_index_dir=default_index,
     )
 
-    repository.save_exam_index_dir(custom_index)
+    repository.change(exam_index_dir=custom_index)
     settings = repository.load()
 
     assert settings.exam_index_dir == custom_index.resolve()
@@ -46,7 +46,7 @@ def test_save_and_reload_custom_exam_index_dir(tmp_path: Path) -> None:
     assert settings.default_annotation_pdf_font_size == 14.0
 
 
-def test_save_exam_index_dir_keeps_annotation_defaults(tmp_path: Path) -> None:
+def test_changing_the_index_dir_keeps_annotation_defaults(tmp_path: Path) -> None:
 
     base_dir = tmp_path / "repo"
     base_dir.mkdir(parents=True)
@@ -68,7 +68,7 @@ def test_save_exam_index_dir_keeps_annotation_defaults(tmp_path: Path) -> None:
         )
     )
 
-    repository.save_exam_index_dir(second_index)
+    repository.change(exam_index_dir=second_index)
     settings = repository.load()
 
     assert settings.exam_index_dir == second_index.resolve()
@@ -88,12 +88,14 @@ def test_correction_panel_arrangement_round_trips_and_survives_other_saves(tmp_p
     repository = JsonAppSettingsRepository(app_name="korrektor-test", base_dir=base_dir, default_exam_index_dir=base_dir / ".idx")
     repository.save(AppRuntimeSettings(exam_index_dir=tmp_path / "index-a", default_annotation_color="#ff4fa3"))
 
-    repository.save_correction_panel(layout="tabs", collapsed=("marks", "supersymbol"), tab="selection")
-    repository.save_exam_index_dir(tmp_path / "index-b")
+    repository.change(correction_panel_layout="tabs", correction_panel_collapsed=("marks", "supersymbol"), correction_panel_tab="selection")
+    repository.change(correction_bar_side="left", correction_bar_pinned="arrows", correction_bar_last_used={"arrows": "swap_h"})
+    repository.change(exam_index_dir=tmp_path / "index-b")
     settings = repository.load()
     assert (settings.correction_panel_layout, settings.correction_panel_collapsed, settings.correction_panel_tab) == (
         "tabs", ("marks", "supersymbol"), "selection",
     )
+    assert (settings.correction_bar_side, settings.correction_bar_pinned, settings.correction_bar_last_used) == ("left", "arrows", {"arrows": "swap_h"})
     assert settings.default_annotation_color == "#ff4fa3"
 
     fresh = JsonAppSettingsRepository(app_name="korrektor-test2", base_dir=base_dir, default_exam_index_dir=base_dir / ".idx")

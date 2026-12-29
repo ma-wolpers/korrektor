@@ -14,7 +14,6 @@ from korrektor.core.domain.mark_geometry import BoxExtent
 from korrektor.core.domain.mark_hit import is_hit
 from korrektor.core.domain.mark_order import bottom_to_top
 from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, Resize, is_highlight
-from korrektor.core.domain.mark_tools import MARK_TOOLS
 from korrektor.core.domain.models import PdfAnnotation
 from korrektor.infrastructure.pdf.mark_stamps import add_mark_stamp
 from korrektor.infrastructure.rendering.mark_blend import PageImages, multiplied
@@ -157,8 +156,3 @@ def test_a_tiny_shape_is_hit_everywhere_and_a_text_that_reads_like_a_symbol_is_a
     assert is_hit("symbol", "sym:frame", (0, 0), (9, 9), margin=2.0, rim=5.0)
     assert is_hit("symbol", "sym:circle", (0, 0), (9, 9), margin=2.0, rim=5.0)
     assert is_hit("text", "sym:circle", (49, 19), (100, 40), margin=2.0, rim=5.0)
-
-
-def test_the_palette_separates_signs_from_what_is_drawn():
-    drawing = {tool.key for tool in MARK_TOOLS if tool.draws}
-    assert drawing == {"arrow_straight", "strike", "wavy", "highlight", "frame", "circle", "underline", "bracket", "ink", "text"}

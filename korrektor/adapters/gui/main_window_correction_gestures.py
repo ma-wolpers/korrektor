@@ -64,6 +64,7 @@ class MainWindowCorrectionGesturesMixin:
         """
         if not self._correction_mode_active:
             return None
+        self._tool_bar.close_drawer()  # this press is used up here, so the bar never sees it
         ended_text = self._leave_mark_text()
         self._correction_canvas.focus_set()
         self._mark_gesture = None

@@ -69,10 +69,10 @@ class MainWindowCorrectionStepsMixin:
     def _show_correction_step(self, step: str) -> None:
         """Arrange title, header dropdowns and form blocks for ``step`` (no rendering, no saving).
 
-        Schritt 1 shows "Aufgabe" and the modules "Bewerten" (points/comment),
-        "Markierungen" with the symbol grid and "Supersymbol"; Schritt 2 shows
-        "Seite" and the module "Ergebnisse eintragen" instead. Colour and the
-        module "Auswahl" stay in both steps. Only module visibility changes
+        Schritt 1 shows "Aufgabe", the modules "Bewerten" (points/comment) and
+        "Supersymbol" and the tools on the bar; Schritt 2 shows "Seite" and the
+        module "Ergebnisse eintragen" instead. The colours and the module
+        "Auswahl" stay in both steps. Only module visibility changes
         (`set_module_hidden`), never the user's arrangement.
         """
         self._correction_step = step
@@ -90,5 +90,5 @@ class MainWindowCorrectionStepsMixin:
         panel.set_module_hidden(MODULE_GRADE, results)
         panel.set_module_hidden(MODULE_SUPERSYMBOL, results)
         panel.set_module_hidden(MODULE_RESULTS, not results)
-        self._show_marker_palette(not results)
+        self._show_tools_on_bar(not results)
         self._refresh_correction_cursor()

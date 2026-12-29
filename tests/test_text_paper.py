@@ -60,7 +60,7 @@ def test_in_the_pdf_writing_below_fades_and_no_grey_line_surrounds_it(rotation):
     assert abs(numpy.median(left[left > 128]) - 255 * TEXT_PAPER_OPACITY) <= 4
 
 
-# -- the box in the module "Markierungen" ------------------------------------------------
+# -- the box in the drawer "Text" ------------------------------------------------
 
 
 def _text(name: str, **fields) -> PdfAnnotation:
@@ -71,6 +71,13 @@ def _text(name: str, **fields) -> PdfAnnotation:
 def _select(window, *names: str) -> None:
     window._mark_selection.select(*names)
     window._render_correction_annotations()
+
+
+@pytest.fixture(autouse=True)
+def _open_text_drawer(request):
+    """The box is there while the drawer is open."""
+    if "correction" in request.fixturenames:
+        request.getfixturevalue("correction")._tool_bar.open_drawer("text")
 
 
 def _box(window) -> tuple[bool, bool]:
@@ -106,6 +113,7 @@ def test_a_new_text_gets_it_also_if_ticked_while_typing(correction):
     correction._set_correction_marker_tool("text")
     Mouse(correction).click((140.0, 130.0))
     correction._mark_text_editor.field.set("Einheit")
+    correction._tool_bar.open_drawer("text")
     correction._text_paper_box.invoke()
     (typed,) = correction._current_exam.pdf_annotations
     assert typed.content == "Einheit" and typed.text_paper and not correction._mark_text_editor.is_open

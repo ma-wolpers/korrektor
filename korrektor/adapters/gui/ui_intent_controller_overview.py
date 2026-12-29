@@ -19,7 +19,7 @@ _SOURCE_SPLIT = "split"
 class UiIntentControllerOverviewMixin:
     def _apply_exam_index_dir(self, target: Path) -> None:
         """Switch the Klausurliste folder; legacy exam files found there are migrated into their folders."""
-        self._deps.settings_repository.save_exam_index_dir(target)
+        self._deps.settings_repository.change(exam_index_dir=target)
         self._deps.exam_repository.set_index_root(target)
         report = self._deps.exam_repository.migrate_legacy_index()
         self._app.on_exam_index_dir_changed(target)

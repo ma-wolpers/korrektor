@@ -7,7 +7,7 @@ from test_correction_segments_tk import correction  # noqa: F401  (fixture)
 from tk_test_support import FOCUS_ONLY
 
 from korrektor.adapters.gui.main_window_correction_form import typed_points
-from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_KEY
+from korrektor.core.domain.mark_tools import TOOLS
 from bw_gui.testing.keys import press_key
 
 SHIFT, CAPS_LOCK, CONTROL = 0x1, 0x2, 0x4
@@ -22,13 +22,13 @@ def test_no_shortcut_conflicts(correction):
     assert correction._runtime_shortcuts.find_conflicts() == []
 
 
-@pytest.mark.parametrize("symbol", MARK_SYMBOLS, ids=lambda s: s.key)
-def test_every_symbol_letter_selects_its_symbol_on_the_canvas(correction, symbol):
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda tool: tool.key)
+def test_every_letter_chooses_its_tool_on_the_canvas(correction, tool):
     window = correction
-    window._set_correction_marker_tool("check" if symbol.key != "check" else "wrong")
-    state = SHIFT if symbol.shortcut.isupper() else 0
-    assert _press(window._correction_canvas, symbol.shortcut.lower() if state else symbol.shortcut, state)
-    assert window._correction_tool.key == symbol.key
+    window._set_correction_marker_tool("check" if tool.key != "check" else "wrong")
+    state = SHIFT if tool.shortcut.isupper() else 0
+    assert _press(window._correction_canvas, tool.shortcut.lower() if state else tool.shortcut, state)
+    assert window._correction_tool is tool and window._status_var.get() == f"Werkzeug: {tool.label}"
 
 
 def test_t_and_shift_t_differ_and_caps_lock_does_not_count(correction):
@@ -121,7 +121,7 @@ def test_space_and_ctrl_space_on_an_ordinary_focused_button_stay_native(correcti
     """Tk activates a focused ttk.Button on Space and on Ctrl+Space; the app shortcuts step aside."""
     window = correction
     clicks = _record_switch_clicks(window, monkeypatch)
-    button = window._marker_palette_buttons["check"]
+    button = window._tool_bar.tile("check")
     assert not press_key(button, "space", char=" ")
     assert not press_key(button, "space", char=" ", state=CONTROL)
     assert clicks == []
@@ -201,13 +201,6 @@ def test_arrows_select_the_points_of_the_next_person_so_digits_replace_them(corr
 @pytest.mark.parametrize(("stored", "shown"), [("2.00", "2"), ("10.00", "10"), ("0.00", "0"), ("1.50", "1,5"), ("0.25", "0,25"), ("", ""), ("?", "?")])
 def test_stored_points_are_shown_as_typed(stored, shown):
     assert typed_points(stored) == shown
-
-
-def test_symbol_tooltips_name_the_shortcut(correction):
-    window = correction
-    window._set_correction_marker_tool("swap_v")
-    assert "Umschalt+T" in window._correction_marker_info_var.get()
-    assert SYMBOL_BY_KEY["swap_v"].shortcut == "T"
 
 
 @pytest.mark.parametrize("handler", ["_on_correction_points_commit", "_on_correction_points_escape"])

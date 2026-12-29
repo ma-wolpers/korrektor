@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from dataclasses import replace
 
 from bw_gui.dialogs import (
     APPEARANCE_KEYS,
@@ -123,9 +122,8 @@ class MainWindowAppearanceMixin:
         self._persist_appearance()
 
     def _persist_appearance(self) -> None:
-        """Schreibt nur ``appearance`` zurück; alle anderen gespeicherten Werte bleiben (``replace`` auf ``load``)."""
-        repository = self.deps.settings_repository
+        """Schreibt nur ``appearance`` zurück; alle anderen gespeicherten Werte bleiben."""
         try:
-            repository.save(replace(repository.load(), appearance=dict(self._appearance)))
+            self.deps.settings_repository.change(appearance=dict(self._appearance))
         except Exception:  # noqa: BLE001 - Darstellung speichern darf weder Theme-Wechsel noch Schließen stören
             LOG.exception("Darstellung konnte nicht gespeichert werden")

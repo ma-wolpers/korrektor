@@ -33,6 +33,11 @@ class AppRuntimeSettings:
     correction_panel_layout: str | None = None
     correction_panel_collapsed: tuple[str, ...] | None = None
     correction_panel_tab: str | None = None
+    # Tool bar beside the exam page: its side, the pinned drawer, and the sign each group shows.
+    # Raw values as well, None/empty = never stored.
+    correction_bar_side: str | None = None
+    correction_bar_pinned: str | None = None
+    correction_bar_last_used: dict[str, object] = field(default_factory=dict)
     # Section "Löschfristen" as raw values; keys and defaults live only in stammbuch.retention.
     retention: dict[str, object] = field(default_factory=dict)
 
@@ -170,14 +175,16 @@ class JsonAppSettingsRepository:
             correction_panel_layout=raw_panel_key(raw.get("correction_panel_layout")),
             correction_panel_collapsed=raw_panel_keys(raw.get("correction_panel_collapsed")),
             correction_panel_tab=raw_panel_key(raw.get("correction_panel_tab")),
+            correction_bar_side=raw_panel_key(raw.get("correction_bar_side")),
+            correction_bar_pinned=raw_panel_key(raw.get("correction_bar_pinned")),
+            correction_bar_last_used=raw_scalars(raw.get("correction_bar_last_used")),
             retention=raw_scalars(raw.get("retention")),
         )
 
     def save(self, settings: AppRuntimeSettings) -> AppRuntimeSettings:
         """Write all runtime settings atomically (Scan-Werkstatt steps, raw appearance, raw export settings and correction panel included).
 
-        Callers that change only some values pass ``dataclasses.replace(load(), ...)``
-        (see `save_exam_index_dir`), so a value they do not know is never dropped.
+        Callers that change only some values use `change`, so a value they do not know is never dropped.
         """
         normalized = ensure_dir(query.real_path(settings.exam_index_dir))
         payload = {
@@ -194,6 +201,9 @@ class JsonAppSettingsRepository:
                 list(settings.correction_panel_collapsed) if settings.correction_panel_collapsed is not None else None
             ),
             "correction_panel_tab": raw_panel_key(settings.correction_panel_tab),
+            "correction_bar_side": raw_panel_key(settings.correction_bar_side),
+            "correction_bar_pinned": raw_panel_key(settings.correction_bar_pinned),
+            "correction_bar_last_used": raw_scalars(settings.correction_bar_last_used),
             "retention": raw_scalars(settings.retention),
         }
         atomic_write_json(self._settings_file, payload)
@@ -209,14 +219,11 @@ class JsonAppSettingsRepository:
             export_locked_target_policy=payload["export_locked_target_policy"],
         )
 
-    def save_exam_index_dir(self, exam_index_dir: Path) -> AppRuntimeSettings:
-        """Change only the exam index folder, keeping every other stored setting."""
-        return self.save(replace(self.load(), exam_index_dir=exam_index_dir))
+    def change(self, **values: object) -> AppRuntimeSettings:
+        """Store only these fields of `AppRuntimeSettings`, keeping every other stored setting.
 
-    def save_correction_panel(
-        self, *, layout: str, collapsed: tuple[str, ...], tab: str | None
-    ) -> AppRuntimeSettings:
-        """Store how the user arranged the correction panel, keeping every other stored setting."""
-        return self.save(
-            replace(self.load(), correction_panel_layout=layout, correction_panel_collapsed=tuple(collapsed), correction_panel_tab=tab)
-        )
+        Writes nothing if they are stored so already.
+        """
+        stored = self.load()
+        changed = replace(stored, **values)
+        return stored if changed == stored else self.save(changed)

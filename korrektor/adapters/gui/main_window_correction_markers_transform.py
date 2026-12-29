@@ -187,7 +187,7 @@ class MainWindowCorrectionMarkersTransformMixin:
             content,
             student_pdf=student.pdf_filename,
             page_number=segment.page_number,
-            color_hex=self._current_marker_color_hex(),
+            color_hex=self._mark_color_hex,
             x=pdf_pos[0],
             y=pdf_pos[1],
             task_code=task_code or "",

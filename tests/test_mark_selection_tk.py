@@ -145,8 +145,7 @@ def test_commands_change_all_of_them_in_one_step(three):
     three._reorient_selected_correction_annotation(flipped_horizontally, mirrors=True)
     assert [_saved_mark(three, name).mirrored for name in "abth"] == [True, False, False, True]
     assert "Texte nicht" in three._status_var.get()
-    three._correction_marker_color_name_var.set("Blau")
-    MainWindowCorrectionMarkersMixin._on_correction_marker_color_changed(three, None)
+    MainWindowCorrectionMarkersMixin._choose_mark_color(three, "#1d4ed8")
     assert [_saved_mark(three, name).color_hex for name in "abth"] == ["#1d4ed8", "#d62828", "#1d4ed8", "#1d4ed8"]
     assert _steps(three) == 4
     assert three._delete_selected_correction_annotation() and [mark.annotation_id for mark in three._current_exam.pdf_annotations] == ["b", "c"]

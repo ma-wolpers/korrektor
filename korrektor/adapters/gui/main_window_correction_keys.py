@@ -3,7 +3,7 @@
 Where each key works (the bindings themselves are declared centrally in
 ``main_window_shortcut_table.py``; this mixin holds the handlers and the gating):
 
-* **Tool letters** (``MarkTool.shortcut``: symbols and text; ``t`` vs. Shift+``T`` are
+* **Tool letters** (``shortcut`` of each of the `TOOLS`; ``t`` vs. Shift+``T`` are
   different keys), **digits**, **Space** ("Fertig korrigiert") and **Ctrl+Space**
   ("Aufgabe: alle als fertig markieren") fire on the canvas, the window and in the
   points field - never in the comment field or any other text field (the app-level
@@ -29,9 +29,8 @@ Where each key works (the bindings themselves are declared centrally in
 
 from __future__ import annotations
 
-from korrektor.adapters.gui.main_window_correction_marker_palette import shortcut_display
 from korrektor.adapters.gui.ui_intents import UiIntent
-from korrektor.core.domain.mark_tools import MARK_TOOLS
+from korrektor.core.domain.mark_tools import TOOL_BY_KEY, TOOLS
 
 from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.key_spec import KeySpec
@@ -88,11 +87,11 @@ class MainWindowCorrectionKeysMixin:
         return focus is self._correction_comment_entry or (field is not None and focus is field.text)
 
     def _on_marker_tool_key(self, tool_key: str):
-        """Symbol shortcut: make ``tool_key`` the current symbol (status line names it)."""
+        """Tool letter: make this the current tool (status line names it)."""
         if not self._correction_keys_active():
             return None
         self._set_correction_marker_tool(tool_key)
-        self._status_var.set(self._correction_marker_info_var.get())
+        self._status_var.set(f"Werkzeug: {TOOL_BY_KEY[tool_key].label}")
         return EventResult.HANDLED
 
     def _on_digit_key(self, digit: str):
@@ -138,7 +137,7 @@ class MainWindowCorrectionKeysMixin:
         rows: list[tuple[KeySpec, str, object]] = [
             (KeySpec.char(tool.shortcut), f"correction.points.tool.{tool.key}",
              lambda _e, key=tool.key: self._on_marker_tool_key(key))
-            for tool in MARK_TOOLS
+            for tool in TOOLS
         ]
         rows.append((SPACE, "correction.points.toggle_finished", self._on_space_key))
         rows.append((CTRL_SPACE, "correction.points.toggle_finished_all", self._on_ctrl_space_key))
@@ -153,10 +152,10 @@ class MainWindowCorrectionKeysMixin:
                 (bw-gui handlers receive only the ``KeyEvent``).
         """
         common = {"modes": (UI_MODE_PREVIEW,), "allow_when_text_input": False, "applies_when": self._correction_hotkey_applies}
-        for tool in MARK_TOOLS:
+        for tool in TOOLS:
             bind(KeySpec.char(tool.shortcut), lambda _e, key=tool.key: self._on_marker_tool_key(key),
                  binding_id=f"correction.tool.{tool.key}", intent=UiIntent.CORRECTION_SELECT_MARKER_TOOL,
-                 description=f"Markierung: {tool.label} ({shortcut_display(tool.shortcut)})", **common)
+                 description=f"Werkzeug: {tool.label}", **common)
         for digit in DIGITS:
             bind(KeySpec.char(digit), lambda _e, digit=digit: self._on_digit_key(digit),
                  binding_id=f"correction.digit.{digit}", intent=UiIntent.CORRECTION_DIGIT_TO_POINTS, **common)

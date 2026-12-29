@@ -29,6 +29,7 @@ class MainWindowCorrectionContextMenuMixin:
         """
         if not self._correction_mode_active or self._supersymbol_filter_active or self._mark_gesture is not None:
             return None
+        self._tool_bar.close_drawer()
         self._leave_mark_text()
         self._correction_canvas.focus_set()
         x, y = self._correction_canvas_point(event)

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from korrektor.adapters.gui.mark_layer import MarkLayer
-from korrektor.core.domain.mark_colors import MARK_COLORS, mark_color, mark_color_name
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_labels import counted_marks
 from korrektor.core.domain.models import PdfAnnotation
@@ -13,10 +12,10 @@ from bw_gui.widgets import TransformFrame
 
 
 class MainWindowCorrectionMarkersMixin:
-    """The correction canvas with its right column, and the colour of marks and the background of texts."""
+    """The correction canvas with the tool bar and the right column, and the colour of marks and the background of texts."""
 
     def _build_correction_view_canvas(self) -> None:
-        """Canvas (left) and module column (right) of the correction view."""
+        """Canvas with the tool bar beside it (left) and module column (right) of the correction view."""
         correction_split = widgets.PanedWindow(self._correction_view, orient=ui.HORIZONTAL)
         correction_split.pack(fill=ui.BOTH, expand=True)
 
@@ -30,7 +29,7 @@ class MainWindowCorrectionMarkersMixin:
 
         self._correction_canvas = ui.Canvas(correction_canvas_panel, width=520, height=360)
         theme_canvas(self._correction_canvas, self._tooltip_theme_key)
-        self._correction_canvas.pack(fill=ui.BOTH, expand=True)
+        self._build_correction_tool_bar(correction_canvas_panel)
         self._mark_layer = MarkLayer(self._correction_canvas)
         self._mark_frame = TransformFrame(self._correction_canvas)
         self._build_mark_text_editor()
@@ -49,12 +48,10 @@ class MainWindowCorrectionMarkersMixin:
         )
         bind_click(self._correction_canvas, self._on_correction_canvas_menu, button=Button.SECONDARY)
 
-    def _on_correction_marker_color_changed(self, _event: object) -> None:
-        """A colour was chosen: use it for new marks and give it to the selected ones."""
-        color_hex = mark_color(self._correction_marker_color_name_var.get())
-        self._correction_marker_color_name_var.set(mark_color_name(color_hex))
-        self._refresh_marker_palette_icons()
-
+    def _choose_mark_color(self, color_hex: str) -> None:
+        """The user chose a colour: use it for new marks and give it to the selected ones."""
+        self._show_mark_color(color_hex)
+        self._leave_mark_text()  # a text being typed is finished first and is then the selected one
         marks = self._selected_correction_annotations()
         if not marks or self._current_exam is None or self._controller is None:
             return
@@ -80,12 +77,9 @@ class MainWindowCorrectionMarkersMixin:
         """Show what the selected texts have (partly = mixed); without one, what a new text gets."""
         states = {mark.text_paper for mark in self._selected_texts()} or {self._new_text_paper}
         self._text_paper_var.set(states == {True})
-        self._text_paper_box.set_mixed(len(states) == 2)
+        if self._text_paper_box is not None and self._text_paper_box.winfo_exists():  # only while its drawer is open
+            self._text_paper_box.set_mixed(len(states) == 2)
 
     def _selected_texts(self) -> list[PdfAnnotation]:
         """The selected marks that are texts, inserted values included."""
         return [mark for mark in self._selected_correction_annotations() if mark.annotation_type == MarkKind.TEXT]
-
-    def _current_marker_color_hex(self) -> str:
-        """The colour new marks get: the chosen one, else the default of the settings."""
-        return MARK_COLORS.get(self._correction_marker_color_name_var.get(), self._default_annotation_color_hex)

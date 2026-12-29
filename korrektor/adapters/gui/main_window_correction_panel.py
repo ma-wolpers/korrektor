@@ -5,8 +5,6 @@ Modules (display order) and what has to be visible together:
 * ``grade`` "Bewerten" (primary, Schritt 1): points, expectation horizon, comment,
   "Fertig" - the core of grading, always together.
 * ``results`` "Ergebnisse eintragen" (primary, Schritt 2 only).
-* ``marks`` "Markierungen": colour and symbol grid (the grid only in Schritt 1) -
-  every symbol also has a key, so this module may be collapsed or a tab.
 * ``selection`` "Auswahl": size, rotation, mirroring, Durchdrücken, Sync - only
   useful with a selected mark, disabled otherwise (`_refresh_selection_module`).
 * ``supersymbol`` "Supersymbol (Filter)" (Schritt 1 only, collapsed by default).
@@ -14,7 +12,8 @@ Modules (display order) and what has to be visible together:
 The user arranges them below each other (default), side by side or as tabs
 (bw-gui ``MODULE_PANEL_CONTRACT.md``); layout, collapsed modules and the tab are
 stored as raw values in ``AppRuntimeSettings`` (``correction_panel_*``) after
-every change. The steps hide what they do not use (`set_module_hidden`).
+every change. The tools are not here but on the bar beside the page
+(`main_window_correction_tool_bar.py`). The steps hide what they do not use (`set_module_hidden`).
 """
 
 from __future__ import annotations
@@ -26,14 +25,12 @@ from bw_gui.widgets import LAYOUT_STACK, ModulePanel, ModulePanelState
 
 MODULE_GRADE = "grade"
 MODULE_RESULTS = "results"
-MODULE_MARKS = "marks"
 MODULE_SELECTION = "selection"
 MODULE_SUPERSYMBOL = "supersymbol"
 
 _MODULES = (
     (MODULE_GRADE, "Bewerten", True),
     (MODULE_RESULTS, "Ergebnisse eintragen", True),
-    (MODULE_MARKS, "Markierungen", False),
     (MODULE_SELECTION, "Auswahl", False),
     (MODULE_SUPERSYMBOL, "Supersymbol (Filter)", False),
 )
@@ -69,10 +66,7 @@ class MainWindowCorrectionPanelMixin:
         return self._correction_panel.module(key).content
 
     def _on_correction_panel_changed(self, state: ModulePanelState) -> None:
-        """Store the user's new arrangement; a failing save keeps the shown arrangement and says so."""
-        try:
-            self.deps.settings_repository.save_correction_panel(
-                layout=state.layout, collapsed=tuple(sorted(state.collapsed)), tab=state.active_tab
-            )
-        except Exception as exc:
-            self._status_var.set(f"Anordnung der Korrekturspalte nicht gespeichert: {exc}")
+        """Store the user's new arrangement."""
+        self._change_settings(
+            correction_panel_layout=state.layout, correction_panel_collapsed=tuple(sorted(state.collapsed)), correction_panel_tab=state.active_tab
+        )

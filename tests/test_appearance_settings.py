@@ -59,7 +59,7 @@ def test_appearance_defaults_to_empty_and_roundtrips(tmp_path: Path) -> None:
     assert repository.load().appearance == {}
     appearance = {THEME_KEY: "charcoal", "ui_scale_percent": 110}
     repository.save(AppRuntimeSettings(exam_index_dir=tmp_path / "a", appearance=appearance))
-    repository.save_exam_index_dir(tmp_path / "b")
+    repository.change(exam_index_dir=tmp_path / "b")
     assert repository.load().appearance == {THEME_KEY: "charcoal", "ui_scale_percent": 110}
 
 

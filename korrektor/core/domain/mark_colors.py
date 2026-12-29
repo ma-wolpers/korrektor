@@ -45,6 +45,11 @@ def mark_color_name(raw: object) -> str:
     return next((name for name, color in MARK_COLORS.items() if color == value), DEFAULT_MARK_COLOR_NAME)
 
 
+def offered_mark_color(raw: object) -> str:
+    """The colour ``raw`` if the user can choose it, else `DEFAULT_MARK_COLOR`."""
+    return MARK_COLORS[mark_color_name(raw)]
+
+
 def mark_color(name: str) -> str:
     """Colour called ``name``; `DEFAULT_MARK_COLOR` for an unknown name."""
     return MARK_COLORS.get(name, DEFAULT_MARK_COLOR)

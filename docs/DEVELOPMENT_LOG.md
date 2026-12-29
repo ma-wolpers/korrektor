@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Werkzeugleiste ersetzt das Modul „Markierungen“ (2026-12-29, Schritt 6a).** Gemessen waren es 616-1177 px von der Seite zur Palette; jetzt steht alles direkt am Scan.
+  - bw-gui bekam dafür `ToolSlot.opens_only`. Bei der Farbe hätte ein Klick auf das Feld sonst die Auswahl sofort umgefärbt, noch bevor eine Farbe gewählt ist.
+  - `_correction_marker_color_name_var` und `_correction_marker_info_var` sind weg: Ohne Combobox ist die Farbe ein einfacher Wert (`_mark_color_hex`), die Statuszeile nennt das Werkzeug selbst. `MarkTool.draws` und `MARK_TOOL_BY_KEY` ebenso, die Gruppen ersetzen sie.
+  - Neu: Ein offener Text wird auch bei einem Farbwechsel zuerst übernommen, wie schon bei „Heller Hintergrund“. Vorher behielt ein neuer Text beim Tippen die alte Farbe.
+  - `JsonAppSettingsRepository.change(**felder)` ersetzt `save_exam_index_dir`, `save_correction_panel` und das eigene `replace(load(), …)` der Darstellung. Jede weitere gemerkte Einstellung braucht damit keine eigene Methode.
+  - Gespeicherte Schlüssel `marks` in `correction_panel_*` bleiben liegen, `ModulePanel` ignoriert unbekannte.
 - **Texte mit hellem Hintergrund haben wieder genau ihre Farbe (2026-12-29).** Seit „Kein dunkler Saum mehr“ war `test_the_text_stays_as_it_is…` rot: `_in_one_colour` galt nur ohne Hintergrund, die Buchstaben auf dem Papier behielten die beim Verkleinern leicht verschobene Farbe (219 statt 214). Jetzt wird die Farbe vereinheitlicht, bevor das Papier darunterkommt. `STAMP_FORMAT_VERSION` bleibt: Der Unterschied ist nicht zu sehen und keinen neuen Durchlauf aller PDFs wert. Kein CHANGELOG-Eintrag.
 - **Werkzeug als Wert, Werkzeuge in Gruppen (2026-12-29, Plan „Schnellere Korrekturansicht“ Schritt 5).** Vorbereitung der Werkzeugleiste, sichtbar ändert sich nichts. Kein CHANGELOG-Eintrag.
   - `_correction_tool` hält das Werkzeug selbst statt seines Schlüssels. Nur so kann ein Textwerkzeug die Worte mitbringen, die es setzt (`text_tool`). `SELECT_TOOL` ist kein `MarkTool`, weil es nichts erzeugt.

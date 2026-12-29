@@ -13,7 +13,7 @@ from __future__ import annotations
 import base64
 
 from korrektor.adapters.gui import evaluation_format as fmt
-from korrektor.adapters.gui.main_window_correction_marker_palette import palette_icon_png
+from korrektor.adapters.gui.mark_pictures import mark_picture_png
 from korrektor.core.domain.exam_evaluation import finished_pairs, points_histogram, task_rows
 from korrektor.infrastructure.rendering.competency_chart_renderer import figure_to_png_bytes, render_count_bar_chart
 
@@ -97,7 +97,7 @@ class MainWindowEvaluationTaskMixin:
             widgets.Label(frame, text="Bei dieser Aufgabe wurden noch keine Symbole gesetzt.", style="Muted.TLabel").pack(anchor=ui.W)
             return
         for index, usage in enumerate(usages):
-            photo = ui.PhotoImage(master=self.tk_root, data=base64.b64encode(palette_icon_png(usage.content, self._default_annotation_color_hex)).decode("ascii"), format="png")
+            photo = ui.PhotoImage(master=self.tk_root, data=base64.b64encode(mark_picture_png(usage.content, self._default_annotation_color_hex)).decode("ascii"), format="png")
             self._evaluation_photos[f"task_symbol_{index}"] = photo
             row = widgets.Frame(frame)
             row.pack(anchor=ui.W, pady=(0, 2))

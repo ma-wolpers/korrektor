@@ -5,7 +5,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.core.domain.mark_colors import MARK_COLORS, mark_color, mark_color_name, normalized_mark_color
+from korrektor.adapters.gui.main_window_correction_tool_bar import BAR_SIDES, bar_side_name
+from korrektor.core.domain.mark_colors import MARK_COLORS, mark_color, mark_color_name, normalized_mark_color, offered_mark_color
 from korrektor.core.domain.mark_transform import clamp_mark_size
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.app_info import APP_INFO
@@ -221,6 +222,14 @@ class MainWindowMenuMixin:
                             hint="Gültiger Bereich: 8 bis 96 pt.",
                         ),
                         SharedSettingsFieldSpec(
+                            key="correction_bar_side",
+                            label="Werkzeugleiste in der Korrektur",
+                            field_type="enum",
+                            enum_values=tuple(BAR_SIDES),
+                            default=bar_side_name(self._tool_bar.side),
+                            hint="Seite des Scans, an der die Leiste steht. Geht auch per Rechtsklick auf die Leiste.",
+                        ),
+                        SharedSettingsFieldSpec(
                             key="scan_rotation_step_deg",
                             label="Drehschritt Scan-Werkstatt (°)",
                             field_type="string",
@@ -262,6 +271,7 @@ class MainWindowMenuMixin:
             "exam_index_dir": self._exam_index_dir_value,
             "default_annotation_color": mark_color_name(self._default_annotation_color_hex),
             "default_annotation_pdf_font_size": f"{self._default_annotation_font_size:.0f}",
+            "correction_bar_side": bar_side_name(self._tool_bar.side),
             "scan_rotation_step_deg": f"{self._scan_rotation_step_deg:g}",
             "scan_shift_step_cm": f"{self._scan_shift_step_cm:g}",
             "runtime_offline": bool(self._shortcut_debug_offline_var.get()),
@@ -291,7 +301,8 @@ class MainWindowMenuMixin:
 
         if "default_annotation_color" in payload:
             self._default_annotation_color_hex = mark_color(str(payload["default_annotation_color"] or "").strip())
-        self._correction_marker_color_name_var.set(mark_color_name(self._default_annotation_color_hex))
+        self._show_mark_color(offered_mark_color(self._default_annotation_color_hex))
+        self._set_tool_bar_side(BAR_SIDES.get(str(payload.get("correction_bar_side")), self._tool_bar.side))
 
         requested_size = payload.get("default_annotation_pdf_font_size", self._default_annotation_font_size)
         self._default_annotation_font_size = clamp_mark_size(requested_size)
@@ -332,6 +343,13 @@ class MainWindowMenuMixin:
         self._refresh_shortcut_runtime_debug_dialog()
         self._show_retention_hint()
         self.set_status("Einstellungen aktualisiert")
+
+    def _change_settings(self, **values: object) -> None:
+        """Store these fields of `AppRuntimeSettings`; if that fails, what is shown stays and the status line says so."""
+        try:
+            self.deps.settings_repository.change(**values)
+        except Exception as exc:
+            self._status_var.set(f"Einstellung nicht gespeichert: {exc}")
 
     def _open_settings_dialog(self) -> None:
         """Open shared tabbed settings dialog for runtime UI options.

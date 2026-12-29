@@ -114,7 +114,7 @@ class MainWindowCorrectionResultsMixin:
             value=value,
             page_number=segment.page_number,
             student_ids=[student.student_id for student in targets],
-            color_hex=self._current_marker_color_hex(),
+            color_hex=self._mark_color_hex,
             font_size=self._default_annotation_font_size,
             x=x,
             y=y,

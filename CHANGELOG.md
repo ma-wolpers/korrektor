@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Werkzeugleiste direkt neben dem Scan.** Sie ersetzt den Bereich „Markierungen“ in der rechten Spalte, der Weg zum nächsten Zeichen ist viel kürzer.
+  - Richtig, Falsch, Teilrichtig, Folgerichtig und „Stimmt, hilft aber nicht“ haben je einen festen Knopf. Alles andere steckt in Gruppen: Text, Anstreichen, Hinweise, Pfeile, Formen, Emojis und Farbe.
+  - Ein Gruppenknopf zeigt das zuletzt benutzte Zeichen. Ein Klick wählt es und öffnet das Fach mit den übrigen; das Fach öffnet sich auch, wenn der Mauszeiger kurz darauf ruht.
+  - Mit der Nadel steckst du ein Fach unter dem Scan fest.
+  - Auf jedem Knopf steht seine Taste, so wie man sie tippt: „t“ ist die Taste T, „T“ dasselbe mit Umschalt.
+  - Neues Werkzeug „Auswählen“ (Taste V): Ein Klick auf eine freie Stelle hebt nur die Auswahl auf und setzt nichts.
+  - Eine Farbe wählst du mit einem Klick weniger. „Heller Hintergrund“ steht jetzt im Fach „Text“.
+  - Die Leiste kann rechts, links oder unten stehen: Rechtsklick auf die Leiste oder „Einstellungen“.
 - **Scan-Werkstatt: einzelne Originalseiten oder eine ganze Abgabe zurückholen.** Der neue Knopf „Originalseiten…“ zeigt das Original der aktuellen Person als kleine Vorschaubilder.
   - Seiten anhaken und „Seite anhängen“: Sie kommen hinter die vorhandenen Seiten, und du kannst sie wie jede andere Seite verschieben, drehen oder löschen. Rahmen und Symbole auf den übrigen Seiten bleiben.
   - „Ganze Abgabe zurücksetzen“ ersetzt alle Seiten dieser Person durch das Original. Ihre eigenen Rahmen, Symbole und „ohne Bewertung“ entfallen dabei. Gemeinsame Bereiche, Punkte und Kommentare bleiben. Die anderen Abgaben ändern sich nicht.
@@ -13,13 +21,13 @@
   - Der Knopf „Einfügen“ neben dem Kommentar ist weggefallen. Der Kommentar ist deine private Notiz und erscheint nicht in der PDF.
   - Entf löscht im Kommentarfeld jetzt nur noch Text und nicht mehr die ausgewählte Markierung.
   - Beim Schreiben erscheinen unter dem Feld Texte, die in dieser Klausur schon stehen: zuerst die aus anderen Abgaben derselben Aufgabe, häufige oben. Pfeil runter und Enter oder ein Klick übernimmt einen Text, danach kannst du ihn noch ändern. Private Kommentare werden nie vorgeschlagen.
-  - Kästchen „Heller Hintergrund“ neben der Farbe: Der Text liegt auf hellem Grund und bleibt auch über Handschrift lesbar. Das gilt für neue Texte und für die ausgewählten.
+  - Kästchen „Heller Hintergrund“: Der Text liegt auf hellem Grund und bleibt auch über Handschrift lesbar. Das gilt für neue Texte und für die ausgewählten.
 - **Markierungen mit der Maus vergrößern, drehen und spiegeln.** Eine ausgewählte Markierung hat jetzt Anfasser wie in einem Grafikprogramm: Die Ecken ändern die Größe, der Punkt darüber dreht in 15°-Schritten (mit Umschalt frei), die beiden kleinen Pfeile spiegeln. Das geht auch später noch, einfach das Zeichen anklicken. Die Knöpfe in „Auswahl“ bleiben.
 - **Durchstreichen, Wellenlinie und gerader Pfeil ziehst du jetzt von Anfang bis Ende.** Ein einfacher Klick setzt sie wie bisher. Danach lassen sich beide Enden verschieben. Fast gerade Linien werden ganz gerade, außer du drückst beim Ziehen Umschalt. „A+“ und „A−“ ändern nur noch die Dicke, die Länge bleibt stehen.
 - **Neue Werkzeuge zum Zeichnen:** Textmarker (Taste M), Rahmen (Umschalt+R), Kreis (Umschalt+K), Unterstreichen (Umschalt+D) und Randklammer (C). Mit gedrückter Maustaste aufziehen, ein einfacher Klick setzt sie in Standardgröße. Danach lassen sie sich an Ecken, Kanten oder Enden verändern, die Strichdicke bleibt dabei gleich.
   - Der Textmarker liegt immer unter den anderen Markierungen, und die Schrift darunter bleibt schwarz.
   - Rahmen, Kreis und Textmarker fasst du am Rand an. In der Mitte setzt ein Klick weiterhin Haken und Text.
-  - Dazu gibt es die Farbe „Gelb“, und die Palette ist in „Symbole“ und „Zeichnen“ geteilt.
+  - Dazu gibt es die Farbe „Gelb“.
 - **Freihandstift (Umschalt+F).** Mit gedrückter Maustaste zeichnen, jeder Strich ist eine eigene Markierung. Ein Klick auf eine Markierung wählt sie aus, danach lässt sie sich wie gewohnt verschieben, vergrößern und drehen. „A+“ und „A−“ ändern die Strichdicke.
   - Löschfristen: Striche auf dem Namensfeld entfallen in der Klausur ohne Personen, ebenso Striche, die in eine weiß gemachte Stelle ragen.
 - **Mehrere Markierungen auf einmal bearbeiten.** Mit Umschalt+Klick nimmst du eine Markierung zur Auswahl dazu oder wieder heraus. Mit Umschalt auf einer freien Stelle ziehst du einen Rahmen auf, der alles auswählt, was ganz darin liegt. Verschieben, Farbe, Größe, Drehen, Spiegeln, Kopieren und Löschen gelten dann für alle, und Strg+Z nimmt es in einem Schritt zurück.

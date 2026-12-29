@@ -21,7 +21,7 @@ from korrektor.adapters.gui.mark_selection import MarkSelection
 from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.view_models import ExamOverviewRow
-from korrektor.core.domain.mark_colors import mark_color_name, normalized_mark_color
+from korrektor.core.domain.mark_colors import normalized_mark_color, offered_mark_color
 from korrektor.core.domain.mark_symbols import DEFAULT_SYMBOL_KEY
 from korrektor.core.domain.mark_tools import TOOL_BY_KEY, Tool
 from korrektor.core.domain.mark_transform import clamp_mark_size
@@ -280,12 +280,9 @@ class MainWindowBase(BwBaseWindow):
         self._correction_zoom_info_var = ui.StringVar(value=zoom_text(self._correction_zoom_percent))
         self._reading_zoom_info_var = ui.StringVar(value=zoom_text(self._reading_zoom_percent))
         self._correction_comment_var = ui.StringVar(value="")
-        self._correction_marker_color_name_var = ui.StringVar(
-            value=mark_color_name(self._default_annotation_color_hex)
-        )
+        self._mark_color_hex = offered_mark_color(self._default_annotation_color_hex)
         self._new_text_paper = False
         self._text_paper_var = ui.BooleanVar(value=False)
-        self._correction_marker_info_var = ui.StringVar(value="Markierung: Richtig")
         self._correction_sync_info_var = ui.StringVar(value="Keine Markierung ausgewählt")
         self._correction_finished_var = ui.BooleanVar(value=False)
         self._correction_finished_hint_var = ui.StringVar(value="Fertigstatus nicht aktiv")

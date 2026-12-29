@@ -12,7 +12,7 @@ from bw_gui.runtime import on_combobox_select, ui, widgets
 from korrektor.adapters.gui.main_window_supersymbol_criterion import MainWindowSupersymbolCriterionMixin
 from korrektor.adapters.gui.main_window_supersymbol_scope import MainWindowSupersymbolScopeMixin
 
-_NEEDS_SYMBOL = "Das Supersymbol setzt ein Symbol, keinen Text und keinen Freihandstrich. Bitte unter „Markierungen“ eines wählen."
+_NEEDS_SYMBOL = "Das Supersymbol setzt ein Symbol, keinen Text und keinen Freihandstrich. Bitte auf der Leiste neben der Seite eines wählen."
 
 
 class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupersymbolCriterionMixin):
@@ -180,7 +180,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
             page_number=template.page_number,
             matched_student_ids=self._supersymbol_matched_student_ids,
             content=tool.content,
-            color_hex=self._current_marker_color_hex(),
+            color_hex=self._mark_color_hex,
             font_size=self._default_annotation_font_size,
             x=pdf_pos[0],
             y=pdf_pos[1],

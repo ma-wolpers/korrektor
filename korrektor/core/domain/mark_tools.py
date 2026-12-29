@@ -43,11 +43,6 @@ class MarkTool:
         """How the new mark is resized; `Resize.SCALE` for everything that is not a symbol."""
         return SYMBOL_BY_CONTENT[self.content].resize if self.kind is MarkKind.SYMBOL else Resize.SCALE
 
-    @property
-    def draws(self) -> bool:
-        """True for what is drawn or written on the page, False for a finished sign that is set."""
-        return self.kind is not MarkKind.SYMBOL or self.resize is not Resize.SCALE
-
 
 @dataclass(frozen=True)
 class SelectTool:
@@ -75,7 +70,6 @@ MARK_TOOLS: tuple[MarkTool, ...] = (
     INK_TOOL,
     TEXT_TOOL,
 )
-MARK_TOOL_BY_KEY: dict[str, MarkTool] = {tool.key: tool for tool in MARK_TOOLS}
 
 SELECT_TOOL = SelectTool()
 TOOLS: tuple[Tool, ...] = (SELECT_TOOL, *MARK_TOOLS)
