@@ -1,6 +1,9 @@
 # Development Log
 
 ## [Unreleased]
+- **Häufige Kommentare im Fach „Text“ (2026-12-29, Schritt 11, vor 10 gezogen).** `suggested_texts` fragt jetzt nach einer Stelle (`TextPlace`: Aufgabe, Abgabe, Seite) statt nach einer geschriebenen Markierung; `TextPlace.of(mark)` deckt den alten Fall ab. Gleiche Reihenfolge, nichts wird zusätzlich gespeichert.
+  - `_ready_texts` (höchstens 6) ist die eine Quelle für Fach und Werkzeugkasten. Ein gewählter Text ist das Werkzeug `text_tool(text)`.
+  - Die Zeilen zeichnet bw-guis neues `ButtonRows` (allgemeines Widget, der Guardrail verlangt es dort). Ein festgestecktes Fach folgt Aufgabe, Person und Geschriebenem über `_render_correction_annotations`; ist es zu, wird nichts gerechnet.
 - **Scan füllt die Breite (2026-12-29, Schritt 9).** `PREVIEW_TARGET_WIDTH` (560) ist weg. `_correction_scale(breite_pt)` ist die eine Stelle für Schritt 1, Schritt 2 und die Supersymbol-Vorschau (die bisher den Maßstab des Zuschnitts nahm und nicht zoomte).
   - `_build_superposed_pixmap` bekommt `scale_for` statt einer Zielbreite, sonst müsste jeder Aufrufer die Seitenbreite vorher kennen.
   - Neu gezeichnet wird 150 ms nach der letzten Größenänderung, nie während einer Geste; der Ausschnitt bleibt stehen. Ein offener Text wird dabei übernommen (`_clear_correction_canvas`).

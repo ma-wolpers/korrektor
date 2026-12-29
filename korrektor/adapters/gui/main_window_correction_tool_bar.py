@@ -14,18 +14,19 @@ from __future__ import annotations
 import base64
 from collections.abc import Callable
 
+from korrektor.adapters.gui.main_window_correction_text_edit import one_line
 from korrektor.adapters.gui.mark_pictures import mark_picture_png, swatch_png
 from korrektor.adapters.gui.tool_bar_command import ToolBarCommand
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.mark_colors import MARK_COLORS
 from korrektor.core.domain.mark_kinds import MarkKind
-from korrektor.core.domain.mark_tools import RATING_GROUP, SELECT_TOOL, TEXT_TOOL, TOOL_BY_KEY, TOOL_GROUPS, Tool
+from korrektor.core.domain.mark_tools import RATING_GROUP, SELECT_TOOL, TEXT_TOOL, TOOL_BY_KEY, TOOL_GROUPS, Tool, text_tool
 
 from bw_gui.contracts.screen_geometry import Point
 from bw_gui.contracts.tool_bar import ToolBarMemory, ToolBarModel, ToolItem, ToolKind, ToolSlot
 from bw_gui.menu import MenuItem, show_context_menu
 from bw_gui.runtime import ui, widgets
-from bw_gui.widgets import Checkbox, TileFace, ToolBar
+from bw_gui.widgets import ButtonRow, ButtonRows, Checkbox, TileFace, ToolBar
 
 COLOR_SLOT = "color"
 TEXT_SLOT = "text"
@@ -38,6 +39,8 @@ BAR_SIDES = {"Rechts": "right", "Links": "left", "Unten": "bottom"}
 """Where the bar can stand: name for the user -> side of the ``ToolBar``. The first is the default."""
 _CURSORS = {MarkKind.TEXT: "xterm", MarkKind.INK: "pencil"}
 """Mouse pointer over the page for tools that write or draw freehand."""
+_ROW_CHARS = 40
+"""So much of a ready text stands on its line; the tooltip has it all."""
 
 
 def bar_side(stored: str | None) -> str:
@@ -100,6 +103,7 @@ class MainWindowCorrectionToolBarMixin:
         stored = self.deps.runtime_settings
         self._tool_bar_pictures: dict[tuple[str, str], ui.PhotoImage] = {}
         self._text_paper_box: Checkbox | None = None
+        self._ready_text_rows: ButtonRows | None = None
         self._kept_tool_bar_memory: dict[str, object] = {
             "correction_bar_pinned": stored.correction_bar_pinned, "correction_bar_last_used": stored.correction_bar_last_used
         }
@@ -203,12 +207,15 @@ class MainWindowCorrectionToolBarMixin:
         return TileFace(image=photo)
 
     def _fill_tool_bar_drawer(self, slot_key: str, area: widgets.Frame, _pinned: bool) -> None:
-        """What a drawer holds besides its tiles: what is selected, and for texts whether they lie on a light background."""
+        """What a drawer holds besides its tiles: what is selected; for texts the ready ones and whether they lie on a light background."""
         if slot_key == SELECT_SLOT:
             info = widgets.Label(area, textvariable=self._correction_sync_info_var, style="Muted.TLabel")
             info.pack(anchor=ui.W, padx=4, pady=2)
             self._attach_hover_help(info, label=_SELECT_HELP)
         if slot_key == TEXT_SLOT:
+            self._ready_text_rows = ButtonRows(area, empty="Texte dieser Klausur stehen hier bereit")
+            self._ready_text_rows.pack(fill=ui.X, padx=4, pady=(2, 0))
+            self._refresh_ready_texts()
             self._text_paper_box = Checkbox(
                 area, text="Heller Hintergrund", variable=self._text_paper_var, on_select=self._on_text_paper_ticked
             )
@@ -216,7 +223,27 @@ class MainWindowCorrectionToolBarMixin:
             self._attach_hover_help(self._text_paper_box, label="Text auf hellen Grund legen, damit er über Handschrift lesbar bleibt: neue Texte und die ausgewählten")
             self._refresh_text_paper_box()
 
+    def _show_ready_texts(self, rows: ButtonRows, use: Callable[[str], object]) -> None:
+        """Put the texts for the shown person and task into the list; ``use`` gets the clicked one."""
+        chosen = self._correction_tool.content if self._correction_tool.kind is MarkKind.TEXT else ""
+        labels = {text: one_line(text, _ROW_CHARS) for text in self._ready_texts()}
+        rows.show(
+            ButtonRow(label, lambda text=text: use(text), tooltip=text if label != text else "", marked=text == chosen)
+            for text, label in labels.items()
+        )
+
+    def _refresh_ready_texts(self) -> None:
+        """The drawer "Text" follows person, task and what was written, while it is open."""
+        if self._ready_text_rows is not None and self._ready_text_rows.winfo_exists():
+            self._show_ready_texts(self._ready_text_rows, self._choose_ready_text)
+
     # -- choosing ----------------------------------------------------------------
+
+    def _choose_ready_text(self, text: str) -> None:
+        """From now on a click on a free spot sets this text."""
+        self._tool_bar.close_drawer()
+        self._choose_tool(text_tool(text))
+        self._status_var.set(f"„{one_line(text, _ROW_CHARS)}“: Ein Klick auf die Seite setzt diesen Text")
 
     def _use_tool_bar_item(self, key: str) -> None:
         """A click on a tile of the bar or a drawer."""
@@ -236,6 +263,7 @@ class MainWindowCorrectionToolBarMixin:
         self._correction_tool = tool
         self._tool_bar_model.select(tool.key)
         self._tool_bar.refresh()
+        self._refresh_ready_texts()
         self._keep_tool_bar_memory()
         self._refresh_correction_cursor()
 
@@ -247,7 +275,9 @@ class MainWindowCorrectionToolBarMixin:
 
     def _refresh_correction_cursor(self) -> None:
         """Text cursor or pencil over the page while a press there writes or draws (only Schritt 1 sets marks by click)."""
-        cursor = "" if self._correction_in_results_step() else _CURSORS.get(self._correction_tool.kind, "")
+        tool = self._correction_tool
+        sets_at_once = self._correction_in_results_step() or (tool.kind is MarkKind.TEXT and tool.content)
+        cursor = "" if sets_at_once else _CURSORS.get(tool.kind, "")
         self._correction_canvas.configure(cursor=cursor)
 
     # -- remembering -------------------------------------------------------------

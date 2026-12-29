@@ -11,7 +11,7 @@ from test_correction_segments_tk import _add_marks, correction  # noqa: F401  (f
 from bw_gui.testing.keys import press_key
 from korrektor.core.domain.live_text import LIVE_POINTS, LiveValue
 from korrektor.core.domain.models import PdfAnnotation
-from korrektor.core.domain.text_suggestions import suggested_texts
+from korrektor.core.domain.text_suggestions import TextPlace, suggested_texts
 
 PDFS = {"Anna.pdf", "Ben.pdf", "Cem.pdf"}
 WRITING = PdfAnnotation("neu", "Anna.pdf", 1, "text", "", "#d62828", 200, 170, task_code="1A")
@@ -27,7 +27,7 @@ _mark.count = 0
 
 
 def _suggested(marks, typed: str = "", writing: PdfAnnotation = WRITING) -> list[str]:
-    return suggested_texts(marks, writing, typed, PDFS)
+    return suggested_texts(marks, TextPlace.of(writing), typed, PDFS)
 
 
 def test_the_same_task_in_other_works_comes_first_then_this_work_then_other_tasks():
@@ -78,6 +78,11 @@ def test_only_typed_texts_of_current_persons_count_and_never_the_text_itself():
 def test_results_on_the_whole_page_are_a_task_of_their_own():
     marks = [_mark("Zur Aufgabe"), _mark("Zur Aufgabe"), _mark("Zum Ergebnis", task="", page_level=True)]
     assert _suggested(marks, writing=replace(WRITING, task_code="", page_level=True)) == ["Zum Ergebnis", "Zur Aufgabe"]
+
+
+def test_a_place_where_nothing_is_written_yet_gets_every_text_in_the_same_order():
+    marks = [_mark("Andere", task="2"), _mark("Hier", "Anna.pdf"), _mark("Dort")]
+    assert suggested_texts(marks, TextPlace("1A", "Anna.pdf"), "", PDFS) == ["Dort", "Hier", "Andere"]
 
 
 # -- in the correction -------------------------------------------------------------------
@@ -131,3 +136,54 @@ def test_a_click_beside_the_text_ends_it_although_the_list_is_open(writing):
     Mouse(writing).click((200.0, 200.0))
     assert not writing._mark_text_editor.is_open and not _list(writing).visible
     assert writing._current_exam.pdf_annotations[-1].content == "Ein"
+
+
+# -- ready texts in the drawer "Text" --------------------------------------------------------
+
+
+def _ready(window) -> dict[str, object]:
+    """The lines of the open drawer by their words."""
+    return {str(button.cget("text")): button for button in window._ready_text_rows.buttons}
+
+
+@pytest.fixture
+def ready(writing, monkeypatch):
+    """The drawer "Text" is open, nothing is being typed; the pointer is nowhere near."""
+    monkeypatch.setattr(type(writing.tk_root), "winfo_pointerxy", lambda _self: (0, 0))
+    press_key(writing._mark_text_editor.field.text, "Escape")
+    press_key(writing._mark_text_editor.field.text, "Escape") if writing._mark_text_editor.is_open else None
+    writing._tool_bar.open_drawer("text")
+    yield writing
+    writing._tool_bar_model.pin(None)
+    writing._set_correction_marker_tool("check")
+
+
+def test_a_ready_text_is_set_by_every_click_until_another_tool_is_chosen(ready):
+    before = len(ready._current_exam.pdf_annotations)
+    assert len(_ready(ready)) == 2 and next(iter(_ready(ready))).endswith("…")
+    _ready(ready)["Einheit fehlt"].invoke()
+    assert ready._tool_bar.open_drawer_slot is None and not ready._mark_text_editor.is_open
+    assert "Einheit fehlt" in ready._status_var.get() and str(ready._correction_canvas.cget("cursor")) == ""
+    Mouse(ready).click((60.0, 100.0))
+    Mouse(ready).click((140.0, 200.0))
+    assert [mark.content for mark in ready._current_exam.pdf_annotations[before:]] == ["Einheit fehlt"] * 2
+    ready._set_correction_marker_tool("text")
+    Mouse(ready).click((60.0, 40.0))
+    assert ready._mark_text_editor.is_open
+
+
+def test_the_pinned_drawer_marks_the_chosen_text_and_follows_what_is_written(ready):
+    ready._tool_bar.close_drawer()
+    ready._tool_bar_model.pin("text")
+    ready._tool_bar.refresh()
+    _ready(ready)["Einheit fehlt"].invoke()
+    assert [text for text, button in _ready(ready).items() if "Selected" in str(button.cget("style"))] == ["Einheit fehlt"]
+    _add_marks(ready, _mark("Neu", "Ben.pdf", region_id="sup"))
+    ready._render_correction_annotations()
+    assert "Neu" in _ready(ready)
+
+
+def test_without_texts_the_drawer_says_what_it_is_for(ready):
+    ready._current_exam.pdf_annotations.clear()
+    ready._render_correction_annotations()
+    assert ready._ready_text_rows.buttons == [] and len(ready._ready_text_rows.winfo_children()) == 1

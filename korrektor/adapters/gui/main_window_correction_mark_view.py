@@ -106,6 +106,7 @@ class MainWindowCorrectionMarkViewMixin:
         self._show_mark_frame()
         # Always (not only with a selection): the module "Auswahl" must also follow a deselection.
         self._refresh_correction_sync_info()
+        self._refresh_ready_texts()
 
     def _redraw_marks(self, annotations: list[PdfAnnotation]) -> None:
         """Show changed marks as they are now (a running gesture); marks that are not on the canvas are left out."""

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Häufige Kommentare mit einem Klick.** Im Fach „Text“ stehen bis zu sechs Texte bereit, die du in dieser Klausur schon geschrieben hast, zuerst die zur offenen Aufgabe. Einen anklicken, dann setzt ihn jeder Klick auf die Seite, bis du ein anderes Werkzeug wählst.
 - **Korrektur: Der Scan füllt die ganze Breite.** 100 % heißt jetzt: so breit wie der Platz. Vorher war er immer gleich schmal. Ziehst du das Fenster oder die Trennlinie, passt er sich an. Hohe Bereiche musst du dafür etwas mehr scrollen, „−“ macht ihn wieder kleiner.
 - **Korrektur: Eine Zeile über dem Scan statt drei.** Der Scan bekommt mehr Höhe.
   - Überschrift und Infozeile wiederholten nur, was die Auswahlfelder schon zeigen. Eine Zeile darunter erscheint nur noch, wenn es etwas zu sagen gibt, zum Beispiel „Seite 2 fehlt im Scan“.
