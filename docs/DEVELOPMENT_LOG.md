@@ -1,6 +1,10 @@
 # Development Log
 
 ## [Unreleased]
+- **Tastenkürzel-Übersicht (2026-12-29, Schritt 14).** Neu: `key_help.py` auf bw-guis `iter_overview_lines`. Jede Bindung bringt ihre Bedeutung selbst mit (`explains=` von `_bind_runtime_shortcut`, Pflicht), auch mehrere, wenn eine Taste je Ansicht etwas anderes tut. Einen Text ohne Taste oder eine Taste ohne Text kann es so nicht geben.
+  - `explains` ersetzt `description`; die Tasten-Diagnose bekommt den ersten Text.
+  - Nicht dabei: Tasten eigener Fenster (PDF-Import, Namen erfassen). Sie stehen nicht in der Tabelle des Hauptfensters.
+  - Aus dem Tooltip von „Auswählen“ sind die von Hand geschriebenen Tasten (Strg+C …) entfallen, sie stehen in der Übersicht.
 - **Enter = fertig und weiter (2026-12-29, Schritt 13).** Neu: `main_window_correction_go_on.py`. `save_score_immediate(finish=True)` schreibt Punkte und „Fertig“ als einen Schritt (über die vorhandenen `exam_payloads` von `_record_score_action`); `_put_finished` ist die gemeinsame Stelle für „Fertig“.
   - Weiter geht es zur nächsten Person, die die Aufgabe hat und nicht fertig ist. So endet die Runde von selbst, statt im Kreis zu laufen.
   - Die Tasten gelten auch außerhalb des Feldes (`_enter_applies`): Nach dem Setzen von Zeichen liegt der Fokus auf der Seite, in der Abhakeliste gibt es kein bedienbares Punktefeld.

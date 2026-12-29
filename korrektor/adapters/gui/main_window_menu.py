@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from korrektor.adapters.gui.dialog_services import messagebox
+from korrektor.adapters.gui.key_help import key_help_lines
 from korrektor.adapters.gui.main_window_correction_tool_bar import BAR_SIDES, bar_side_name
 from korrektor.core.domain.mark_colors import MARK_COLORS, mark_color, mark_color_name, normalized_mark_color, offered_mark_color
 from korrektor.core.domain.mark_transform import clamp_mark_size
@@ -174,7 +175,14 @@ class MainWindowMenuMixin:
         )
 
     def _menu_items_help(self):
+        """Menu "Hilfe": every key of the main window, view by view, and the version."""
+        lines = key_help_lines(self._runtime_shortcuts.all(), self._key_help)
+        areas = tuple(
+            SharedMenuItem(type="submenu", label=area, items=tuple(SharedMenuItem(type="disabled", label=line) for line in rows))
+            for area, rows in lines.items()
+        )
         return (
+            SharedMenuItem(type="submenu", label="Tastenkürzel", items=areas),
             SharedMenuItem(type="command", label="Über Korrektor", command=self._menu_show_about),
         )
 

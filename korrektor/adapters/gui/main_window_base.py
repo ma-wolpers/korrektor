@@ -19,6 +19,7 @@ from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRe
 from korrektor.adapters.gui.mark_gesture import DrawInk, MarkGesture, SelectArea
 from korrektor.adapters.gui.mark_selection import MarkSelection
 from korrektor.adapters.gui.sliced_run import SlicedRun
+from korrektor.adapters.gui.key_help import KeyHelp
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.view_models import ExamOverviewRow
 from korrektor.core.domain.mark_colors import normalized_mark_color, offered_mark_color
@@ -173,6 +174,7 @@ class MainWindowBase(BwBaseWindow):
         self._correction_finished_all_check: Switch | None = None
         self._save_correction_button: widgets.Button | None = None
         self._runtime_shortcuts = KeybindingRegistry()
+        self._key_help: dict[str, tuple[KeyHelp, ...]] = {}
         self._shortcut_runtime_debug_window: ui.Toplevel | None = None
         self._shortcut_runtime_debug_table: widgets.Treeview | None = None
         self._laufkern_tracking_run_id = "runtime-shortcuts"

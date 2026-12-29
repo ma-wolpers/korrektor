@@ -31,9 +31,10 @@ Where each key works (the bindings themselves are declared centrally in
 
 from __future__ import annotations
 
+from korrektor.adapters.gui.key_help import CORRECTION, CORRECTION_TOOLS, KeyHelp
 from korrektor.adapters.gui.local_keys import ENTER
 from korrektor.adapters.gui.ui_intents import UiIntent
-from korrektor.core.domain.mark_tools import TOOL_BY_KEY, TOOLS
+from korrektor.core.domain.mark_tools import TOOL_BY_KEY, TOOL_GROUPS, TOOLS
 
 from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.key_spec import KeySpec
@@ -155,21 +156,22 @@ class MainWindowCorrectionKeysMixin:
                 (bw-gui handlers receive only the ``KeyEvent``).
         """
         common = {"modes": (UI_MODE_PREVIEW,), "allow_when_text_input": False, "applies_when": self._correction_hotkey_applies}
-        for tool in TOOLS:
+        for tool in (tool for group in TOOL_GROUPS for tool in group.tools):  # listed as on the tool bar
             bind(KeySpec.char(tool.shortcut), lambda _e, key=tool.key: self._on_marker_tool_key(key),
                  binding_id=f"correction.tool.{tool.key}", intent=UiIntent.CORRECTION_SELECT_MARKER_TOOL,
-                 description=f"Werkzeug: {tool.label}", **common)
+                 explains=KeyHelp(CORRECTION_TOOLS, tool.label), **common)
         for digit in DIGITS:
             bind(KeySpec.char(digit), lambda _e, digit=digit: self._on_digit_key(digit),
-                 binding_id=f"correction.digit.{digit}", intent=UiIntent.CORRECTION_DIGIT_TO_POINTS, **common)
+                 binding_id=f"correction.digit.{digit}", intent=UiIntent.CORRECTION_DIGIT_TO_POINTS,
+                 explains=KeyHelp(CORRECTION, "Punkte eintippen; mit Abhakeliste: Erwartung abhaken" if digit == DIGITS[0] else "", "digits"), **common)
         for digit in CTRL_DIGITS:
             bind(KeySpec.parse(f"Ctrl+{digit}"), lambda _e, digit=digit: self._on_ctrl_digit_key(digit),
                  binding_id=f"correction.checklist_all.{digit}", intent=UiIntent.CORRECTION_CHECKLIST_ALL,
-                 description=f"Abhakeliste: Erwartung {digit} bei allen nicht fertigen Abgaben", **common)
+                 explains=KeyHelp(CORRECTION, "Erwartung bei allen nicht fertigen Abgaben abhaken" if digit == CTRL_DIGITS[0] else "", "all"), **common)
         bind(SPACE, self._on_space_key, binding_id="correction.toggle_finished",
-             intent=UiIntent.CORRECTION_TOGGLE_FINISHED, **common)
+             intent=UiIntent.CORRECTION_TOGGLE_FINISHED, explains=KeyHelp(CORRECTION, "Fertig korrigiert"), **common)
         bind(CTRL_SPACE, self._on_ctrl_space_key, binding_id="correction.toggle_finished_all",
-             intent=UiIntent.CORRECTION_TOGGLE_FINISHED_ALL,
+             intent=UiIntent.CORRECTION_TOGGLE_FINISHED_ALL, explains=KeyHelp(CORRECTION, "Alle fertig"),
              **{**common, "applies_when": self._correction_ctrl_space_applies})
         bind(ENTER, self._on_enter_key, binding_id="correction.finish_and_go_on",
-             intent=UiIntent.CORRECTION_FINISH_AND_GO_ON, **{**common, "applies_when": self._enter_applies})
+             intent=UiIntent.CORRECTION_FINISH_AND_GO_ON, explains=KeyHelp(CORRECTION, "Speichern, fertig und nächste Person"), **{**common, "applies_when": self._enter_applies})

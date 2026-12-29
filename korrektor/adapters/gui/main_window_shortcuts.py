@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
+from korrektor.adapters.gui.key_help import KeyHelp
 from korrektor.adapters.gui.laufkern_manifest_provider import build_runtime_shortcut_manifest
 from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.key_spec import KeySpec
@@ -113,9 +114,9 @@ class MainWindowShortcutsMixin:
         binding_id: str,
         intent: str,
         modes: tuple[str, ...],
+        explains: KeyHelp | tuple[KeyHelp, ...],
         allow_when_text_input: bool = False,
         allow_when_offline: bool = True,
-        description: str = "",
         applies_when=None,
     ) -> KeyBindingDefinition:
         """Register one application shortcut (thin delegation to the binder).
@@ -127,15 +128,18 @@ class MainWindowShortcutsMixin:
             binding_id: Unique binding id.
             intent: ``UiIntent`` (must be known to the HSM contract).
             modes: Allowed UI modes.
+            explains: What the key does, for "Hilfe → Tastenkürzel" (and its first text for the
+                diagnostics); one per view if it means different things.
             allow_when_text_input: Also active while a text input has the focus.
             allow_when_offline: Also active in the offline simulation.
-            description: Text for the shortcut diagnostics.
             applies_when: Optional ``applies_when(KeyEvent) -> bool``; ``False`` lets
                 the key continue unhandled (e.g. Space on a focused button).
 
         Returns:
             The registered definition (registry, debug dialog, LaufKern manifest).
         """
+        meanings = (explains,) if isinstance(explains, KeyHelp) else explains
+        self._key_help[binding_id] = meanings
         return self._shortcut_binder.bind(
             keys,
             handler,
@@ -144,7 +148,7 @@ class MainWindowShortcutsMixin:
             modes=modes,
             allow_when_text_input=allow_when_text_input,
             allow_when_offline=allow_when_offline,
-            description=description,
+            description=meanings[0].label,
             applies_when=applies_when,
         ).definition
 

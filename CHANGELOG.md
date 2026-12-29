@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Alle Tastenkürzel im Menü „Hilfe → Tastenkürzel“**, getrennt nach Überall, Scan-Werkstatt, Zuschnitt, Korrektur und den Werkzeugen der Korrektur.
 - **Korrektur: Enter = fertig und weiter.** Enter speichert die Punkte, markiert die Person als fertig und zeigt die nächste, die noch nicht fertig ist. Bisher waren das drei Tasten.
   - Das gilt im Punktefeld, auf der Seite und in der Abhakeliste. Ohne Punkte bleibst du stehen und die Statuszeile sagt warum.
   - Sind alle fertig, steht das in der Statuszeile. Strg+Z nimmt Punkte und „Fertig“ zusammen zurück.

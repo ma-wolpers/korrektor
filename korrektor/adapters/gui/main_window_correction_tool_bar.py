@@ -36,7 +36,7 @@ PASTE_SLOT = "paste"
 """Pasting where the user clicked; only the toolbox at the pointer shows it."""
 _SELECT_HELP = (
     "Mehrere auswählen: auf freier Stelle einen Rahmen ziehen (mit einem anderen Werkzeug dabei Umschalt halten) oder Umschalt+Klick. "
-    "Strg+C kopieren, Strg+X ausschneiden, Strg+V einfügen, Strg+D duplizieren, Strg+Ziehen zieht eine Kopie heraus"
+    "Strg+Ziehen zieht eine Kopie heraus"
 )
 BAR_SIDES = {"Rechts": "right", "Links": "left", "Unten": "bottom"}
 """Where the bar can stand: name for the user -> side of the ``ToolBar``. The first is the default."""
