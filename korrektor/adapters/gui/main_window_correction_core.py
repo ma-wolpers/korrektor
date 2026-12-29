@@ -102,6 +102,7 @@ class MainWindowCorrectionCoreMixin:
 
     def _stop_correction_mode(self, *, silent: bool = False) -> None:
         """Leave the correction view, clearing templates, segments and any Supersymbol state (back to Schritt 1)."""
+        self._on_correction_canvas_release(None)  # a drag still running (left by keyboard) is saved
         self._commit_points_if_possible()
         if self._correction_mode_active:
             self._flush_pending_pdfs()  # "spätestens": leaving the correction

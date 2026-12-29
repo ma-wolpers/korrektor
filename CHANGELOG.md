@@ -2,7 +2,8 @@
 
 ## Unreleased
 - **Bitte alle Rechner aktualisieren.** Klausuren, die dieser Stand speichert, öffnet ein älterer Korrektor nicht mehr. PDFs mit Durchstreichen, Wellenlinie oder geradem Pfeil gelten einmal als nicht aktuell und werden neu geschrieben.
-- **Durchstreichen, Wellenlinie und gerader Pfeil: „A+“ und „A−“ ändern nur noch die Dicke.** Die Länge bleibt dabei stehen.
+- **Markierungen mit der Maus vergrößern, drehen und spiegeln.** Eine ausgewählte Markierung hat jetzt Anfasser wie in einem Grafikprogramm: Die Ecken ändern die Größe, der Punkt darüber dreht in 15°-Schritten (mit Umschalt frei), die beiden kleinen Pfeile spiegeln. Das geht auch später noch, einfach das Zeichen anklicken. Die Knöpfe in „Auswahl“ bleiben.
+- **Durchstreichen, Wellenlinie und gerader Pfeil ziehst du jetzt von Anfang bis Ende.** Ein einfacher Klick setzt sie wie bisher. Danach lassen sich beide Enden verschieben. Fast gerade Linien werden ganz gerade, mit Umschalt nicht. „A+“ und „A−“ ändern nur noch die Dicke, die Länge bleibt stehen.
 - **Neben eine schräge Markierung klicken setzt jetzt ein neues Zeichen.** Bisher wählte der Klick die schräge Markierung aus, auch wenn er deutlich danebenlag.
 - **Löschfristen: Texte, die in eine weiß gemachte Stelle hineinragen, verschwinden jetzt ganz.** Bisher blieb ein Text stehen, wenn nur sein Rand in der Fläche lag, und stand dann über dem Weiß. Wer schon Klausuren ohne Personen angelegt hat, sieht dort am besten einmal nach.
 - **„Zuschnitt abschließen“: „Nein“ bleibt jetzt im Zuschnitt.** Fehlten noch Markierungen auf Standardseiten, führte auch „Nein“ auf die Frage „Trotzdem abschließen?“ aus dem Zuschnitt heraus. Dasselbe galt, wenn das Speichern scheiterte.

@@ -8,6 +8,7 @@ from korrektor.core.domain.annotation_move import clamp_into_box
 from korrektor.core.domain.mark_factory import new_mark
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_transform import MARK_ROTATION_STEP_DEG, Orientation, flipped_horizontally, flipped_vertically, rotated
+from korrektor.core.domain.models import PdfAnnotation
 from korrektor.infrastructure.rendering.mark_renderer import validate_mark_text
 
 from bw_gui.runtime import ui, widgets
@@ -182,26 +183,29 @@ class MainWindowCorrectionMarkersTransformMixin:
         kind: MarkKind,
         content: str,
     ) -> bool:
-        """Place a new correction mark at the clicked canvas position and persist it immediately.
+        """Place a new correction mark at the clicked canvas position and persist it immediately."""
+        annotation = self._new_annotation_at(canvas_x, canvas_y, kind, content)
+        return annotation is not None and self._place_annotation(annotation)
+
+    def _new_annotation_at(self, canvas_x: float, canvas_y: float, kind: MarkKind, content: str) -> PdfAnnotation | None:
+        """A new mark for a canvas position in the current colour and size, not yet part of the exam; ``None`` beside every region.
 
         The point is clamped into the segment's crop (`clamp_into_box`): a
         click beside a narrow image (same height, but right of it) would
         otherwise create a mark outside its region - drawn on no crop and
         skipped by the PDF export (see `korrektor.core.domain.annotation_move`).
         """
-        if self._current_exam is None or self._controller is None:
-            return False
         student = self._current_correction_student()
         segment = self._segment_at(canvas_y)
-        if student is None or segment is None or not segment.region_id:
-            return False
+        if self._current_exam is None or student is None or segment is None or not segment.region_id:
+            return None
         pdf_pos = self._canvas_to_pdf_coords(canvas_x, canvas_y, segment)
         if pdf_pos is None:
-            return False
+            return None
         pdf_pos = clamp_into_box(pdf_pos[0], pdf_pos[1], segment.clip_box)
 
         task_code, _max_points = self._selected_correction_task()
-        annotation = new_mark(
+        return new_mark(
             kind,
             content,
             student_pdf=student.pdf_filename,
@@ -213,6 +217,11 @@ class MainWindowCorrectionMarkersTransformMixin:
             region_id=segment.region_id,
             font_size=self._default_annotation_font_size,
         )
+
+    def _place_annotation(self, annotation: PdfAnnotation) -> bool:
+        """Add the finished mark to the exam, save it and select it."""
+        if self._current_exam is None or self._controller is None:
+            return False
         updated = self._controller.place_annotation_immediate(exam=self._current_exam, annotation=annotation)
         if updated is None:
             return False

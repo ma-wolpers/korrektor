@@ -1,6 +1,10 @@
 # Development Log
 
 ## [Unreleased]
+- **Anfasser an der ausgewählten Markierung, Linien ziehen (2026-12-29, Plan „Markierungswerkzeug“ Schritt 7).** `main_window_correction_mark_grips.py` und `mark_gesture.py`; Rahmen und Geometrie aus bw-gui. Aufziehen einer Linie benutzt den Endanfasser, damit Einrasten und Mindestlänge beim Setzen und beim Ändern dieselben sind.
+  - Gespeichert wird einmal beim Loslassen (`commit_annotation_gesture_immediate`), die Statuszeile nennt den Undo-Schritt. Wer die Korrektur mit gedrückter Maustaste per Tastatur verlässt, verliert die Änderung nicht mehr: `_stop_correction_mode` schließt die Geste zuerst ab.
+  - Der Kasten einer Linie reicht genau von Ende zu Ende, ohne den durchsichtigen Rand ihres Bildes.
+  - Tests: `tests/test_mark_grips_tk.py` über die echten Druck-, Zieh- und Loslass-Wege. Der Rahmentest in `test_correction_mark_geometry_tk.py` nimmt jetzt den gebogenen Pfeil, weil ein gerader keinen Rahmen mehr hat.
 - **Geste, Auswahl und Treffer sind eigene Objekte (2026-12-29, Plan „Markierungswerkzeug“ Schritt 6).** Passungs-Check: Die Mausgeste kannte nur Verschieben und lag in sieben `_correction_drag_*`-Feldern, die Auswahl war eine ID an 15 Stellen, und Treffer kamen von Tk. Anfasser, Linienziehen und Mehrfachauswahl hätten überall Sonderfälle gebraucht.
   - Neu: `mark_layer.py`, `mark_selection.py`, `main_window_correction_gestures.py`, `main_window_correction_mark_view.py`. `commit_annotation_move_immediate` heißt `commit_annotation_gesture_immediate` und bekommt den Namen des Undo-Schritts.
   - Treffer liegen jetzt im gedrehten Kasten (`OrientedBox.contains` aus bw-gui) statt im geraden Rechteck um das Bild. Abweichung vom Plan: `core/domain/mark_hit.py` gibt es noch nicht, weil es für Zeichen und Linien nur diese Funktion kopiert hätte. Es kommt mit den Formen, die eine eigene Regel brauchen (Rand, Freihandstrich).

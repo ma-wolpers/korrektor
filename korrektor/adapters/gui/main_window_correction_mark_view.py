@@ -1,4 +1,4 @@
-"""Showing the current person's marks on the correction canvas, and the frame around the selected one."""
+"""Showing the current person's marks on the correction canvas."""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ class MainWindowCorrectionMarkViewMixin:
 
     `_render_correction_annotations` shows everything anew and is called after every change of
     the exam. While a mark is dragged, `_redraw_marks` updates only the marks that changed.
-    The images are owned by the `MarkLayer` ``_mark_layer``, the frame by the bw-gui
-    ``TransformFrame`` ``_mark_frame``, the chosen marks by the `MarkSelection`
-    ``_mark_selection``.
+    The images are owned by the `MarkLayer` ``_mark_layer``, the chosen marks by the
+    `MarkSelection` ``_mark_selection``; the frame with the grips around the selected one is
+    `MainWindowCorrectionMarkGripsMixin`.
     """
 
     def _clear_correction_canvas(self) -> None:
@@ -106,12 +106,3 @@ class MainWindowCorrectionMarkViewMixin:
         centre = self._pdf_to_canvas_coords(annotation.x, annotation.y, segment)
         if centre is not None:
             self._mark_layer.show(annotation.annotation_id, MarkStyle.of(shown), centre, segment.scale)
-
-    def _show_mark_frame(self) -> None:
-        """Frame the selected mark, or hide the frame."""
-        selected = self._mark_selection.single
-        box = self._mark_layer.box(selected) if selected is not None else None
-        if box is None:
-            self._mark_frame.hide()
-            return
-        self._mark_frame.show(box, (), rotate=False)

@@ -46,13 +46,13 @@ def test_selection_frame_surrounds_the_image_and_a_click_on_the_centre_hits_it(m
     window = marks
     canvas = window._correction_canvas
     assert not window._mark_frame.visible
-    window._mark_selection.select("g-arrow")
+    window._mark_selection.select("g-mirror")
     window._render_correction_annotations()
-    left, top, right, bottom = canvas.bbox(window._mark_layer.items["g-arrow"])
+    left, top, right, bottom = canvas.bbox(window._mark_layer.items["g-mirror"])
     frame = canvas.bbox("bw_transform_frame")
     assert window._mark_frame.visible
     assert frame[0] < left and frame[1] < top and frame[2] > right and frame[3] > bottom
-    assert window._mark_layer.mark_at(*_centre(window, "g-arrow")) == "g-arrow"
+    assert window._mark_layer.mark_at(*_centre(window, "g-mirror")) == "g-mirror"
 
 
 def test_a_slanted_line_is_hit_on_its_stroke_and_not_beside_it(correction):

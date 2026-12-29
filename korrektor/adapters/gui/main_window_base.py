@@ -12,11 +12,11 @@ from korrektor.infrastructure.imaging.mark_reading_run import Place
 from korrektor.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
 from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
-from korrektor.adapters.gui.main_window_correction_gestures import MarkGesture
 from korrektor.adapters.gui.main_window_correction_markers_clipboard import CopiedMark
 from korrektor.adapters.gui.main_window_region_gestures import DrawGesture, MoveGesture
 from korrektor.adapters.gui.main_window_appearance import KORREKTOR_DEFAULT_THEME
 from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
+from korrektor.adapters.gui.mark_gesture import MarkGesture
 from korrektor.adapters.gui.mark_selection import MarkSelection
 from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.adapters.gui.ui_intents import UiIntent

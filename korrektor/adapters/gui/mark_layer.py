@@ -17,6 +17,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from korrektor.core.domain.mark_geometry import LineExtent
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark
 
 from bw_gui.contracts.oriented_box import OrientedBox
@@ -69,7 +70,10 @@ class MarkLayer:
             return
         rendered = render_mark(style, px_per_pt)
         photo = ui.PhotoImage(master=self._canvas, data=base64.b64encode(rendered.png).decode("ascii"), format="png")
-        box = OrientedBox(*centre, *map(float, rendered.unturned_px), style.rotation_deg)
+        width, height = rendered.unturned_px
+        if isinstance(style.geometry, LineExtent):
+            width = style.geometry.length_pt * px_per_pt  # its real ends, without the image's transparent margin
+        box = OrientedBox(*centre, float(width), float(height), style.rotation_deg)
         if shown is None:
             item = self._canvas.create_image(*centre, image=photo, anchor=ui.CENTER)
         else:
