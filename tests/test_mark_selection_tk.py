@@ -47,6 +47,16 @@ def _select(window, *names: str) -> None:
     window._render_correction_annotations()
 
 
+def test_ticks_set_one_below_the_other_never_hit_the_arrows_of_the_last_one(correction):  # noqa: F811
+    """Line by line downwards at the usual line heights: every click sets a tick and leaves the last one as it was."""
+    correction._set_correction_marker_tool("check")
+    before, mouse = len(correction._current_exam.pdf_annotations), Mouse(correction)
+    for line, place in enumerate(((150, 60), (162, 84), (150, 112), (138, 145), (152, 180), (140, 220)), start=1):
+        mouse.click(place)
+        marks = correction._current_exam.pdf_annotations[before:]
+        assert len(marks) == line and not any(mark.mirrored or mark.rotation_deg for mark in marks)
+
+
 def test_shift_click_takes_marks_in_and_out(three):
     mouse = Mouse(three)
     mouse.click(_at(three, "a"))
