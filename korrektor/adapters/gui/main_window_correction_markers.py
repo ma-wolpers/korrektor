@@ -22,8 +22,8 @@ class MainWindowCorrectionMarkersMixin:
         # modules the user arranges below each other, side by side or as tabs; the
         # whole column scrolls (one ScrollableFrame inside), modules never on their own.
         # Every form builder targets its module's content (`_correction_module`).
-        correction_split.add(correction_canvas_panel, weight=3)
-        correction_split.add(self._build_correction_panel(correction_split), weight=2)
+        correction_split.add(correction_canvas_panel, weight=1)  # the scan gets all free width ...
+        correction_split.add(self._build_correction_panel(correction_split), weight=0)  # ... the column what it needs
 
         self._correction_canvas = ui.Canvas(correction_canvas_panel, width=520, height=360)
         theme_canvas(self._correction_canvas, self._tooltip_theme_key)

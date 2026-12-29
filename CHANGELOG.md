@@ -30,7 +30,7 @@
   - Pfeile, Rahmen und Freihand brauchen einen Zug mit der Maus, sie werden nur gewählt. Nach einer Farbe bleibt das Fenster offen, damit du gleich das Zeichen dazu nimmst.
   - Der Rechtsklick auf eine Markierung zeigt weiter das Menü für diese Markierung.
 - **Korrektur: Häufige Kommentare mit einem Klick.** Im Fach „Text“ stehen bis zu sechs Texte bereit, die du in dieser Klausur schon geschrieben hast, zuerst die zur offenen Aufgabe. Einen anklicken, dann setzt ihn jeder Klick auf die Seite, bis du ein anderes Werkzeug wählst.
-- **Korrektur: Der Scan füllt die ganze Breite.** 100 % heißt jetzt: so breit wie der Platz. Vorher war er immer gleich schmal. Ziehst du das Fenster oder die Trennlinie, passt er sich an. Hohe Bereiche musst du dafür etwas mehr scrollen, „−“ macht ihn wieder kleiner.
+- **Korrektur: Der Scan füllt die ganze Breite.** 100 % heißt jetzt: so breit wie der Platz. Vorher war er immer gleich schmal. Die rechte Spalte nimmt nur noch so viel Platz, wie sie braucht. Ziehst du das Fenster oder die Trennlinie, passt er sich an. Hohe Bereiche musst du dafür etwas mehr scrollen, „−“ macht ihn wieder kleiner.
 - **Korrektur: Eine Zeile über dem Scan statt drei.** Der Scan bekommt mehr Höhe.
   - Überschrift und Infozeile wiederholten nur, was die Auswahlfelder schon zeigen. Eine Zeile darunter erscheint nur noch, wenn es etwas zu sagen gibt, zum Beispiel „Seite 2 fehlt im Scan“.
   - Das Feld „Abgabe“ nennt jetzt die Stelle in der Reihe: „Anna (1/28)“.

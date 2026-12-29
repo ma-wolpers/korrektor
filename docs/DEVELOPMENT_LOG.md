@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **Der Scan bekommt den freien Platz neben der rechten Spalte (2026-12-29, Schritt 21).** Im Probelauf blieben bei 1536 px Fensterbreite nur 784 px für den Scan: Die Trennleiste teilte freien Platz noch 3:2, passend zur früheren Zeichenpalette rechts. Jetzt `weight=1` zu `0`, der Scan ist dort 997 px breit. Die Trennleiste lässt sich weiter ziehen.
 - **Notizen zur Aufgabe in der Auswertung und auf der Feedbackseite (2026-12-29, Schritt 19).**
   - Die Aufgabenansicht der Auswertung nutzt denselben `TaskNoteEditor` und denselben Speicherweg `_store_task_note` wie die Korrektur. Pfeiltasten gehören dem Text, solange er den Fokus hat. Vor Ansichts- und Aufgabenwechsel und vor dem Schließen wird gespeichert; scheitert das, bleibt alles stehen.
   - Neuer Baustein `SECTION_CLASS_NOTES`. Der Text läuft wie `course_grade` durch `StudentResult` (`class_notes`), so bekommen ihn alle Wege zur Feedbackseite. Entfallende Aufgaben lässt `compute_student_result` weg.
