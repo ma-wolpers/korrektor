@@ -361,7 +361,8 @@ def _in_one_colour(image: Image.Image, color: tuple[int, int, int, int]) -> Imag
     """``image`` with this colour everywhere, also where it is transparent; its transparency stays.
 
     Transparent pixels are black otherwise. A PDF viewer scales colour and transparency
-    separately, so that black would get into the edge: a grey line around a light highlighter.
+    separately, so that black would get into the edge: a dark line around the mark, plainest around
+    a light highlighter. Every mark has one colour, only a text on a background has two.
     The stamp keeps the colour (`mark_stamps._keep_colours`).
     """
     flat = Image.new("RGBA", image.size, color)
@@ -427,12 +428,7 @@ def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, tuple[i
         image = _on_paper(image)
     unturned = image.size
     image = rotate_ccw(image, wrap_rotation_deg(style.rotation_deg))
-    if _area_pt(style) is not None:
-        # BAUSTELLE(dunkler-saum): all other marks still have a faint dark edge in PDF viewers. The same
-        # call would remove it, but their stamps would then differ from those already in the PDFs.
-        image = _in_one_colour(image, _paint(style))
-    elif style.text_paper:
-        image = _with_light_corners(image)
+    image = _with_light_corners(image) if style.text_paper else _in_one_colour(image, _paint(style))
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", compress_level=3)
     return buffer.getvalue(), image.size, unturned

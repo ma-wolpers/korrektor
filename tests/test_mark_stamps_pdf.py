@@ -106,6 +106,18 @@ def test_rasterized_arrow_points_where_expected(rotation, mirrored, tip):
     assert halves[tip] > halves[opposite] * 1.2
 
 
+@pytest.mark.parametrize("rotation", [0.0, 30.0])
+@pytest.mark.parametrize("content", [*(symbol.content for symbol in MARK_SYMBOLS), "Gut $a^2$"])
+def test_no_mark_has_a_dark_edge(content, rotation):
+    """Red on white mixes to colours between the two; anything darker than the red would be the line around the mark."""
+    document, page = _page()
+    add_mark_stamp(page, _annotation(content, rotation=rotation, kind="text" if content.startswith("Gut") else "symbol"))
+    image = numpy.asarray(_raster(page)).astype(int)
+    document.close()
+    assert _red(Image.fromarray(image.astype("uint8"))).any()
+    assert image[..., 0].min() >= 0xD6 - 3
+
+
 def test_stamp_prints_and_carries_subject_and_label():
     document, page = _page()
     annot = add_mark_stamp(page, _annotation("✓"))

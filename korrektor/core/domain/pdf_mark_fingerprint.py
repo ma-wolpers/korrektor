@@ -27,7 +27,8 @@ from korrektor.core.domain.formula_source import mathtext_comment
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment
 
-STAMP_FORMAT_VERSION = 1
+STAMP_FORMAT_VERSION = 2
+"""1 = until 2026-12; 2 = no dark line around the marks."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -19,6 +19,7 @@
 - **Markierungen duplizieren.** Strg+D setzt eine Kopie daneben, mit Strg+Ziehen ziehst du eine Kopie heraus.
 - **Rechtsklick auf eine Markierung** öffnet ein Menü mit den Befehlen dafür: Text bearbeiten, Kopieren, Ausschneiden, Duplizieren, Einfügen, Durchdrücken, Spiegeln und Löschen. Auf einer freien Stelle fügt „Einfügen“ in den Bereich ein, auf den du geklickt hast.
 - **Symbolübersicht und Symbollegende zeigen nur noch Zeichen mit fester Bedeutung.** Durchstreichen, der gerade und der gebogene Pfeil und die neuen Formen stehen nicht mehr darin.
+- **Markierungen haben in der PDF keinen feinen dunklen Rand mehr.** Deshalb gelten alle PDFs mit Markierungen einmal als nicht aktuell und werden neu geschrieben, sobald du die Klausur wieder zur Korrektur öffnest.
 - **Neben eine schräge Markierung klicken setzt jetzt ein neues Zeichen.** Bisher wählte der Klick die schräge Markierung aus, auch wenn er deutlich danebenlag.
 - **Löschfristen: Texte, die in eine weiß gemachte Stelle hineinragen, verschwinden jetzt ganz.** Bisher blieb ein Text stehen, wenn nur sein Rand in der Fläche lag, und stand dann über dem Weiß. Wer schon Klausuren ohne Personen angelegt hat, sieht dort am besten einmal nach.
 - **„Zuschnitt abschließen“: „Nein“ bleibt jetzt im Zuschnitt.** Fehlten noch Markierungen auf Standardseiten, führte auch „Nein“ auf die Frage „Trotzdem abschließen?“ aus dem Zuschnitt heraus. Dasselbe galt, wenn das Speichern scheiterte.

@@ -51,9 +51,13 @@ def test_moving_a_mark_or_changing_its_text_changes_the_digest() -> None:
 
 
 def test_only_comments_with_translated_formulas_leave_the_old_digest() -> None:
-    """The digest of every other mark is the one older versions recorded, so an update does not rewrite those PDFs."""
+    """The digest of every other mark is the one older versions recorded, so an update does not rewrite those PDFs.
+
+    A new value here means that every PDF is written once more: only together with ``STAMP_FORMAT_VERSION``
+    (last time 2026-12-29, version 2: no dark line around the marks).
+    """
     regions = [_region()]
-    old = "eb6aa6835b1f47f222914b0e92ecad889e8dd00f10d9d14ec441292669afb14e"
+    old = "c87fa9c57ccad974cea22226b7420e371aa1c80d8b71fc73ea749d36c08b3663"
     assert marks_fingerprint([_mark("a", content="Ableitung $x^2$ gut")], regions) == old
     typed, drawn = _mark("a", content=r"$x \le 1$"), _mark("a", content=r"$x \leq 1$")
     assert _translated_comments([typed]) == [["a", r"$x \leq 1$"]]

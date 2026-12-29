@@ -1,6 +1,10 @@
 # Development Log
 
 ## [Unreleased]
+- **Kein dunkler Saum mehr um Markierungen (2026-12-29, Nutzerentscheidung).** Löst `BAUSTELLE(dunkler-saum)` auf: Was bisher nur für Textmarker und Texte mit Hintergrund galt, gilt jetzt für alle Zeichen (`_in_one_colour` im Renderer, `_keep_colours` im Stempel), die Ausnahmen sind weg.
+  - `STAMP_FORMAT_VERSION` ist 2, weil sich der Inhalt der PDF ändert. Jede Klausur schreibt ihre PDFs deshalb einmal neu.
+  - Bei „(✓)“ und „✓∅“ lag der dunkle Rand schon im Bild selbst, weil `draw_combo` die Teile auf durchsichtiges Schwarz setzt. Auch das ist damit weg, die Vorschau ändert sich dort minimal.
+  - Tests: `test_mark_stamps_pdf.py` prüft jedes Zeichen, gerade und gedreht: kein Bildpunkt ist dunkler als die Farbe.
 - **Rechtsklick-Menü in der Korrektur (2026-12-29, Plan „Markierungswerkzeug“ Schritt 15c).** Neu: `main_window_correction_context_menu.py` über bw-guis `show_context_menu`. Jede Zeile ruft einen Befehl, den es schon als Knopf oder Taste gibt.
   - Neu an den Befehlen ist nur `_paste_correction_annotation(into)`: Ohne das ginge Einfügen immer in den ersten gezeigten Bereich, auch wenn man in den zweiten klickt. Strg+V verhält sich wie bisher.
   - Eine Markierung aus einer Mehrfachauswahl behält diese, sonst ließe sich für mehrere kein Menü öffnen. Durchdrücken steht dort nicht, es gilt für eine einzelne.
