@@ -1,6 +1,10 @@
 # Development Log
 
 ## [Unreleased]
+- **Vorschau skaliert Texte aus vier festen Größen (2026-12-29, Plan „Markierungswerkzeug“ Schritt 5).** Vorarbeit für die Anfasser: matplotlib braucht je neuer Schriftgröße 0,2 s und mehr, beim Ziehen an einer Ecke wäre das ein Ruckeln. Die Vorschau setzt Texte deshalb nur in 12, 24, 48 und 96 pt und verkleinert sie; die PDF wird immer in der genauen Größe gesetzt und bleibt pixelgleich.
+  - Dabei gefunden: matplotlib rundet Buchstabenbreiten je Schriftgröße auf ganze Pixel. Ein Text ist in der Vorschau deshalb bis zu 1,5 % breiter oder schmaler als in der PDF, bei gleicher Mitte (`GRENZE(vorschau-text)`).
+  - Markierungen mit `geometry` landen nicht im Bildspeicher der Stufe 1, weil beim Ziehen jede Zwischenlänge ein eigenes Bild in 600 dpi wäre. `RenderedMark.unturned_px` nennt die Maße vor dem Drehen, die Rahmen und Trefferregel brauchen.
+  - Kein CHANGELOG-Eintrag (nichts Sichtbares).
 - **Markierungen mit Ausdehnung und freiem Winkel, Schema v6 (2026-12-29, Plan „Markierungswerkzeug“ Schritt 4).** Passungs-Check: Eine Markierung kannte nur Größe und 15°-Winkel, Linien wuchsen also mit ihrer Dicke, und `normalize_rotation_deg` rastete auch beim Zeichnen. Erwogen waren lose Zusatzfelder als Faktor der Schriftgröße; dann hätte A+ aber wieder die Länge geändert. Jetzt gibt es ein typisiertes Feld `geometry` in PDF-Punkten.
   - Umbau vorab: `mark_kinds`, `mark_colors`, `mark_transform` (Grenzen, Umbrechen, Rasten getrennt), `mark_factory`. Damit entfallen fünf Fassungen der Grenze 8–96 pt, sieben des Standardrots und vier von Hand geschriebene Feldlisten beim Kopieren. Die Zwischenablage hält eine Kopie der Markierung (`CopiedMark`) statt eines Dictionaries.
   - Die drei Linien sind eigene Zeichner (`LINE_SHAPES`) und rechnen in em wie bisher. Verglichen mit dem Stand davor (149 Bilder in 600 dpi, alle Symbole, mehrere Größen und Lagen, Texte): alles pixelgleich außer dem Durchstreichen, das jetzt eine gedrehte gerade Linie ist. `STAMP_FORMAT_VERSION` bleibt 1; PDFs mit einer der drei Linien werden einmal neu geschrieben, weil ihre Länge nun in den Daten steht.

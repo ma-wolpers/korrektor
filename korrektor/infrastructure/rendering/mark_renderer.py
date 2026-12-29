@@ -35,9 +35,17 @@ Caching (all keys are immutable values, never ids, so a changed text, colour, si
 rotation, mirroring or zoom always yields a new key and no stale image can appear):
 
 1. ``_base_image(style without rotation and mirroring)`` - the untransformed RGBA image at
-   export resolution, ``lru_cache(256)``. Never mutated.
+   export resolution, ``lru_cache(256)``. Never mutated. Marks with a ``geometry`` are not
+   kept: they are drawn in 1-5 ms, every step of a drag has another length, and a long line
+   takes a lot of memory at 600 dpi.
 2. ``_transformed_png(style, px_per_pt)`` - resized, mirrored, rotated, PNG-encoded,
    ``lru_cache(512)``; ``px_per_pt`` rounded to 0.01.
+
+Texts in the preview: matplotlib needs 0.2 s and more for each new size, too slow while the
+user drags a corner. So the preview scales a text from a few fixed sizes (`_drawn_text_size`,
+always from at least as many pixels as it shows). The PDF is always set in the exact size.
+GRENZE(vorschau-text): matplotlib rounds letter widths to whole pixels per font size, so a
+text is up to 1.5 % wider or narrower in the preview than in the PDF (around the same centre).
 """
 
 from __future__ import annotations
@@ -56,7 +64,7 @@ from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR
 from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE, LineExtent, MarkGeometry, geometry_for, symbol_em_pt
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY, default_rotation_deg
-from korrektor.core.domain.mark_transform import wrap_rotation_deg
+from korrektor.core.domain.mark_transform import MAX_MARK_SIZE_PT, wrap_rotation_deg
 from korrektor.infrastructure.rendering.mark_fonts import TEXT_FONT_PATH, font_for_char, font_for_text
 from korrektor.infrastructure.rendering.matplotlib_loader import MATHTEXT_RC, matplotlib_kit
 from korrektor.infrastructure.rendering.mark_shapes import DRAWN_SHAPES, LINE_SHAPES, TRANSPARENT, crop_to_ink, draw_combo
@@ -67,6 +75,8 @@ EXPORT_PX_PER_PT = EXPORT_DPI / 72.0
 # stays the main sign (centred on it, see ``mark_shapes.COMBO_COMPANIONS``).
 COMBO_COMPANION_SCALE = {"(": 0.62, ")": 0.62, "∅": 0.62}
 _UNESCAPED_DOLLAR = re.compile(r"(?<!\\)\$")
+_TEXT_SIZES_PT = (12.0, 24.0, 48.0, MAX_MARK_SIZE_PT)
+"""Font sizes in which texts are set for the preview."""
 
 
 @dataclass(frozen=True)
@@ -102,11 +112,16 @@ class MarkStyle:
 
 @dataclass(frozen=True)
 class RenderedMark:
-    """A rendered mark: PNG bytes and size; centre = anchor point."""
+    """A rendered mark: PNG bytes and size; centre = anchor point.
+
+    ``width_px``/``height_px`` are those of the image, i.e. of the upright box around the
+    turned mark; ``unturned_px`` is the mark's own width and height before turning.
+    """
 
     png: bytes
     width_px: int
     height_px: int
+    unturned_px: tuple[int, int]
     px_per_pt: float
 
     @property
@@ -119,12 +134,17 @@ class RenderedMark:
         """Height in PDF points."""
         return self.height_px / self.px_per_pt
 
+    @property
+    def unturned_pt(self) -> tuple[float, float]:
+        """Width and height before turning, in PDF points."""
+        return self.unturned_px[0] / self.px_per_pt, self.unturned_px[1] / self.px_per_pt
+
 
 def render_mark(style: MarkStyle, px_per_pt: float) -> RenderedMark:
     """Render ``style`` at ``px_per_pt`` pixels per PDF point (cached, see module docstring)."""
     scale = max(0.05, round(float(px_per_pt), 2))
-    png, width, height = _transformed_png(style, scale)
-    return RenderedMark(png=png, width_px=width, height_px=height, px_per_pt=scale)
+    png, size, unturned = _transformed_png(style, scale)
+    return RenderedMark(png=png, width_px=size[0], height_px=size[1], unturned_px=unturned, px_per_pt=scale)
 
 
 def mark_size_pt(annotation: Any) -> tuple[float, float]:
@@ -243,7 +263,20 @@ def _text_image(content: str, color: tuple[int, int, int, int], size_pt: float) 
 
 @lru_cache(maxsize=256)
 def _base_image(style: MarkStyle) -> Image.Image:
-    """Stage 1: the untransformed mark at export resolution (never mutated by callers)."""
+    """Stage 1: the untransformed mark at export resolution, kept (never mutated by callers)."""
+    return _drawn_base(style)
+
+
+def _drawn_text_size(style: MarkStyle, px_per_pt: float) -> float:
+    """Font size in which a text is set for ``px_per_pt``: its own for the export, else the smallest sufficient fixed one."""
+    if style.annotation_type != MarkKind.TEXT or px_per_pt >= round(EXPORT_PX_PER_PT, 2):
+        return style.font_size_pt
+    needed = style.font_size_pt * px_per_pt / EXPORT_PX_PER_PT
+    return next((size for size in _TEXT_SIZES_PT if size >= needed), style.font_size_pt)
+
+
+def _drawn_base(style: MarkStyle) -> Image.Image:
+    """Draw the untransformed mark at export resolution."""
     content, color = style.content, _rgba(style.color_hex)
     if style.annotation_type == MarkKind.TEXT:
         return _text_image(content, color, style.font_size_pt * EM_PER_FONT_SIZE)
@@ -264,19 +297,22 @@ def _base_image(style: MarkStyle) -> Image.Image:
 
 
 @lru_cache(maxsize=512)
-def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, int, int]:
-    """Stage 2: resize to ``px_per_pt``, mirror, then rotate; PNG bytes and size."""
-    image = _base_image(replace(style, rotation_deg=0.0, mirrored=False))
-    factor = px_per_pt / EXPORT_PX_PER_PT
+def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, tuple[int, int], tuple[int, int]]:
+    """Stage 2: resize to ``px_per_pt``, mirror, then rotate; PNG bytes, image size and size before turning."""
+    drawn_size = _drawn_text_size(style, px_per_pt)
+    base = replace(style, rotation_deg=0.0, mirrored=False, font_size_pt=drawn_size)
+    image = _base_image(base) if style.geometry is None else _drawn_base(base)
+    factor = px_per_pt / EXPORT_PX_PER_PT * (style.font_size_pt / drawn_size)
     if not math.isclose(factor, 1.0):
         size = (max(1, round(image.width * factor)), max(1, round(image.height * factor)))
         image = image.resize(size, Image.Resampling.LANCZOS)
     if style.mirrored:
         image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    unturned = image.size
     image = rotate_ccw(image, wrap_rotation_deg(style.rotation_deg))
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", compress_level=3)
-    return buffer.getvalue(), image.width, image.height
+    return buffer.getvalue(), image.size, unturned
 
 
 def rotate_ccw(image: Image.Image, rotation_deg: float) -> Image.Image:
