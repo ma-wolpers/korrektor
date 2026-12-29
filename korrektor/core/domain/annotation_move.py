@@ -12,10 +12,16 @@ needed, ``task_code``) of every moved mark together.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from korrektor.core.domain.mark_bounds import Box
 from korrektor.core.domain.models import PdfAnnotation
+
+DUPLICATE_SHIFT_PT = 12.0
+"""How far beside its original a copy is set, so that one sees there are two."""
+
+Point = tuple[float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +43,36 @@ def clamp_into_box(x: float, y: float, box: tuple[float, float, float, float]) -
     """Return ``(x, y)`` moved to the nearest point inside ``box`` (unchanged if already inside)."""
     x0, y0, x1, y1 = box
     return min(max(x, x0), x1), min(max(y, y0), y1)
+
+
+def shared_way(marks: Iterable[tuple[Point, Box, float]], way: Point) -> Point:
+    """The part of ``way`` that several marks can go together without any of them leaving its box.
+
+    The way is shortened, not single places. So the marks keep their distances at the edge
+    of a Bereich too, and come back exactly when the pointer does.
+
+    Args:
+        marks: Of every mark its place at the start, its box (both in points) and the scale
+            in which its page is shown (pixels per point).
+        way: The way of the pointer in pixels.
+    """
+    dx, dy = way
+    for (x, y), (x0, y0, x1, y1), scale in marks:
+        dx = min(max(dx, min(0.0, (x0 - x) * scale)), max(0.0, (x1 - x) * scale))
+        dy = min(max(dy, min(0.0, (y0 - y) * scale)), max(0.0, (y1 - y) * scale))
+    return dx, dy
+
+
+def duplicate_shift(marks: Sequence[tuple[Point, Box]]) -> Point:
+    """How far copies of these marks lie beside them: right and down, at the edge of a box to the other side.
+
+    Args:
+        marks: Of every mark its place and its box, in points.
+    """
+    placed = [(place, box, 1.0) for place, box in marks]
+    ahead = shared_way(placed, (DUPLICATE_SHIFT_PT, DUPLICATE_SHIFT_PT))
+    back = shared_way(placed, (-DUPLICATE_SHIFT_PT, -DUPLICATE_SHIFT_PT))
+    return tuple(forward if forward >= -backward else backward for forward, backward in zip(ahead, back, strict=True))
 
 
 def move_annotations(

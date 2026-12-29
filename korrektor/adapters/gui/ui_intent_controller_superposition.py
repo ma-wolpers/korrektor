@@ -158,12 +158,8 @@ class UiIntentControllerSuperpositionMixin:
             return None
         exam.pdf_annotations.extend(clones)
 
-        def _rollback() -> None:
-            exam.pdf_annotations[:] = [item for item in exam.pdf_annotations if item.sync_group_id != sync_group_id]
-
         return self._save_annotation_mutation_immediate(
             exam=exam,
             description=f"{description_prefix} ({len(clones)} Personen)",
             before_payload=before_payload,
-            rollback=_rollback,
         )

@@ -32,6 +32,7 @@ from korrektor.adapters.gui.main_window_correction_markers_transform import Main
 from korrektor.adapters.gui.main_window_correction_gestures import MainWindowCorrectionGesturesMixin
 from korrektor.adapters.gui.main_window_correction_ink import MainWindowCorrectionInkMixin
 from korrektor.adapters.gui.main_window_correction_mark_grips import MainWindowCorrectionMarkGripsMixin
+from korrektor.adapters.gui.main_window_correction_selection import MainWindowCorrectionSelectionMixin
 from korrektor.adapters.gui.main_window_correction_mark_view import MainWindowCorrectionMarkViewMixin
 from korrektor.adapters.gui.main_window_correction_text_edit import MainWindowCorrectionTextEditMixin
 from korrektor.adapters.gui.main_window_correction_markers import MainWindowCorrectionMarkersMixin
@@ -123,6 +124,7 @@ class MainWindow(
     MainWindowCorrectionGesturesMixin,
     MainWindowCorrectionMarkGripsMixin,
     MainWindowCorrectionInkMixin,
+    MainWindowCorrectionSelectionMixin,
     MainWindowCorrectionMarkViewMixin,
     MainWindowCorrectionTextEditMixin,
     MainWindowCorrectionMarkersMixin,

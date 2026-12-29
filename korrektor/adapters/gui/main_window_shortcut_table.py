@@ -71,6 +71,8 @@ class MainWindowShortcutTableMixin:
           intent=UiIntent.CORRECTION_CUT_ANNOTATION, modes=_DETAIL)
         b(_k("Ctrl+V"), self._on_ctrl_v_key, binding_id="correction.paste_annotation",
           intent=UiIntent.CORRECTION_PASTE_ANNOTATION, modes=_DETAIL)
+        b(_k("Ctrl+D"), self._on_ctrl_d_key, binding_id="correction.duplicate_annotation",
+          intent=UiIntent.CORRECTION_DUPLICATE_ANNOTATION, modes=_DETAIL)
         b(_k("Ctrl+Shift+D"), lambda _e: self._open_shortcut_runtime_debug_dialog(), binding_id="debug.runtime_overlay",
           intent=UiIntent.DEBUG_RUNTIME_OVERLAY, modes=_ALL, allow_when_text_input=True)
         b(_k("Ctrl+Shift+O"), lambda _e: self._toggle_runtime_offline(), binding_id="debug.runtime_offline",

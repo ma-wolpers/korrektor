@@ -28,6 +28,11 @@ def mark_label(annotation: PdfAnnotation) -> str:
     return f"Text „{text}“"
 
 
+def counted_marks(count: int) -> str:
+    """"Markierung" for one, "3 Markierungen" for several, as the beginning of a message."""
+    return "Markierung" if count == 1 else f"{count} Markierungen"
+
+
 def mark_location_line(annotation: PdfAnnotation, person: str) -> str:
     """One line naming person, page, sub-task and mark: "Anna, S. 2, Aufgabe 2C: Richtig"."""
     task = f"Aufgabe {annotation.task_code}" if annotation.task_code else "ohne Aufgabe"

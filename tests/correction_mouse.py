@@ -6,6 +6,8 @@ from bw_gui.contracts import KeyModifiers
 
 NO_KEYS = KeyModifiers()
 SHIFT = KeyModifiers(shift=True)
+CTRL = KeyModifiers(control=True)
+ALT = KeyModifiers(alt=True)
 
 
 class Mouse:

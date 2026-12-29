@@ -5,6 +5,7 @@ import pytest
 from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
 from korrektor.adapters.gui import ui_intent_controller as uic_module
 from korrektor.adapters.gui.ui_intent_controller import UiIntentController
+from korrektor.core.domain.mark_transform import Orientation
 from korrektor.core.domain.models import (
     ExamProject,
     PdfAnnotation,
@@ -112,10 +113,10 @@ def _annotation(**overrides) -> PdfAnnotation:
     return PdfAnnotation(**base)
 
 
-def test_place_annotation_immediate_persists_and_is_undoable(tmp_path: Path) -> None:
+def test_place_annotations_immediate_persists_and_is_undoable(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
 
-    updated = controller.place_annotation_immediate(exam=exam, annotation=_annotation())
+    updated = controller.place_annotations_immediate(exam=exam, annotations=[_annotation()])
     assert updated is not None
     assert len(_reload(controller).pdf_annotations) == 1
 
@@ -126,7 +127,7 @@ def test_place_annotation_immediate_persists_and_is_undoable(tmp_path: Path) -> 
     assert len(_reload(controller).pdf_annotations) == 1
 
 
-def test_delete_annotation_immediate_removes_whole_sync_group_as_one_action(tmp_path: Path) -> None:
+def test_delete_annotations_immediate_removes_whole_sync_group_as_one_action(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     exam.pdf_annotations = [
         _annotation(annotation_id="ann-1", student_pdf="Alice.pdf", sync_group_id="sg-1"),
@@ -134,7 +135,7 @@ def test_delete_annotation_immediate_removes_whole_sync_group_as_one_action(tmp_
     ]
     controller._deps.exam_repository.save_exam(exam)
 
-    updated = controller.delete_annotation_immediate(exam=exam, annotation_id="ann-1")
+    updated = controller.delete_annotations_immediate(exam=exam, annotation_ids=["ann-1"], with_groups=True)
     assert updated is not None
     assert len(_reload(controller).pdf_annotations) == 0
 
@@ -144,7 +145,7 @@ def test_delete_annotation_immediate_removes_whole_sync_group_as_one_action(tmp_
     assert {a.annotation_id for a in reloaded.pdf_annotations} == {"ann-1", "ann-2"}
 
 
-def test_resize_annotation_immediate_resizes_whole_sync_group_as_one_history_action(tmp_path: Path) -> None:
+def test_resize_annotations_immediate_resizes_whole_sync_group_as_one_history_action(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     exam.pdf_annotations = [
         _annotation(annotation_id="ann-1", student_pdf="Alice.pdf", sync_group_id="sg-1", font_size=20.0),
@@ -152,7 +153,7 @@ def test_resize_annotation_immediate_resizes_whole_sync_group_as_one_history_act
     ]
     controller._deps.exam_repository.save_exam(exam)
 
-    updated = controller.resize_annotation_immediate(exam=exam, annotation_id="ann-1", delta=4.0)
+    updated = controller.resize_annotations_immediate(exam=exam, annotation_ids=["ann-1"], delta=4.0)
     assert updated is not None
     assert all(a.font_size == 24.0 for a in updated.pdf_annotations)
 
@@ -162,12 +163,12 @@ def test_resize_annotation_immediate_resizes_whole_sync_group_as_one_history_act
     assert all(a.font_size == 20.0 for a in reloaded.pdf_annotations)
 
 
-def test_set_annotation_orientation_immediate_is_undoable(tmp_path: Path) -> None:
+def test_reorient_annotations_immediate_is_undoable(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     exam.pdf_annotations = [_annotation(rotation_deg=0.0)]
     controller._deps.exam_repository.save_exam(exam)
 
-    updated = controller.set_annotation_orientation_immediate(exam=exam, annotation_id="ann-1", rotation_deg=45.0, mirrored=False)
+    updated = controller.reorient_annotations_immediate(exam=exam, annotation_ids=["ann-1"], change=lambda _old: Orientation(45.0, False))
     assert updated is not None
     assert updated.pdf_annotations[0].rotation_deg == 45.0
 
@@ -188,8 +189,8 @@ def test_orientation_of_a_sync_group_incl_detached_member_is_one_undo_step(tmp_p
     ]
     controller._deps.exam_repository.save_exam(exam)
 
-    rotated = controller.set_annotation_orientation_immediate(exam=exam, annotation_id="ann-1", rotation_deg=45.0, mirrored=False)
-    controller.set_annotation_orientation_immediate(exam=rotated, annotation_id="ann-2", rotation_deg=135.0, mirrored=True)
+    rotated = controller.reorient_annotations_immediate(exam=exam, annotation_ids=["ann-1"], change=lambda _old: Orientation(45.0, False))
+    controller.reorient_annotations_immediate(exam=rotated, annotation_ids=["ann-2"], change=lambda _old: Orientation(135.0, True))
     assert _orientations(controller) == {(135.0, True)}
 
     assert controller.undo() is True
@@ -200,12 +201,12 @@ def test_orientation_of_a_sync_group_incl_detached_member_is_one_undo_step(tmp_p
     assert _orientations(controller) == {(135.0, True)}
 
 
-def test_recolor_annotation_immediate_is_undoable(tmp_path: Path) -> None:
+def test_recolor_annotations_immediate_is_undoable(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     exam.pdf_annotations = [_annotation(color_hex="#d62828")]
     controller._deps.exam_repository.save_exam(exam)
 
-    updated = controller.recolor_annotation_immediate(exam=exam, annotation_id="ann-1", color_hex="#2a9d8f")
+    updated = controller.recolor_annotations_immediate(exam=exam, annotation_ids=["ann-1"], color_hex="#2a9d8f")
     assert updated is not None
     assert updated.pdf_annotations[0].color_hex == "#2a9d8f"
 
@@ -302,7 +303,7 @@ def test_detach_annotation_from_sync_immediate_leaves_other_members_synced(tmp_p
     assert by_id["ann-2"].sync_group_id == "sg-1"
 
     # A style change now only reaches the still-synced member.
-    updated = controller.recolor_annotation_immediate(exam=updated, annotation_id="ann-2", color_hex="#2a9d8f")
+    updated = controller.recolor_annotations_immediate(exam=updated, annotation_ids=["ann-2"], color_hex="#2a9d8f")
     assert updated is not None
     by_id = {a.annotation_id: a for a in updated.pdf_annotations}
     assert by_id["ann-2"].color_hex == "#2a9d8f"
@@ -339,7 +340,7 @@ def test_annotation_mutation_rolls_back_in_memory_state_when_save_fails(tmp_path
 
     controller._deps.exam_repository.save_exam = _boom  # type: ignore[method-assign]
 
-    result = controller.resize_annotation_immediate(exam=exam, annotation_id="ann-1", delta=4.0)
+    result = controller.resize_annotations_immediate(exam=exam, annotation_ids=["ann-1"], delta=4.0)
 
     assert result is None
     # The in-memory mutation was rolled back - not left at the failed new value.
@@ -356,7 +357,7 @@ def test_delete_annotations_immediate_removes_exactly_these_ids_in_one_action(tm
     ]
     controller._deps.exam_repository.save_exam(exam)
 
-    updated = controller.delete_annotations_immediate(exam=exam, annotation_ids=["ann-1", "ann-3", "missing"])
+    updated = controller.delete_annotations_immediate(exam=exam, annotation_ids=["ann-1", "ann-3", "missing"], with_groups=False)
 
     assert updated is not None
     assert [a.annotation_id for a in _reload(controller).pdf_annotations] == ["ann-2"]  # sync group not expanded
@@ -364,7 +365,62 @@ def test_delete_annotations_immediate_removes_exactly_these_ids_in_one_action(tm
     assert {a.annotation_id for a in _reload(controller).pdf_annotations} == {"ann-1", "ann-2", "ann-3"}
 
 
+def test_several_marks_change_with_their_groups_in_one_step(tmp_path: Path) -> None:
+    controller, exam = _setup(tmp_path)
+    exam.pdf_annotations = [
+        _annotation(annotation_id="ann-1", student_pdf="Alice.pdf", sync_group_id="sg-1", font_size=20.0),
+        _annotation(annotation_id="ann-2", student_pdf="Bob.pdf", sync_group_id="sg-1", font_size=20.0),
+        _annotation(annotation_id="ann-3", student_pdf="Alice.pdf", font_size=95.0),
+        _annotation(annotation_id="ann-4", student_pdf="Alice.pdf", font_size=30.0),
+    ]
+    controller._deps.exam_repository.save_exam(exam)
+    chosen = ["ann-1", "ann-3"]
+
+    exam = controller.resize_annotations_immediate(exam=exam, annotation_ids=chosen, delta=4.0)
+    assert [mark.font_size for mark in exam.pdf_annotations] == [24.0, 24.0, 96.0, 30.0]  # each from its own size, within the limits
+    exam = controller.recolor_annotations_immediate(exam=exam, annotation_ids=chosen, color_hex="#2a9d8f")
+    assert [mark.color_hex == "#2a9d8f" for mark in exam.pdf_annotations] == [True, True, True, False]
+    exam = controller.delete_annotations_immediate(exam=exam, annotation_ids=chosen, with_groups=True)
+    assert [mark.annotation_id for mark in exam.pdf_annotations] == ["ann-4"]
+
+    for left, sizes in ((4, [24.0, 24.0, 96.0, 30.0]), (4, [24.0, 24.0, 96.0, 30.0]), (4, [20.0, 20.0, 95.0, 30.0])):
+        assert controller.undo() is True
+        assert len(_reload(controller).pdf_annotations) == left and [mark.font_size for mark in _reload(controller).pdf_annotations] == sizes
+
+
+def test_every_change_is_taken_back_if_saving_fails(tmp_path: Path) -> None:
+    controller, exam = _setup(tmp_path)
+    exam.pdf_annotations = [
+        _annotation(annotation_id="ann-1", student_pdf="Alice.pdf", sync_group_id="sg-1"),
+        _annotation(annotation_id="ann-2", student_pdf="Bob.pdf", sync_group_id="sg-1"),
+        _annotation(annotation_id="ann-3", student_pdf="Alice.pdf"),
+    ]
+    controller._deps.exam_repository.save_exam(exam)
+    exam = _reload(controller)
+    before = [mark.to_dict() for mark in exam.pdf_annotations]
+
+    def _boom(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    controller._deps.exam_repository.save_exam = _boom  # type: ignore[method-assign]
+    ids = {"annotation_ids": ["ann-1", "ann-3"]}
+    attempts = [
+        lambda: controller.place_annotations_immediate(exam=exam, annotations=[_annotation(annotation_id="ann-9")]),
+        lambda: controller.delete_annotations_immediate(exam=exam, **ids, with_groups=True),
+        lambda: controller.recolor_annotations_immediate(exam=exam, **ids, color_hex="#2a9d8f"),
+        lambda: controller.reorient_annotations_immediate(exam=exam, **ids, change=lambda _old: Orientation(45.0, True)),
+        lambda: controller.set_annotation_text_immediate(exam=exam, annotation_id="ann-1", text="neu", shift=(1.0, 1.0), box=(0, 0, 500, 500)),
+        lambda: controller.enable_annotation_sync_immediate(exam=exam, annotation_id="ann-3", other_student_pdfs=["Bob.pdf"]),
+        lambda: controller.disable_annotation_sync_immediate(exam=exam, annotation_id="ann-1"),
+        lambda: controller.detach_annotation_from_sync_immediate(exam=exam, annotation_id="ann-1"),
+    ]
+    for attempt in attempts:
+        assert attempt() is None
+        assert [mark.to_dict() for mark in exam.pdf_annotations] == before
+    assert controller.can_undo() is False
+
+
 def test_delete_annotations_immediate_without_existing_ids_does_nothing(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
-    assert controller.delete_annotations_immediate(exam=exam, annotation_ids=["missing"]) is None
+    assert controller.delete_annotations_immediate(exam=exam, annotation_ids=["missing"], with_groups=False) is None
     assert not controller.can_undo()

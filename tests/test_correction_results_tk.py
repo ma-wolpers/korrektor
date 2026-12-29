@@ -149,7 +149,7 @@ def test_dragging_an_inserted_value_moves_it_for_everyone(results):
     start = window._pdf_to_canvas_coords(anna.x, anna.y, window._correction_segments[0])
     target = window._pdf_to_canvas_coords(450.0, 400.0, window._correction_segments[0])
 
-    window._begin_correction_annotation_drag(anna.annotation_id, *start, alt_override=False)
+    window._grab_mark(anna.annotation_id, start, alone=False, copies=False)
     pointer = type("Pointer", (), {"x": target[0] - window._correction_canvas.canvasx(0), "y": target[1] - window._correction_canvas.canvasy(0)})()
     window._on_correction_canvas_drag(pointer)
     window._on_correction_canvas_release(pointer)

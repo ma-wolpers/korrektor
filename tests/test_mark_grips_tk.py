@@ -136,7 +136,10 @@ def test_a_line_is_drawn_from_a_to_b_and_snaps_only_when_almost_level(correction
     end = _moved(start, 100 * scale, 100 * scale * math.tan(math.radians(2)))
     steps = _undo_steps(window)
 
-    mouse.drag(start, _moved(start, 30, 1), end, keys=keys)
+    mouse.press(start)  # Shift is pressed while drawing; at the press it means the selection rectangle
+    mouse.move(_moved(start, 30, 1), keys)
+    mouse.move(end, keys)
+    mouse.release(end, keys)
 
     mark = window._current_exam.pdf_annotations[-1]
     assert (mark.content, mark.region_id, mark.task_code) == ("sym:wavy", "sup", "1A")

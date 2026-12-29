@@ -142,7 +142,7 @@ def _drag_mark(window, annotation_id: str, to_canvas: tuple[float, float]) -> No
     canvas = window._correction_canvas
     mark = window._annotation_by_id(annotation_id)
     start = window._pdf_to_canvas_coords(mark.x, mark.y, window._segment_for_annotation(mark))
-    window._begin_correction_annotation_drag(annotation_id, *start, alt_override=False)
+    window._grab_mark(annotation_id, start, alone=False, copies=False)
     pointer = _Pointer(to_canvas[0] - canvas.canvasx(0), to_canvas[1] - canvas.canvasy(0))
     window._on_correction_canvas_drag(pointer)
     window._on_correction_canvas_release(pointer)

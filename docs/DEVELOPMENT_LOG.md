@@ -1,6 +1,13 @@
 # Development Log
 
 ## [Unreleased]
+- **Duplizieren und Mehrfachauswahl (2026-12-29, Plan „Markierungswerkzeug“ Schritt 12).** Neu: `main_window_correction_selection.py`; `TransformFrame.show_several` in bw-gui zeichnet die Umrisse und den Auswahlrahmen.
+  - Der Controller nimmt Listen statt einzelner Markierungen, die Einzahl-Methoden sind weg. Das von Hand geschriebene Zurückrollen an elf Stellen ist durch einen Weg ersetzt: `_save_annotation_mutation_immediate` stellt die Markierungen aus dem Vor-Snapshot wieder her. Ein Test lässt das Speichern für jede Änderungsart scheitern.
+  - Der Guardrail für Undo kennt `_change_marks_immediate` als weiteres Zwischenstück. Es wird selbst mitgeprüft und ruft den Speicherweg auf, die Prüfung ist also nicht schwächer.
+  - Umschalt schon beim Drücken heißt Auswählen. Eine Linie ohne Einrasten beginnt man deshalb ohne Umschalt und drückt es beim Ziehen (`GRENZE(umschalt-ziehen)`). `test_a_line_is_drawn_from_a_to_b…` drückt Umschalt seitdem erst während des Ziehens.
+  - Weitere Grenzen in `GRENZE(mehrfachauswahl)`: kein gemeinsamer Rahmen mit Anfassern, jede Markierung bleibt beim gemeinsamen Verschieben in ihrem Bereich, Durchdrücken nur einzeln.
+  - A−/A+ lässt Textmarker aus, Spiegeln lässt Texte aus; beides sagt die Statuszeile.
+  - Tests: `test_mark_selection.py`, `test_mark_selection_tk.py`, zwei neue in `test_annotation_mutations_immediate.py`.
 - **Freihandstift (2026-12-29, Plan „Markierungswerkzeug“ Schritt 11).** Neu: `core/domain/mark_ink.py` (Vereinfachen, Abstand zum Strich), `main_window_correction_ink.py`. Ein Strich ist eine Markierung der Art `ink` mit `InkPath`.
   - Der Stift weicht an zwei Stellen von den anderen Werkzeugen ab: Ziehen zeichnet auch auf einer Markierung, und ein fertiger Strich wird nicht ausgewählt. Beim Schreiben setzt man ständig neben oder auf dem letzten Strich an; sonst hätte der zweite Strich eines „A“ den ersten verschoben.
   - Ecken-Anfasser vergrößern den Strich, nicht seine Dicke, wie bei Linien und Formen. Ein Punkt hat keine Ecken.

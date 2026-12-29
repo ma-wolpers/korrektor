@@ -20,8 +20,6 @@ rule of moving a mark (`move_annotations`), so a mark never leaves its region.
 
 from __future__ import annotations
 
-import math
-
 from korrektor.adapters.gui.mark_gesture import Point, TransformMark
 from korrektor.core.domain.annotation_move import move_annotations
 from korrektor.core.domain.mark_geometry import BoxExtent, InkPath, LineExtent
@@ -38,9 +36,6 @@ LINE_SNAP_DEG = 3.0
 """A line that is this close to level or upright becomes exactly that (not with Shift)."""
 MIN_EXTENT_PT = 6.0
 """Shortest line and smallest side of a shape."""
-MIN_DRAWING_WAY_PX = 5.0
-"""Shorter ways are a click: the line or shape is set in its standard size."""
-
 _FLIPS = {GripKind.FLIP_HORIZONTAL: flipped_horizontally, GripKind.FLIP_VERTICAL: flipped_vertically}
 _DESCRIPTIONS = {
     GripKind.SCALE: "Markierungsgröße geändert",
@@ -53,8 +48,15 @@ _DESCRIPTIONS = {
 class MainWindowCorrectionMarkGripsMixin:
     """The frame around the selected mark and what dragging its grips does."""
 
-    def _show_mark_frame(self) -> None:
-        """Show the frame with the fitting grips around the selected mark, or hide it."""
+    def _show_mark_frame(self, *, band: tuple[float, float, float, float] | None = None) -> None:
+        """Show the frame with the fitting grips around the selected mark, of several only the outlines; nothing selected, no frame.
+
+        ``band`` is the selection rectangle while it is being pulled up.
+        """
+        ids = self._mark_selection.ids
+        if band is not None or len(ids) > 1:
+            self._mark_frame.show_several([box for mark_id in ids if (box := self._mark_layer.box(mark_id)) is not None], band=band)
+            return
         annotation = self._annotation_by_id(self._mark_selection.single or "")
         box = self._mark_layer.box(annotation.annotation_id) if annotation is not None else None
         if box is None:
@@ -106,7 +108,7 @@ class MainWindowCorrectionMarkGripsMixin:
             box=OrientedBox(*self._pdf_to_canvas_coords(pending.x, pending.y, segment), 0.0, 0.0),
             font_size=pending.font_size,
             geometry=pending.geometry,
-            pending=pending,
+            pending=[pending],
         )
         return True
 
@@ -118,13 +120,6 @@ class MainWindowCorrectionMarkGripsMixin:
             pointer: Mouse position on the canvas.
             free: Shift is held: no angle snaps.
         """
-        if gesture.pending is not None:
-            if math.dist(pointer, gesture.grab) < MIN_DRAWING_WAY_PX:
-                return
-            self._current_exam.pdf_annotations.append(gesture.pending)
-            self._mark_selection.select(gesture.annotation_id)
-            gesture.pending, gesture.changed = None, True
-            self._render_correction_annotations()
         annotation = self._annotation_by_id(gesture.annotation_id)
         if annotation is None or (pointer == gesture.grab and not gesture.changed):
             return

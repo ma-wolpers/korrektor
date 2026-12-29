@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Container
+from collections.abc import Container, Iterable
 
 
 class MarkSelection:
@@ -22,9 +22,20 @@ class MarkSelection:
         """The selected mark if it is exactly one, else ``None``."""
         return self._ids[0] if len(self._ids) == 1 else None
 
-    def select(self, mark_id: str) -> None:
-        """Select this mark and no other."""
-        self._ids = (mark_id,)
+    def select(self, *mark_ids: str) -> None:
+        """Select these marks and no others."""
+        self._ids = tuple(dict.fromkeys(mark_ids))
+
+    def add(self, mark_ids: Iterable[str]) -> None:
+        """Select these marks as well."""
+        self.select(*self._ids, *mark_ids)
+
+    def toggle(self, mark_id: str) -> None:
+        """Select this mark as well, or take it out if it is selected already."""
+        if mark_id in self._ids:
+            self._ids = tuple(other for other in self._ids if other != mark_id)
+        else:
+            self.add([mark_id])
 
     def clear(self) -> None:
         """Select nothing."""

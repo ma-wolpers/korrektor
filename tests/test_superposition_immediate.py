@@ -8,6 +8,7 @@ from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
 from korrektor.adapters.gui import ui_intent_controller as uic_module
 from korrektor.adapters.gui.ui_intent_controller import UiIntentController
 from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScale
+from korrektor.core.domain.mark_transform import Orientation
 from korrektor.core.domain.models import ExamProject, LiveValue, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 
 
@@ -137,9 +138,9 @@ def test_style_change_never_touches_personalized_content(tmp_path: Path) -> None
     assert updated is not None
     alice_annotation_id = next(a.annotation_id for a in updated.pdf_annotations if a.student_pdf == "Alice.pdf")
 
-    resized = controller.resize_annotation_immediate(exam=updated, annotation_id=alice_annotation_id, delta=4.0)
+    resized = controller.resize_annotations_immediate(exam=updated, annotation_ids=[alice_annotation_id], delta=4.0)
     assert resized is not None
-    resized = controller.set_annotation_orientation_immediate(exam=resized, annotation_id=alice_annotation_id, rotation_deg=90.0, mirrored=True)
+    resized = controller.reorient_annotations_immediate(exam=resized, annotation_ids=[alice_annotation_id], change=lambda _old: Orientation(90.0, True))
     by_pdf = {a.student_pdf: a for a in resized.pdf_annotations}
     assert {(a.rotation_deg, a.mirrored) for a in by_pdf.values()} == {(90.0, True)}
     assert by_pdf["Alice.pdf"].font_size == by_pdf["Bob.pdf"].font_size == 18.0

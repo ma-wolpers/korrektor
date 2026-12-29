@@ -182,6 +182,19 @@ class MarkLayer:
                 return mark_id
         return None
 
+    def marks_in(self, area: Box) -> list[str]:
+        """The marks that lie as a whole between two opposite corners (canvas), bottom to top.
+
+        As a whole, so that a large frame around the area is not selected with what is in it.
+        """
+        x0, x1, y0, y1 = *sorted((area[0], area[2])), *sorted((area[1], area[3]))
+        inside = []
+        for mark_id, shown in self._shown.items():
+            left, top, right, bottom = shown.box.bounds()
+            if x0 <= left and right <= x1 and y0 <= top and bottom <= y1:
+                inside.append(mark_id)
+        return inside
+
     def clear(self) -> None:
         """Take every mark off the canvas (the page images stay)."""
         for shown in self._shown.values():

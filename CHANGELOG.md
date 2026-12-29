@@ -6,13 +6,15 @@
   - Der Knopf „Einfügen“ neben dem Kommentar ist weggefallen. Der Kommentar ist deine private Notiz und erscheint nicht in der PDF.
   - Entf löscht im Kommentarfeld jetzt nur noch Text und nicht mehr die ausgewählte Markierung.
 - **Markierungen mit der Maus vergrößern, drehen und spiegeln.** Eine ausgewählte Markierung hat jetzt Anfasser wie in einem Grafikprogramm: Die Ecken ändern die Größe, der Punkt darüber dreht in 15°-Schritten (mit Umschalt frei), die beiden kleinen Pfeile spiegeln. Das geht auch später noch, einfach das Zeichen anklicken. Die Knöpfe in „Auswahl“ bleiben.
-- **Durchstreichen, Wellenlinie und gerader Pfeil ziehst du jetzt von Anfang bis Ende.** Ein einfacher Klick setzt sie wie bisher. Danach lassen sich beide Enden verschieben. Fast gerade Linien werden ganz gerade, mit Umschalt nicht. „A+“ und „A−“ ändern nur noch die Dicke, die Länge bleibt stehen.
+- **Durchstreichen, Wellenlinie und gerader Pfeil ziehst du jetzt von Anfang bis Ende.** Ein einfacher Klick setzt sie wie bisher. Danach lassen sich beide Enden verschieben. Fast gerade Linien werden ganz gerade, außer du drückst beim Ziehen Umschalt. „A+“ und „A−“ ändern nur noch die Dicke, die Länge bleibt stehen.
 - **Neue Werkzeuge zum Zeichnen:** Textmarker (Taste M), Rahmen (Umschalt+R), Kreis (Umschalt+K), Unterstreichen (Umschalt+D) und Randklammer (C). Mit gedrückter Maustaste aufziehen, ein einfacher Klick setzt sie in Standardgröße. Danach lassen sie sich an Ecken, Kanten oder Enden verändern, die Strichdicke bleibt dabei gleich.
   - Der Textmarker liegt immer unter den anderen Markierungen, und die Schrift darunter bleibt schwarz.
   - Rahmen, Kreis und Textmarker fasst du am Rand an. In der Mitte setzt ein Klick weiterhin Haken und Text.
   - Dazu gibt es die Farbe „Gelb“, und die Palette ist in „Symbole“ und „Zeichnen“ geteilt.
 - **Freihandstift (Umschalt+F).** Mit gedrückter Maustaste zeichnen, jeder Strich ist eine eigene Markierung. Ein Klick auf eine Markierung wählt sie aus, danach lässt sie sich wie gewohnt verschieben, vergrößern und drehen. „A+“ und „A−“ ändern die Strichdicke.
   - Löschfristen: Striche auf dem Namensfeld entfallen in der Klausur ohne Personen, ebenso Striche, die in eine weiß gemachte Stelle ragen.
+- **Mehrere Markierungen auf einmal bearbeiten.** Mit Umschalt+Klick nimmst du eine Markierung zur Auswahl dazu oder wieder heraus. Mit Umschalt auf einer freien Stelle ziehst du einen Rahmen auf, der alles auswählt, was ganz darin liegt. Verschieben, Farbe, Größe, Drehen, Spiegeln, Kopieren und Löschen gelten dann für alle, und Strg+Z nimmt es in einem Schritt zurück.
+- **Markierungen duplizieren.** Strg+D setzt eine Kopie daneben, mit Strg+Ziehen ziehst du eine Kopie heraus.
 - **Symbolübersicht und Symbollegende zeigen nur noch Zeichen mit fester Bedeutung.** Durchstreichen, der gerade und der gebogene Pfeil und die neuen Formen stehen nicht mehr darin.
 - **Neben eine schräge Markierung klicken setzt jetzt ein neues Zeichen.** Bisher wählte der Klick die schräge Markierung aus, auch wenn er deutlich danebenlag.
 - **Löschfristen: Texte, die in eine weiß gemachte Stelle hineinragen, verschwinden jetzt ganz.** Bisher blieb ein Text stehen, wenn nur sein Rand in der Fläche lag, und stand dann über dem Weiß. Wer schon Klausuren ohne Personen angelegt hat, sieht dort am besten einmal nach.

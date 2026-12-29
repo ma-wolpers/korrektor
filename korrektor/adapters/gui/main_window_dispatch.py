@@ -232,6 +232,13 @@ class MainWindowDispatchMixin:
         self._paste_correction_annotation()
         return EventResult.HANDLED
 
+    def _on_ctrl_d_key(self, _event: object):
+        """Ctrl+D in the correction: duplicate the selected marks."""
+        if self._active_view != "correction" or not self._correction_mode_active:
+            return None
+        self._duplicate_selected_marks()
+        return EventResult.HANDLED
+
     def _commit_points_if_possible(self) -> bool:
         """Save what is typed but not stored yet (correction mode: points, comment, a text on the page, a running drag).
 

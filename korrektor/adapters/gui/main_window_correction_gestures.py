@@ -8,8 +8,11 @@ undo step.
 
 from __future__ import annotations
 
-from korrektor.adapters.gui.mark_gesture import DrawInk, MoveMark, Point, TransformMark
+import math
+
+from korrektor.adapters.gui.mark_gesture import CLICK_WAY_PX, DrawInk, MarkGesture, MoveMark, MoveMarks, Point, SelectArea, TransformMark
 from korrektor.core.domain.annotation_move import move_annotations
+from korrektor.core.domain.mark_factory import clone_mark
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import Resize
 from korrektor.core.domain.models import PdfAnnotation
@@ -17,6 +20,7 @@ from korrektor.core.domain.models import PdfAnnotation
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
 
+_NO_KEYS = KeyModifiers()
 _DRAWING_HINTS = {
     Resize.LENGTH: "bis ans Ende ziehen (Umschalt: ohne Einrasten)",
     Resize.BOX: "bis zur gegenüberliegenden Ecke ziehen",
@@ -27,15 +31,20 @@ class MainWindowCorrectionGesturesMixin:
     """Select, place and drag marks on the correction canvas."""
 
     @staticmethod
-    def _event_has_alt_modifier(event) -> bool:
-        """Alt held when the drag started (bw-gui modifier contract; unknown state -> no).
+    def _held_at_press(event) -> KeyModifiers:
+        """The modifier keys held at the press (bw-gui modifier contract); none if that is unknown."""
+        modifiers = event.start_modifiers
+        return modifiers if isinstance(modifiers, KeyModifiers) else _NO_KEYS
+
+    @classmethod
+    def _event_has_alt_modifier(cls, event) -> bool:
+        """Alt held when the drag started.
 
         Formerly a raw ``event.state`` mask that also treated 0x0008 as Alt - on win32
         that bit is NumLock, so with NumLock on every drag detached the mark from its
         sync group.
         """
-        modifiers = event.start_modifiers
-        return isinstance(modifiers, KeyModifiers) and modifiers.alt
+        return cls._held_at_press(event).alt
 
     def _correction_canvas_point(self, event) -> Point:
         """Mouse position in coordinates of the scrolled correction canvas."""
@@ -45,7 +54,8 @@ class MainWindowCorrectionGesturesMixin:
         """Handle a press on the correction canvas (``DragEvent``).
 
         Supersymbol preview: apply it. Otherwise the first that applies: a
-        grip of the selected mark (`_use_grip_at`), a mark (select/drag), a
+        grip of the selected mark (`_use_grip_at`), Shift for selecting
+        several (`_extend_selection_at`), a mark (`_grab_mark`), a
         free spot. There Schritt 1 does what the current tool does
         (`_use_mark_tool_at`), Schritt 2 inserts the chosen value
         (`_apply_results_value_at`). A text being typed is finished first;
@@ -65,11 +75,13 @@ class MainWindowCorrectionGesturesMixin:
         if self._use_grip_at(canvas_x, canvas_y):
             return EventResult.HANDLED
 
+        held = self._held_at_press(event)
         annotation_id = self._mark_layer.mark_at(canvas_x, canvas_y)
+        if held.shift and not ended_text:
+            self._extend_selection_at(annotation_id, (canvas_x, canvas_y))
+            return EventResult.HANDLED
         if annotation_id is not None and not self._pen_draws_over(annotation_id):
-            self._begin_correction_annotation_drag(
-                annotation_id, canvas_x, canvas_y, alt_override=self._event_has_alt_modifier(event)
-            )
+            self._grab_mark(annotation_id, (canvas_x, canvas_y), alone=held.alt, copies=held.control)
             return EventResult.HANDLED
 
         if ended_text:
@@ -96,40 +108,69 @@ class MainWindowCorrectionGesturesMixin:
         elif self._place_annotation_from_canvas(canvas_x=canvas_x, canvas_y=canvas_y, kind=tool.kind, content=tool.content):
             self._status_var.set(f"Markierung gesetzt: {tool.label}")
 
-    def _begin_correction_annotation_drag(self, annotation_id: str, canvas_x: float, canvas_y: float, *, alt_override: bool) -> None:
-        """Select the mark ``annotation_id`` grabbed at canvas ``(canvas_x, canvas_y)`` and remember the drag start.
+    def _grab_mark(self, annotation_id: str, place: Point, *, alone: bool, copies: bool) -> None:
+        """Take hold of a mark: of several selected ones together, else select it and drag it alone.
 
-        The drag starts in the mark's own segment; it switches region while
-        dragged over another crop (`_on_correction_canvas_drag`).
+        A single drag starts in the mark's own segment; it switches region while
+        dragged over another crop (`_drag_mark`).
+
+        Args:
+            annotation_id: The mark under the pointer.
+            place: The press on the canvas.
+            alone: Alt: the other members of the sync group stay where they are.
+            copies: Ctrl: drag a copy, the original stays.
         """
+        if annotation_id in self._mark_selection.ids and self._mark_selection.single is None:
+            self._begin_moving_marks(annotation_id, place, alone=alone, copies=copies)
+            return
         self._mark_selection.select(annotation_id)
         annotation = self._annotation_by_id(annotation_id)
         segment = self._segment_for_annotation(annotation) if annotation is not None else None
-        pdf_pos = self._canvas_to_pdf_coords(canvas_x, canvas_y, segment)
+        pdf_pos = self._canvas_to_pdf_coords(*place, segment)
         if annotation is not None and segment is not None and pdf_pos is not None and self._current_exam is not None:
+            dragged = clone_mark(annotation) if copies else annotation
             self._mark_gesture = MoveMark(
-                annotation_id=annotation_id,
-                segment=segment,
                 before_payload=self._current_exam.to_dict(),
-                description="Markierung verschoben",
+                description="Markierung dupliziert" if copies else "Markierung verschoben",
+                grab=place,
+                pending=[dragged] if copies else [],
+                annotation_id=dragged.annotation_id,
+                segment=segment,
                 grab_offset=(annotation.x - pdf_pos[0], annotation.y - pdf_pos[1]),
-                alone=alt_override,
+                alone=alone,
             )
         self._render_correction_annotations()
+
+    def _pending_joined(self, gesture: MarkGesture, pointer: Point) -> bool:
+        """Bring the gesture's new marks onto the page once the pointer really moved; ``False`` while it did not."""
+        if gesture.pending:
+            if math.dist(pointer, gesture.grab) < CLICK_WAY_PX:
+                return False
+            self._current_exam.pdf_annotations.extend(gesture.pending)
+            self._mark_selection.select(*(mark.annotation_id for mark in gesture.pending))
+            gesture.pending, gesture.changed = [], True
+            self._render_correction_annotations()
+        return True
 
     def _on_correction_canvas_drag(self, event):
         """The pointer moved with the button held: carry on the running gesture."""
         gesture = self._mark_gesture
         if not self._correction_mode_active or self._current_exam is None or gesture is None:
             return None
+        pointer = self._correction_canvas_point(event)
         if isinstance(gesture, DrawInk):
-            self._continue_ink(gesture, self._correction_canvas_point(event))
+            self._continue_ink(gesture, pointer)
+        elif isinstance(gesture, SelectArea):
+            self._pull_selection_area(gesture, pointer)
+        elif not self._pending_joined(gesture, pointer):
+            pass
         elif isinstance(gesture, TransformMark):
             held = event.modifiers
-            free = isinstance(held, KeyModifiers) and held.shift
-            self._transform_mark(gesture, self._correction_canvas_point(event), free=free)
+            self._transform_mark(gesture, pointer, free=isinstance(held, KeyModifiers) and held.shift)
+        elif isinstance(gesture, MoveMarks):
+            self._move_marks(gesture, pointer)
         else:
-            self._drag_mark(gesture, *self._correction_canvas_point(event))
+            self._drag_mark(gesture, *pointer)
         return EventResult.HANDLED
 
     def _moving_followers(self, annotation: PdfAnnotation) -> list[PdfAnnotation]:
@@ -183,7 +224,8 @@ class MainWindowCorrectionGesturesMixin:
         A gesture that changed nothing (a plain click to select) saves
         nothing. A drag aborted by focus loss (``event`` is ``None``) ends
         here as well, so what is shown and what is saved never differ. A
-        click with a drawing tool sets the line or shape in its standard size.
+        click with a drawing tool sets the line or shape in its standard size;
+        a click on one of several selected marks selects only that one.
         """
         gesture, self._mark_gesture = self._mark_gesture, None
         if not self._correction_mode_active:
@@ -191,11 +233,18 @@ class MainWindowCorrectionGesturesMixin:
         if isinstance(gesture, DrawInk):
             self._end_ink(gesture, lost=event is None)
             return EventResult.HANDLED
-        if isinstance(gesture, TransformMark) and gesture.pending is not None:
-            if event is not None:
-                self._place_annotation(gesture.pending)
+        if gesture is None or isinstance(gesture, SelectArea):
+            if gesture is not None:
+                self._render_correction_annotations()
             return EventResult.HANDLED
-        if gesture is not None and gesture.changed and self._current_exam is not None and self._controller is not None:
+        if not gesture.changed:
+            if event is not None and isinstance(gesture, TransformMark) and gesture.pending:
+                self._add_marks(gesture.pending, "Markierung gesetzt")
+            elif event is not None and isinstance(gesture, MoveMarks):
+                self._mark_selection.select(gesture.clicked)
+                self._render_correction_annotations()
+            return EventResult.HANDLED
+        if self._current_exam is not None and self._controller is not None:
             updated = self._controller.commit_annotation_gesture_immediate(
                 exam=self._current_exam, before_payload=gesture.before_payload, description=gesture.description
             )

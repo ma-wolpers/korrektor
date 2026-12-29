@@ -7,9 +7,10 @@ from korrektor.adapters.gui.main_window_correction_panel import MODULE_SELECTION
 from korrektor.core.domain.annotation_move import clamp_into_box
 from korrektor.core.domain.mark_factory import new_mark
 from korrektor.core.domain.mark_kinds import MarkKind
+from korrektor.core.domain.mark_labels import counted_marks
 from korrektor.core.domain.mark_symbols import is_highlight
 from korrektor.core.domain.mark_transform import MARK_ROTATION_STEP_DEG, Orientation, flipped_horizontally, flipped_vertically, rotated
-from korrektor.core.domain.models import PdfAnnotation
+from korrektor.core.domain.models import ExamProject, PdfAnnotation
 
 from bw_gui.runtime import ui, widgets
 from bw_gui.theming import set_button_icon
@@ -30,8 +31,8 @@ class MainWindowCorrectionMarkersTransformMixin:
     def _build_correction_view_form_markers_transform(self) -> None:
         """Module "Auswahl": size, rotation, mirroring, Durchdrücken/Entkoppeln and the Sync state of the selected mark.
 
-        Its buttons only act on a selected mark, so they are disabled without one
-        (`_refresh_selection_module`); the one info line says what is selected.
+        Its buttons only act on selected marks, so they are disabled without one, the last two
+        also with several (`_refresh_selection_module`); the one info line says what is selected.
         """
         marker_controls = self._correction_module(MODULE_SELECTION)
         row = FlowFrame(marker_controls, gap_x=4, gap_y=4, style="Surface.TFrame")
@@ -59,90 +60,93 @@ class MainWindowCorrectionMarkersTransformMixin:
                 set_button_icon(button, icon)
             self._attach_hover_help(button, label=label)
             self._selection_buttons.append(button)
+        self._single_selection_buttons = self._selection_buttons[-2:]
         info = widgets.Label(marker_controls, textvariable=self._correction_sync_info_var, style="Muted.TLabel")
         info.pack(anchor=ui.W, pady=(4, 0))
-        self._attach_hover_help(info, label="Zwischenablage: Strg+C kopieren, Strg+X ausschneiden, Strg+V einfügen")
+        self._attach_hover_help(info, label=(
+            "Mehrere auswählen: Umschalt+Klick, oder auf freier Stelle mit Umschalt einen Rahmen ziehen. "
+            "Strg+C kopieren, Strg+X ausschneiden, Strg+V einfügen, Strg+D duplizieren, Strg+Ziehen zieht eine Kopie heraus"
+        ))
         self._refresh_selection_module()
 
     def _refresh_selection_module(self) -> None:
-        """Enable the "Auswahl" buttons only while a mark is selected and not being rewritten (called with every Sync-info refresh)."""
-        usable = self._selected_correction_annotation() is not None and not self._mark_text_editor.is_open
-        state = "normal" if usable else "disabled"
+        """Enable the "Auswahl" buttons only while marks are selected and none is being rewritten (called with every Sync-info refresh)."""
+        count = 0 if self._mark_text_editor.is_open else len(self._selected_correction_annotations())
         for button in self._selection_buttons:
-            button.configure(state=state)
+            usable = count == 1 if button in self._single_selection_buttons else count > 0
+            button.configure(state="normal" if usable else "disabled")
 
-    def _delete_selected_correction_annotation(self) -> bool:
+    def _marks_to_change(self) -> list[PdfAnnotation]:
+        """The selected marks for a command; without any the user is told to select one."""
         if self._current_exam is None or self._controller is None:
-            return False
-        annotation = self._selected_correction_annotation()
-        if annotation is None:
-            return False
-        is_group = bool(annotation.sync_group_id)
-        updated = self._controller.delete_annotation_immediate(
-            exam=self._current_exam, annotation_id=annotation.annotation_id
-        )
+            return []
+        marks = self._selected_correction_annotations()
+        if not marks:
+            messagebox.showinfo("Hinweis", "Bitte zuerst eine Markierung auswählen.")
+        return marks
+
+    def _show_changed_marks(self, updated: ExamProject | None, status: str) -> bool:
+        """Take over the saved exam, show it and report ``status``; ``False`` if nothing was saved (``None``)."""
         if updated is None:
             return False
         self._current_exam = updated
         self._render_correction_annotations()
-        if is_group:
-            self._status_var.set("Sync-Gruppe gelöscht")
-        else:
-            self._status_var.set("Markierung gelöscht")
+        self._status_var.set(status)
         return True
 
-    def _resize_selected_correction_annotation(self, delta: float) -> None:
-        if self._current_exam is None or self._controller is None:
-            return
-        annotation = self._selected_correction_annotation()
-        if annotation is None:
-            messagebox.showinfo("Hinweis", "Bitte zuerst eine Markierung auswählen.")
-            return
-        if is_highlight(annotation.annotation_type, annotation.content):  # has no line that could get thicker
-            self._status_var.set("Textmarker: Breite und Höhe an Ecken und Kanten ziehen")
-            return
-        updated = self._controller.resize_annotation_immediate(
-            exam=self._current_exam, annotation_id=annotation.annotation_id, delta=delta
+    def _delete_selected_correction_annotation(self) -> bool:
+        """Delete the selected marks, with their copies on other persons' pages; ``False`` if there is nothing to delete."""
+        marks = self._selected_correction_annotations()
+        if not marks or self._current_exam is None or self._controller is None:
+            return False
+        updated = self._controller.delete_annotations_immediate(
+            exam=self._current_exam, annotation_ids=[mark.annotation_id for mark in marks], with_groups=True
         )
-        if updated is None:
+        status = f"{counted_marks(len(marks))} gelöscht"
+        if any(mark.sync_group_id for mark in marks):
+            status = "Sync-Gruppe gelöscht" if len(marks) == 1 else f"{status}, durchgedrückte bei allen Personen"
+        return self._show_changed_marks(updated, status)
+
+    def _resize_selected_correction_annotation(self, delta: float) -> None:
+        """Make the selected marks larger or smaller (lines and shapes: thicker or thinner); a highlighter has no line."""
+        selected = self._marks_to_change()
+        marks = [mark for mark in selected if not is_highlight(mark.annotation_type, mark.content)]
+        if not marks:
+            if selected:
+                self._status_var.set("Textmarker: Breite und Höhe an Ecken und Kanten ziehen")
             return
-        self._current_exam = updated
-        self._render_correction_annotations()
-        self._status_var.set("Markierungsgröße aktualisiert")
+        updated = self._controller.resize_annotations_immediate(
+            exam=self._current_exam, annotation_ids=[mark.annotation_id for mark in marks], delta=delta
+        )
+        without = "" if len(marks) == len(selected) else ", Textmarker nicht (die zieht man an Ecken und Kanten)"
+        self._show_changed_marks(updated, f"Größe geändert: {counted_marks(len(marks))}{without}")
 
     def _reorient_selected_correction_annotation(
         self, change: Callable[[Orientation], Orientation], *, mirrors: bool
     ) -> None:
-        """Rotate or mirror the selected mark (and its sync group) through `mark_transform`.
+        """Rotate or mirror the selected marks (and their sync groups), each around its own centre, through `mark_transform`.
 
         Args:
             change: Maps the current orientation to the new one (``rotated``,
                 ``flipped_horizontally``, ``flipped_vertically``).
-            mirrors: ``True`` for the mirror buttons - refused for comments, which
+            mirrors: ``True`` for the mirror buttons - refused for texts, which
                 would turn into mirror writing.
         """
-        if self._current_exam is None or self._controller is None:
+        selected = self._marks_to_change()
+        marks = [mark for mark in selected if not (mirrors and mark.annotation_type == MarkKind.TEXT)]
+        if not marks:
+            if selected:
+                messagebox.showinfo("Hinweis", "Kommentare lassen sich nicht spiegeln (das wäre Spiegelschrift).")
             return
-        annotation = self._selected_correction_annotation()
-        if annotation is None:
-            messagebox.showinfo("Hinweis", "Bitte zuerst eine Markierung auswählen.")
-            return
-        if mirrors and annotation.annotation_type == MarkKind.TEXT:
-            messagebox.showinfo("Hinweis", "Kommentare lassen sich nicht spiegeln (das wäre Spiegelschrift).")
-            return
-        target = change(Orientation.of(annotation.rotation_deg, annotation.mirrored))
-        updated = self._controller.set_annotation_orientation_immediate(
-            exam=self._current_exam,
-            annotation_id=annotation.annotation_id,
-            rotation_deg=target.rotation_deg,
-            mirrored=target.mirrored,
+        target = change(Orientation.of(marks[0].rotation_deg, marks[0].mirrored))
+        updated = self._controller.reorient_annotations_immediate(
+            exam=self._current_exam, annotation_ids=[mark.annotation_id for mark in marks], change=change
         )
-        if updated is None:
-            return
-        self._current_exam = updated
-        self._render_correction_annotations()
-        mirror_text = ", gespiegelt" if target.mirrored else ""
-        self._status_var.set(f"Markierungswinkel: {target.rotation_deg:.0f}°{mirror_text}")
+        if len(marks) == 1:
+            status = f"Markierungswinkel: {target.rotation_deg:.0f}°{', gespiegelt' if target.mirrored else ''}"
+        else:
+            status = f"{counted_marks(len(marks))} {'gespiegelt' if mirrors else 'gedreht'}"
+        self._show_changed_marks(updated, status + ("" if len(marks) == len(selected) else ", Texte nicht (das wäre Spiegelschrift)"))
 
     def _place_annotation_from_canvas(
         self,
@@ -154,7 +158,7 @@ class MainWindowCorrectionMarkersTransformMixin:
     ) -> bool:
         """Place a new correction mark at the clicked canvas position and persist it immediately."""
         annotation = self._new_annotation_at(canvas_x, canvas_y, kind, content)
-        return annotation is not None and self._place_annotation(annotation)
+        return annotation is not None and self._add_marks([annotation], "Markierung gesetzt")
 
     def _new_annotation_at(self, canvas_x: float, canvas_y: float, kind: MarkKind, content: str) -> PdfAnnotation | None:
         """A new mark for a canvas position in the current colour and size, not yet part of the exam; ``None`` beside every region.
@@ -187,17 +191,14 @@ class MainWindowCorrectionMarkersTransformMixin:
             font_size=self._default_annotation_font_size,
         )
 
-    def _place_annotation(self, annotation: PdfAnnotation, *, select: bool = True) -> bool:
-        """Add the finished mark to the exam and save it; then it is selected, or nothing is."""
+    def _add_marks(self, annotations: list[PdfAnnotation], description: str, *, select: bool = True) -> bool:
+        """Add finished marks to the exam and save them; then they are selected, or nothing is.
+
+        ``description`` names the undo step and stands in the status line.
+        """
         if self._current_exam is None or self._controller is None:
             return False
-        updated = self._controller.place_annotation_immediate(exam=self._current_exam, annotation=annotation)
-        if updated is None:
-            return False
-        self._current_exam = updated
-        if select:
-            self._mark_selection.select(annotation.annotation_id)
-        else:
-            self._mark_selection.clear()
-        self._render_correction_annotations()
-        return True
+        updated = self._controller.place_annotations_immediate(exam=self._current_exam, annotations=annotations, description=description)
+        if updated is not None:
+            self._mark_selection.select(*(mark.annotation_id for mark in annotations if select))
+        return self._show_changed_marks(updated, description)

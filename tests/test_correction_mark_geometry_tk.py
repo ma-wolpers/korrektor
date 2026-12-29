@@ -93,7 +93,7 @@ def test_dragging_keeps_the_images_of_all_marks(marks):
     window = marks
     before = window._mark_layer.items
     start = _anchor(window, "g-text")
-    window._begin_correction_annotation_drag("g-text", *start, alt_override=False)
+    window._grab_mark("g-text", start, alone=False, copies=False)
     during = window._mark_layer.items
     canvas = window._correction_canvas
     for step in range(1, 4):

@@ -28,6 +28,7 @@ class UiIntent:
     CORRECTION_COPY_ANNOTATION = "correction.copy_annotation"
     CORRECTION_CUT_ANNOTATION = "correction.cut_annotation"
     CORRECTION_PASTE_ANNOTATION = "correction.paste_annotation"
+    CORRECTION_DUPLICATE_ANNOTATION = "correction.duplicate_annotation"
     CORRECTION_TOGGLE_SYNC = "correction.toggle_sync"
     DEBUG_RUNTIME_OVERLAY = "debug.runtime_overlay"
     DEBUG_RUNTIME_OFFLINE = "debug.runtime_offline"

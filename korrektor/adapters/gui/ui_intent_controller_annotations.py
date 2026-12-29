@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Sequence
+from typing import Any
 from uuid import uuid4
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.annotation_move import clamp_into_box
 from korrektor.core.domain.annotation_sync import build_annotation_clones, sync_group_members
-from korrektor.core.domain.mark_transform import clamp_mark_size
+from korrektor.core.domain.mark_labels import counted_marks
+from korrektor.core.domain.mark_transform import Orientation, clamp_mark_size
 from korrektor.core.domain.models import ExamProject, PdfAnnotation
+
+MarkStyleChange = dict[str, Any]
+"""New values by field name of `PdfAnnotation`."""
 
 
 class UiIntentControllerAnnotationsMixin:
@@ -45,33 +51,21 @@ class UiIntentControllerAnnotationsMixin:
         return members or [annotation]
 
     def _save_annotation_mutation_immediate(
-        self,
-        *,
-        exam: ExamProject,
-        description: str,
-        before_payload: dict[str, object],
-        rollback,
+        self, *, exam: ExamProject, description: str, before_payload: dict[str, object]
     ) -> ExamProject | None:
-        """Persist an already-applied in-memory annotation mutation, or roll it back on failure.
+        """Persist an already applied change of the marks as one undo step, or take it back.
 
-        Shared tail for every method in this mixin: the caller performs its
-        specific mutation on `exam` in memory first (append/remove an
-        annotation, or set an attribute on one or more sync-group members),
-        then calls this. On success, exactly one `_record_exam_payload_action`
-        covers the whole mutation as a single undo/redo step, however many
-        `PdfAnnotation`s it touched. On failure (`save_exam`/`load_exam`
-        raises), `rollback()` undoes the in-memory mutation, no
-        `HistoryAction` is pushed, and a clear error is shown - mirrors the
-        rollback contract `rename_students_immediate`
-        (`ui_intent_controller_naming.py`) already established for its
-        (riskier, filesystem-touching) mutation, applied here so a failed
-        save never leaves a half-applied, unpersisted change on screen.
+        Shared tail of every method here: the caller takes ``before_payload``, changes
+        ``exam.pdf_annotations`` in memory and calls this. However many marks it touched,
+        it is one step for Strg+Z. If saving fails, the marks of ``before_payload`` come
+        back, nothing is recorded and the user gets a message, so an unsaved change never
+        stays on screen. A caller must not change anything but the marks therefore.
         """
         try:
             exam_file = self._deps.exam_repository.save_exam(exam)
             updated = self._deps.exam_repository.load_exam(exam_file)
         except Exception as exc:
-            rollback()
+            exam.pdf_annotations = ExamProject.from_dict(before_payload).pdf_annotations
             messagebox.showerror("Speichern fehlgeschlagen", f"Markierung konnte nicht gespeichert werden: {exc}")
             return None
 
@@ -84,142 +78,106 @@ class UiIntentControllerAnnotationsMixin:
         self.refresh_exam_overview()
         return updated
 
-    def place_annotation_immediate(self, *, exam: ExamProject, annotation: PdfAnnotation) -> ExamProject | None:
-        """Add one freshly placed or pasted annotation and persist it immediately.
+    def _change_marks_immediate(
+        self, *, exam: ExamProject, annotation_ids: Iterable[str], change: Callable[[PdfAnnotation], MarkStyleChange], description: str
+    ) -> ExamProject | None:
+        """Change the look of these marks, each together with its whole sync group, in one undo step.
 
-        `annotation` is already fully built by the caller (the GUI knows
-        the concrete construction rules - current marker tool/colour/font
-        for a fresh placement, or the clipboard contents for a paste); this
-        method only owns the persistence/undo side, like every other
-        `<verb>_immediate` controller method.
-        """
-        before_payload = exam.to_dict()
-        exam.pdf_annotations.append(annotation)
+        Args:
+            exam: The open exam.
+            annotation_ids: The marks; unknown ids are ignored.
+            change: The new values of a mark's fields. The group takes over what the
+                chosen mark gets, detached members included (only a position can be detached).
+            description: Name of the undo step.
 
-        def _rollback() -> None:
-            exam.pdf_annotations[:] = [
-                item for item in exam.pdf_annotations if item.annotation_id != annotation.annotation_id
-            ]
-
-        return self._save_annotation_mutation_immediate(
-            exam=exam,
-            description="Markierung gesetzt",
-            before_payload=before_payload,
-            rollback=_rollback,
-        )
-
-    def delete_annotation_immediate(self, *, exam: ExamProject, annotation_id: str) -> ExamProject | None:
-        """Delete one annotation - or its whole sync group at once if it has one - and persist immediately.
-
-        Deleting a synced annotation removes every member of its
-        `sync_group_id` together (same semantics as the pre-existing
-        `MainWindow._delete_annotation_or_group`, this is now the single
-        source of truth for that behaviour): a synced marker has no
-        meaningful standalone remainder once one copy is gone.
-        """
-        annotation = self._find_annotation(exam, annotation_id)
-        if annotation is None:
-            return None
-        if annotation.sync_group_id:
-            return self._remove_annotations_immediate(
-                exam=exam, remove=lambda item: item.sync_group_id == annotation.sync_group_id, description="Sync-Gruppe gelöscht"
-            )
-        return self._remove_annotations_immediate(
-            exam=exam, remove=lambda item: item.annotation_id == annotation_id, description="Markierung gelöscht"
-        )
-
-    def delete_annotations_immediate(self, *, exam: ExamProject, annotation_ids) -> ExamProject | None:
-        """Delete exactly the annotations ``annotation_ids`` in one undo step; ``None`` if none of them exists.
-
-        Unlike `delete_annotation_immediate` a sync group is *not* expanded: this
-        cleans up stray copies (e.g. marks outside their region after "Alle PDFs
-        überschreiben"), while the group's other members stay where they belong.
+        Returns:
+            The saved exam; ``None`` if there is none of the marks or saving failed.
         """
         ids = set(annotation_ids)
-        count = sum(1 for item in exam.pdf_annotations if item.annotation_id in ids)
-        if count == 0:
+        chosen = [item for item in exam.pdf_annotations if item.annotation_id in ids]
+        if not chosen:
             return None
+        before_payload = exam.to_dict()
+        for annotation in chosen:
+            values = change(annotation)
+            for member in self._group_or_self(exam, annotation, include_detached=True):
+                for name, value in values.items():
+                    setattr(member, name, value)
+        return self._save_annotation_mutation_immediate(exam=exam, description=description, before_payload=before_payload)
+
+    def place_annotations_immediate(
+        self, *, exam: ExamProject, annotations: Sequence[PdfAnnotation], description: str = "Markierung gesetzt"
+    ) -> ExamProject | None:
+        """Add finished marks (placed, pasted, duplicated) and persist them as one undo step.
+
+        The caller builds them, because only the GUI knows tool, colour and clipboard;
+        this method owns persistence and undo.
+        """
+        before_payload = exam.to_dict()
+        exam.pdf_annotations.extend(annotations)
+        return self._save_annotation_mutation_immediate(exam=exam, description=description, before_payload=before_payload)
+
+    def delete_annotations_immediate(
+        self, *, exam: ExamProject, annotation_ids: Iterable[str], with_groups: bool
+    ) -> ExamProject | None:
+        """Delete marks in one undo step; ``None`` if none of them exists.
+
+        Args:
+            exam: The open exam.
+            annotation_ids: The marks; unknown ids are ignored.
+            with_groups: True deletes every member of their sync groups too: what the
+                user deletes is gone for everybody. False deletes exactly these marks,
+                for cleaning up stray copies (e.g. outside their region after "Alle PDFs
+                überschreiben") while the others stay where they belong.
+        """
+        ids = set(annotation_ids)
+        chosen = [item for item in exam.pdf_annotations if item.annotation_id in ids]
+        if not chosen:
+            return None
+        groups = {item.sync_group_id for item in chosen if item.sync_group_id} if with_groups else set()
+        description = "Sync-Gruppe gelöscht" if groups and len(chosen) == 1 else f"{counted_marks(len(chosen))} gelöscht"
         return self._remove_annotations_immediate(
-            exam=exam,
-            remove=lambda item: item.annotation_id in ids,
-            description="1 Markierung gelöscht" if count == 1 else f"{count} Markierungen gelöscht",
+            exam=exam, remove=lambda item: item.annotation_id in ids or item.sync_group_id in groups, description=description
         )
 
-    def _remove_annotations_immediate(self, *, exam: ExamProject, remove, description: str) -> ExamProject | None:
+    def _remove_annotations_immediate(
+        self, *, exam: ExamProject, remove: Callable[[PdfAnnotation], bool], description: str
+    ) -> ExamProject | None:
         """Drop every annotation with ``remove(item)`` and persist it as one undo step (shared delete path)."""
         before_payload = exam.to_dict()
-        previous_annotations = list(exam.pdf_annotations)
         exam.pdf_annotations = [item for item in exam.pdf_annotations if not remove(item)]
+        return self._save_annotation_mutation_immediate(exam=exam, description=description, before_payload=before_payload)
 
-        def _rollback() -> None:
-            exam.pdf_annotations = previous_annotations
-
-        return self._save_annotation_mutation_immediate(
-            exam=exam,
-            description=description,
-            before_payload=before_payload,
-            rollback=_rollback,
+    def resize_annotations_immediate(self, *, exam: ExamProject, annotation_ids: Sequence[str], delta: float) -> ExamProject | None:
+        """Change the font size of these marks - and of their sync groups - by ``delta`` points, each within the limits."""
+        return self._change_marks_immediate(
+            exam=exam, annotation_ids=annotation_ids, change=lambda mark: {"font_size": clamp_mark_size(mark.font_size + delta)},
+            description=f"Größe geändert: {counted_marks(len(annotation_ids))}",
         )
 
-    def resize_annotation_immediate(self, *, exam: ExamProject, annotation_id: str, delta: float) -> ExamProject | None:
-        """Change the font size of an annotation - and every sync-group member - by `delta` points."""
-        annotation = self._find_annotation(exam, annotation_id)
-        if annotation is None:
-            return None
-
-        before_payload = exam.to_dict()
-        members = self._group_or_self(exam, annotation, include_detached=True)
-        next_size = clamp_mark_size(annotation.font_size + delta)
-        previous_sizes = [(item, item.font_size) for item in members]
-        for item in members:
-            item.font_size = next_size
-
-        def _rollback() -> None:
-            for item, old_size in previous_sizes:
-                item.font_size = old_size
-
-        return self._save_annotation_mutation_immediate(
-            exam=exam,
-            description=f"Markierungsgröße: {next_size:.0f}pt",
-            before_payload=before_payload,
-            rollback=_rollback,
-        )
-
-    def set_annotation_orientation_immediate(
-        self, *, exam: ExamProject, annotation_id: str, rotation_deg: float, mirrored: bool
+    def reorient_annotations_immediate(
+        self, *, exam: ExamProject, annotation_ids: Sequence[str], change: Callable[[Orientation], Orientation]
     ) -> ExamProject | None:
-        """Set rotation and mirror flag of an annotation - and every sync-group member - in one undo step.
+        """Turn or mirror these marks - and their sync groups -, each around its own centre, in one undo step.
 
-        The one write path for both rotating and mirroring: the GUI computes the
-        target with `korrektor.core.domain.mark_transform` (``rotated``,
-        ``flipped_horizontally``, ``flipped_vertically``) and this method only
-        persists it - the usual "GUI decides the concrete value, controller only
-        persists it" split. The whole group (detached members included, like every
-        style attribute) gets the same orientation; one snapshot pair surrounds the
-        loop, so a single undo restores every member.
+        The one write path for rotating and mirroring; ``change`` comes from
+        `mark_transform` (``rotated``, ``flipped_horizontally``, ``flipped_vertically``).
         """
-        annotation = self._find_annotation(exam, annotation_id)
-        if annotation is None:
-            return None
 
-        before_payload = exam.to_dict()
-        members = self._group_or_self(exam, annotation, include_detached=True)
-        previous = [(item, item.rotation_deg, item.mirrored) for item in members]
-        for item in members:
-            item.rotation_deg = rotation_deg
-            item.mirrored = mirrored
+        def turned(mark: PdfAnnotation) -> MarkStyleChange:
+            """The two fields that hold the new orientation."""
+            target = change(Orientation.of(mark.rotation_deg, mark.mirrored))
+            return {"rotation_deg": target.rotation_deg, "mirrored": target.mirrored}
 
-        def _rollback() -> None:
-            for item, old_rotation, old_mirrored in previous:
-                item.rotation_deg = old_rotation
-                item.mirrored = old_mirrored
+        return self._change_marks_immediate(
+            exam=exam, annotation_ids=annotation_ids, change=turned, description=f"Ausgerichtet: {counted_marks(len(annotation_ids))}"
+        )
 
-        mirror_text = ", gespiegelt" if mirrored else ""
-        return self._save_annotation_mutation_immediate(
-            exam=exam,
-            description=f"Markierung ausgerichtet: {rotation_deg:.0f}°{mirror_text}",
-            before_payload=before_payload,
-            rollback=_rollback,
+    def recolor_annotations_immediate(self, *, exam: ExamProject, annotation_ids: Sequence[str], color_hex: str) -> ExamProject | None:
+        """Give these marks - and their sync groups - the colour ``color_hex``."""
+        return self._change_marks_immediate(
+            exam=exam, annotation_ids=annotation_ids, change=lambda _mark: {"color_hex": color_hex},
+            description=f"Farbe geändert: {counted_marks(len(annotation_ids))}",
         )
 
     def set_annotation_text_immediate(
@@ -242,43 +200,14 @@ class UiIntentControllerAnnotationsMixin:
         before_payload = exam.to_dict()
         old_text = annotation.content
         members = [item for item in self._group_or_self(exam, annotation, include_detached=True) if item.content == old_text]
-        previous = [(item, item.x, item.y) for item in members]
         for item in members:
             item.content = text
             item.x, item.y = clamp_into_box(item.x + shift[0], item.y + shift[1], box)
-
-        def _rollback() -> None:
-            for item, old_x, old_y in previous:
-                item.content, item.x, item.y = old_text, old_x, old_y
 
         return self._save_annotation_mutation_immediate(
             exam=exam,
             description="Text geändert",
             before_payload=before_payload,
-            rollback=_rollback,
-        )
-
-    def recolor_annotation_immediate(self, *, exam: ExamProject, annotation_id: str, color_hex: str) -> ExamProject | None:
-        """Change the colour of an annotation - and every sync-group member - to `color_hex`."""
-        annotation = self._find_annotation(exam, annotation_id)
-        if annotation is None:
-            return None
-
-        before_payload = exam.to_dict()
-        members = self._group_or_self(exam, annotation, include_detached=True)
-        previous_colors = [(item, item.color_hex) for item in members]
-        for item in members:
-            item.color_hex = color_hex
-
-        def _rollback() -> None:
-            for item, old_color in previous_colors:
-                item.color_hex = old_color
-
-        return self._save_annotation_mutation_immediate(
-            exam=exam,
-            description="Markierungsfarbe aktualisiert",
-            before_payload=before_payload,
-            rollback=_rollback,
         )
 
     def enable_annotation_sync_immediate(
@@ -308,8 +237,6 @@ class UiIntentControllerAnnotationsMixin:
             return None
 
         before_payload = exam.to_dict()
-        previous_annotations = list(exam.pdf_annotations)
-        previous_sync_group_id = annotation.sync_group_id
 
         sync_group_id = f"sg-{uuid4().hex[:12]}"
         # Only persons who have the page: a Seitenmarke (Schritt 2) may sit on a page some lack;
@@ -326,16 +253,10 @@ class UiIntentControllerAnnotationsMixin:
         annotation.position_detached = False
         exam.pdf_annotations.extend(clones)
 
-        def _rollback() -> None:
-            exam.pdf_annotations = previous_annotations
-            annotation.sync_group_id = previous_sync_group_id
-            annotation.position_detached = False
-
         return self._save_annotation_mutation_immediate(
             exam=exam,
             description=f"Durchgedrückt: {len(clones)} Kopien erzeugt",
             before_payload=before_payload,
-            rollback=_rollback,
         )
 
     def disable_annotation_sync_immediate(self, *, exam: ExamProject, annotation_id: str) -> ExamProject | None:
@@ -351,9 +272,7 @@ class UiIntentControllerAnnotationsMixin:
             return None
 
         before_payload = exam.to_dict()
-        previous_annotations = list(exam.pdf_annotations)
-        previous_sync_group_id = annotation.sync_group_id
-        previous_position_detached = annotation.position_detached
+        count_before = len(exam.pdf_annotations)
 
         sync_group_id = annotation.sync_group_id
         exam.pdf_annotations = [
@@ -363,18 +282,12 @@ class UiIntentControllerAnnotationsMixin:
         ]
         annotation.sync_group_id = ""
         annotation.position_detached = False
-        removed = len(previous_annotations) - len(exam.pdf_annotations)
-
-        def _rollback() -> None:
-            exam.pdf_annotations = previous_annotations
-            annotation.sync_group_id = previous_sync_group_id
-            annotation.position_detached = previous_position_detached
+        removed = count_before - len(exam.pdf_annotations)
 
         return self._save_annotation_mutation_immediate(
             exam=exam,
             description=f"Durchdrücken deaktiviert ({removed} Kopien entfernt)",
             before_payload=before_payload,
-            rollback=_rollback,
         )
 
     def detach_annotation_from_sync_immediate(self, *, exam: ExamProject, annotation_id: str) -> ExamProject | None:
@@ -393,20 +306,13 @@ class UiIntentControllerAnnotationsMixin:
             return None
 
         before_payload = exam.to_dict()
-        previous_sync_group_id = annotation.sync_group_id
-        previous_position_detached = annotation.position_detached
         annotation.sync_group_id = ""
         annotation.position_detached = False
-
-        def _rollback() -> None:
-            annotation.sync_group_id = previous_sync_group_id
-            annotation.position_detached = previous_position_detached
 
         return self._save_annotation_mutation_immediate(
             exam=exam,
             description="Symbol vom Sync entkoppelt",
             before_payload=before_payload,
-            rollback=_rollback,
         )
 
     def commit_annotation_gesture_immediate(
@@ -426,18 +332,11 @@ class UiIntentControllerAnnotationsMixin:
             description: Name of the undo step.
 
         A gesture changes more than ``x``/``y`` (region, page and task of a
-        re-homed group, ``position_detached`` after an Alt-drag). If saving
-        fails, the complete mark list of ``before_payload`` is restored
-        therefore - nothing else changes during a gesture.
+        re-homed group, ``position_detached`` after an Alt-drag, copies made by
+        Ctrl-drag), but never anything besides the marks.
         """
-        before_annotations = ExamProject.from_dict(before_payload).pdf_annotations
-
-        def _rollback() -> None:
-            exam.pdf_annotations = before_annotations
-
         return self._save_annotation_mutation_immediate(
             exam=exam,
             description=description,
             before_payload=before_payload,
-            rollback=_rollback,
         )

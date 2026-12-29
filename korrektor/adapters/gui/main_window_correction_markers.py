@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from korrektor.adapters.gui.mark_layer import MarkLayer
 from korrektor.core.domain.mark_colors import MARK_COLORS, mark_color, mark_color_name
+from korrektor.core.domain.mark_labels import counted_marks
 
 from bw_gui.runtime import bind_drag, bind_wheel, ui, widgets
 from bw_gui.theming import theme_canvas
@@ -44,25 +45,18 @@ class MainWindowCorrectionMarkersMixin:
         )
 
     def _on_correction_marker_color_changed(self, _event: object) -> None:
-        """A colour was chosen: use it for new marks and give it to the selected one."""
+        """A colour was chosen: use it for new marks and give it to the selected ones."""
         color_hex = mark_color(self._correction_marker_color_name_var.get())
         self._correction_marker_color_name_var.set(mark_color_name(color_hex))
         self._refresh_marker_palette_icons()
 
-        if self._current_exam is None or self._controller is None:
+        marks = self._selected_correction_annotations()
+        if not marks or self._current_exam is None or self._controller is None:
             return
-        annotation = self._selected_correction_annotation()
-        if annotation is None:
-            return
-
-        updated = self._controller.recolor_annotation_immediate(
-            exam=self._current_exam, annotation_id=annotation.annotation_id, color_hex=color_hex
+        updated = self._controller.recolor_annotations_immediate(
+            exam=self._current_exam, annotation_ids=[mark.annotation_id for mark in marks], color_hex=color_hex
         )
-        if updated is None:
-            return
-        self._current_exam = updated
-        self._render_correction_annotations()
-        self._status_var.set("Markierungsfarbe aktualisiert")
+        self._show_changed_marks(updated, f"Farbe geändert: {counted_marks(len(marks))}")
 
     def _current_marker_color_hex(self) -> str:
         """The colour new marks get: the chosen one, else the default of the settings."""

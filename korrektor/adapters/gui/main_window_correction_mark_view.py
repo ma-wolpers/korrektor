@@ -77,9 +77,9 @@ class MainWindowCorrectionMarkViewMixin:
         )
 
     def _selected_correction_annotation(self) -> PdfAnnotation | None:
-        """The one selected mark, if it is shown."""
-        annotation_id = self._mark_selection.single
-        return next((item for item in self._current_correction_annotations() if item.annotation_id == annotation_id), None)
+        """The one selected mark, if it is shown; ``None`` also if several are selected."""
+        marks = self._selected_correction_annotations()
+        return marks[0] if len(marks) == 1 else None
 
     def _live_preview_texts(self, annotations: list[PdfAnnotation]) -> dict[str, str]:
         """Current texts of the shown Superposition marks (``{annotation_id: text}``), so the preview matches the export.

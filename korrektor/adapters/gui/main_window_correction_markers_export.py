@@ -102,7 +102,7 @@ class MainWindowCorrectionMarkersExportMixin:
         ):
             return
         updated = self._controller.delete_annotations_immediate(
-            exam=self._current_exam, annotation_ids=[item.annotation_id for item in annotations]
+            exam=self._current_exam, annotation_ids=[item.annotation_id for item in annotations], with_groups=False
         )
         if updated is None:
             return

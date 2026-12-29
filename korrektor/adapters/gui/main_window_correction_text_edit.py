@@ -112,7 +112,7 @@ class MainWindowCorrectionTextEditMixin:
             return
         x, y = self._typed_text_place(opened, text)
         opened.mark.content, (opened.mark.x, opened.mark.y) = text, clamp_into_box(x, y, opened.segment.clip_box)
-        if self._place_annotation(opened.mark):
+        if self._add_marks([opened.mark], "Text gesetzt"):
             self._report_text("Text gesetzt", text)
 
     def _finish_changed_text(self, opened: OpenText, text: str) -> None:
@@ -126,7 +126,7 @@ class MainWindowCorrectionTextEditMixin:
                 exam=self._current_exam, annotation_id=mark_id, text=text, shift=(x - opened.mark.x, y - opened.mark.y), box=opened.segment.clip_box
             )
         else:
-            updated = self._controller.delete_annotation_immediate(exam=self._current_exam, annotation_id=mark_id)
+            updated = self._controller.delete_annotations_immediate(exam=self._current_exam, annotation_ids=[mark_id], with_groups=True)
         if updated is None:
             return
         self._current_exam = updated

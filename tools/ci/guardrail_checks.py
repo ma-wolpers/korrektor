@@ -142,10 +142,10 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
     # (ui_intent_controller_regions.py), which is itself tracked here and must
     # call `_record_exam_payload_action` directly. `upsert_region_immediate` is
     # the one-region case of `upsert_regions_immediate`, tracked here as well.
-    # Annotation deletes: `delete_annotation_immediate`/`delete_annotations_immediate`
-    # go through `_remove_annotations_immediate` (ui_intent_controller_annotations.py),
-    # itself tracked here (``_immediate`` + `exam`) and calling
-    # `_save_annotation_mutation_immediate`.
+    # Annotation deletes go through `_remove_annotations_immediate`, changes of colour,
+    # size and orientation through `_change_marks_immediate`
+    # (ui_intent_controller_annotations.py); both are themselves tracked here
+    # (``_immediate`` + `exam`) and call `_save_annotation_mutation_immediate`.
     # Scores: `save_score_immediate` records through `_record_score_action`
     # (ui_intent_controller_scoring.py), itself tracked here and calling
     # `_record_history_action` directly - one undo step for the score CSV
@@ -194,6 +194,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_save_region_edit",
         "upsert_regions_immediate",
         "_remove_annotations_immediate",
+        "_change_marks_immediate",
         "_save_ticks",
         "_save_person_ticks",
         "_record_score_action",

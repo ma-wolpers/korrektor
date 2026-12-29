@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 
-from korrektor.adapters.gui.mark_gesture import DrawInk, Point
+from korrektor.adapters.gui.mark_gesture import CLICK_WAY_PX, DrawInk, Point
 from korrektor.core.domain.annotation_move import clamp_into_box
 from korrektor.core.domain.mark_geometry import symbol_em_pt
 from korrektor.core.domain.mark_ink import drawn_stroke
@@ -21,9 +21,6 @@ from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.infrastructure.rendering.mark_shapes import stroke_width
 
 from bw_gui.runtime import ui
-
-CLICK_WAY_PX = 5.0
-"""A shorter way on a mark is a click that selects it."""
 
 
 class MainWindowCorrectionInkMixin:
@@ -81,5 +78,4 @@ class MainWindowCorrectionInkMixin:
                 self._render_correction_annotations()
             return
         (gesture.mark.x, gesture.mark.y), gesture.mark.geometry = drawn_stroke(gesture.points_pt)
-        if self._place_annotation(gesture.mark, select=False):
-            self._status_var.set("Markierung gesetzt: Freihand")
+        self._add_marks([gesture.mark], "Markierung gesetzt: Freihand", select=False)
