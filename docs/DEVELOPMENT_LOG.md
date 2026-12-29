@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Textvorschläge beim Schreiben (2026-12-29, Plan „Markierungswerkzeug“ Schritt 15b).** Neu: `core/domain/text_suggestions.py` (rein). Liste und Tasten gehören bw-guis `CanvasTextEditor` (`suggest=`), Korrektor liefert nur die Texte.
+  - Es gibt keine gespeicherten Textbausteine: Quelle sind die freien Texte auf den Seiten der offenen Klausur. Private Kommentare (`task_comments`) und eingefügte Werte zählen nicht.
+  - Durchgedrückte Texte zählen einmal, sonst stünde ein einziger Klick mit vielen Kopien immer oben.
+  - Eine Auswahl füllt nur das Feld. Gespeichert wird wie bei getipptem Text, also ein Schritt für Strg+Z.
+  - Tests: `test_text_suggestions.py`.
 - **Heller Hintergrund für Texte (2026-12-29, Plan „Markierungswerkzeug“ Schritt 15a).** Nutzt das Feld `text_paper` aus Schema v6.
   - Gezeichnet wird nach dem Skalieren und vor dem Drehen, unter ein Bild gleicher Größe: Die Buchstaben bleiben, wo sie getippt wurden, und matplotlib setzt beim Umschalten nichts neu. 85 % Deckkraft, damit Handschrift darunter erkennbar bleibt.
   - Gedreht hätten die durchsichtigen Ecken in der PDF wieder einen grauen Saum erzeugt (siehe Schritt 10). `mark_stamps._keep_one_colour` heißt jetzt `_keep_colours` und gilt auch für diese Texte; alle anderen Stempel bleiben Byte für Byte gleich.

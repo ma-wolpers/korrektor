@@ -2,7 +2,8 @@
 
 The field itself is bw-gui's ``CanvasTextEditor`` (Enter = new line, Ctrl+Enter or a click
 beside it = done, Escape = discard). Here a typed text becomes a mark: the letters stay where
-they were typed, so the mark's centre moves when the text grows.
+they were typed, so the mark's centre moves when the text grows. Below the field the editor offers
+texts already used in this exam (`suggested_texts`); picking one only fills the field.
 
 An `OpenText` remembers its mark, crop and place. Finishing a text therefore never asks for the
 current person or task - they may have changed already when the field closes.
@@ -20,15 +21,19 @@ from korrektor.core.domain.mark_colors import PAPER_COLOR
 from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.models import PdfAnnotation
+from korrektor.core.domain.text_suggestions import suggested_texts
 from korrektor.infrastructure.rendering.mark_fonts import text_font_family
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, text_line_start, validate_mark_text
 
 from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.oriented_box import OrientedBox
-from bw_gui.widgets import CanvasTextEditor, CanvasTextLook
+from bw_gui.widgets import CanvasTextEditor, CanvasTextLook, Suggestion
 
 _HALF_LINE_EM = 0.66
 """From the middle of a line to its top, so that a click lands in the middle of the first line."""
+
+_SUGGESTION_CHARS = 60
+"""So much of a text stands in the list; a longer one is shown whole beside it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,10 +103,19 @@ class MainWindowCorrectionTextEditMixin:
         """Put the field on the canvas; the mark's image and frame are hidden meanwhile (`_show_mark`)."""
         look = CanvasTextLook(text_font_family(), round(_em_px(opened.mark, opened.segment)), opened.mark.color_hex, PAPER_COLOR)
         self._mark_text_editor.open(
-            opened.mark.annotation_id, (*opened.start, *opened.start), opened.mark.content, original=original, look=look, on_done=partial(finish, opened)
-        )
+            opened.mark.annotation_id, (*opened.start, *opened.start), opened.mark.content, original=original, look=look,
+            on_done=partial(finish, opened), suggest=partial(self._text_suggestions, opened.mark),
+        )  # fmt: skip
         self._render_correction_annotations()
-        self._status_var.set("Text: Strg+Enter oder ein Klick daneben übernimmt, Escape verwirft. Formeln zwischen zwei $.")
+        self._status_var.set("Text: Strg+Enter oder ein Klick daneben übernimmt, Escape verwirft, ↓ wählt einen Vorschlag. Formeln zwischen zwei $.")
+
+    def _text_suggestions(self, mark: PdfAnnotation, typed: str) -> list[Suggestion]:
+        """Rows of the list below the field: texts of this exam that fit what is typed for ``mark``."""
+        exam = self._current_exam
+        if exam is None:
+            return []
+        texts = suggested_texts(exam.pdf_annotations, mark, typed, {student.pdf_filename for student in exam.students})
+        return [_suggestion(text) for text in texts]
 
     # -- finishing ---------------------------------------------------------------
 
@@ -146,6 +160,14 @@ class MainWindowCorrectionTextEditMixin:
         """Status line after saving; names what is wrong with a formula, which then stands there as typed."""
         problem = validate_mark_text(text)
         self._status_var.set(done if problem is None else f"{done}, aber wörtlich mit den $: {problem}")
+
+
+def _suggestion(text: str) -> Suggestion:
+    """One row of the list: a text on one line, whole beside the list if it is longer than that."""
+    label = " ".join(text.split())
+    if len(label) > _SUGGESTION_CHARS:
+        label = label[: _SUGGESTION_CHARS - 1].rstrip() + "…"
+    return Suggestion(label, value=text, detail_text=text if label != text else "")
 
 
 def _em_px(mark: PdfAnnotation, segment: CorrectionSegment) -> float:
