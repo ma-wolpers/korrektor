@@ -91,6 +91,7 @@ class MainWindowCorrectionCoreMixin:
         self._refresh_correction_nav_dropdowns()
         self._choose_tool(self._correction_tool)
         self._show_view("correction")
+        self.update_idletasks()  # the canvas has its width now, so the first page is drawn only once
         self._refresh_active_student_label()
         self._on_correction_task_switched()
         self._focus_first_input_field()

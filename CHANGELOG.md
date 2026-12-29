@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Der Scan füllt die ganze Breite.** 100 % heißt jetzt: so breit wie der Platz. Vorher war er immer gleich schmal. Ziehst du das Fenster oder die Trennlinie, passt er sich an. Hohe Bereiche musst du dafür etwas mehr scrollen, „−“ macht ihn wieder kleiner.
 - **Korrektur: Eine Zeile über dem Scan statt drei.** Der Scan bekommt mehr Höhe.
   - Überschrift und Infozeile wiederholten nur, was die Auswahlfelder schon zeigen. Eine Zeile darunter erscheint nur noch, wenn es etwas zu sagen gibt, zum Beispiel „Seite 2 fehlt im Scan“.
   - Das Feld „Abgabe“ nennt jetzt die Stelle in der Reihe: „Anna (1/28)“.

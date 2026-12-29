@@ -1,6 +1,10 @@
 # Development Log
 
 ## [Unreleased]
+- **Scan füllt die Breite (2026-12-29, Schritt 9).** `PREVIEW_TARGET_WIDTH` (560) ist weg. `_correction_scale(breite_pt)` ist die eine Stelle für Schritt 1, Schritt 2 und die Supersymbol-Vorschau (die bisher den Maßstab des Zuschnitts nahm und nicht zoomte).
+  - `_build_superposed_pixmap` bekommt `scale_for` statt einer Zielbreite, sonst müsste jeder Aufrufer die Seitenbreite vorher kennen.
+  - Neu gezeichnet wird 150 ms nach der letzten Größenänderung, nie während einer Geste; der Ausschnitt bleibt stehen. Ein offener Text wird dabei übernommen (`_clear_correction_canvas`).
+  - Gemessen an einer Rasterseite (200 dpi): Zeichnen je Ausschnitt 7 ms bei 560 px, 22 ms bei 1000 px.
 - **Kopfbereich der Korrektur auf eine Zeile (2026-12-29, Schritt 8).** Der Kopf ist ein bw-gui `FlowFrame`, er bricht um statt abzuschneiden (Mindestbreite des Fensters: 980 px).
   - `_correction_title_var` und `_correction_info_var` sind weg. `_show_correction_notice` zeigt nur, was sonst nirgends steht: fehlende Seite, Zeichenfehler, Supersymbol-Treffer und in Schritt 2, bei wem ein Klick einfügt.
   - „(k/n)“ steht im Dropdown „Abgabe“, die Seitenzahl schon über jedem Ausschnitt.

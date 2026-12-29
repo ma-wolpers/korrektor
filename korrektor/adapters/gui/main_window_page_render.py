@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from collections.abc import Callable
 from typing import Sequence
 
 import fitz
@@ -28,7 +29,7 @@ class MainWindowPageRenderMixin:
         *,
         students: Sequence[StudentExam],
         page_number: int,
-        target_width: float = READING_PAGE_WIDTH,
+        scale_for: Callable[[float], float],
     ) -> tuple[fitz.Pixmap, fitz.Rect, int] | None:
         """Composite one whole page across many students' PDFs into a dark-wins grayscale pixmap.
 
@@ -47,7 +48,8 @@ class MainWindowPageRenderMixin:
         coordinate systems and must not be forced to share display code, only
         this math).
 
-        Returns `None` if no page of any student could be rendered.
+        `scale_for` gives the pixels per PDF point for the width of the page (of the
+        first one rendered). Returns `None` if no page of any student could be rendered.
         """
         if self._current_exam is None:
             return None
@@ -74,7 +76,7 @@ class MainWindowPageRenderMixin:
 
             if reference_rect is None:
                 reference_rect = page.rect
-            scale = target_width / max(reference_rect.width, 1.0)
+            scale = scale_for(reference_rect.width)
 
             try:
                 pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False)
@@ -132,15 +134,15 @@ class MainWindowPageRenderMixin:
 
         try:
             page = student_page(document, student, page_number)
-            scale = self._reading_page_width() / max(page.rect.width, 1.0)
+            scale = self._reading_page_scale(page.rect.width)
             self._show_reading_page(page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False), page.rect)
         except Exception as exc:
             self._clear_reading_page()
             self._reading_info_var.set(f"Fehler beim PDF-Rendering: {exc}")
 
-    def _reading_page_width(self) -> float:
-        """Pixel width a Zuschnitt page is rendered with at the current zoom level."""
-        return READING_PAGE_WIDTH * self._reading_zoom_percent / 100
+    def _reading_page_scale(self, width_pt: float) -> float:
+        """Pixels per PDF point for a Zuschnitt page of this width at the current zoom level."""
+        return READING_PAGE_WIDTH * self._reading_zoom_percent / 100 / max(width_pt, 1.0)
 
     def _show_reading_page(self, pixmap: fitz.Pixmap, page_rect: fitz.Rect) -> None:
         """Put a rendered page (single PDF or Superseite) on the Zuschnitt canvas and draw its frames on top.

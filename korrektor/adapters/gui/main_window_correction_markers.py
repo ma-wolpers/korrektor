@@ -6,7 +6,7 @@ from korrektor.core.domain.mark_labels import counted_marks
 from korrektor.core.domain.models import PdfAnnotation
 
 from bw_gui.contracts.pointer import Button
-from bw_gui.runtime import bind_click, bind_drag, bind_wheel, ui, widgets
+from bw_gui.runtime import bind_click, bind_drag, bind_wheel, on_resize, ui, widgets
 from bw_gui.theming import theme_canvas
 from bw_gui.widgets import TransformFrame
 
@@ -18,6 +18,7 @@ class MainWindowCorrectionMarkersMixin:
         """Canvas with the tool bar beside it (left) and module column (right) of the correction view."""
         correction_split = widgets.PanedWindow(self._correction_view, orient=ui.HORIZONTAL)
         correction_split.pack(fill=ui.BOTH, expand=True)
+        self._correction_split = correction_split
 
         correction_canvas_panel = widgets.Frame(correction_split, style="Surface.TFrame", padding=(0, 0, 8, 0))
         # The right column is a bw-gui ModulePanel (`main_window_correction_panel.py`):
@@ -34,6 +35,7 @@ class MainWindowCorrectionMarkersMixin:
         self._build_mark_text_editor()
         self._build_correction_tool_bar(correction_canvas_panel)
         bind_wheel(self._correction_canvas, self._on_correction_mousewheel)
+        on_resize(self._correction_canvas, self._on_correction_canvas_resized)
         # Press = select/place (threshold 0), move = live drag, release = commit. A drag
         # aborted by focus loss commits like a release, so the live-moved position and
         # the persisted state never diverge.

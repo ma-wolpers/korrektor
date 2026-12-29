@@ -6,6 +6,7 @@ import pytest
 from tk_test_support import FOCUS_ONLY, build_pdf, settle
 
 from korrektor.adapters.gui import dialog_services
+from korrektor.adapters.gui.main_window_correction_zoom import MAX_FIT_SCALE
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 from korrektor.core.domain.task_regions import regions_for_task
@@ -88,6 +89,35 @@ def test_task_with_two_regions_shows_two_segments_and_a_click_lands_in_the_click
     window._change_correction_student(1)  # Ben: only the Superseiten-Bereich
     settle(window)
     assert [s.region_id for s in window._correction_segments] == ["sup"]
+
+
+def test_at_100_percent_a_crop_fills_the_canvas_and_a_narrow_one_stays_readable(correction):
+    window = correction
+    width = window._correction_canvas.winfo_width()
+    assert window._correction_drawn_width == width > 1
+    assert [segment.scale * (segment.clip_box[2] - segment.clip_box[0]) for segment in window._correction_segments] == pytest.approx([width] * 2, abs=1)
+    window._change_correction_zoom(10)
+    assert window._correction_segments[0].scale == pytest.approx(width / 360 * 1.1)
+    window._reset_correction_zoom()
+    assert window._correction_scale(20.0) == MAX_FIT_SCALE
+
+
+def test_another_width_draws_the_page_anew_after_a_rest_but_not_during_a_drag(correction, monkeypatch):
+    window, canvas = correction, correction._correction_canvas
+    assert window._place_annotation_from_canvas(canvas_x=50.0, canvas_y=80.0, kind=MarkKind.SYMBOL, content="✓")
+    mark, drawn = window._current_exam.pdf_annotations[-1], []
+    before = window._correction_segments[0].scale
+    render = type(window)._render_correction_preview
+    monkeypatch.setattr(window, "_render_correction_preview", lambda: (drawn.append(1), render(window)))
+    window._mark_gesture = object()  # the mouse button is held
+    window._correction_split.sashpos(0, canvas.winfo_width() - 150)
+    settle(window, 350)
+    assert drawn == [] and canvas.winfo_width() != window._correction_drawn_width
+    window._mark_gesture = None
+    settle(window, 250)
+    assert drawn == [1] and window._correction_segments[0].scale < before
+    assert (mark.x, mark.y) == (window._current_exam.pdf_annotations[-1].x, window._current_exam.pdf_annotations[-1].y)
+    assert mark.annotation_id in window._mark_layer
 
 
 def test_navigation_subtask_main_task_and_person_without_region(correction):

@@ -37,6 +37,7 @@ class MainWindowCorrectionMarkViewMixin:
         A text being typed is finished first (deleting the canvas items would leave its field behind).
         """
         self._leave_mark_text()
+        self._correction_drawn_width = self._correction_canvas.winfo_width()
         self._correction_segments = []
         self._correction_photos = []
         self._mark_layer.clear()

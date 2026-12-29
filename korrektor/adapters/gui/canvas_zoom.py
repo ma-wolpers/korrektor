@@ -3,9 +3,9 @@
 One source for the zoom range, the step of one key press / wheel notch, the
 text of the level and the wheel behaviour (Strg+Rad zooms, Shift+Rad scrolls
 sideways, the plain wheel scrolls vertically), so every page canvas zooms and
-scrolls the same way. What 100 % means is up to each view (Korrekturmodus and
-Zuschnitt: a fixed page width; Scan-Werkstatt: the whole page fitted into the
-canvas).
+scrolls the same way. What 100 % means is up to each view (Korrekturmodus: the
+page fills the width of the canvas; Zuschnitt: a fixed page width;
+Scan-Werkstatt: the whole page fitted into the canvas).
 """
 
 from __future__ import annotations

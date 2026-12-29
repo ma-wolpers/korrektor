@@ -171,7 +171,7 @@ class MainWindowReadingMixin:
     def _render_superposed_page(self, *, students: Sequence[StudentExam], page_number: int) -> int:
         """Show the Superseite composite on the Zuschnitt canvas; returns how many people's pages it holds (0 = none)."""
         built = self._build_superposed_pixmap(
-            students=students, page_number=page_number, target_width=self._reading_page_width()
+            students=students, page_number=page_number, scale_for=self._reading_page_scale
         )
         if built is None:
             self._clear_reading_page()

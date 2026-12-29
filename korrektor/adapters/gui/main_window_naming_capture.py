@@ -46,11 +46,10 @@ class MainWindowNamingCaptureMixin:
         view = self._naming_window_view
         exam = self._current_exam
         max_width, max_height = self._canvas_target_size(view)
-        result = self._build_superposed_pixmap(students=exam.students, page_number=view.page, target_width=max_width)
+        result = self._build_superposed_pixmap(students=exam.students, page_number=view.page, scale_for=lambda page_width: max_width / page_width)
         if result is not None and result[0].height > max_height:
-            result = self._build_superposed_pixmap(
-                students=exam.students, page_number=view.page, target_width=max_width * max_height / result[0].height
-            )
+            width = max_width * max_height / result[0].height
+            result = self._build_superposed_pixmap(students=exam.students, page_number=view.page, scale_for=lambda page_width: width / page_width)
         view.canvas.delete("all")
         if result is None:
             view.info_var.set(f"Seite {view.page} kann nicht dargestellt werden")

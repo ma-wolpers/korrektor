@@ -115,10 +115,17 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         self._supersymbol_matched_student_ids = matched_ids
         self._supersymbol_preview_button.configure(state="disabled")
         self._supersymbol_cancel_button.pack(side=ui.LEFT, padx=(8, 0))
-        self._render_supersymbol_filtered_page(students=matched_students, page_number=template.page_number)
+        self._show_supersymbol_matches()
         self._supersymbol_info_var.set(
             f"{len(matched_ids)} Treffer - Klick auf die Vorschau platziert '{self._correction_tool.label}' bei allen gleichzeitig."
         )
+
+    def _show_supersymbol_matches(self) -> None:
+        """Draw the Superseite of the matched persons (at the start of the preview, and when the canvas got another width)."""
+        template = self._current_correction_template()
+        if template is not None and self._current_exam is not None:
+            matched = [student for student in self._current_exam.students if student.student_id in self._supersymbol_matched_student_ids]
+            self._render_supersymbol_filtered_page(students=matched, page_number=template.page_number)
 
     def _cancel_supersymbol_filter(self) -> None:
         """Leave an active Supersymbol preview and show the normal correction view again (no-op otherwise)."""
@@ -138,7 +145,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         reference page (origin 0,0), so `_canvas_to_pdf_coords` yields
         absolute PDF coordinates for every matched person alike.
         """
-        built = self._build_superposed_pixmap(students=students, page_number=page_number)
+        built = self._build_superposed_pixmap(students=students, page_number=page_number, scale_for=self._correction_scale)
         self._clear_correction_canvas()
         if built is None:
             self._show_correction_notice("Supersymbol: keine Seite der Treffer lässt sich darstellen")

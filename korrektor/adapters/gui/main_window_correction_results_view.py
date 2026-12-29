@@ -20,7 +20,6 @@ from collections.abc import Hashable
 
 import fitz
 
-from korrektor.adapters.gui.main_window_correction_segments import PREVIEW_TARGET_WIDTH
 from korrektor.core.domain.models import StudentExam
 from korrektor.infrastructure.pdf.student_page import student_page
 
@@ -99,19 +98,18 @@ class MainWindowCorrectionResultsViewMixin:
             return
         self._results_page = max(1, min(self._results_page, self._results_page_limit()))
         page_number = self._results_page
-        width = PREVIEW_TARGET_WIDTH * self._correction_zoom_percent / 100.0
         superpage = self._results_superpage_var.get()
         targets = self._results_target_students()
         try:
             if superpage:
-                built = self._build_superposed_pixmap(students=targets, page_number=page_number, target_width=width)
+                built = self._build_superposed_pixmap(students=targets, page_number=page_number, scale_for=self._correction_scale)
                 if built is None:
                     raise ValueError(f"Seite {page_number} lässt sich nicht darstellen")
                 pix, rect = built[0], built[1]
             else:
                 page = student_page(self._correction_document(student.pdf_filename), student, page_number)
                 rect = page.rect
-                zoom = width / max(rect.width, 1.0)
+                zoom = self._correction_scale(rect.width)
                 pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False, annots=False)
         except Exception as exc:
             self._show_correction_notice(f"Fehler beim Zeichnen der Seite: {exc}")

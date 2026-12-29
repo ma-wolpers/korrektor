@@ -16,7 +16,6 @@ from bw_gui.runtime import ui
 
 _HEADER_HEIGHT = 20.0
 _GAP = 12.0
-PREVIEW_TARGET_WIDTH = 560.0  # pixel width of a region crop (and of the page in Schritt 2) at 100 % zoom
 
 
 class MainWindowCorrectionSegmentsMixin:
@@ -185,7 +184,7 @@ class MainWindowCorrectionSegmentsMixin:
                 clip = fitz.Rect(region.box.x0, region.box.y0, region.box.x1, region.box.y1).intersect(page.rect)
                 if clip.is_empty:
                     clip = page.rect
-                scale = (PREVIEW_TARGET_WIDTH / max(clip.width, 1.0)) * (self._correction_zoom_percent / 100.0)
+                scale = self._correction_scale(clip.width)
                 pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, alpha=False, annots=False)
                 header = f"Seite {region.page_number}" + (" · Einzelseite" if region.student_pdf else "")
                 self._correction_canvas.create_text(2, y + 2, anchor=ui.NW, text=header, tags=(NOTE_TAG,))
