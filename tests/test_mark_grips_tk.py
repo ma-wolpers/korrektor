@@ -87,7 +87,7 @@ def test_the_turning_point_snaps_to_15_degrees_and_turns_freely_with_shift(corre
 
     knob = window._mark_frame.places[Grip(GripKind.ROTATE)]
     assert knob[1] < box.cy
-    mouse.drag(knob, around(37.0))
+    mouse.drag(knob, around(34.0))  # well away from 37.5, where whole pixels decide the step
     assert _saved_mark(window, "m").rotation_deg == 30.0
     mouse.drag(window._mark_frame.places[Grip(GripKind.ROTATE)], around(37.0), keys=SHIFT)
     assert _saved_mark(window, "m").rotation_deg == pytest.approx(37.0, abs=0.7)

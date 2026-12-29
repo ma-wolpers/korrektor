@@ -20,10 +20,11 @@ from korrektor.core.domain.model_regions import (  # noqa: F401 - re-exported, s
     UnscoredPage,
 )
 from korrektor.core.domain.model_students import LiveValue, PdfAnnotation, PersonTaskCompletion, StudentExam  # noqa: F401
+from korrektor.core.domain.task_notes import TaskNote, notes_from_dict, notes_to_dict
 
-# Exam data schema written by this version (6 = extent and free angle of marks); older files
+# Exam data schema written by this version (7 = notes on whole tasks, font of a text); older files
 # are upgraded by `schema_migration.migrate_schema`.
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
@@ -83,6 +84,8 @@ class ExamProject:
     person_task_completions: list[PersonTaskCompletion] = field(default_factory=list)
     # Freitextkommentare je Person+Aufgabe (student_id -> task_code -> comment).
     task_comments: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Notiz zur ganzen Aufgabe je Code, unabhängig von Personen.
+    task_notes: dict[str, TaskNote] = field(default_factory=dict)
     # Persistente Korrekturmarkierungen fuer PDF-Overlay und PDF-Writeback.
     pdf_annotations: list[PdfAnnotation] = field(default_factory=list)
     is_reading_complete: bool = False
@@ -154,6 +157,7 @@ class ExamProject:
             "task_plan": [task.to_dict() for task in self.task_plan],
             "person_task_completions": [item.to_dict() for item in self.person_task_completions],
             "task_comments": normalized_task_comments,
+            "task_notes": notes_to_dict(self.task_notes),
             "pdf_annotations": [annotation.to_dict() for annotation in self.pdf_annotations],
             "is_reading_complete": self.is_reading_complete,
             "name_region": self.name_region.to_dict() if self.name_region is not None else None,
@@ -231,6 +235,7 @@ class ExamProject:
             unscored_pages=[UnscoredPage.from_dict(item) for item in raw.get("unscored_pages", [])],
             person_task_completions=completions,
             task_comments=task_comments,
+            task_notes=notes_from_dict(raw.get("task_notes")),
             pdf_annotations=annotations,
             is_reading_complete=bool(raw.get("is_reading_complete", False)),
             name_region=RegionBox.from_dict(raw["name_region"]) if raw.get("name_region") else None,

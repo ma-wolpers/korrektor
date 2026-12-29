@@ -145,6 +145,7 @@ def anonymize_exam(exam: ExamProject, size_of: SizeOf, *, rng: random.Random | N
             for student_id, comments in exam.task_comments.items()
             if student_id in by_id
         },
+        task_notes={code: replace(note, text=masking.masked(note.text, f"Notiz zur ganzen Aufgabe {code}")) for code, note in exam.task_notes.items()},
         expectation_ticks={by_id[student_id]: ticks for student_id, ticks in exam.expectation_ticks.items() if student_id in by_id},
         pdf_annotations=marks,
         name_region=None,

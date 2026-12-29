@@ -63,13 +63,13 @@ def test_an_unreadable_stroke_is_empty_and_keeps_the_exam_readable():
 
 def test_marks_without_extent_are_written_as_before():
     """The fingerprint hashes the JSON form: a new key would have every PDF rewritten."""
-    assert not {"geometry", "text_paper"} & set(_mark().to_dict())
+    assert not {"geometry", "text_paper", "text_font"} & set(_mark().to_dict())
 
 
 def test_a_copy_keeps_every_field_but_id_and_group():
     base = _mark(
         "7", MarkKind.TEXT, task_code="1A", region_id="r", rotation_deg=37.5, sync_group_id="sg", position_detached=True,
-        mirrored=True, live_value=LiveValue("points"), page_level=True, text_paper=True,
+        mirrored=True, live_value=LiveValue("points"), page_level=True, text_paper=True, text_font="georgia",
     )
     copy = clone_mark(base, student_pdf="q.pdf")
     changed = {field.name for field in fields(PdfAnnotation) if getattr(copy, field.name) != getattr(base, field.name)}
@@ -99,7 +99,7 @@ def _v5(content: str, **values):
 def test_v5_strike_through_becomes_a_turned_line(rotation, mirrored, angle):
     raw = migrate_schema(_v5("sym:strike", rotation_deg=rotation, mirrored=mirrored))
     mark = raw["pdf_annotations"][0]
-    assert raw["schema_version"] == 6
+    assert raw["schema_version"] == 7
     assert (mark["rotation_deg"], mark["mirrored"]) == (angle, False)
     assert mark["geometry"]["length_pt"] == pytest.approx(math.hypot(2, 0.75) * 20 * 96 / 72, rel=1e-3)
 

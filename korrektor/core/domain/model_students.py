@@ -90,6 +90,9 @@ class PdfAnnotation:
 
     ``text_paper`` (missing in JSON = ``False``): a text lies on a light background.
 
+    ``text_font`` (missing in JSON = empty): key of a text's font; empty is the font all texts
+    had before one could choose, so they and their fingerprints stay as they are.
+
     Orientation is ``rotation_deg`` (counter-clockwise, any angle in [0, 360)) plus ``mirrored``:
     the mark is drawn mirrored horizontally first (if ``mirrored``), then rotated
     (see ``korrektor/core/domain/mark_transform.py``). ``mirrored`` is optional in JSON
@@ -126,6 +129,7 @@ class PdfAnnotation:
     page_level: bool = False
     geometry: MarkGeometry | None = None
     text_paper: bool = False
+    text_font: str = ""
 
     def __post_init__(self) -> None:
         """Give the mark the geometry its kind and symbol have (`mark_geometry.geometry_for`)."""
@@ -142,12 +146,14 @@ class PdfAnnotation:
         return self.annotation_type == MarkKind.INK
 
     def to_dict(self) -> dict[str, Any]:
-        """JSON form; the keys added later (geometry, text_paper) only where they say something."""
+        """JSON form; the keys added later (geometry, text_paper, text_font) only where they say something."""
         extras: dict[str, Any] = {}
         if self.geometry is not None:
             extras["geometry"] = self.geometry.to_dict()
         if self.text_paper:
             extras["text_paper"] = True
+        if self.text_font:
+            extras["text_font"] = self.text_font
         return {
             **extras,
             "annotation_id": self.annotation_id,
@@ -192,6 +198,7 @@ class PdfAnnotation:
             page_level=bool(raw.get("page_level", False)),
             geometry=geometry_from_dict(raw.get("geometry")),
             text_paper=bool(raw.get("text_paper", False)),
+            text_font=str(raw.get("text_font", "")).strip(),
         )
 
 

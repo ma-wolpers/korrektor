@@ -114,7 +114,7 @@ def test_migration_is_idempotent_and_detects_the_current_schema() -> None:
     snapshot = copy.deepcopy(once)
 
     assert migrate_schema(once) == snapshot
-    assert ExamProject.from_dict(snapshot).to_dict()["schema_version"] == SCHEMA_VERSION == 6
+    assert ExamProject.from_dict(snapshot).to_dict()["schema_version"] == SCHEMA_VERSION == 7
     assert migrate_schema(_current(_base_raw_exam()).to_dict()) == _current(_base_raw_exam()).to_dict()
 
 

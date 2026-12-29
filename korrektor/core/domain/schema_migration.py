@@ -1,9 +1,10 @@
-"""Exam data schema v1 -> ... -> v6 on the raw JSON dict (pure, idempotent).
+"""Exam data schema v1 -> ... -> v7 on the raw JSON dict (pure, idempotent).
 
 `migrate_schema` is the one entry point; every step writes the version it
 produces (a literal, not `SCHEMA_VERSION`), so the steps chain.
 
-v6 gives marks an extent (``pdf_annotations[*].geometry``) and allows any angle
+v7 adds ``task_notes`` (a note on a whole task) and ``pdf_annotations[*].text_font``; as with
+v3 to v5 only the version changes. v6 gives marks an extent (``pdf_annotations[*].geometry``) and allows any angle
 (`migrate_v5_marks`): lines get the length they had, the slanted strike-through becomes
 a straight line that is turned. v5 adds ``course``, ``is_final_exam`` and ``students[*].person_id``, v4
 added ``task_plan`` (the typed task list of an exam without Blattwerk), v3
@@ -58,7 +59,10 @@ def migrate_schema(raw: dict[str, Any]) -> dict[str, Any]:
     for version in (2, 3, 4):
         if raw.get("schema_version") == version:
             raw["schema_version"] = version + 1
-    return migrate_v5_marks(raw)
+    raw = migrate_v5_marks(raw)
+    if raw.get("schema_version") == 6:
+        raw["schema_version"] = 7
+    return raw
 
 
 def migrate_v5_marks(raw: dict[str, Any]) -> dict[str, Any]:

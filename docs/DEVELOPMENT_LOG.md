@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Schema v7: Notiz zur ganzen Aufgabe und Schrift eines Textes (2026-12-29, Schritt 15).** Kein CHANGELOG-Eintrag, sichtbar wird beides erst mit den nächsten Schritten. Beide Felder in einer Version: Zwei Zwischenstände mit derselben Nummer hätten sich gegenseitig die Daten verworfen.
+  - `ExamProject.task_notes` (`core/domain/task_notes.py`): je Aufgabencode Text und „für die Klasse“, Vorgabe aus. Leere Notizen werden nicht gespeichert. Fällt eine Aufgabe weg, bleibt die Notiz unter ihrem Code liegen.
+  - `PdfAnnotation.text_font`: Schlüssel der Schrift, leer = bisherige Schrift. Steht nur im JSON, wenn gesetzt; Fingerabdrücke alter Markierungen bleiben gleich.
+  - Verwürfeln ersetzt Namen auch in Notizen (`_Masking`), die Sichtprüfung zeigt sie. Das Zurücksetzen auf eine Sicherung behält die heutigen Notizen.
+  - v6 -> v7 hebt nur die Nummer. Ein älterer Korrektor lehnt die Dateien ab.
 - **Tastenkürzel-Übersicht (2026-12-29, Schritt 14).** Neu: `key_help.py` auf bw-guis `iter_overview_lines`. Jede Bindung bringt ihre Bedeutung selbst mit (`explains=` von `_bind_runtime_shortcut`, Pflicht), auch mehrere, wenn eine Taste je Ansicht etwas anderes tut. Einen Text ohne Taste oder eine Taste ohne Text kann es so nicht geben.
   - `explains` ersetzt `description`; die Tasten-Diagnose bekommt den ersten Text.
   - Nicht dabei: Tasten eigener Fenster (PDF-Import, Namen erfassen). Sie stehen nicht in der Tabelle des Hauptfensters.

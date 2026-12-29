@@ -61,6 +61,7 @@ def review_texts(result: AnonymizedExam) -> list[tuple[str, list[str]]]:
     """
     replaced = {hit.text for hit in result.replaced_names}
     comments = [text for texts in result.exam.task_comments.values() for text in texts.values()]
+    comments += [note.text for note in result.exam.task_notes.values()]
     comments += [mark.content for mark in result.exam.pdf_annotations if mark.is_free_text]
     others = sorted({text for text in comments if text.strip()} - replaced, key=str.casefold)
     sections = [
