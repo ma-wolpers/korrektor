@@ -2,7 +2,7 @@
 
 Shows ``StudentResult`` from ``_evaluation_data`` (person cursor ``_evaluation_person_cursor``,
 order ``exam.students``): summary with grade or the domain's reason for a missing grade,
-tables "Pro Aufgabe" and "Pro Kategorie", and the competency chart. Chart type and
+tables "Pro Aufgabe" and "Pro Kategorie", earlier notes, and the competency chart. Chart type and
 scope share their variables with the overview's export area, so the feedback page and
 the export always use what is shown here. Nothing is computed here.
 """
@@ -15,7 +15,7 @@ from korrektor.core.domain.report_sections import absence_note
 from korrektor.core.domain.student_result import category_competency_percentages, task_competency_percentages
 from korrektor.infrastructure.rendering.competency_chart_renderer import figure_to_png_bytes, render_bar_chart, render_radar_chart
 
-from bw_gui.runtime import ui, widgets
+from bw_gui.runtime import on_resize, ui, widgets
 
 
 class MainWindowEvaluationPersonMixin:
@@ -44,6 +44,9 @@ class MainWindowEvaluationPersonMixin:
             tasks_tree.heading(column, text=text)
             tasks_tree.column(column, width=width, anchor=ui.W if column != "points" else ui.CENTER)
         tasks_tree.pack(fill=ui.X, pady=(4, 0))
+        self._evaluation_person_notes_var = ui.StringVar(value="")
+        self._evaluation_person_notes = widgets.Label(parent, textvariable=self._evaluation_person_notes_var, justify=ui.LEFT)
+        on_resize(parent, lambda event: self._evaluation_person_notes.configure(wraplength=max(200, event.width - 12)))
         widgets.Label(parent, text="Pro Kategorie", style="Muted.TLabel").pack(anchor=ui.W, pady=(12, 0))
         categories_tree = widgets.Treeview(parent, columns=("points",), show="tree headings", height=5)
         for column, text, width in (("#0", "Kategorie", 160), ("points", "Punkte", 120)):
@@ -88,11 +91,22 @@ class MainWindowEvaluationPersonMixin:
         tasks_tree.delete(*tasks_tree.get_children())
         for task in result.task_results:
             tasks_tree.insert("", ui.END, text=task.task_code, values=(task.category_name, fmt.task_points(task.achieved_points, task.max_points, task.is_bonus, is_absent=task.is_absent)))
+        self._show_earlier_notes(result.student_id)
         categories_tree = self._evaluation_person_categories_tree
         categories_tree.delete(*categories_tree.get_children())
         for category in result.category_results:
             categories_tree.insert("", ui.END, text=category.name, values=(fmt.points(category.achieved_points, category.max_points, is_absent=category.is_absent),))
         self._refresh_evaluation_person_chart()
+
+    def _show_earlier_notes(self, student_id: str) -> None:
+        """List the notes an older Korrektor stored for this person (`ExamProject.task_comments`), if there are any."""
+        notes = self._current_exam.task_comments.get(student_id, {})
+        lines = [f"{task.code}: {notes[task.code]}" for task in self._current_exam.tasks if notes.get(task.code)]
+        self._evaluation_person_notes_var.set("\n".join(("Frühere Notizen zu dieser Person (stehen nur hier):", *lines)))
+        if lines:
+            self._evaluation_person_notes.pack(anchor=ui.W, pady=(6, 0), after=self._evaluation_person_tasks_tree)
+        else:
+            self._evaluation_person_notes.pack_forget()
 
     def _refresh_evaluation_person_chart(self) -> None:
         """Competency chart of the person under the cursor (percentages from the domain)."""

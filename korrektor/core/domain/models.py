@@ -82,7 +82,8 @@ class ExamProject:
     unscored_pages: list[UnscoredPage] = field(default_factory=list)
     # "Fertig" je Person+Aufgabe.
     person_task_completions: list[PersonTaskCompletion] = field(default_factory=list)
-    # Freitextkommentare je Person+Aufgabe (student_id -> task_code -> comment).
+    # GRENZE(alte-notizen): Notizen je Person+Aufgabe (student_id -> task_code -> text) werden nur noch gelesen
+    # (Auswertung, Personenansicht), nicht mehr geschrieben. An ihre Stelle trat `task_notes`.
     task_comments: dict[str, dict[str, str]] = field(default_factory=dict)
     # Notiz zur ganzen Aufgabe je Code, unabhängig von Personen.
     task_notes: dict[str, TaskNote] = field(default_factory=dict)

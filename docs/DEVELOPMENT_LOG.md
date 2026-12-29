@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **Alte Notizen in der Auswertung lesbar (2026-12-29, Schritt 17).** `ExamProject.task_comments` war außer im Kommentarfeld der Korrektur nirgends zu sehen. Das Feld macht im nächsten Schritt der Notiz zur ganzen Aufgabe Platz, deshalb zeigt die Personenansicht sie vorher an, nur zum Lesen und nur, wenn es welche gibt. Notizen zu gelöschten Aufgaben bleiben gespeichert, erscheinen aber nicht.
 - **Feld „Schrift“ in der Werkzeugleiste (2026-12-29, Schritt 16b).** Neues Mixin `main_window_correction_look.py` für alles, was das Aussehen betrifft; Farbe und „Heller Hintergrund“ sind dorthin umgezogen.
   - Statt je Eigenschaft eine Controllermethode gibt es eine: `restyle_annotations_immediate(look, description)` ersetzt `recolor_…` und `paper_…`. `apply_live_value_immediate` nimmt ebenso `look` statt Farbe, Größe und Hintergrund einzeln. Was eine neue Markierung bekommt, steht einmal in `_new_mark_look`.
   - Wer wählt, was die Auswahl schon hat, bekommt keinen leeren Undo-Schritt mehr.

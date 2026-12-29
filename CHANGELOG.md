@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Auswertung: Notizen zu einer Person stehen jetzt in ihrer Ansicht**, unter der Tabelle „Pro Aufgabe“.
 - **Korrektur: Schriftart und Größe in der Werkzeugleiste.** Das neue Feld „Aa 14“ zeigt die Größe und öffnet acht Schriftarten, die üblichen Größen und ein Feld für jede andere.
   - Was du wählst, gilt für alles Neue und für die ausgewählten Markierungen, wie bei der Farbe. Die Schriftart gilt nur für Texte.
   - Beides bleibt für den nächsten Start erhalten. Die Größe ist dieselbe wie „Standardgröße Markierungen“ in den Einstellungen.

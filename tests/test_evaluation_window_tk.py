@@ -148,6 +148,16 @@ def test_feedback_page_error_keeps_the_status(evaluation, monkeypatch):
     assert any("Datei gesperrt" in text for text in evaluation.shown)
 
 
+def test_earlier_notes_are_shown_for_the_person_they_belong_to(evaluation):
+    evaluation._current_exam.task_comments = {"ben": {"1B": "Nachfragen", "1A": "Rechenweg fehlt", "9": "Aufgabe gibt es nicht mehr"}}
+    evaluation._show_evaluation_person("ben")
+    text = evaluation._evaluation_person_notes_var.get()
+    assert evaluation._evaluation_person_notes.winfo_manager() == "pack"
+    assert text.splitlines()[1:] == ["1A: Rechenweg fehlt", "1B: Nachfragen"]
+    evaluation._show_evaluation_person("anna")
+    assert evaluation._evaluation_person_notes.winfo_manager() == ""
+
+
 def test_task_view_and_symbols_view(evaluation):
     evaluation._show_evaluation_task("1A")
     task_tree = evaluation._evaluation_task_tree
