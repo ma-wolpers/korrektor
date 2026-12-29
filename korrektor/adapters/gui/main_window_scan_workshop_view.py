@@ -15,6 +15,7 @@ from korrektor.adapters.gui.scan_workshop_texts import (
     slot_choices,
     slot_scope_text,
 )
+from korrektor.core.domain.scan_page_order import MissingPage
 from korrektor.infrastructure.pdf.page_editing import render_edited_page, source_transform
 
 from bw_gui.contracts.events import EventResult
@@ -49,6 +50,11 @@ class MainWindowScanWorkshopViewMixin:
     def _scan_document(self, pdf: str) -> fitz.Document:
         """The current *on-disk* PDF from the shared document cache (re-read automatically after apply/undo swapped it)."""
         return self._pdf_documents.document(Path(self._current_exam.folder_path) / pdf)
+
+    def _scan_page_source(self, pdf: str, page: int) -> tuple[fitz.Document, int]:
+        """Document and page number in it for a page of the session: the person's PDF, or a backup for a page brought back."""
+        source = self._scan_session.states[pdf].added.get(page)
+        return (self._scan_document(pdf), page) if source is None else (self._pdf_documents.document(source.path), source.page_number)
 
     def _schedule_scan_render(self) -> None:
         """Debounced re-render (120 ms) for canvas resizes, so dragging the window edge does not render per pixel."""
@@ -99,8 +105,8 @@ class MainWindowScanWorkshopViewMixin:
             return
         pdf, page, edit = session.current_pdf, session.current_page, session.current_edit
         try:
-            document = self._scan_document(pdf)
-            pix = render_edited_page(document, page, edit, self._scan_display_scale(*source_transform(document, page, edit).target_size))
+            document, number = self._scan_page_source(pdf, page)
+            pix = render_edited_page(document, number, edit, self._scan_display_scale(*source_transform(document, number, edit).target_size))
         except Exception as exc:
             view.info_var.set(f"{session.display_names[pdf]}: Seite kann nicht dargestellt werden ({exc})")
             return
@@ -196,6 +202,8 @@ class MainWindowScanWorkshopViewMixin:
             return
         session = self._scan_session
         displaced = session.assign_slot(None if key == NO_SLOT_KEY else key)
+        if displaced is not None and not isinstance(displaced, MissingPage):
+            displaced = session.current_state.page_label(displaced)
         self._render_scan_workshop()
         number = session.slot_number(session.current_pdf, session.current_page)
         self._status_var.set(slot_assigned_text(number, displaced))
@@ -205,7 +213,7 @@ class MainWindowScanWorkshopViewMixin:
         session, view = self._scan_session, self._scan_view
         state, edit = session.current_state, session.current_edit
         info = f"{session.display_names[session.current_pdf]} ({session.student_index + 1}/{len(session.pdfs)}) · Seite {session.position}/{len(state.order)} "
-        info += "fehlt im Scan" if session.shows_missing_page() else f"(Original {session.current_page}) · Drehung {edit.rotation_deg:+.1f}°"
+        info += "fehlt im Scan" if session.shows_missing_page() else f"(Original {state.page_label(session.current_page)}) · Drehung {edit.rotation_deg:+.1f}°"
         slot = session.slot_number(session.current_pdf, session.current_page)
         if slot is not None:
             info += f" · {slot_scope_text(slot, len(session.target_edits()))}"
@@ -219,7 +227,10 @@ class MainWindowScanWorkshopViewMixin:
         tree.delete(*tree.get_children())
         pdf = session.current_pdf
         for position, original in enumerate(state.order, start=1):
-            iid = tree.insert("", ui.END, values=page_row(position, original, state.edit_for(original), session.slot_number(pdf, original), session.note_for(pdf, original)))
+            iid = tree.insert("", ui.END, values=page_row(
+                position, original if isinstance(original, MissingPage) else state.page_label(original), state.edit_for(original),
+                session.slot_number(pdf, original), session.note_for(pdf, original), from_backup=original in state.added,
+            ))
             if position == session.position:
                 treeview_selection.set(tree, [iid], notify=True)
                 tree.see(iid)

@@ -16,7 +16,7 @@ from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.restore_state import evaluated_since, lost_by_restoring, restored_exam
 from korrektor.infrastructure.pdf.page_counts import page_count_mismatches
 from korrektor.infrastructure.pdf.pdf_replacement import ScanWorkshopApplyError
-from korrektor.infrastructure.pdf.restore_points import MissingBackupError, RestorePoint, list_restore_points, pdfs_before
+from korrektor.infrastructure.pdf.restore_points import MissingBackupError, RestorePoint, SavedVersion, list_restore_points, pdfs_before, saved_versions
 
 
 class RestoreRefused(Exception):
@@ -48,6 +48,10 @@ class UiIntentControllerRestoreMixin:
     def restore_points(self, *, exam: ExamProject) -> list[RestorePoint]:
         """The states ``exam`` can go back to, oldest first (`restore_points.list_restore_points`)."""
         return list_restore_points(Path(exam.folder_path), exam.exam_id)
+
+    def saved_versions(self, *, exam: ExamProject, student_id: str) -> list[SavedVersion]:
+        """Earlier versions of one person's PDF, oldest first (`restore_points.saved_versions`)."""
+        return saved_versions(self.restore_points(exam=exam), student_id)
 
     def plan_restore(self, *, exam: ExamProject, points: Sequence[RestorePoint]) -> RestorePlan:
         """Plan going back to the state before ``points[0]``.

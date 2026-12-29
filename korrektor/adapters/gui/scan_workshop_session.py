@@ -2,7 +2,8 @@
 
 The page model of one PDF (order, gaps for pages missing in the scan, edits) is
 `scan_workshop_state.PdfEditState`; this module adds what spans persons:
-navigation, Grundseiten and the Superseite. Positions (``position``) are
+navigation, Grundseiten and the Superseite. Pages that are not in the PDF (gaps,
+pages from a backup) are entered in `scan_workshop_session_pages`. Positions (``position``) are
 1-based places within ``order`` - with the gaps, a page of the exam sits at the
 same position for everyone.
 """
@@ -14,6 +15,7 @@ from dataclasses import replace
 from typing import Literal
 
 from korrektor.adapters.gui.scan_workshop_history import undo_step
+from korrektor.adapters.gui.scan_workshop_session_pages import ScanSessionPagesMixin
 from korrektor.adapters.gui.scan_workshop_state import PdfEditState, real_pages
 from korrektor.adapters.undo import UndoHistory
 from korrektor.core.domain.models import StudentExam
@@ -32,7 +34,7 @@ MoveProblem = Literal["no_target", "mixed_slots"]
 """Why `ScanWorkshopSession.move_page` refuses: no such position (for everyone), or different Grundseiten in the Superseite."""
 
 
-class ScanWorkshopSession:
+class ScanWorkshopSession(ScanSessionPagesMixin):
     """Pending Scan-Werkstatt edits for all students of an exam.
 
     Students with an appended Auswertungsseite (`stats_report_appended`)
@@ -310,44 +312,6 @@ class ScanWorkshopSession:
             self._set_edit(pdf, page, replace(self.states[pdf].edit_for(page), deleted=delete))
         return bool(group)
 
-    @undo_step("Fehlende Seite eintragen")
-    def insert_missing(self) -> bool:
-        """Einfg: enter a missing page before the shown one; the view then shows the gap.
-
-        Where Grundseiten are known, the gap gets the one that is missing there
-        (`_slot_for_gap`). False for a locked person and in the Superseite (it
-        would be a gap for everyone).
-        """
-        if self.superpage or self.is_current_locked():
-            return False
-        gap = self.current_state.insert_gap(self.position)
-        slot = self._slot_for_gap(self.current_pdf, self.position - 1)
-        if slot is not None:
-            self.slot_of.setdefault(self.current_pdf, {})[gap] = slot
-        return True
-
-    def _slot_for_gap(self, pdf: str, index: int) -> int | None:
-        """The Grundseite missing at ``order[index]``: the last one between its neighbours there that the person does not have."""
-        slots = self.slot_of.get(pdf, {})
-        order = self.states[pdf].order
-        earlier = [self.slot_order.index(slots[page]) for page in order[:index] if page in slots]
-        later = [self.slot_order.index(slots[page]) for page in order[index + 1 :] if page in slots]
-        between = self.slot_order[(earlier[-1] + 1 if earlier else 0) : (later[0] if later else None)]
-        free = [slot for slot in between if slot not in slots.values()]
-        return free[-1] if free else None
-
-    def _remove_shown_gaps(self) -> bool:
-        """Take out the gap(s) at the shown position (single page: of this person, Superseite: of everyone)."""
-        if not self.superpage and self.is_current_locked():
-            return False
-        pdfs = self.superpage_pdfs() if self.superpage else [self.current_pdf]
-        for pdf in pdfs:
-            gap = self.states[pdf].order[self.position - 1]
-            self.states[pdf].remove_gap(gap)
-            self.slot_of.get(pdf, {}).pop(gap, None)
-        self.position = max(1, min(self.position, self.page_count_shown()))
-        return bool(pdfs)
-
     @undo_step("Drehung")
     def rotate_by(self, degrees: float) -> bool:
         """Strg+←/→ (fine step) or the ±buttons: add a clockwise rotation."""
@@ -419,7 +383,7 @@ class ScanWorkshopSession:
 
         Locked persons and unknown PDFs are skipped (the caller does not
         analyse them anyway). A plan must list every original page exactly
-        once (gaps come in addition) - anything else is refused with ``ValueError`` before any state
+        once (gaps come in addition; pages from a backup are pending edits and go) - anything else is refused with ``ValueError`` before any state
         changes, so a faulty plan can never lose or duplicate a page.
         The plan's Grundseiten numbers 1..``slot_count`` become the fixed ids.
         """

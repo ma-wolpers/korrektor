@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Einzelne Originalseiten und ganze Abgaben zurückholen (2026-12-29, Nutzerwunsch).** Neu: `scan_originals_window.py`, `scan_workshop_session_pages.py` (Lücken und zurückgeholte Seiten, aus `scan_workshop_session.py` herausgezogen), `restore_points.saved_versions`, `PageSource`.
+  - Verworfen: die Seite wie beim Nachscan sofort in die PDF zu schreiben. Offene Änderungen aller Personen hätten dann vorher übernommen oder verworfen werden müssen. Als offene Änderung gelten Strg+Z, „Verwerfen“, Umsortieren und die eine Bestätigung ohne eigenen Code.
+  - `PdfPagePlan.added_places`: Ohne die Unterscheidung „ersetzt“/„gelöscht“ hätte das Zurücksetzen bei einer Klausur mit einer Person gemeldet, die Seite mit dem gemeinsamen Bereich würde bei allen gelöscht.
+  - Meldungen beim Übernehmen nennen jetzt „ersetzt“ oder „gelöscht“. Eine angehängte und wieder gelöschte Seite zählt nicht als offene Änderung.
+  - Tests: `test_scan_saved_pages.py`, `test_scan_originals_window_tk.py`.
 - **Escape in Stufen (2026-12-29, Plan „Schnellere Korrekturansicht“ Schritt 2).** Neu: `main_window_correction_escape.py`. Der HSM-Vertrag bleibt: `_on_escape` entscheidet wie bisher über Popup, Eingabefeld und Modus, nur der Zweig der Korrektur hat eigene Stufen.
   - Das Abbrechen einer Geste kommt aus bw-gui (`bind_drag(cancel_on_escape=True)`): Es bekommt die Taste vor allen Kürzeln, und danach kommen von diesem Ziehen keine Bewegungen mehr an. Verliert das Fenster die Maus, wird wie bisher gespeichert.
   - Eine abgebrochene Geste stellt die Markierungen aus ihrem `before_payload` wieder her. Gespeichert war noch nichts, also gibt es auch keinen Schritt für Strg+Z.

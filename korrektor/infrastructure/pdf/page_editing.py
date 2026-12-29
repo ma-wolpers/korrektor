@@ -42,6 +42,14 @@ class PageEdit:
         return abs(self.offset_x_pt) > 1e-9 or abs(self.offset_y_pt) > 1e-9
 
 
+@dataclass(frozen=True)
+class PageSource:
+    """Where a page lies that is not from the edited PDF itself: page ``page_number`` (1-based) of the file ``path``."""
+
+    path: Path
+    page_number: int
+
+
 def edit_transform(width: float, height: float, edit: PageEdit) -> PageTransform:
     """`PageTransform` of a visible source page of ``width``×``height`` points under ``edit`` (the one place this is built)."""
     return PageTransform(float(width), float(height), normalize_rotation(edit.rotation_deg), edit.offset_x_pt, edit.offset_y_pt)
@@ -110,27 +118,34 @@ def render_edited_page(source: fitz.Document, page_number: int, edit: PageEdit, 
 
 
 def write_edited_pdf(
-    source_path: Path, order: Sequence[int], edits: Mapping[int, PageEdit], target_path: Path
+    source_path: Path, order: Sequence[int], edits: Mapping[int, PageEdit], target_path: Path,
+    added: Mapping[int, PageSource] | None = None,
 ) -> int:
     """Write the edited PDF to ``target_path`` and return its page count.
 
     ``order`` lists original page numbers (1-based) in the new order;
     ``edits`` is keyed by original page number. Deleted pages are skipped.
-    The source is read from its bytes and always closed; ``target_path`` is
+    ``added`` says which numbers stand for a page of another file (a backup).
+    The sources are read from their bytes and always closed; ``target_path`` is
     written atomically (`save_pdf`; callers still write to a temporary name
     first, `pdf_replacement` swaps it in).
     """
-    source = open_pdf(source_path)
+    documents = {source_path: open_pdf(source_path)}
     target = fitz.open()
     try:
         for page_number in order:
             edit = edits.get(page_number, PageEdit())
-            if not edit.deleted:
-                _append_edited_page(target, source, page_number, edit)
+            if edit.deleted:
+                continue
+            source = (added or {}).get(page_number, PageSource(source_path, page_number))
+            if source.path not in documents:
+                documents[source.path] = open_pdf(source.path)
+            _append_edited_page(target, documents[source.path], source.page_number, edit)
         if target.page_count == 0:
             raise ValueError(f"{source_path.name}: alle Seiten wären gelöscht")
         save_pdf(target, target_path)
         return target.page_count
     finally:
         close_quietly(target)
-        close_quietly(source)
+        for document in documents.values():
+            close_quietly(document)

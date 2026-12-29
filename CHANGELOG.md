@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Scan-Werkstatt: einzelne Originalseiten oder eine ganze Abgabe zurückholen.** Der neue Knopf „Originalseiten…“ zeigt das Original der aktuellen Person als kleine Vorschaubilder.
+  - Seiten anhaken und „Seite anhängen“: Sie kommen hinter die vorhandenen Seiten, und du kannst sie wie jede andere Seite verschieben, drehen oder löschen. Rahmen und Symbole auf den übrigen Seiten bleiben.
+  - „Ganze Abgabe zurücksetzen“ ersetzt alle Seiten dieser Person durch das Original. Ihre eigenen Rahmen, Symbole und „ohne Bewertung“ entfallen dabei. Gemeinsame Bereiche, Punkte und Kommentare bleiben. Die anderen Abgaben ändern sich nicht.
+  - Gibt es mehrere Sicherungen, wählst du oben den Stand, zum Beispiel den nach einem Nachscan.
+  - Gespeichert wird erst mit „Änderungen übernehmen“. Vorher steht dort, was entfällt, und Strg+Z nimmt es zurück.
 - **Escape verlässt die Korrektur nicht mehr sofort.** Es beendet zuerst, was gerade läuft: ein angefangenes Ziehen oder Zeichnen (alles steht wieder wie vorher), dann die Auswahl, dann die Supersymbol-Vorschau. Erst danach verlässt es die Korrektur.
 - **Rückgängig sagt, wo etwas geändert wurde, und springt dorthin.** Strg+Z und Strg+Y zeigen in der Korrektur die Person und die Aufgabe, bei der sich etwas geändert hat, zum Beispiel „Rückgängig: Punkte gesetzt (Anna, 1A)“. Bisher änderte Strg+Z auch die Seite einer anderen Person, ohne sie zu nennen. Stammt der Schritt aus einer anderen Klausur, steht ihr Name dabei.
 - **Bitte alle Rechner aktualisieren.** Klausuren, die dieser Stand speichert, öffnet ein älterer Korrektor nicht mehr. PDFs mit Durchstreichen, Wellenlinie oder geradem Pfeil gelten einmal als nicht aktuell und werden neu geschrieben.

@@ -27,6 +27,8 @@ from bw_gui.files import atomic_write_json, list_entries, query, read_json_or_de
 
 from korrektor.core.domain.evaluation_snapshot import EvaluationDigests
 from korrektor.core.domain.models import StudentExam
+from korrektor.infrastructure.pdf.page_counts import scan_page_count
+from korrektor.infrastructure.pdf.page_editing import PageSource
 from korrektor.infrastructure.pdf.pdf_replacement import BACKUP_DIR_NAME, ReplacementRecord, file_hash
 
 POINT_FILENAME = "stand.json"
@@ -175,6 +177,50 @@ def pdfs_before(points: Sequence[RestorePoint], folder: Path, students: Sequence
     if missing:
         raise MissingBackupError(missing)
     return found
+
+
+@dataclass(frozen=True)
+class SavedVersion:
+    """One earlier PDF of one person, whose pages can be brought back one by one.
+
+    Attributes:
+        point: The step that replaced this version.
+        untouched: The version from before the first of these steps.
+        pages: Its pages, without an appended Auswertungsseite.
+        missing_pages: Places entered as missing at that moment.
+    """
+
+    point: RestorePoint
+    untouched: bool
+    pages: tuple[PageSource, ...]
+    missing_pages: tuple[int, ...]
+
+
+def saved_versions(points: Sequence[RestorePoint], student_id: str) -> list[SavedVersion]:
+    """Every readable earlier version of the person's PDF, oldest first; the same file twice counts once.
+
+    Damaged or missing backups are left out: unlike `pdfs_before`, nothing here
+    depends on having all of them.
+
+    Args:
+        points: All restore points of the exam, oldest first.
+        student_id: The person.
+    """
+    saved = [(point, pdf) for point in points for pdf in point.pdfs if pdf.student_id == student_id]
+    versions: list[SavedVersion] = []
+    seen: set[str] = set()
+    for index, (point, pdf) in enumerate(saved):
+        if pdf.content_hash in seen or not _has_hash(pdf.backup, pdf.content_hash):
+            continue
+        seen.add(pdf.content_hash)
+        count = scan_page_count(pdf.backup)
+        if not count:
+            continue
+        then = next((student for student in point.exam["students"] if student.get("student_id") == student_id), {})
+        versions.append(
+            SavedVersion(point, index == 0, tuple(PageSource(pdf.backup, page) for page in range(1, count + 1)), tuple(then.get("missing_pages") or ()))
+        )
+    return versions
 
 
 def _known_then(exam: Mapping[str, Any], student_id: str) -> bool:

@@ -50,13 +50,13 @@ def page_count_mismatches(folder: Path, students: Iterable[StudentExam], sources
     """
     found = []
     for student in students:
-        actual = _scan_pages((sources or {}).get(student.student_id, folder / student.pdf_filename))
+        actual = scan_page_count((sources or {}).get(student.student_id, folder / student.pdf_filename))
         if actual != student.pdf_page_count:
             found.append(PageCountMismatch(student, actual))
     return found
 
 
-def _scan_pages(path: Path) -> int | None:
+def scan_page_count(path: Path) -> int | None:
     """Pages of the scan in ``path``, ``None`` if it cannot be read.
 
     An appended Auswertungsseite is recognised by its marker in the file, not

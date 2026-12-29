@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 from korrektor.adapters.gui.ui_intents import UiIntent
-from korrektor.core.domain.scan_page_order import NOTE_BLANK, MissingPage, PageKey
+from korrektor.core.domain.scan_page_order import NOTE_BLANK, MissingPage
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 from bw_gui.contracts.key_spec import KeySpec
 from bw_gui.shortcuts import humanize_key_group
@@ -67,20 +67,24 @@ def format_cm(points: float) -> str:
     return f"{round(points / POINTS_PER_CM, 2) + 0.0:g}".replace(".", ",")
 
 
-def page_row(position: int, original: PageKey, edit: PageEdit, slot: int | None, note: str) -> tuple[object, ...]:
+def page_row(
+    position: int, original: MissingPage | int | str, edit: PageEdit, slot: int | None, note: str, *, from_backup: bool = False
+) -> tuple[object, ...]:
     """Values of one page-list row, in `PAGE_LIST_COLUMNS` order.
 
     Status joins the pending state ("gelöscht"/"geändert") and the
     Auto-Justierung hint ("unsicher", "keine Grundseite", ...), e.g.
     "geändert · unsicher"; a white page's "leer" is already said by "gelöscht".
     A gap has no original number and nothing to turn: "fehlt im Scan".
+    ``original`` is the label of a real page (`PdfEditState.page_label`); a page
+    brought back from a backup says "aus Original".
     """
     if isinstance(original, MissingPage):
         return (position, "–", "" if slot is None else slot, "", "", "gelöscht" if edit.deleted else "fehlt im Scan")
     state = "gelöscht" if edit.deleted else ("geändert" if edit.rotation_deg or edit.is_shifted else "")
     hint = "" if edit.deleted and note == NOTE_BLANK else note
     shift = f"{edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f}" if edit.is_shifted else ""
-    status = " · ".join(part for part in (state, hint) if part)
+    status = " · ".join(part for part in ("aus Original" if from_backup else "", state, hint) if part)
     return (position, original, "" if slot is None else slot, f"{edit.rotation_deg:g}°", shift, status)
 
 
@@ -115,8 +119,8 @@ def missing_page_text(position: int, *, for_everyone: bool = False) -> str:
     return f"Seite {position} fehlt {'in allen Scans' if for_everyone else 'im Scan'}"
 
 
-def slot_assigned_text(number: int | None, displaced_page: PageKey | None) -> str:
-    """Status text after the user changed a page's Grundseite; names the page of this person that lost it, or the filled gap."""
+def slot_assigned_text(number: int | None, displaced_page: MissingPage | str | None) -> str:
+    """Status text after the user changed a page's Grundseite; names the page (label) of this person that lost it, or the filled gap."""
     if number is None:
         return "Seite gehört zu keiner Grundseite mehr - Änderungen gelten nur für sie"
     text = f"Seite gehört jetzt zu Grundseite {number}"

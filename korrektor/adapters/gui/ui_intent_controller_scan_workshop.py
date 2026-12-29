@@ -53,6 +53,7 @@ class UiIntentControllerScanWorkshopMixin:
                 transforms=transforms,
                 new_page_count=len(real_pages(state.kept_order())),
                 missing_pages=state.missing_places(),
+                added_places=state.added_places(),
             )
         return remap_exam(exam, plans)
 
@@ -91,7 +92,7 @@ class UiIntentControllerScanWorkshopMixin:
             for pdf, state in states.items():
                 target = folder / pdf
                 temp = replacement_temp_path(target)
-                write_edited_pdf(target, real_pages(state.order), state.edits, temp)
+                write_edited_pdf(target, real_pages(state.order), state.edits, temp, state.added)
                 temp_by_target[target] = temp
         except Exception as exc:
             for temp in temp_by_target.values():

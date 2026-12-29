@@ -66,9 +66,9 @@ class MainWindowScanWorkshopSuperMixin:
         for pdf, page in missing:
             if time.perf_counter() > deadline:
                 break
-            document: fitz.Document = self._scan_document(pdf)
-            rect = document.load_page(page - 1).rect
-            cache[(pdf, page, scale)] = (rasterize_page(document, page, scale), float(rect.width), float(rect.height))
+            document, number = self._scan_page_source(pdf, page)
+            rect = document.load_page(number - 1).rect
+            cache[(pdf, page, scale)] = (rasterize_page(document, number, scale), float(rect.width), float(rect.height))
             loaded += 1
         limit = max(len(self._scan_session.pdfs) * _CACHE_PAGES_PER_PERSON, len(wanted))
         while len(cache) > limit:
@@ -87,7 +87,8 @@ class MainWindowScanWorkshopSuperMixin:
         if not wanted:
             return None
         edits = [session.states[pdf].edit_for(page) for pdf, page in wanted]
-        first = self._scan_document(wanted[0][0]).load_page(wanted[0][1] - 1).rect
+        document, number = self._scan_page_source(*wanted[0])
+        first = document.load_page(number - 1).rect
         display = fit_of(*edit_transform(first.width, first.height, edits[0]).target_size)
         scale = self._scan_super_scale(display)
         left = self._load_scan_super_rasters(wanted, scale)

@@ -190,11 +190,11 @@ def test_failure_while_writing_temp_files_changes_nothing(tmp_path, monkeypatch,
     before = exam_file.read_bytes()
     real_write, calls = apply_module.write_edited_pdf, []
 
-    def failing_write(source, order, edits, target):
+    def failing_write(source, order, edits, target, added):
         calls.append(target)
         if len(calls) == 2:
             raise OSError("Platte voll")
-        return real_write(source, order, edits, target)
+        return real_write(source, order, edits, target, added)
 
     monkeypatch.setattr(apply_module, "write_edited_pdf", failing_write)
     assert _apply(controller, exam, _edit_a) is None
