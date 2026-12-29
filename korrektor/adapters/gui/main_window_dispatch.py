@@ -11,7 +11,8 @@ from bw_gui.runtime import close_topmost, topmost_window, ui, widgets
 class MainWindowDispatchMixin:
     def _on_escape(self, _event: object) -> None:
         """Resolve one Escape press via the HSM contract: close popup, leave an inline
-        editor/active mode (reading, extra, naming, correction), or pop back to the overview.
+        editor/active mode (reading, extra, naming), or pop back to the overview. The correction
+        goes through its own steps first (`_escape_in_correction`).
 
         A popup is closed the way its owner registered it (bw-gui ``close_topmost``), so a
         window with unsaved input still asks.
@@ -37,7 +38,7 @@ class MainWindowDispatchMixin:
                 return
 
             if self._correction_mode_active:
-                self._stop_correction_mode()
+                self._escape_in_correction()
                 return
 
             if self._reading_active or self._extra_mode_active:

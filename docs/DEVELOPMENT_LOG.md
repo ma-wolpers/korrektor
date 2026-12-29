@@ -1,6 +1,10 @@
 # Development Log
 
 ## [Unreleased]
+- **Escape in Stufen (2026-12-29, Plan „Schnellere Korrekturansicht“ Schritt 2).** Neu: `main_window_correction_escape.py`. Der HSM-Vertrag bleibt: `_on_escape` entscheidet wie bisher über Popup, Eingabefeld und Modus, nur der Zweig der Korrektur hat eigene Stufen.
+  - Das Abbrechen einer Geste kommt aus bw-gui (`bind_drag(cancel_on_escape=True)`): Es bekommt die Taste vor allen Kürzeln, und danach kommen von diesem Ziehen keine Bewegungen mehr an. Verliert das Fenster die Maus, wird wie bisher gespeichert.
+  - Eine abgebrochene Geste stellt die Markierungen aus ihrem `before_payload` wieder her. Gespeichert war noch nichts, also gibt es auch keinen Schritt für Strg+Z.
+  - Tests: `test_correction_escape_tk.py`.
 - **Rückgängig nennt und zeigt den Ort (2026-12-29, Plan „Schnellere Korrekturansicht“ Schritt 1).** Neu: `core/domain/step_place.py` (`StepPlace`, rein), `main_window_correction_places.py`, Feld `HistoryAction.place`.
   - Bei Markierungen gibt keine Aufrufstelle den Ort an: `StepPlace.of_marks` vergleicht die beiden Snapshots in `_save_annotation_mutation_immediate`. So fehlt nie eine Kopie einer Durchdrück-Gruppe.
   - Der Ort hält nur IDs. Der Text entsteht erst beim Anzeigen (`_step_text`), ein umbenannter Name stimmt also auch im Menü. Aufgabe und Anzahl stehen deshalb nicht mehr in den Beschreibungen.

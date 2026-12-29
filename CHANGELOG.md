@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Escape verlässt die Korrektur nicht mehr sofort.** Es beendet zuerst, was gerade läuft: ein angefangenes Ziehen oder Zeichnen (alles steht wieder wie vorher), dann die Auswahl, dann die Supersymbol-Vorschau. Erst danach verlässt es die Korrektur.
 - **Rückgängig sagt, wo etwas geändert wurde, und springt dorthin.** Strg+Z und Strg+Y zeigen in der Korrektur die Person und die Aufgabe, bei der sich etwas geändert hat, zum Beispiel „Rückgängig: Punkte gesetzt (Anna, 1A)“. Bisher änderte Strg+Z auch die Seite einer anderen Person, ohne sie zu nennen. Stammt der Schritt aus einer anderen Klausur, steht ihr Name dabei.
 - **Bitte alle Rechner aktualisieren.** Klausuren, die dieser Stand speichert, öffnet ein älterer Korrektor nicht mehr. PDFs mit Durchstreichen, Wellenlinie oder geradem Pfeil gelten einmal als nicht aktuell und werden neu geschrieben.
 - **Text direkt auf die Seite schreiben.** Werkzeug „Text schreiben“ (Taste K) wählen, auf die Seite klicken, tippen. Strg+Enter oder ein Klick daneben übernimmt, Escape verwirft. Ein Doppelklick auf einen Text öffnet ihn wieder, auch später noch. Formeln zwischen zwei $ gehen weiterhin.

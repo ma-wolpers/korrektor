@@ -43,7 +43,8 @@ class MainWindowCorrectionMarkersMixin:
             on_start=self._on_correction_canvas_press,
             on_move=self._on_correction_canvas_drag,
             on_end=self._on_correction_canvas_release,
-            on_cancel=lambda _reason: self._on_correction_canvas_release(None),
+            on_cancel=self._on_correction_canvas_cancel,
+            cancel_on_escape=True,
             on_double=self._on_correction_canvas_double,
         )
         bind_click(self._correction_canvas, self._on_correction_canvas_menu, button=Button.SECONDARY)
