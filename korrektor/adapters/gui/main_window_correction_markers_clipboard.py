@@ -57,8 +57,11 @@ class MainWindowCorrectionMarkersClipboardMixin:
             return False
         return self._delete_selected_correction_annotation()
 
-    def _paste_correction_annotation(self) -> bool:
+    def _paste_correction_annotation(self, into: CorrectionSegment | None = None) -> bool:
         """Paste the marks of the clipboard into the target segment and persist them as one undo step.
+
+        ``into`` is the Bereich or page to paste into (right click); without one, or if it
+        takes no marks, `_paste_target_segment` chooses.
 
         Into a region segment (Schritt 1) they become marks of that region and the
         current task; into the page segment of Schritt 2 (``holds_page_marks``)
@@ -73,7 +76,7 @@ class MainWindowCorrectionMarkersClipboardMixin:
         if not copied:
             messagebox.showinfo("Hinweis", "Zwischenablage ist leer.")
             return False
-        student, target = self._current_correction_student(), self._paste_target_segment()
+        student, target = self._current_correction_student(), self._paste_target_segment(into)
         if student is None or target is None:
             return False
 
@@ -112,8 +115,10 @@ class MainWindowCorrectionMarkersClipboardMixin:
             page_level=segment.holds_page_marks,
         )
 
-    def _paste_target_segment(self):
-        """Segment a paste goes to: the one of the (first) selected mark, else the first shown region or page."""
+    def _paste_target_segment(self, wished: CorrectionSegment | None) -> CorrectionSegment | None:
+        """Segment a paste goes to: the wished one, else that of the (first) selected mark, else the first shown region or page."""
+        if wished is not None and (wished.region_id or wished.holds_page_marks):
+            return wished
         selected = self._selected_correction_annotations()
         segment = self._segment_for_annotation(selected[0]) if selected else None
         return segment or next((item for item in self._correction_segments if item.region_id or item.holds_page_marks), None)

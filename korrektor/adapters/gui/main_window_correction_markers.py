@@ -6,7 +6,8 @@ from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_labels import counted_marks
 from korrektor.core.domain.models import PdfAnnotation
 
-from bw_gui.runtime import bind_drag, bind_wheel, ui, widgets
+from bw_gui.contracts.pointer import Button
+from bw_gui.runtime import bind_click, bind_drag, bind_wheel, ui, widgets
 from bw_gui.theming import theme_canvas
 from bw_gui.widgets import TransformFrame
 
@@ -45,6 +46,7 @@ class MainWindowCorrectionMarkersMixin:
             on_cancel=lambda _reason: self._on_correction_canvas_release(None),
             on_double=self._on_correction_canvas_double,
         )
+        bind_click(self._correction_canvas, self._on_correction_canvas_menu, button=Button.SECONDARY)
 
     def _on_correction_marker_color_changed(self, _event: object) -> None:
         """A colour was chosen: use it for new marks and give it to the selected ones."""

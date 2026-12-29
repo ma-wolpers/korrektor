@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Rechtsklick-Menü in der Korrektur (2026-12-29, Plan „Markierungswerkzeug“ Schritt 15c).** Neu: `main_window_correction_context_menu.py` über bw-guis `show_context_menu`. Jede Zeile ruft einen Befehl, den es schon als Knopf oder Taste gibt.
+  - Neu an den Befehlen ist nur `_paste_correction_annotation(into)`: Ohne das ginge Einfügen immer in den ersten gezeigten Bereich, auch wenn man in den zweiten klickt. Strg+V verhält sich wie bisher.
+  - Eine Markierung aus einer Mehrfachauswahl behält diese, sonst ließe sich für mehrere kein Menü öffnen. Durchdrücken steht dort nicht, es gilt für eine einzelne.
+  - Bei gedrückter linker Taste öffnet sich nichts, sonst bliebe die Geste offen.
+  - Tests: `test_correction_context_menu_tk.py`.
 - **Textvorschläge beim Schreiben (2026-12-29, Plan „Markierungswerkzeug“ Schritt 15b).** Neu: `core/domain/text_suggestions.py` (rein). Liste und Tasten gehören bw-guis `CanvasTextEditor` (`suggest=`), Korrektor liefert nur die Texte.
   - Es gibt keine gespeicherten Textbausteine: Quelle sind die freien Texte auf den Seiten der offenen Klausur. Private Kommentare (`task_comments`) und eingefügte Werte zählen nicht.
   - Durchgedrückte Texte zählen einmal, sonst stünde ein einziger Klick mit vielen Kopien immer oben.

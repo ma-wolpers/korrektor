@@ -17,6 +17,7 @@
   - Löschfristen: Striche auf dem Namensfeld entfallen in der Klausur ohne Personen, ebenso Striche, die in eine weiß gemachte Stelle ragen.
 - **Mehrere Markierungen auf einmal bearbeiten.** Mit Umschalt+Klick nimmst du eine Markierung zur Auswahl dazu oder wieder heraus. Mit Umschalt auf einer freien Stelle ziehst du einen Rahmen auf, der alles auswählt, was ganz darin liegt. Verschieben, Farbe, Größe, Drehen, Spiegeln, Kopieren und Löschen gelten dann für alle, und Strg+Z nimmt es in einem Schritt zurück.
 - **Markierungen duplizieren.** Strg+D setzt eine Kopie daneben, mit Strg+Ziehen ziehst du eine Kopie heraus.
+- **Rechtsklick auf eine Markierung** öffnet ein Menü mit den Befehlen dafür: Text bearbeiten, Kopieren, Ausschneiden, Duplizieren, Einfügen, Durchdrücken, Spiegeln und Löschen. Auf einer freien Stelle fügt „Einfügen“ in den Bereich ein, auf den du geklickt hast.
 - **Symbolübersicht und Symbollegende zeigen nur noch Zeichen mit fester Bedeutung.** Durchstreichen, der gerade und der gebogene Pfeil und die neuen Formen stehen nicht mehr darin.
 - **Neben eine schräge Markierung klicken setzt jetzt ein neues Zeichen.** Bisher wählte der Klick die schräge Markierung aus, auch wenn er deutlich danebenlag.
 - **Löschfristen: Texte, die in eine weiß gemachte Stelle hineinragen, verschwinden jetzt ganz.** Bisher blieb ein Text stehen, wenn nur sein Rand in der Fläche lag, und stand dann über dem Weiß. Wer schon Klausuren ohne Personen angelegt hat, sieht dort am besten einmal nach.
