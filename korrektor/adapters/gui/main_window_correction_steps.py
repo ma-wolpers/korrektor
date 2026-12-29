@@ -71,8 +71,8 @@ class MainWindowCorrectionStepsMixin:
 
         Schritt 1 shows "Aufgabe", the modules "Bewerten" (points/comment) and
         "Supersymbol" and the tools on the bar; Schritt 2 shows "Seite" and the
-        module "Ergebnisse eintragen" instead. The colours and the module
-        "Auswahl" stay in both steps. Only module visibility changes
+        module "Ergebnisse eintragen" instead. Colours, undo and the commands
+        for selected marks stay on the bar in both steps. Only module visibility changes
         (`set_module_hidden`), never the user's arrangement.
         """
         self._correction_step = step

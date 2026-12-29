@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Auswahlbefehle, Rückgängig und Wiederholen auf der Werkzeugleiste (2026-12-29, Schritt 6b).** Das Modul „Auswahl“ entfällt, seine acht Befehle stehen im Fach „Auswählen“, die Infozeile mit dem Sync-Stand ebenso.
+  - bw-gui bekam die Icons `layers` (Durchdrücken) und `unlink` (Entkoppeln).
+  - In Schritt 2 gibt es kein Werkzeug „Auswählen“, weil dort ein Klick auf eine freie Stelle einen Wert einfügt. Das Feld ist dort `opens_only`.
+  - Rückgängig/Wiederholen sind immer bedienbar, auch wenn es nichts gibt; dann sagt es die Statuszeile. Ein Ausgrauen bräuchte eine Meldung bei jeder Änderung des Verlaufs, und ein vergessener Fall wäre ein toter Knopf.
+  - Tooltips zerstörter Widgets verlassen `_hover_tooltips`: Fächer werden bei jedem Öffnen neu gebaut.
 - **Werkzeugleiste ersetzt das Modul „Markierungen“ (2026-12-29, Schritt 6a).** Gemessen waren es 616-1177 px von der Seite zur Palette; jetzt steht alles direkt am Scan.
   - bw-gui bekam dafür `ToolSlot.opens_only`. Bei der Farbe hätte ein Klick auf das Feld sonst die Auswahl sofort umgefärbt, noch bevor eine Farbe gewählt ist.
   - `_correction_marker_color_name_var` und `_correction_marker_info_var` sind weg: Ohne Combobox ist die Farbe ein einfacher Wert (`_mark_color_hex`), die Statuszeile nennt das Werkzeug selbst. `MarkTool.draws` und `MARK_TOOL_BY_KEY` ebenso, die Gruppen ersetzen sie.

@@ -21,7 +21,7 @@ from bw_gui.shortcuts import compose_hover_text, compose_hover_text_for_intent, 
 from bw_gui.shortcuts.label_formatter import ShortcutHint
 from bw_gui.widgets import HoverTooltip as SharedHoverTooltip
 
-from bw_gui.runtime import ui
+from bw_gui.runtime import on_destroy, ui
 
 
 class MainWindowMenuMixin:
@@ -58,6 +58,7 @@ class MainWindowMenuMixin:
         text = compose_hover_text(label, shortcut)
         tooltip = SharedHoverTooltip(widget, text, theme_key=self._tooltip_theme_key, text_provider=provider)
         self._hover_tooltips.append(tooltip)
+        on_destroy(widget, lambda _widget: self._hover_tooltips.remove(tooltip))  # a drawer of the tool bar is built at every opening
 
     def _menu_label(self, text: str, intent: str) -> str:
         """Menu text with the key of *intent*'s binding (registry, same source as the tooltips)."""

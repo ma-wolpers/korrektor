@@ -34,8 +34,8 @@ class MainWindowCorrectionSyncMixin:
         return sync_group_members(self._current_exam.pdf_annotations, annotation.sync_group_id, include_detached=include_detached)
 
     def _refresh_correction_sync_info(self) -> None:
-        """Info line and button states of the module "Auswahl" for the selected marks (none: buttons disabled)."""
-        self._refresh_selection_module()
+        """Info line and commands of the drawer "Auswählen" for the selected marks (none: commands disabled)."""
+        self._refresh_selection_commands()
         marks = self._selected_correction_annotations()
         if len(marks) != 1:
             self._correction_sync_info_var.set(f"{len(marks)} Markierungen ausgewählt" if marks else "Keine Markierung ausgewählt")

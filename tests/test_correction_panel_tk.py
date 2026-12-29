@@ -1,8 +1,7 @@
 """Real-Tk check of the correction column as a module panel (synthetic exam, shared `korrektor_window`).
 
 Default arrangement, the steps hiding what they do not use, a layout change
-stored in the (temporary) settings, the module "Auswahl" following the
-selection and the ◄/► buttons beside the person dropdown.
+stored in the (temporary) settings and the ◄/► buttons beside the person dropdown.
 """
 
 from __future__ import annotations
@@ -10,12 +9,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from test_correction_segments_tk import _add_marks, correction  # noqa: F401  (fixture)
+from test_correction_segments_tk import correction  # noqa: F401  (fixture)
 from tk_test_support import settle
 
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_RESULTS, CORRECTION_STEP_TASKS
 from korrektor.adapters.gui.main_window_correction_panel import panel_state_from_settings
-from korrektor.core.domain.models import PdfAnnotation
 from korrektor.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings
 from bw_gui.widgets import LAYOUT_COLUMNS, LAYOUT_STACK, ModulePanelState
 
@@ -41,7 +39,7 @@ def test_without_stored_values_the_column_is_stacked_with_the_supersymbol_collap
 
 def test_steps_show_their_modules_and_the_layout_change_is_stored(panel):
     window, column = panel
-    assert _mapped(window, "grade", "selection", "supersymbol", "results") == [True, True, True, False]
+    assert _mapped(window, "grade", "supersymbol", "results") == [True, True, False]
     assert column.module("supersymbol").collapsed is True
 
     window._switch_correction_step(CORRECTION_STEP_RESULTS)
@@ -54,20 +52,6 @@ def test_steps_show_their_modules_and_the_layout_change_is_stored(panel):
     column.select_layout(LAYOUT_COLUMNS)
     stored = window.deps.settings_repository.load()
     assert stored.correction_panel_layout == LAYOUT_COLUMNS and stored.correction_panel_collapsed == ("supersymbol",)
-
-
-def test_the_selection_module_follows_the_selected_mark(panel):
-    window, _column = panel
-    assert all(str(button.cget("state")) == "disabled" for button in window._selection_buttons)
-    assert window._correction_sync_info_var.get() == "Keine Markierung ausgewählt"
-    _add_marks(window, PdfAnnotation("m1", "Anna.pdf", 1, "symbol", "✓", "#ff0000", 100, 100, task_code="1A", region_id="sup"))
-    window._mark_selection.select("m1")
-    window._render_correction_annotations()
-    assert all(str(button.cget("state")) == "normal" for button in window._selection_buttons)
-    assert window._correction_sync_info_var.get() == "Sync: lokal"
-    window._mark_selection.clear()
-    window._render_correction_annotations()  # a deselection must disable them again
-    assert all(str(button.cget("state")) == "disabled" for button in window._selection_buttons)
 
 
 def test_the_header_arrows_move_the_person(panel):

@@ -15,18 +15,25 @@ import base64
 from collections.abc import Callable
 
 from korrektor.adapters.gui.mark_pictures import mark_picture_png, swatch_png
+from korrektor.adapters.gui.tool_bar_command import ToolBarCommand
+from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.mark_colors import MARK_COLORS
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_tools import RATING_GROUP, SELECT_TOOL, TEXT_TOOL, TOOL_BY_KEY, TOOL_GROUPS, Tool
 
 from bw_gui.contracts.screen_geometry import Point
-from bw_gui.contracts.tool_bar import ToolBarMemory, ToolBarModel, ToolItem, ToolSlot
+from bw_gui.contracts.tool_bar import ToolBarMemory, ToolBarModel, ToolItem, ToolKind, ToolSlot
 from bw_gui.menu import MenuItem, show_context_menu
 from bw_gui.runtime import ui, widgets
 from bw_gui.widgets import Checkbox, TileFace, ToolBar
 
 COLOR_SLOT = "color"
 TEXT_SLOT = "text"
+SELECT_SLOT = "select"
+_SELECT_HELP = (
+    "Mehrere auswählen: Umschalt+Klick, oder auf freier Stelle mit Umschalt einen Rahmen ziehen. "
+    "Strg+C kopieren, Strg+X ausschneiden, Strg+V einfügen, Strg+D duplizieren, Strg+Ziehen zieht eine Kopie heraus"
+)
 BAR_SIDES = {"Rechts": "right", "Links": "left", "Unten": "bottom"}
 """Where the bar can stand: name for the user -> side of the ``ToolBar``. The first is the default."""
 _CURSORS = {MarkKind.TEXT: "xterm", MarkKind.INK: "pencil"}
@@ -49,14 +56,30 @@ def _tool_item(tool: Tool) -> ToolItem:
     return ToolItem(tool.key, tool.label, shortcut=tool.shortcut)
 
 
-def _tool_slots() -> list[ToolSlot]:
-    """A place for each sign for grading, then one for each other group."""
-    slots = [ToolSlot.single(_tool_item(tool)) for tool in RATING_GROUP.tools]
-    for group in TOOL_GROUPS:
-        if group is not RATING_GROUP:
-            items = tuple(_tool_item(tool) for tool in group.tools)
-            slots.append(ToolSlot(group.key, group.label, items, own_content=group.key == TEXT_SLOT, starts_group=len(slots) == len(RATING_GROUP.tools)))
-    return slots
+def _rating_slots() -> tuple[ToolSlot, ...]:
+    """A place for each sign for grading."""
+    return tuple(ToolSlot.single(_tool_item(tool)) for tool in RATING_GROUP.tools)
+
+
+def _select_slot(commands: tuple[ToolBarCommand, ...], *, with_tool: bool) -> ToolSlot:
+    """The tool "Auswählen" with everything that can be done to the selected marks.
+
+    Without the tool (Schritt 2, where a click on a free spot inserts a value) none of the
+    commands is the obvious one, so a click only opens the drawer.
+    """
+    items = tuple(command.item for command in commands)
+    if with_tool:
+        items = (_tool_item(SELECT_TOOL), *items)
+    return ToolSlot(SELECT_SLOT, "Auswählen", items, own_content=True, starts_group=True, opens_only=not with_tool)
+
+
+def _group_slots() -> tuple[ToolSlot, ...]:
+    """A place for each of the other groups."""
+    return tuple(
+        ToolSlot(group.key, group.label, tuple(_tool_item(tool) for tool in group.tools), own_content=group.key == TEXT_SLOT)
+        for group in TOOL_GROUPS
+        if group.key not in (RATING_GROUP.key, SELECT_SLOT)
+    )
 
 
 def _color_slot() -> ToolSlot:
@@ -80,9 +103,10 @@ class MainWindowCorrectionToolBarMixin:
         self._kept_tool_bar_memory: dict[str, object] = {
             "correction_bar_pinned": stored.correction_bar_pinned, "correction_bar_last_used": stored.correction_bar_last_used
         }
-        self._tool_slot_keys = tuple(slot.key for slot in _tool_slots())
+        self._selection_commands_on_bar = self._selection_commands()
+        self._tool_bar_commands = {command.item.key: command for command in (*self._selection_commands_on_bar, *self._history_commands())}
         self._tool_bar_model = ToolBarModel(
-            (*_tool_slots(), _color_slot()),
+            self._tool_bar_slots(with_tools=True),
             ToolBarMemory({slot: str(item) for slot, item in stored.correction_bar_last_used.items()}, stored.correction_bar_pinned),
         )
         self._tool_bar_model.select(self._correction_tool.key)
@@ -132,16 +156,36 @@ class MainWindowCorrectionToolBarMixin:
         self._tool_bar.close_drawer()
         show_context_menu(self._tool_bar, items, at)
 
+    def _tool_bar_slots(self, *, with_tools: bool) -> tuple[ToolSlot, ...]:
+        """Every place on the bar, from top to bottom; without tools those of the signs are there as well, but `_show_tools_on_bar` hides them."""
+        history = (ToolSlot.single(command.item, starts_group=index == 0) for index, command in enumerate(self._history_commands()))
+        return (*_rating_slots(), _select_slot(self._selection_commands_on_bar, with_tool=with_tools), *_group_slots(), _color_slot(), *history)
+
+    def _history_commands(self) -> tuple[ToolBarCommand, ...]:
+        """Undo and redo, as in the menu "Bearbeiten"; the keys in their names are known once the program's shortcuts are."""
+        return tuple(
+            ToolBarCommand(ToolItem(key, self._menu_label(name, intent), ToolKind.COMMAND), TileFace(icon=key), run)
+            for key, name, intent, run in (
+                ("undo", "Rückgängig", UiIntent.GLOBAL_UNDO, self._menu_undo),
+                ("redo", "Wiederholen", UiIntent.GLOBAL_REDO, self._menu_redo),
+            )
+        )
+
     def _show_tools_on_bar(self, shown: bool) -> None:
-        """Offer the tools (Schritt 1) or hide them (Schritt 2: a click inserts a value there); the colours stay."""
-        self._tool_bar_model.set_hidden(() if shown else self._tool_slot_keys)
+        """Offer the tools (Schritt 1) or hide them (Schritt 2: a click inserts a value there); everything else stays."""
+        self._tool_bar_model.set_slots(self._tool_bar_slots(with_tools=shown))
+        self._tool_bar_model.set_hidden(() if shown else [slot.key for slot in (*_rating_slots(), *_group_slots())])
+        if shown:
+            self._tool_bar_model.select(self._correction_tool.key)
         self._tool_bar.refresh()
 
     # -- what the bar shows ------------------------------------------------------
 
     def _tool_bar_face(self, key: str) -> TileFace:
         """The picture of an item or slot: signs in the current colour, colours as a spot."""
-        if key == SELECT_TOOL.key:
+        if key in self._tool_bar_commands:
+            return self._tool_bar_commands[key].face
+        if key == SELECT_TOOL.key:  # also the key of its place
             return TileFace(icon="pointer")
         color = self._mark_color_hex
         if key == COLOR_SLOT:
@@ -159,7 +203,11 @@ class MainWindowCorrectionToolBarMixin:
         return TileFace(image=photo)
 
     def _fill_tool_bar_drawer(self, slot_key: str, area: widgets.Frame, _pinned: bool) -> None:
-        """What a drawer holds besides its tiles: for texts, whether they lie on a light background."""
+        """What a drawer holds besides its tiles: what is selected, and for texts whether they lie on a light background."""
+        if slot_key == SELECT_SLOT:
+            info = widgets.Label(area, textvariable=self._correction_sync_info_var, style="Muted.TLabel")
+            info.pack(anchor=ui.W, padx=4, pady=2)
+            self._attach_hover_help(info, label=_SELECT_HELP)
         if slot_key == TEXT_SLOT:
             self._text_paper_box = Checkbox(
                 area, text="Heller Hintergrund", variable=self._text_paper_var, on_select=self._on_text_paper_ticked
@@ -172,7 +220,9 @@ class MainWindowCorrectionToolBarMixin:
 
     def _use_tool_bar_item(self, key: str) -> None:
         """A click on a tile of the bar or a drawer."""
-        if key in MARK_COLORS.values():
+        if key in self._tool_bar_commands:
+            self._tool_bar_commands[key].run()
+        elif key in MARK_COLORS.values():
             self._choose_mark_color(key)
         else:
             self._set_correction_marker_tool(key)

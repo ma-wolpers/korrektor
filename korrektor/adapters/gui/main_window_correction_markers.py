@@ -29,10 +29,10 @@ class MainWindowCorrectionMarkersMixin:
 
         self._correction_canvas = ui.Canvas(correction_canvas_panel, width=520, height=360)
         theme_canvas(self._correction_canvas, self._tooltip_theme_key)
-        self._build_correction_tool_bar(correction_canvas_panel)
         self._mark_layer = MarkLayer(self._correction_canvas)
         self._mark_frame = TransformFrame(self._correction_canvas)
         self._build_mark_text_editor()
+        self._build_correction_tool_bar(correction_canvas_panel)
         bind_wheel(self._correction_canvas, self._on_correction_mousewheel)
         # Press = select/place (threshold 0), move = live drag, release = commit. A drag
         # aborted by focus loss commits like a release, so the live-moved position and

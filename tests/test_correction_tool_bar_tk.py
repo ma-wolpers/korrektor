@@ -13,6 +13,7 @@ from korrektor.core.domain.mark_colors import MARK_COLORS
 from korrektor.core.domain.mark_tools import RATING_GROUP, TOOLS
 from korrektor.core.domain.models import PdfAnnotation
 
+from bw_gui.contracts.tool_bar import ToolKind
 from bw_gui.runtime.overlay_stack import blocking, close_topmost
 
 
@@ -34,7 +35,7 @@ def _drawer(window, slot: str):
 
 
 def test_every_tool_and_colour_is_offered_exactly_once(bar):
-    offered = [item.key for slot in bar._tool_bar_model.slots for item in slot.items]
+    offered = [item.key for slot in bar._tool_bar_model.slots for item in slot.items if item.kind is ToolKind.CHOICE]
     assert sorted(offered) == sorted([*(tool.key for tool in TOOLS), *MARK_COLORS.values()])
     for slot in bar._tool_bar_model.slots:  # and every one of them has a picture
         if slot.has_drawer:
@@ -96,10 +97,12 @@ def test_schritt_2_offers_no_tools_and_schritt_1_has_them_back(bar):
     bar._tool_bar_model.pin("arrows")
     bar._switch_correction_step(CORRECTION_STEP_RESULTS)
     settle(bar)
-    assert [slot.key for slot in bar._tool_bar_model.slots] == ["color"] and bar._tool_bar._drawers.pinned is None
+    assert [slot.key for slot in bar._tool_bar_model.slots] == ["select", "color", "undo", "redo"] and bar._tool_bar._drawers.pinned is None
+    bar._tool_bar.tile("select").invoke()  # no tool there, and no command by accident
+    assert bar._tool_bar.open_drawer_slot == "select" and "select" not in {item.key for item in bar._tool_bar_model.slot("select").items}
     bar._switch_correction_step(CORRECTION_STEP_TASKS)
     settle(bar)
-    assert len(bar._tool_bar_model.slots) == 13 and bar._tool_bar._drawers.pinned is not None
+    assert len(bar._tool_bar_model.slots) == 15 and bar._tool_bar_model.is_marked(bar._correction_tool.key) and bar._tool_bar._drawers.pinned is not None
 
 
 @pytest.mark.parametrize("side", BAR_SIDES.values())
@@ -124,3 +127,39 @@ def test_the_settings_dialog_moves_the_bar(bar):
     bar._apply_settings_dialog_payload(values | {"correction_bar_side": "Unten"})
     assert bar._tool_bar.side == "bottom" and bar.deps.settings_repository.load().correction_bar_side == "bottom"
     assert not close_topmost(bar)
+
+
+def test_the_commands_for_the_selection_do_what_their_buttons_did(bar):
+    body = _drawer(bar, "select")
+    commands = [command.item.key for command in bar._selection_commands_on_bar]
+    assert commands == ["smaller", "larger", "rotate_left", "rotate_right", "flip_horizontal", "flip_vertical", "sync", "detach"]
+    assert all(body.tile(key).instate(["disabled"]) for key in commands)
+    assert bar._correction_sync_info_var.get() == "Keine Markierung ausgewählt"
+    hints = len(bar._hover_tooltips)
+    body = _drawer(bar, "select")
+    assert len(bar._hover_tooltips) == hints  # those of the drawer before are gone
+    _add_marks(bar, PdfAnnotation("m1", "Anna.pdf", 1, "symbol", "✓", "#d62828", 100, 100, task_code="1A", region_id="sup", font_size=20.0))
+    bar._mark_selection.select("m1")
+    bar._render_correction_annotations()
+    assert all(body.tile(key).instate(["!disabled"]) for key in commands)
+
+    for key in ("larger", "larger", "smaller", "rotate_left", "rotate_left", "rotate_right", "flip_horizontal", "flip_vertical"):
+        body.tile(key).invoke()
+    assert bar._tool_bar.open_drawer_slot == "select"  # still open: they are clicked several times
+    mark = _saved_mark(bar, "m1")
+    assert (mark.font_size, mark.rotation_deg % 360, mark.mirrored) == (22.0, 195.0, False)  # mirrored both ways = half a turn
+
+    body.tile("sync").invoke()
+    assert _saved_mark(bar, "m1").sync_group_id and bar._tool_bar_model.is_marked("sync")
+    assert bar._correction_sync_info_var.get() == "Sync: aktiv (2 Kopien)"
+    body.tile("detach").invoke()
+    assert not _saved_mark(bar, "m1").sync_group_id and not bar._tool_bar_model.is_marked("sync")
+
+
+def test_undo_and_redo_stand_on_the_bar_with_their_keys(bar):
+    Mouse(bar).click((140.0, 130.0))
+    assert [bar._tool_bar_model.item(key).name for key in ("undo", "redo")] == ["Rückgängig (Strg+Z)", "Wiederholen (Strg+Y)"]
+    bar._tool_bar.tile("undo").invoke()
+    assert bar._current_exam.pdf_annotations == []
+    bar._tool_bar.tile("redo").invoke()
+    assert len(bar._current_exam.pdf_annotations) == 1

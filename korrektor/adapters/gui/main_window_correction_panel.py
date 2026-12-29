@@ -5,8 +5,6 @@ Modules (display order) and what has to be visible together:
 * ``grade`` "Bewerten" (primary, Schritt 1): points, expectation horizon, comment,
   "Fertig" - the core of grading, always together.
 * ``results`` "Ergebnisse eintragen" (primary, Schritt 2 only).
-* ``selection`` "Auswahl": size, rotation, mirroring, Durchdrücken, Sync - only
-  useful with a selected mark, disabled otherwise (`_refresh_selection_module`).
 * ``supersymbol`` "Supersymbol (Filter)" (Schritt 1 only, collapsed by default).
 
 The user arranges them below each other (default), side by side or as tabs
@@ -25,13 +23,11 @@ from bw_gui.widgets import LAYOUT_STACK, ModulePanel, ModulePanelState
 
 MODULE_GRADE = "grade"
 MODULE_RESULTS = "results"
-MODULE_SELECTION = "selection"
 MODULE_SUPERSYMBOL = "supersymbol"
 
 _MODULES = (
     (MODULE_GRADE, "Bewerten", True),
     (MODULE_RESULTS, "Ergebnisse eintragen", True),
-    (MODULE_SELECTION, "Auswahl", False),
     (MODULE_SUPERSYMBOL, "Supersymbol (Filter)", False),
 )
 DEFAULT_COLLAPSED = frozenset({MODULE_SUPERSYMBOL})

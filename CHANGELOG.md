@@ -1,12 +1,14 @@
 # Changelog
 
 ## Unreleased
-- **Korrektur: Werkzeugleiste direkt neben dem Scan.** Sie ersetzt den Bereich „Markierungen“ in der rechten Spalte, der Weg zum nächsten Zeichen ist viel kürzer.
+- **Korrektur: Werkzeugleiste direkt neben dem Scan.** Sie ersetzt die Bereiche „Markierungen“ und „Auswahl“ in der rechten Spalte, der Weg zum nächsten Zeichen ist viel kürzer.
   - Richtig, Falsch, Teilrichtig, Folgerichtig und „Stimmt, hilft aber nicht“ haben je einen festen Knopf. Alles andere steckt in Gruppen: Text, Anstreichen, Hinweise, Pfeile, Formen, Emojis und Farbe.
   - Ein Gruppenknopf zeigt das zuletzt benutzte Zeichen. Ein Klick wählt es und öffnet das Fach mit den übrigen; das Fach öffnet sich auch, wenn der Mauszeiger kurz darauf ruht.
   - Mit der Nadel steckst du ein Fach unter dem Scan fest.
   - Auf jedem Knopf steht seine Taste, so wie man sie tippt: „t“ ist die Taste T, „T“ dasselbe mit Umschalt.
   - Neues Werkzeug „Auswählen“ (Taste V): Ein Klick auf eine freie Stelle hebt nur die Auswahl auf und setzt nichts.
+    Sein Fach enthält alles für die ausgewählten Markierungen: Größe, Drehen, Spiegeln, Durchdrücken und Entkoppeln.
+  - „Rückgängig“ und „Wiederholen“ stehen unten auf der Leiste.
   - Eine Farbe wählst du mit einem Klick weniger. „Heller Hintergrund“ steht jetzt im Fach „Text“.
   - Die Leiste kann rechts, links oder unten stehen: Rechtsklick auf die Leiste oder „Einstellungen“.
 - **Scan-Werkstatt: einzelne Originalseiten oder eine ganze Abgabe zurückholen.** Der neue Knopf „Originalseiten…“ zeigt das Original der aktuellen Person als kleine Vorschaubilder.
@@ -22,7 +24,7 @@
   - Entf löscht im Kommentarfeld jetzt nur noch Text und nicht mehr die ausgewählte Markierung.
   - Beim Schreiben erscheinen unter dem Feld Texte, die in dieser Klausur schon stehen: zuerst die aus anderen Abgaben derselben Aufgabe, häufige oben. Pfeil runter und Enter oder ein Klick übernimmt einen Text, danach kannst du ihn noch ändern. Private Kommentare werden nie vorgeschlagen.
   - Kästchen „Heller Hintergrund“: Der Text liegt auf hellem Grund und bleibt auch über Handschrift lesbar. Das gilt für neue Texte und für die ausgewählten.
-- **Markierungen mit der Maus vergrößern, drehen und spiegeln.** Eine ausgewählte Markierung hat jetzt Anfasser wie in einem Grafikprogramm: Die Ecken ändern die Größe, der Punkt darüber dreht in 15°-Schritten (mit Umschalt frei), die beiden kleinen Pfeile spiegeln. Das geht auch später noch, einfach das Zeichen anklicken. Die Knöpfe in „Auswahl“ bleiben.
+- **Markierungen mit der Maus vergrößern, drehen und spiegeln.** Eine ausgewählte Markierung hat jetzt Anfasser wie in einem Grafikprogramm: Die Ecken ändern die Größe, der Punkt darüber dreht in 15°-Schritten (mit Umschalt frei), die beiden kleinen Pfeile spiegeln. Das geht auch später noch, einfach das Zeichen anklicken. Die Knöpfe dafür bleiben.
 - **Durchstreichen, Wellenlinie und gerader Pfeil ziehst du jetzt von Anfang bis Ende.** Ein einfacher Klick setzt sie wie bisher. Danach lassen sich beide Enden verschieben. Fast gerade Linien werden ganz gerade, außer du drückst beim Ziehen Umschalt. „A+“ und „A−“ ändern nur noch die Dicke, die Länge bleibt stehen.
 - **Neue Werkzeuge zum Zeichnen:** Textmarker (Taste M), Rahmen (Umschalt+R), Kreis (Umschalt+K), Unterstreichen (Umschalt+D) und Randklammer (C). Mit gedrückter Maustaste aufziehen, ein einfacher Klick setzt sie in Standardgröße. Danach lassen sie sich an Ecken, Kanten oder Enden verändern, die Strichdicke bleibt dabei gleich.
   - Der Textmarker liegt immer unter den anderen Markierungen, und die Schrift darunter bleibt schwarz.

@@ -53,6 +53,5 @@ class MainWindowLayoutMixin:
         self._build_correction_view_canvas()
         self._build_correction_view_form_points_comment()
         self._build_correction_view_form_finished_checkboxes()
-        self._build_correction_view_form_markers_transform()
         self._build_correction_view_form_supersymbol()
         self._build_correction_view_form_results()  # Schritt 2; packed by _show_correction_step

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.adapters.gui.main_window_correction_panel import MODULE_SELECTION
+from korrektor.adapters.gui.tool_bar_command import ToolBarCommand
 from korrektor.core.domain.annotation_move import clamp_into_box
 from korrektor.core.domain.mark_factory import new_mark
 from korrektor.core.domain.mark_kinds import MarkKind
@@ -12,9 +13,10 @@ from korrektor.core.domain.mark_symbols import is_highlight
 from korrektor.core.domain.mark_transform import MARK_ROTATION_STEP_DEG, Orientation, flipped_horizontally, flipped_vertically, rotated
 from korrektor.core.domain.models import ExamProject, PdfAnnotation
 
-from bw_gui.runtime import ui, widgets
-from bw_gui.theming import set_button_icon
-from bw_gui.widgets import FlowFrame
+from bw_gui.contracts.tool_bar import ToolItem, ToolKind
+from bw_gui.widgets import TileFace
+
+SYNC_COMMAND = "sync"
 
 
 class MainWindowCorrectionMarkersTransformMixin:
@@ -28,56 +30,41 @@ class MainWindowCorrectionMarkersTransformMixin:
     Methode statt nur `self._current_exam` in-memory zu aendern.
     """
 
-    def _build_correction_view_form_markers_transform(self) -> None:
-        """Module "Auswahl": size, rotation, mirroring, Durchdrücken/Entkoppeln and the Sync state of the selected mark.
-
-        Its buttons only act on selected marks, so they are disabled without one, the last two
-        also with several (`_refresh_selection_module`); the one info line says what is selected.
-        """
-        marker_controls = self._correction_module(MODULE_SELECTION)
-        row = FlowFrame(marker_controls, gap_x=4, gap_y=4, style="Surface.TFrame")
-        row.pack(fill=ui.X)
-        step = MARK_ROTATION_STEP_DEG
-        # (text, icon, tooltip, command). The icon replaces the text on screen
-        # (bw-gui ICON_CONTRACT: ↺ ↻ ↕ are missing from Segoe UI); the text stays the
-        # button's name in code and tests, the tooltip names it for the user.
+    def _selection_commands(self) -> tuple[ToolBarCommand, ...]:
+        """What the drawer "Auswählen" does with the selected marks: size, rotation, mirroring, Durchdrücken, Entkoppeln."""
+        step, reorient = MARK_ROTATION_STEP_DEG, self._reorient_selected_correction_annotation
         specs = (
-            ("A-", None, "Ausgewählte Markierung verkleinern", lambda: self._resize_selected_correction_annotation(-2.0)),
-            ("A+", None, "Ausgewählte Markierung vergrößern", lambda: self._resize_selected_correction_annotation(2.0)),
-            ("↺", "rotate_left", f"Ausgewählte Markierung um {step:g}° nach links drehen", lambda: self._reorient_selected_correction_annotation(lambda o: rotated(o, step), mirrors=False)),
-            ("↻", "rotate_right", f"Ausgewählte Markierung um {step:g}° nach rechts drehen", lambda: self._reorient_selected_correction_annotation(lambda o: rotated(o, -step), mirrors=False)),
-            ("↔", "flip_horizontal", "Ausgewähltes Symbol horizontal spiegeln (links/rechts tauschen)", lambda: self._reorient_selected_correction_annotation(flipped_horizontally, mirrors=True)),
-            ("↕", "flip_vertical", "Ausgewähltes Symbol vertikal spiegeln (oben/unten tauschen)", lambda: self._reorient_selected_correction_annotation(flipped_vertically, mirrors=True)),
-            ("Durchdrücken", None, "Auswahl auf alle Personen spiegeln oder wieder lokal machen", self._toggle_selected_annotation_sync),
-            ("Entkoppeln", None, "Nur dieses Symbol aus der Sync-Gruppe lösen - bei allen anderen Personen bleibt es gesynct", self._detach_selected_annotation_from_sync),
+            ("smaller", "Verkleinern", TileFace(text="A−"), partial(self._resize_selected_correction_annotation, -2.0)),
+            ("larger", "Vergrößern", TileFace(text="A+"), partial(self._resize_selected_correction_annotation, 2.0)),
+            ("rotate_left", f"Um {step:g}° nach links drehen", TileFace(icon="rotate_left"), partial(reorient, lambda old: rotated(old, step), mirrors=False)),
+            ("rotate_right", f"Um {step:g}° nach rechts drehen", TileFace(icon="rotate_right"), partial(reorient, lambda old: rotated(old, -step), mirrors=False)),
+            ("flip_horizontal", "Links und rechts tauschen", TileFace(icon="flip_horizontal"), partial(reorient, flipped_horizontally, mirrors=True)),
+            ("flip_vertical", "Oben und unten tauschen", TileFace(icon="flip_vertical"), partial(reorient, flipped_vertically, mirrors=True)),
         )
-        self._selection_buttons: list[widgets.Button] = []
-        for text, icon, label, command in specs:
-            button = row.add(widgets.Button(
-                row, text=text, style="TButton", width=4 if len(text) <= 2 else None, command=command, takefocus=False
-            ))
-            if icon is not None:
-                set_button_icon(button, icon)
-            self._attach_hover_help(button, label=label)
-            self._selection_buttons.append(button)
-        self._single_selection_buttons = self._selection_buttons[-2:]
-        info = widgets.Label(marker_controls, textvariable=self._correction_sync_info_var, style="Muted.TLabel")
-        info.pack(anchor=ui.W, pady=(4, 0))
-        self._attach_hover_help(info, label=(
-            "Mehrere auswählen: Umschalt+Klick, oder auf freier Stelle mit Umschalt einen Rahmen ziehen. "
-            "Strg+C kopieren, Strg+X ausschneiden, Strg+V einfügen, Strg+D duplizieren, Strg+Ziehen zieht eine Kopie heraus"
-        ))
-        self._refresh_selection_module()
+        return (
+            *(ToolBarCommand(ToolItem(key, name, ToolKind.COMMAND), face, run) for key, name, face, run in specs),
+            ToolBarCommand(
+                ToolItem(SYNC_COMMAND, "Durchdrücken: bei allen Personen", ToolKind.TICK), TileFace(icon="layers"),
+                self._toggle_selected_annotation_sync, for_one_mark=True,
+            ),
+            ToolBarCommand(
+                ToolItem("detach", "Entkoppeln: nur diese lösen", ToolKind.COMMAND), TileFace(icon="unlink"),
+                self._detach_selected_annotation_from_sync, for_one_mark=True,
+            ),
+        )
 
-    def _refresh_selection_module(self) -> None:
-        """Bring the "Auswahl" buttons and the background box in line with the selection (called with every Sync-info refresh).
+    def _refresh_selection_commands(self) -> None:
+        """Bring the drawer "Auswählen" and the background box in line with the selection (called with every Sync-info refresh).
 
-        The buttons are enabled only while marks are selected and none is being rewritten.
+        Its commands are enabled only while marks are selected and none is being rewritten; those for
+        one mark only while exactly one is.
         """
-        count = 0 if self._mark_text_editor.is_open else len(self._selected_correction_annotations())
-        for button in self._selection_buttons:
-            usable = count == 1 if button in self._single_selection_buttons else count > 0
-            button.configure(state="normal" if usable else "disabled")
+        marks = [] if self._mark_text_editor.is_open else self._selected_correction_annotations()
+        model = self._tool_bar_model
+        for command in self._selection_commands_on_bar:
+            model.set_enabled(command.item.key, len(marks) == 1 if command.for_one_mark else bool(marks))
+        model.set_ticked(SYNC_COMMAND, len(marks) == 1 and bool(marks[0].sync_group_id))
+        self._tool_bar.refresh()
         self._refresh_text_paper_box()
 
     def _marks_to_change(self) -> list[PdfAnnotation]:

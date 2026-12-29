@@ -47,6 +47,11 @@ def _select(window, *names: str) -> None:
     window._render_correction_annotations()
 
 
+def _usable(window) -> list[bool]:
+    """Which commands of the drawer "Auswählen" can be used now."""
+    return [window._tool_bar_model.is_enabled(command.item.key) for command in window._selection_commands_on_bar]
+
+
 def test_ticks_set_one_below_the_other_never_hit_the_arrows_of_the_last_one(correction):  # noqa: F811
     """Line by line downwards at the usual line heights: every click sets a tick and leaves the last one as it was."""
     correction._set_correction_marker_tool("check")
@@ -63,8 +68,7 @@ def test_shift_click_takes_marks_in_and_out(three):
     mouse.click(_at(three, "b"), keys=SHIFT)
     assert three._mark_selection.ids == ("a", "b") and three._mark_frame.visible and three._mark_frame.places == {}
     assert three._correction_sync_info_var.get() == "2 Markierungen ausgewählt"
-    states = [str(button.cget("state")) for button in three._selection_buttons]
-    assert states == ["normal"] * 6 + ["disabled"] * 2  # Durchdrücken and Entkoppeln work on one mark
+    assert _usable(three) == [True] * 6 + [False] * 2  # Durchdrücken and Entkoppeln work on one mark
     mouse.click(_at(three, "a"), keys=SHIFT)
     assert three._mark_selection.single == "b" and len(three._mark_frame.places) == 7
     assert _steps(three) == 0 and len(three._current_exam.pdf_annotations) == 3

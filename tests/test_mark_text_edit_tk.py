@@ -92,7 +92,7 @@ def test_a_double_click_changes_a_text_in_place(correction, angle):
 
     mouse.double_click(_centre(window, "t"))
     assert window._mark_text_editor.field.get() == "Gut" and "t" not in window._mark_layer
-    assert all(str(button.cget("state")) == "disabled" for button in window._selection_buttons)
+    assert not any(window._tool_bar_model.is_enabled(command.item.key) for command in window._selection_commands_on_bar)
     _write(window, "Gut erklärt, aber zu kurz")
     window._mark_text_editor.commit()
 
