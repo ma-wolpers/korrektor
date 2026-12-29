@@ -128,7 +128,7 @@ def results_without_names(repositories, exam: ExamProject) -> list:
         points = scores.get(student.student_id, {})
         result = compute_student_result(
             student_id="", display_name="", scores_by_task=points, all_tasks=exam.tasks, categories=[], category_assignments={},
-            grading_scale_snapshot=None, course_grade=None, absence=student_absence(exam, student, points),
+            grading_scale_snapshot=None, course_grade=None, class_notes={}, absence=student_absence(exam, student, points),
         )
         rows.append((result.total_achieved_points, result.total_max_points, [(t.task_code, t.achieved_points, t.is_absent) for t in result.task_results]))
     return sorted(rows)

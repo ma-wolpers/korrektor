@@ -44,7 +44,7 @@ class TaskNoteEditor:
         self.frame = widgets.Frame(parent, style="Surface.TFrame")
         title = widgets.Label(self.frame, text="Zur ganzen Aufgabe", style="Muted.TLabel")
         title.pack(anchor=ui.W)
-        hover_help(title, label="Notiz für dich zu dieser Aufgabe, nicht zu einer Person. Sie steht auch in der Auswertung")
+        hover_help(title, label="Notiz für dich zu dieser Aufgabe, nicht zu einer Person. Du findest sie in der Korrektur und in der Auswertung")
         self.field = WrappedTextField(self.frame, height=_LINES)
         self.field.pack(fill=ui.X, pady=(2, 0))
         self.for_class_box = Checkbox(self.frame, text="für die Klasse", variable=self._for_class_var, on_select=lambda _on: self.save())

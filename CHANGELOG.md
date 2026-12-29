@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **Auswertung: Notiz zur ganzen Aufgabe lesen, ändern und der Klasse zeigen.**
+  - Die Aufgabenansicht der Auswertung zeigt dieselbe Notiz wie die Korrektur, du kannst sie dort auch schreiben.
+  - Mit dem Kästchen „für die Klasse“ steht der Text auch auf der Feedbackseite, unter den Tabellen. Voreingestellt ist es aus. Alle lesen denselben Text, außer bei Aufgaben, die in ihrem Scan fehlen.
+  - Im Sammelexport lassen sich die Notizen als eigener Baustein abwählen.
+  - Steht ein Name aus der Klausur im Text für die Klasse, sagt der Korrektor es dir.
+  - Passt der Text nicht auf die Seite, erfährst du es vor dem Export. Es wird nichts abgeschnitten.
+- **Feedbackseite: Bei mehr als 20 Aufgaben überdeckt das Diagramm die Tabelle nicht mehr.**
 - **Korrektur: Feld „Zur ganzen Aufgabe“ statt „Kommentar“.** Hier notierst du, wie eine Aufgabe insgesamt lief, zum Beispiel was ihr beim nächsten Mal üben wollt.
   - Der Text gehört zur Aufgabe und bleibt stehen, wenn du die Person wechselst. Gespeichert wird beim Verlassen des Felds.
   - Das alte Feld für Notizen zu einer einzelnen Person entfällt. Was du dort schon geschrieben hast, steht in der Auswertung bei dieser Person.

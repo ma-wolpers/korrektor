@@ -131,6 +131,9 @@ class UiIntentControllerStudentResultPdfExportMixin:
             messagebox.showerror("Statistikseite nicht möglich", inconsistency)
             return None
 
+        if not self._class_notes_fit(exam=exam, student_ids=target_ids, scores=scores):
+            return None
+
         applied: list[tuple[StudentExam, bytes | None, bytes]] = []
         identities_before = self._pdf_identities(exam, [student.pdf_filename for student, _path in resolved])
 

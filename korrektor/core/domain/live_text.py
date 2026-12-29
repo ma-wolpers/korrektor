@@ -83,6 +83,7 @@ def live_text(
         category_assignments={},
         grading_scale_snapshot=grading_scale_snapshot if value.kind == LIVE_GRADE else None,
         course_grade=None,  # live marks show computed values only
+        class_notes={},
         absence=absence,  # `selected` holds only tasks that are there
     )
     achieved = result.total_achieved_points

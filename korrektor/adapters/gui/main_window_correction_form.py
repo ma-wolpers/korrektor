@@ -4,7 +4,8 @@ from korrektor.adapters.gui.local_keys import ENTER, ESCAPE, bind_widget_keys
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_GRADE
 from korrektor.adapters.gui.task_note_editor import TaskNoteEditor
 from korrektor.core.domain.blattwerk_catalog import parse_points_text, points_text
-from korrektor.core.domain.task_notes import TaskNote
+from korrektor.adapters.gui.dialog_services import messagebox
+from korrektor.core.domain.task_notes import TaskNote, names_for_class
 
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import on_focus_change, ui, widgets
@@ -124,13 +125,23 @@ class MainWindowCorrectionFormMixin:
         self._correction_note.show(code, notes.get(code or "", TaskNote()))
 
     def _store_task_note(self, code: str, note: TaskNote) -> bool:
-        """Store the note on a task, for the field here and the one in the evaluation; ``False`` if that failed."""
+        """Store the note on a task, for the field here and the one in the evaluation; ``False`` if that failed.
+
+        A name in a text for the class is stored too, but said once: everybody reads the same text.
+        """
         if self._controller is None or self._current_exam is None:
             return True
+        persons = [student.display_name for student in self._current_exam.students]
+        known = names_for_class(self._current_exam.task_notes.get(code, TaskNote()), persons)
         updated = self._controller.set_task_note_immediate(exam=self._current_exam, task_code=code, note=note)
         if updated is None:
             return False
         self._current_exam = updated
+        if names := [name for name in names_for_class(note, persons) if name not in known]:
+            messagebox.showwarning(
+                "Name im Text für die Klasse",
+                f"Der Text zu Aufgabe {code} enthält: {', '.join(names)}.\n\nAuf der Feedbackseite lesen alle denselben Text.",
+            )
         return True
 
     def _on_correction_points_focus_out(self, _event: object) -> None:

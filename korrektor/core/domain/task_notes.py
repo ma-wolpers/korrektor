@@ -6,9 +6,11 @@ feedback page, where everybody reads the same text.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
+
+from stammbuch.names import mask_names
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,3 +44,16 @@ def notes_from_dict(raw: Any) -> dict[str, TaskNote]:
         if isinstance(item, dict)
     }
     return {code: note for code, note in notes.items() if code and note.text}
+
+
+def texts_for_class(notes: Mapping[str, TaskNote]) -> dict[str, str]:
+    """The texts everybody may read, by task code."""
+    return {code: note.text for code, note in notes.items() if note.for_class and note.text}
+
+
+def names_for_class(note: TaskNote, names: Iterable[str]) -> tuple[str, ...]:
+    """Words of a text for the class that are names of the exam's persons; empty while the note is private.
+
+    A name can also be an ordinary word, so this is for a warning, not for refusing the text.
+    """
+    return tuple(dict.fromkeys(mask_names(note.text, names)[1])) if note.for_class else ()

@@ -4,7 +4,8 @@ from pathlib import Path
 
 from korrektor.adapters.gui.dialog_services import filedialog, messagebox
 from korrektor.adapters.gui.main_window_constants import COMPETENCY_CHART_SCOPE_LABELS, COMPETENCY_CHART_TYPE_LABELS
-from korrektor.core.domain.report_sections import REPORT_SECTIONS, SECTION_COURSE_GRADE, ReportSection
+from korrektor.core.domain.report_sections import REPORT_SECTIONS, SECTION_CLASS_NOTES, SECTION_COURSE_GRADE, ReportSection
+from korrektor.core.domain.task_notes import texts_for_class
 from korrektor.infrastructure.repositories.file_utils import render_filename_template, sanitize_filename_stem
 
 from bw_gui.dialogs import ScrollablePopupWindow
@@ -128,11 +129,14 @@ class MainWindowBatchExportMixin:
         self._batch_export_popup = popup
 
     def _batch_export_section_text(self, section: ReportSection) -> str:
-        """Checkbox text of a section; the eingelesene Note names its label, or says that none was read in.
+        """Checkbox text of a section; the eingelesene Note names its label, the notes for the class their tasks, or that there are none.
 
         Args:
             section: Baustein from `report_sections.REPORT_SECTIONS` (key and fixed name).
         """
+        if section.key == SECTION_CLASS_NOTES:
+            codes = texts_for_class(self._current_exam.task_notes) if self._current_exam is not None else {}
+            return f"{section.label} ({', '.join(codes) or 'keine'})"
         if section.key != SECTION_COURSE_GRADE:
             return section.label
         grades = self._current_exam.course_grades if self._current_exam is not None else None

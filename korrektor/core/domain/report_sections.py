@@ -19,6 +19,8 @@ SECTION_TASKS = "tasks"
 """Tabelle pro Aufgabe."""
 SECTION_CATEGORIES = "categories"
 """Tabelle pro Kategorie."""
+SECTION_CLASS_NOTES = "class_notes"
+"""Was die Lehrkraft zu einer ganzen Aufgabe für die Klasse schreibt (`task_notes`), bei allen derselbe Text."""
 SECTION_CHART = "chart"
 """Kompetenzgrad-Diagramm."""
 
@@ -41,6 +43,7 @@ REPORT_SECTIONS: tuple[ReportSection, ...] = (
     ReportSection(SECTION_COURSE_GRADE, "Eingelesene Note"),
     ReportSection(SECTION_TASKS, "Pro Aufgabe"),
     ReportSection(SECTION_CATEGORIES, "Pro Kategorie"),
+    ReportSection(SECTION_CLASS_NOTES, "Notizen für die Klasse"),
     ReportSection(SECTION_CHART, "Kompetenzgrad-Diagramm"),
 )
 """Alle Bausteine in der Reihenfolge, in der der Sammelexport sie anbietet."""

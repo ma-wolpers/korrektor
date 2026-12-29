@@ -1,14 +1,17 @@
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from korrektor.core.domain.course_grades import CourseGradeEntry
 from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
 from korrektor.core.domain.models import TaskCategory, TaskDefinition
-from korrektor.core.domain.report_sections import ALL_REPORT_SECTIONS, REPORT_SECTIONS, SECTION_COURSE_GRADE
+from korrektor.core.domain.report_sections import ALL_REPORT_SECTIONS, REPORT_SECTIONS, SECTION_CLASS_NOTES, SECTION_COURSE_GRADE
 from korrektor.core.domain.student_absence import NOTHING_ABSENT
 from korrektor.core.domain.student_result import compute_student_result
+from korrektor.infrastructure.rendering.class_notes_layout import class_note_lines
 from korrektor.infrastructure.rendering.competency_chart_renderer import save_figure
-from korrektor.infrastructure.rendering.student_result_report_renderer import render_student_result_report
+from korrektor.infrastructure.rendering.student_result_report_renderer import class_note_lines_too_many, render_student_result_report
 
 
 def _result():
@@ -35,6 +38,7 @@ def _result():
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg"},
         grading_scale_snapshot=snapshot,
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -96,6 +100,7 @@ def test_render_student_result_report_handles_no_categories_no_grade() -> None:
         category_assignments={},
         grading_scale_snapshot=None,
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -168,6 +173,7 @@ def test_report_marks_bonus_tasks_in_the_points_column() -> None:
         category_assignments={},
         grading_scale_snapshot=None,
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
     table = render_student_result_report(result).axes[1].tables[0]
@@ -196,6 +202,59 @@ def test_course_grade_alone_still_gets_a_headline() -> None:
 
 def test_report_sections_are_one_ordered_source():
     keys = [section.key for section in REPORT_SECTIONS]
-    assert keys == ["summary", "course_grade", "tasks", "categories", "chart"]
+    assert keys == ["summary", "course_grade", "tasks", "categories", "class_notes", "chart"]
     assert len(set(keys)) == len(keys) and ALL_REPORT_SECTIONS == frozenset(keys)
     assert all(section.label for section in REPORT_SECTIONS)
+
+
+def _free_texts(fig) -> list[str]:
+    """What stands directly on the page: name, title of the notes and their lines."""
+    return [text.get_text() for text in fig.texts]
+
+
+def test_notes_for_the_class_stand_between_tables_and_chart_word_for_word() -> None:
+    note = "Kostet 5 $ und 3 $: Einheiten üben. " + "Rechenweg aufschreiben " * 12
+    result = replace(_result(), class_notes=(("1A", note + "\nZweite Zeile"), ("2A", "Gut gemacht")))
+    fig = render_student_result_report(result)
+    title, *lines = _free_texts(fig)[1:]
+    assert " ".join(lines).split() == f"1A: {note} Zweite Zeile 2A: Gut gemacht".split() and title == "Zu den Aufgaben"
+    assert "Zweite Zeile" in lines and lines[-1] == "2A: Gut gemacht"
+    fig.canvas.draw()
+    page = fig.bbox
+    boxes = [text.get_window_extent() for text in fig.texts[1:]]
+    assert all(page.x0 <= box.x0 and box.x1 <= page.x1 * 0.945 for box in boxes)  # inside the margins
+    chart, tables = fig.axes[-1].get_tightbbox(), [axes.tables[0].get_window_extent().y0 for axes in fig.axes[1:3]]
+    assert max(box.y1 for box in boxes) < min(tables) and chart.y1 < min(box.y0 for box in boxes)
+    long = render_student_result_report(replace(result, class_notes=(("1A", "\n".join(["Zeile"] * 20)),)))
+    assert long.axes[-1].get_position().height < fig.axes[-1].get_position().height  # only what does not fit otherwise makes it smaller
+
+
+def test_notes_that_do_not_fit_are_counted_and_never_cut_off() -> None:
+    fits = replace(_result(), class_notes=(("1A", "\n".join(["Zeile"] * 20)),))
+    assert class_note_lines_too_many(fits) == 0
+    too_long = replace(_result(), class_notes=(("1A", "\n".join(["Zeile"] * 60)),))
+    missing = class_note_lines_too_many(too_long)
+    assert missing > 0
+    assert class_note_lines_too_many(replace(too_long, class_notes=(("1A", "\n".join(["Zeile"] * (60 - missing))),))) == 0
+    with pytest.raises(ValueError):
+        render_student_result_report(too_long)
+    without = ALL_REPORT_SECTIONS - {SECTION_CLASS_NOTES}
+    assert class_note_lines_too_many(too_long, without) == 0 and "Zu den Aufgaben" not in _free_texts(render_student_result_report(too_long, sections=without))
+    alone = frozenset({SECTION_CLASS_NOTES})
+    assert class_note_lines_too_many(too_long, alone) < missing  # alone it has the whole page
+
+
+def test_a_table_with_many_tasks_ends_above_notes_and_chart() -> None:
+    many = [replace(_result().task_results[0], task_code=str(number)) for number in range(30)]
+    for notes in ((), (("1", "Rechenweg üben"),)):
+        fig = render_student_result_report(replace(_result(), task_results=many, class_notes=notes))
+        fig.canvas.draw()
+        table = fig.axes[1].tables[0].get_window_extent()
+        below = [text.get_window_extent().y1 for text in fig.texts[1:]] or [fig.axes[-1].get_tightbbox().y1]
+        assert table.y0 > max(below)
+
+
+def test_a_word_longer_than_a_line_is_split_not_lost() -> None:
+    word = "W" * 300
+    lines = class_note_lines((("1A", word),), 400.0)
+    assert len(lines) > 2 and "".join(lines) == f"1A:{word}"

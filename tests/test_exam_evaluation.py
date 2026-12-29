@@ -39,6 +39,7 @@ def _results(scores: dict[str, dict[str, float]], snapshot=None, assignments=Non
             student_id=sid, display_name=sid.title(), scores_by_task=values, all_tasks=TASKS, categories=CATEGORIES,
             category_assignments=assignments or {}, grading_scale_snapshot=snapshot,
             course_grade=None,
+            class_notes={},
             absence=NOTHING_ABSENT,
         )
         for sid, values in scores.items()
@@ -140,6 +141,7 @@ def test_only_bonus_tasks_name_their_own_reason_instead_of_below_lowest():
             student_id=sid, display_name=sid.title(), scores_by_task=values, all_tasks=bonus_only, categories=[],
             category_assignments={}, grading_scale_snapshot=snapshot,
             course_grade=None,
+            class_notes={},
             absence=NOTHING_ABSENT,
         )
         for sid, values in {"anna": {"9A": 2.0}, "ben": {}}.items()

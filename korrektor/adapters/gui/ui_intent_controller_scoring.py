@@ -12,7 +12,7 @@ from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.score_rules import points_error
 from korrektor.core.domain.step_place import StepPlace
-from korrektor.core.domain.task_notes import TaskNote
+from korrektor.core.domain.task_notes import TaskNote, texts_for_class
 from korrektor.infrastructure.export_service import export_file_through_service
 from korrektor.infrastructure.repositories.csv_score_export_repository import score_export_filename
 from korrektor.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
@@ -225,7 +225,9 @@ class UiIntentControllerScoringMixin:
             place=StepPlace(updated.exam_id, (), (task_code,)),
         )
         self.refresh_exam_overview()
-        self._app.set_status(f"{done}: {task_code}")
+        outdated = texts_for_class(earlier) != texts_for_class(updated.task_notes) and any(student.stats_report_appended for student in updated.students)
+        hint = ". Angehängte Feedbackseiten ändern sich erst mit „Feedbackseite anhängen/aktualisieren“ in der Auswertung" if outdated else ""
+        self._app.set_status(f"{done}: {task_code}{hint}")
         return updated
 
     def export_scores_for_exam(self, *, exam: ExamProject) -> bool:

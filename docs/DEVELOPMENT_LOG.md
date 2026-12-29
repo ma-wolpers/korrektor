@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Notizen zur Aufgabe in der Auswertung und auf der Feedbackseite (2026-12-29, Schritt 19).**
+  - Die Aufgabenansicht der Auswertung nutzt denselben `TaskNoteEditor` und denselben Speicherweg `_store_task_note` wie die Korrektur. Pfeiltasten gehören dem Text, solange er den Fokus hat. Vor Ansichts- und Aufgabenwechsel und vor dem Schließen wird gespeichert; scheitert das, bleibt alles stehen.
+  - Neuer Baustein `SECTION_CLASS_NOTES`. Der Text läuft wie `course_grade` durch `StudentResult` (`class_notes`), so bekommen ihn alle Wege zur Feedbackseite. Entfallende Aufgaben lässt `compute_student_result` weg.
+  - `class_notes_layout.py` bricht mit der echten Schriftbreite um. Damit steht vor dem Zeichnen fest, ob alles passt: `class_note_lines_too_many`, gefragt von `_class_notes_fit` in allen drei Exportwegen, bevor etwas geschrieben wird. Der Renderer bricht sonst mit `ValueError` ab.
+  - Notizen beginnen direkt unter der letzten Tabellenzeile, das Diagramm wird kleiner. Ohne Notizen bleibt die Seite wie bisher. Dabei behoben: Ab 21 Aufgaben ist die Tabelle höher als ihr reservierter Platz, das Diagramm lag darüber.
+  - Namen im Text für die Klasse meldet `names_for_class` (`stammbuch.names.mask_names`) nur als Hinweis, denn ein Name kann auch ein gewöhnliches Wort sein.
 - **Feld „Zur ganzen Aufgabe“ ersetzt „Kommentar“ (2026-12-29, Schritt 18).** Das alte Feld schrieb eine Notiz je Person und Aufgabe, die nirgends wieder erschien.
   - `TaskNoteEditor` (`task_note_editor.py`) merkt sich, zu welcher Aufgabe sein Text gehört. Es speichert vor jedem Wechsel selbst dorthin, kein Aufrufer kann ihn der falschen Aufgabe geben. Dasselbe Feld kommt in die Auswertung.
   - Ein Schreibweg `set_task_note_immediate`; scheitert das Speichern, bleibt die Klausur im Speicher unverändert. `set_task_comment_immediate`, `load_saved_comment` und ihr Schutz gegen doppeltes Speichern sind weg.

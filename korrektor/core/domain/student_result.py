@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from korrektor.core.domain.course_grades import CourseGradeEntry
@@ -63,6 +64,8 @@ class StudentResult:
     grade_percentage: float | None = None
     course_grade: CourseGradeEntry | None = None
     """Eingelesene Note der Person (z. B. Trendnote), unverändert durchgereicht; ``None`` ohne Note."""
+    class_notes: tuple[tuple[str, str], ...] = ()
+    """``(task code, text)`` of what everybody may read about a task, in task order; without tasks this person does not have."""
     pages_missing: bool = False
     """The person's scan lacks at least one page."""
     pages_open: bool = False
@@ -142,6 +145,7 @@ def compute_student_result(
     grading_scale_snapshot: GradingScaleSnapshot | None,
     course_grade: CourseGradeEntry | None,
     absence: StudentAbsence,
+    class_notes: Mapping[str, str],
 ) -> StudentResult:
     """Assemble one student's complete Auswertung from already-loaded, primitive inputs.
 
@@ -160,7 +164,7 @@ def compute_student_result(
     missing simply leaves `grade_label`/`grade_percentage` as `None`,
     never a silent fallback grade. `course_grade` (eingelesene Note, z. B. aus
     Kartograph) is not computed here, only passed through to the result so
-    every Feedbackseite path reads it from the same place. ``absence`` names the
+    every Feedbackseite path reads it from the same place; so are ``class_notes`` (`task_notes.texts_for_class`). ``absence`` names the
     tasks this person's scan does not contain; they are left out of every sum.
     While a page is still unassigned such a task may simply not be cut out
     yet, then there is no grade (it would be too good).
@@ -223,6 +227,7 @@ def compute_student_result(
         grade_label=grade_label,
         grade_percentage=grade_percentage,
         course_grade=course_grade,
+        class_notes=tuple((task.code, class_notes[task.code]) for task in all_tasks if task.code in class_notes and task.code not in absence.tasks),
         pages_missing=absence.pages_missing,
         pages_open=undecided,
     )

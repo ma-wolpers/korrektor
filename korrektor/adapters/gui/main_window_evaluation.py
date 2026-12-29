@@ -14,7 +14,7 @@ actions and every content undo/redo (``refresh_exam_content_in_place``) - so the
 never shows a stale state.
 
 Keys (window binder of the popup): ←/→ browse persons resp. tasks in the person/task
-view (let through elsewhere), Backspace returns to the overview, Escape closes (bw-gui).
+view (let through elsewhere and in the note on the task), Backspace returns to the overview, Escape closes (bw-gui).
 """
 
 from __future__ import annotations
@@ -52,6 +52,7 @@ class MainWindowEvaluationMixin:
         popup = ScrollablePopupWindow(
             self.root, title="Auswertung", geometry="1040x800", minsize=(640, 480),
             theme_key=self._tooltip_theme_key, scrollable=False,
+            request_close_confirmation=lambda: self._evaluation_note.save(),
         )
         header = widgets.Frame(popup.content, padding=(10, 10, 10, 0))
         header.pack(fill=ui.X)
@@ -72,8 +73,8 @@ class MainWindowEvaluationMixin:
 
         keys = WindowShortcutBinder(popup)
         for notation, handler, binding_id, in_text in (
-            ("Left (tolerate: Shift)", lambda _e: self._on_evaluation_arrow(-1), "evaluation.prev", True),
-            ("Right (tolerate: Shift)", lambda _e: self._on_evaluation_arrow(1), "evaluation.next", True),
+            ("Left (tolerate: Shift)", lambda _e: self._on_evaluation_arrow_key(-1), "evaluation.prev", True),
+            ("Right (tolerate: Shift)", lambda _e: self._on_evaluation_arrow_key(1), "evaluation.next", True),
             ("Backspace", lambda _e: self._on_evaluation_back(), "evaluation.back", False),
         ):
             keys.bind(KeySpec.parse(notation), handler, binding_id=binding_id, intent=binding_id, allow_when_text_input=in_text)
@@ -109,8 +110,11 @@ class MainWindowEvaluationMixin:
             self._refresh_evaluation()
 
     def _show_evaluation_view(self, view: str) -> None:
-        """Make ``view`` the visible one; detail views are filled and scrolled to the top."""
-        if not self._evaluation_open() or view not in VIEWS:
+        """Make ``view`` the visible one; detail views are filled and scrolled to the top.
+
+        A note being typed is saved first; if that fails, the view stays.
+        """
+        if not self._evaluation_open() or view not in VIEWS or not self._evaluation_note.save():
             return
         if view == "person":
             self._fill_evaluation_person()
@@ -143,9 +147,13 @@ class MainWindowEvaluationMixin:
             self._evaluation_task_cursor = codes.index(task_code)
             self._show_evaluation_view("task")
 
+    def _on_evaluation_arrow_key(self, delta: int):
+        """←/→ as a key: in the note on the task it moves the cursor, otherwise it browses."""
+        return None if self._evaluation_note.has_focus() else self._on_evaluation_arrow(delta)
+
     def _on_evaluation_arrow(self, delta: int):
-        """←/→: browse persons/tasks in the detail views; let the key through elsewhere."""
-        if self._current_exam is None:
+        """Browse persons/tasks in the detail views; ``None`` elsewhere, so the key goes on."""
+        if self._current_exam is None or not self._evaluation_note.save():
             return None
         if self._evaluation_view == "person" and self._current_exam.students:
             self._evaluation_person_cursor = (self._evaluation_person_cursor + delta) % len(self._current_exam.students)

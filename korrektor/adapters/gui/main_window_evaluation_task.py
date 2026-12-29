@@ -2,7 +2,7 @@
 
 Task cursor ``_evaluation_task_cursor`` over ``exam.tasks`` (natural order, as in the
 correction view). Shows the task's ``TaskStatistics`` (Ø, Min–Max, bewertet x/n, fertig
-x/n), one row per person from ``task_rows`` (points, %, fertig), the points distribution
+x/n), the note on the whole task (the same field as in the correction), one row per person from ``task_rows`` (points, %, fertig), the points distribution
 (``points_histogram``) and the most frequent symbols of the task (``symbols_for_task``).
 A click on a name opens the person view (same rule as in the overview). All values come
 from the domain; this module formats and draws only.
@@ -14,7 +14,9 @@ import base64
 
 from korrektor.adapters.gui import evaluation_format as fmt
 from korrektor.adapters.gui.mark_pictures import mark_picture_png
+from korrektor.adapters.gui.task_note_editor import TaskNoteEditor
 from korrektor.core.domain.exam_evaluation import finished_pairs, points_histogram, task_rows
+from korrektor.core.domain.task_notes import TaskNote
 from korrektor.infrastructure.rendering.competency_chart_renderer import figure_to_png_bytes, render_count_bar_chart
 
 from bw_gui.contracts import KeyModifiers
@@ -41,6 +43,10 @@ class MainWindowEvaluationTaskMixin:
         widgets.Label(parent, textvariable=self._evaluation_task_stats_var, style="Muted.TLabel", justify=ui.LEFT).pack(
             anchor=ui.W, pady=(10, 0)
         )
+        self._evaluation_note = TaskNoteEditor(
+            parent, store=self._store_task_note, leave=lambda: self._evaluation_popup.focus_set(), hover_help=self._attach_hover_help
+        )
+        self._evaluation_note.frame.pack(fill=ui.X, pady=(10, 4))
         tree = widgets.Treeview(parent, columns=("name", "points", "percent", "finished"), show="headings", height=4, selectmode="none")
         for column, text, width in (("name", "Name", 200), ("points", "Punkte", 110), ("percent", "%", 80), ("finished", "fertig", 80)):
             tree.heading(column, text=text)
@@ -75,6 +81,7 @@ class MainWindowEvaluationTaskMixin:
             f"{'Bonusaufgabe · ' if stat.is_bonus else ''}Max. {stat.max_points:g} Punkte · Ø {average} ({fmt.percent(stat.average_percent)}) · Min–Max {span} · "
             f"bewertet {fmt.count_of(stat.scored_count, stat.total_count)} · fertig {fmt.count_of(stat.finished_count, stat.total_count)}"
         )
+        self._evaluation_note.show(stat.task_code, self._current_exam.task_notes.get(stat.task_code, TaskNote()))
         rows = task_rows(self._evaluation_data.results, finished_pairs(self._current_exam.person_task_completions), stat.task_code)
         tree = self._evaluation_task_tree
         tree.delete(*tree.get_children())

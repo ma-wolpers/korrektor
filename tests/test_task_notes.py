@@ -11,7 +11,7 @@ from korrektor.adapters.gui.retention_texts import review_texts
 from korrektor.core.domain.exam_anonymization import anonymize_exam
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.schema_migration import migrate_schema
-from korrektor.core.domain.task_notes import TaskNote, notes_from_dict
+from korrektor.core.domain.task_notes import TaskNote, names_for_class, notes_from_dict
 from korrektor.infrastructure.rendering.mark_renderer import mark_size_pt
 
 
@@ -46,3 +46,9 @@ def test_names_in_a_note_go_with_the_persons_and_the_text_is_shown_before(reposi
     assert result.exam.task_notes == {"1A": TaskNote("[Name] erklärt es noch einmal", True), "2": notes["2"]}
     assert "Notiz zur ganzen Aufgabe 1A" in [hit.place for hit in result.replaced_names]
     assert "Graphen üben" in dict(review_texts(result))["Übrige Kommentare"]
+
+
+def test_only_the_text_for_the_class_is_checked_for_names():
+    names = ["Annika Berg", "Tom"]
+    assert names_for_class(TaskNote("Annika und Annika, Toms Weg", True), names) == ("Annika", "Toms")
+    assert names_for_class(TaskNote("Annika", False), names) == names_for_class(TaskNote("Tomaten", True), names) == ()

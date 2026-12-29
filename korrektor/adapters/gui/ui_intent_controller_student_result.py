@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from bw_gui.files import BatchItem
@@ -8,9 +8,12 @@ from bw_gui.files import BatchItem
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.export_feedback import batch_rejection_text, failed_item_texts, warn_if_not_opened, written_owners
 from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.report_sections import ALL_REPORT_SECTIONS, SECTION_CLASS_NOTES
 from korrektor.core.domain.student_absence import student_absence
 from korrektor.core.domain.student_result import StudentResult, compute_student_result
+from korrektor.core.domain.task_notes import texts_for_class
 from korrektor.infrastructure.export_service import export_batch_through_service
+from korrektor.infrastructure.rendering.student_result_report_renderer import class_note_lines_too_many
 from korrektor.infrastructure.repositories.file_utils import sanitize_filename_stem
 
 
@@ -42,7 +45,29 @@ class UiIntentControllerStudentResultMixin:
             grading_scale_snapshot=exam.grading_scale_snapshot,
             course_grade=exam.course_grades.entry_for(student_id) if exam.course_grades is not None else None,
             absence=student_absence(exam, student, points),
+            class_notes=texts_for_class(exam.task_notes),
         )
+
+    def _class_notes_fit(
+        self, *, exam: ExamProject, student_ids: Iterable[str], scores: dict[str, dict[str, float]], sections: frozenset[str] = ALL_REPORT_SECTIONS
+    ) -> bool:
+        """Whether the notes for the class fit on the feedback page of all these persons; otherwise says how much is too long.
+
+        Asked before anything is written, by every way to a feedback page.
+        """
+        if SECTION_CLASS_NOTES not in sections or not texts_for_class(exam.task_notes):
+            return True
+        results = [self.compute_student_result_for_exam(exam=exam, student_id=student_id, scores=scores) for student_id in student_ids]
+        too_many = max((class_note_lines_too_many(result, sections) for result in results if result is not None), default=0)
+        if too_many == 0:
+            return True
+        longest = sorted(texts_for_class(exam.task_notes).items(), key=lambda item: -len(item[1]))[:3]
+        messagebox.showerror(
+            "Notizen für die Klasse zu lang",
+            f"Auf der Feedbackseite fehlen {too_many} Zeilen Platz.\n\nKürze die Notizen oder nimm bei einer Aufgabe „für die Klasse“ heraus. "
+            f"Am längsten: {', '.join(code for code, _text in longest)}.",
+        )
+        return False
 
     def export_student_results(
         self,
@@ -59,7 +84,8 @@ class UiIntentControllerStudentResultMixin:
 
         Returns `(exported_display_names, failed_texts)` so the caller can
         report a precise summary; `None` if nothing was written because a
-        target file exists already or two people get the same file name
+        target file exists already, two people get the same file name or the
+        notes for the class do not fit on the page
         (message shown here - never a silent overwrite, user decision
         2026-12-20, same rule as the batch export). One student's file
         failing after that check does not stop the others; a person
@@ -67,6 +93,8 @@ class UiIntentControllerStudentResultMixin:
         valid file name is listed as failed. With "PDFs nach dem Export
         automatisch öffnen" a PDF export opens the folder afterwards.
         """
+        if not self._class_notes_fit(exam=exam, student_ids=student_ids, scores=scores):
+            return None
         failed: list[str] = []
         items: list[BatchItem] = []
         owners: list[tuple[Path, str]] = []

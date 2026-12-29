@@ -116,6 +116,9 @@ class UiIntentControllerBatchExportMixin:
             messagebox.showerror("Export nicht möglich", working_pdf_diagnostic)
             return None
 
+        if not self._class_notes_fit(exam=exam, student_ids=target_ids, scores=scores, sections=sections):
+            return None
+
         items = [
             BatchItem(
                 target.destination_path.relative_to(output_dir).as_posix(),

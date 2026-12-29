@@ -58,7 +58,7 @@ def _result(exam: ExamProject, index: int, scores: dict[str, float]) -> StudentR
         student_id=student.student_id, display_name=student.display_name, scores_by_task=scores, all_tasks=exam.tasks,
         categories=[TaskCategory("early", "Vorn"), TaskCategory("late", "Hinten")],
         category_assignments={"1": "early", "2": "early", "3": "late"},
-        grading_scale_snapshot=_SCALE, course_grade=None, absence=student_absence(exam, student, scores),
+        grading_scale_snapshot=_SCALE, course_grade=None, class_notes={}, absence=student_absence(exam, student, scores),
     )
 
 

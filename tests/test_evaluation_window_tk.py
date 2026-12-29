@@ -8,6 +8,8 @@ from tk_test_support import build_pdf, settle
 from korrektor.adapters.gui import dialog_services
 from korrektor.core.domain.course_grades import CourseGrades
 from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
+from korrektor.core.domain.report_sections import ALL_REPORT_SECTIONS
+from korrektor.core.domain.task_notes import TaskNote
 from korrektor.core.domain.models import (
     ExamProject, PdfAnnotation, PersonTaskCompletion, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso,
 )
@@ -278,3 +280,74 @@ def test_batch_export_names_the_course_grade_section(evaluation):
     texts = [w.cget("text") for w in _descendants(window._batch_export_popup) if "text" in w.keys()]
     assert "Eingelesene Note (Endnote)" in texts and window._batch_export_section_vars["course_grade"].get()
     window._close_batch_export_popup()
+
+
+def test_the_note_on_the_task_is_edited_here_and_arrows_belong_to_its_text(evaluation):
+    window, note = evaluation, evaluation._evaluation_note
+    window._show_evaluation_task("1A")
+    note.field.text.focus_force()
+    settle(window, 50)
+    note.field.set("Rechenweg üben")
+    assert not press_key(note.field.text, "Right") and window._evaluation_task_cursor == 0
+    window._on_evaluation_arrow(1)
+    assert window._current_exam.task_notes == {"1A": TaskNote("Rechenweg üben")} and note.field.get() == ""
+    window._on_evaluation_arrow(-1)
+    assert note.field.get() == "Rechenweg üben"
+    assert window._controller.undo()
+    assert note.field.get() == "" and window._current_exam.task_notes == {}
+    note.field.set("Einheiten")
+    assert press_key(note.field.text, "Escape")
+    assert window._evaluation_open() and window._current_exam.task_notes["1A"].text == "Einheiten"
+
+
+def test_closing_or_leaving_the_view_saves_the_note_and_stays_if_that_fails(evaluation, monkeypatch):
+    window, note = evaluation, evaluation._evaluation_note
+    window._show_evaluation_task("1A")
+    note.field.set("Einheiten")
+    with monkeypatch.context() as broken:
+        broken.setattr(window._controller, "_save_exam_guarded", lambda _exam: None)
+        window._show_evaluation_view("overview")
+        window._on_evaluation_arrow(1)
+        window._close_evaluation_popup()
+        assert window._evaluation_open() and window._evaluation_view == "task" and window._evaluation_task_cursor == 0
+    assert note.field.get() == "Einheiten"
+    window._close_evaluation_popup()
+    assert not window._evaluation_open() and window._current_exam.task_notes["1A"].text == "Einheiten"
+
+
+def test_a_name_in_the_text_for_the_class_is_said_once(evaluation):
+    window, note = evaluation, evaluation._evaluation_note
+    window._show_evaluation_task("1A")
+    note.field.set("Annas Rechenweg ansehen")
+    note.save()
+    assert window.shown == []
+    note.for_class_box.invoke()
+    assert len(window.shown) == 1 and "Annas" in window.shown[0]
+    note.field.set("Annas Rechenweg noch einmal ansehen")
+    note.save()
+    assert len(window.shown) == 1 and window._current_exam.task_notes["1A"].for_class
+
+
+def test_appended_pages_are_named_as_outdated_and_a_too_long_note_stops_every_export(evaluation, tmp_path):
+    window, note = evaluation, evaluation._evaluation_note
+    window._select_all_evaluation_rows()
+    window._append_evaluation_feedback()
+    window._show_evaluation_task("1A")
+    note.field.set("Nur für mich")
+    note.save()
+    assert "Feedbackseite" not in window._status_var.get()
+    note.for_class_box.invoke()
+    assert "anhängen/aktualisieren" in window._status_var.get()
+    note.field.set("\n".join(["Zeile"] * 60))
+    note.save()
+    pages = {path.name: path.read_bytes() for path in (tmp_path / "exam").glob("*.pdf")}
+    window._append_evaluation_feedback()
+    common = {"exam": window._current_exam, "student_ids": ["anna"], "scores": window._evaluation_scores,
+              "chart_type": "Balken", "chart_scope": "Pro Aufgabe", "output_dir": tmp_path}
+    assert window._controller.export_student_results(**common, file_extension="png") is None
+    batch = {**common, "per_student_folders": False, "filename_template": "{Name}"}
+    assert window._controller.export_students_batch(**batch, sections=ALL_REPORT_SECTIONS) is None
+    assert len(window.shown) == 3 and all("Zeilen Platz" in text and "1A" in text for text in window.shown)
+    assert pages == {path.name: path.read_bytes() for path in (tmp_path / "exam").glob("*.pdf")}
+    assert not list(tmp_path.glob("*.png")) and not list(tmp_path.glob("*.pdf"))
+    assert window._controller.export_students_batch(**batch, sections=ALL_REPORT_SECTIONS - {"class_notes"}) == (["Anna"], [])

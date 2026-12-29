@@ -1,6 +1,6 @@
 from korrektor.core.domain.grading_scale import SCALE_TYPE_SCHOOL_1_6, GradeThreshold, GradingScaleSnapshot
 from korrektor.core.domain.models import TaskCategory, TaskDefinition
-from korrektor.core.domain.student_absence import NOTHING_ABSENT
+from korrektor.core.domain.student_absence import NOTHING_ABSENT, StudentAbsence
 from korrektor.core.domain.student_result import (
     category_competency_percentages,
     compute_student_result,
@@ -43,6 +43,7 @@ def test_compute_student_result_full_scores_and_grade() -> None:
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg"},
         grading_scale_snapshot=_snapshot(),
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -74,6 +75,7 @@ def test_task_result_category_name_falls_back_to_unkategorisiert() -> None:
         category_assignments={"1B": "cat-unknown"},  # "1A" has no entry at all
         grading_scale_snapshot=None,
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -92,6 +94,7 @@ def test_compute_student_result_missing_score_keeps_totals_none_not_zero() -> No
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg"},
         grading_scale_snapshot=_snapshot(),
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -114,6 +117,7 @@ def test_compute_student_result_without_grading_scale_has_no_grade() -> None:
         category_assignments={},
         grading_scale_snapshot=None,
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -131,6 +135,7 @@ def test_compute_student_result_below_lowest_threshold_has_no_grade() -> None:
         category_assignments={},
         grading_scale_snapshot=_snapshot(),
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -148,6 +153,7 @@ def test_compute_student_result_unassigned_tasks_form_uncategorized_bucket() -> 
         category_assignments={"1A": "cat-geo"},  # 1B, 2A unassigned
         grading_scale_snapshot=None,
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -168,6 +174,7 @@ def test_task_competency_percentages_normalizes_and_skips_unscored() -> None:
         category_assignments={},
         grading_scale_snapshot=None,
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -188,6 +195,7 @@ def test_category_competency_percentages_normalizes_and_skips_incomplete() -> No
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg"},
         grading_scale_snapshot=None,
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -208,6 +216,7 @@ def test_compute_student_result_omits_empty_categories() -> None:
         category_assignments={"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-geo"},
         grading_scale_snapshot=None,
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -229,6 +238,7 @@ def _bonus_result(scores: dict[str, float], assignments: dict[str, str] | None =
         category_assignments=assignments if assignments is not None else {"1A": "cat-geo", "1B": "cat-geo", "2A": "cat-alg", "3A": "cat-geo"},
         grading_scale_snapshot=_snapshot(),
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
@@ -281,8 +291,19 @@ def test_exam_with_only_bonus_tasks_has_no_grade() -> None:
         category_assignments={},
         grading_scale_snapshot=_snapshot(),
         course_grade=None,
+        class_notes={},
         absence=NOTHING_ABSENT,
     )
 
     assert (result.total_achieved_points, result.total_max_points) == (4.0, 0.0)
     assert result.grade_label is None
+
+
+def test_notes_for_the_class_follow_the_tasks_and_leave_out_absent_ones() -> None:
+    result = compute_student_result(
+        student_id="a", display_name="A", scores_by_task={},
+        all_tasks=[TaskDefinition("1A", "1A", 5.0), TaskDefinition("1B", "1B", 5.0), TaskDefinition("2", "2", 5.0)],
+        categories=[], category_assignments={}, grading_scale_snapshot=None, course_grade=None,
+        absence=StudentAbsence(frozenset({"1B"})), class_notes={"2": "zwei", "1B": "fehlt im Scan", "1A": "eins", "9": "gibt es nicht mehr"},
+    )
+    assert result.class_notes == (("1A", "eins"), ("2", "zwei"))
