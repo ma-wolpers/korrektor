@@ -281,6 +281,8 @@ class MainWindowBase(BwBaseWindow):
         self._correction_marker_color_name_var = ui.StringVar(
             value=mark_color_name(self._default_annotation_color_hex)
         )
+        self._new_text_paper = False
+        self._text_paper_var = ui.BooleanVar(value=False)
         self._correction_marker_info_var = ui.StringVar(value="Markierung: Richtig")
         self._correction_sync_info_var = ui.StringVar(value="Keine Markierung ausgewählt")
         self._correction_finished_var = ui.BooleanVar(value=False)

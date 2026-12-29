@@ -118,6 +118,7 @@ class MainWindowCorrectionResultsMixin:
             font_size=self._default_annotation_font_size,
             x=x,
             y=y,
+            text_paper=self._new_text_paper,
         )
         if updated is None:
             return False

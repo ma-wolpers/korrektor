@@ -71,15 +71,16 @@ def _upright_on_page(png: bytes, page_rotation: int) -> bytes:
     return buffer.getvalue()
 
 
-def _keep_one_colour(page: fitz.Page, annot: fitz.Annot, png: bytes) -> None:
-    """If the stamp's image has a single colour, give the image in the PDF that colour everywhere.
+def _keep_colours(page: fitz.Page, annot: fitz.Annot, png: bytes, *, text_paper: bool) -> None:
+    """Give the image in the PDF the colours of the stamp's image, also where it is transparent.
 
     MuPDF stores an image as colours plus transparency and turns the colour of transparent
     pixels into black, which a viewer then mixes into the edge (`mark_renderer._in_one_colour`).
-    Images that are not of one colour stay as MuPDF stored them.
+    Done for images of a single colour and for texts on a light background (``text_paper``);
+    all others stay as MuPDF stored them.
     """
     image = Image.open(io.BytesIO(png)).convert("RGB")
-    if any(darkest != lightest for darkest, lightest in image.getextrema()):
+    if not text_paper and any(darkest != lightest for darkest, lightest in image.getextrema()):
         return
     document = page.parent
     appearance = _reference(document, annot.xref, "AP/N")
@@ -111,7 +112,7 @@ def add_mark_stamp(page: fitz.Page, annotation: PdfAnnotation) -> fitz.Annot:
         rect = rect * page.derotation_matrix
         png = _upright_on_page(png, page.rotation)
     annot = page.add_stamp_annot(rect, stamp=png)
-    _keep_one_colour(page, annot, png)
+    _keep_colours(page, annot, png, text_paper=annotation.text_paper)
     annot.set_info(
         title="Korrektor",
         subject=f"{MARKER_SUBJECT_PREFIX}{annotation.annotation_id}",

@@ -70,11 +70,15 @@ class MainWindowCorrectionMarkersTransformMixin:
         self._refresh_selection_module()
 
     def _refresh_selection_module(self) -> None:
-        """Enable the "Auswahl" buttons only while marks are selected and none is being rewritten (called with every Sync-info refresh)."""
+        """Bring the "Auswahl" buttons and the background box in line with the selection (called with every Sync-info refresh).
+
+        The buttons are enabled only while marks are selected and none is being rewritten.
+        """
         count = 0 if self._mark_text_editor.is_open else len(self._selected_correction_annotations())
         for button in self._selection_buttons:
             usable = count == 1 if button in self._single_selection_buttons else count > 0
             button.configure(state="normal" if usable else "disabled")
+        self._refresh_text_paper_box()
 
     def _marks_to_change(self) -> list[PdfAnnotation]:
         """The selected marks for a command; without any the user is told to select one."""
@@ -189,6 +193,7 @@ class MainWindowCorrectionMarkersTransformMixin:
             task_code=task_code or "",
             region_id=segment.region_id,
             font_size=self._default_annotation_font_size,
+            text_paper=self._new_text_paper and kind is MarkKind.TEXT,
         )
 
     def _add_marks(self, annotations: list[PdfAnnotation], description: str, *, select: bool = True) -> bool:

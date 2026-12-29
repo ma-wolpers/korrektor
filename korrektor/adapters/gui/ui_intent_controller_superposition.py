@@ -72,6 +72,7 @@ class UiIntentControllerSuperpositionMixin:
         font_size: float,
         x: float,
         y: float,
+        text_paper: bool = False,
     ) -> ExamProject | None:
         """Place each target student's own ``value`` as a Seitenmarke at one shared position, as one undoable action.
 
@@ -84,7 +85,8 @@ class UiIntentControllerSuperpositionMixin:
 
         ``page_number`` is the page shown in Schritt 2, independent of any
         region, so **every** target student must have it; otherwise nothing
-        is placed (all-or-nothing) and the message names each affected person. Returns the saved exam, or ``None``.
+        is placed (all-or-nothing) and the message names each affected person.
+        ``text_paper``: the values lie on a light background. Returns the saved exam, or ``None``.
         """
         if value.kind == LIVE_GRADE and exam.grading_scale_snapshot is None:
             messagebox.showerror("Kein Notenschlüssel", "Dieser Klausur ist noch kein Notenschlüssel zugeordnet.")
@@ -107,7 +109,7 @@ class UiIntentControllerSuperpositionMixin:
             return None
         return self._apply_superposition_clones(
             exam=exam, page_number=page_number, target_students=resolved[0], content_by_student_id=resolved[1],
-            live_value=value, color_hex=color_hex, font_size=font_size, x=x, y=y,
+            live_value=value, color_hex=color_hex, font_size=font_size, x=x, y=y, text_paper=text_paper,
             description_prefix=_DESCRIPTION_BY_KIND[value.kind],
         )
 
@@ -143,6 +145,7 @@ class UiIntentControllerSuperpositionMixin:
         font_size: float,
         x: float,
         y: float,
+        text_paper: bool,
         description_prefix: str,
         live_value: LiveValue,
     ) -> ExamProject | None:
@@ -151,7 +154,7 @@ class UiIntentControllerSuperpositionMixin:
         sync_group_id = f"sg-{uuid4().hex[:12]}"
         base = new_mark(
             MarkKind.TEXT, "", page_number=page_number, color_hex=color_hex, x=x, y=y, font_size=font_size,
-            live_value=live_value, page_level=True,
+            live_value=live_value, page_level=True, text_paper=text_paper,
         )
         clones = build_scored_annotation_clones(base, target_students, content_by_student_id, sync_group_id)
         if not clones:

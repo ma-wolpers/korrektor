@@ -64,6 +64,14 @@ def _choose(window, kind: str, scope: str = "Gesamte Klausur") -> None:
     window._refresh_results_kind_state()
 
 
+def test_inserted_values_lie_on_a_light_background_if_that_is_chosen(results):
+    _choose(results, "Punkte")
+    for chosen in (True, False):
+        results._on_text_paper_ticked(chosen)
+        assert _click_pdf(results, 300, 60 if chosen else 90)
+        assert {mark.text_paper for mark in results._current_exam.pdf_annotations[-2:]} == {chosen}
+
+
 def test_schritt_2_shows_the_whole_page_and_offers_every_task(results):
     window = results
     assert window._correction_title_var.get() == "Korrektur · Schritt 2: Ergebnisse eintragen"

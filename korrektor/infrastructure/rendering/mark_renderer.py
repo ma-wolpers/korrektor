@@ -29,7 +29,8 @@ it meets the page: by the stamp in the PDF (``mark_stamps``) and by `mark_blend`
   comment, mixed with text; ``\\$`` is a literal dollar), after ``formula_source``
   translated what mathtext writes differently from LaTeX (``\\le``, ``$$…$$`` …). An odd number of unescaped
   ``$`` or an invalid formula draws the comment as typed, ``$`` visible, so it is
-  recognisable that nothing was set (``validate_mark_text`` explains why).
+  recognisable that nothing was set (``validate_mark_text`` explains why). With ``text_paper``
+  it lies on a light, not quite opaque background as large as its image; the background turns with it.
 
 matplotlib is loaded inside ``_render_text`` only (the first comment or formula,
 ``matplotlib_loader``), so importing this module - which the GUI does for
@@ -38,11 +39,11 @@ matplotlib is loaded inside ``_render_text`` only (the first comment or formula,
 Caching (all keys are immutable values, never ids, so a changed text, colour, size,
 rotation, mirroring or zoom always yields a new key and no stale image can appear):
 
-1. ``_base_image(style without rotation and mirroring)`` - the untransformed RGBA image at
+1. ``_base_image(style without rotation, mirroring and background)`` - the untransformed RGBA image at
    export resolution, ``lru_cache(256)``. Never mutated. Marks with a ``geometry`` are not
    kept: they are drawn in 1-5 ms, every step of a drag has another length, and a long line
    takes a lot of memory at 600 dpi.
-2. ``_transformed_png(style, px_per_pt)`` - resized, mirrored, rotated, PNG-encoded,
+2. ``_transformed_png(style, px_per_pt)`` - resized, mirrored, laid on its background, rotated, PNG-encoded,
    ``lru_cache(512)``; ``px_per_pt`` rounded to 0.01.
 
 Shapes with a width and height and freehand strokes can be as large as the page (`_area_pt`); at
@@ -69,7 +70,7 @@ from typing import Any
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from korrektor.core.domain.formula_source import mathtext_comment
-from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR, highlight_tint
+from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR, PAPER_COLOR, TEXT_PAPER_OPACITY, highlight_tint
 from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE, BoxExtent, InkPath, LineExtent, MarkGeometry, geometry_for, symbol_em_pt
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY, default_rotation_deg, is_highlight
@@ -116,6 +117,7 @@ class MarkStyle:
     rotation_deg: float = 0.0
     mirrored: bool = False
     geometry: MarkGeometry | None = None
+    text_paper: bool = False
 
     @classmethod
     def of_symbol(cls, content: str, color_hex: str, font_size_pt: float) -> "MarkStyle":
@@ -138,6 +140,7 @@ class MarkStyle:
             rotation_deg=wrap_rotation_deg(annotation.rotation_deg),
             mirrored=bool(annotation.mirrored),
             geometry=annotation.geometry,
+            text_paper=bool(annotation.text_paper),
         )
 
 
@@ -359,11 +362,25 @@ def _in_one_colour(image: Image.Image, color: tuple[int, int, int, int]) -> Imag
 
     Transparent pixels are black otherwise. A PDF viewer scales colour and transparency
     separately, so that black would get into the edge: a grey line around a light highlighter.
-    The stamp keeps the colour (`mark_stamps._keep_one_colour`).
+    The stamp keeps the colour (`mark_stamps._keep_colours`).
     """
     flat = Image.new("RGBA", image.size, color)
     flat.putalpha(image.getchannel("A"))
     return flat
+
+
+def _on_paper(image: Image.Image) -> Image.Image:
+    """``image`` on the light background of a text, which is as large as the image."""
+    paper = Image.new("RGBA", image.size, (*_rgba(PAPER_COLOR)[:3], round(255 * TEXT_PAPER_OPACITY)))
+    paper.alpha_composite(image)
+    return paper
+
+
+def _with_light_corners(image: Image.Image) -> Image.Image:
+    """A turned text with background: its transparent corners are light instead of black (why: `_in_one_colour`)."""
+    empty = image.getchannel("A").point(lambda alpha: 255 if alpha == 0 else 0)
+    image.paste((*_rgba(PAPER_COLOR)[:3], 0), mask=empty)
+    return image
 
 
 def _drawn_base(style: MarkStyle, px_per_pt: float) -> Image.Image:
@@ -397,7 +414,7 @@ def _drawn_base(style: MarkStyle, px_per_pt: float) -> Image.Image:
 def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, tuple[int, int], tuple[int, int]]:
     """Stage 2: resize to ``px_per_pt``, mirror, then rotate; PNG bytes, image size and size before turning."""
     drawn_size = _drawn_text_size(style, px_per_pt)
-    base = replace(style, rotation_deg=0.0, mirrored=False, font_size_pt=drawn_size)
+    base = replace(style, rotation_deg=0.0, mirrored=False, font_size_pt=drawn_size, text_paper=False)
     drawn_px_per_pt = _drawing_px_per_pt(style, px_per_pt)
     image = _base_image(base) if style.geometry is None else _drawn_base(base, drawn_px_per_pt)
     factor = px_per_pt / drawn_px_per_pt * (style.font_size_pt / drawn_size)
@@ -406,12 +423,16 @@ def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, tuple[i
         image = image.resize(size, Image.Resampling.LANCZOS)
     if style.mirrored:
         image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    if style.text_paper:
+        image = _on_paper(image)
     unturned = image.size
     image = rotate_ccw(image, wrap_rotation_deg(style.rotation_deg))
     if _area_pt(style) is not None:
         # BAUSTELLE(dunkler-saum): all other marks still have a faint dark edge in PDF viewers. The same
         # call would remove it, but their stamps would then differ from those already in the PDFs.
         image = _in_one_colour(image, _paint(style))
+    elif style.text_paper:
+        image = _with_light_corners(image)
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", compress_level=3)
     return buffer.getvalue(), image.size, unturned

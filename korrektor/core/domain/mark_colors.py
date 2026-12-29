@@ -18,7 +18,10 @@ DEFAULT_MARK_COLOR_NAME = "Rot"
 DEFAULT_MARK_COLOR = MARK_COLORS[DEFAULT_MARK_COLOR_NAME]
 
 PAPER_COLOR = "#ffffff"
-"""The page behind a text while it is typed."""
+"""The page behind a text while it is typed, and the light background a text can have (``PdfAnnotation.text_paper``)."""
+
+TEXT_PAPER_OPACITY = 0.85
+"""How much the light background covers: the text is easy to read, and writing below it can still be made out."""
 
 HIGHLIGHT_STRENGTH = 0.45
 """How much of its colour a highlighter leaves on white paper; black writing under it keeps a contrast of at least 6.9."""

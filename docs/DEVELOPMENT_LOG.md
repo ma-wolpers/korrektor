@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Heller Hintergrund für Texte (2026-12-29, Plan „Markierungswerkzeug“ Schritt 15a).** Nutzt das Feld `text_paper` aus Schema v6.
+  - Gezeichnet wird nach dem Skalieren und vor dem Drehen, unter ein Bild gleicher Größe: Die Buchstaben bleiben, wo sie getippt wurden, und matplotlib setzt beim Umschalten nichts neu. 85 % Deckkraft, damit Handschrift darunter erkennbar bleibt.
+  - Gedreht hätten die durchsichtigen Ecken in der PDF wieder einen grauen Saum erzeugt (siehe Schritt 10). `mark_stamps._keep_one_colour` heißt jetzt `_keep_colours` und gilt auch für diese Texte; alle anderen Stempel bleiben Byte für Byte gleich.
+  - Das Kästchen zeigt den Stand der Auswahl. Ohne das müsste man es bei einem Text mit Hintergrund erst an- und dann wieder abhaken. Eingefügte Werte (Schritt 2 der Korrektur) bekommen den Hintergrund auch.
+  - Tests: `test_text_paper.py`, einer in `test_correction_results_tk.py`.
 - **Duplizieren und Mehrfachauswahl (2026-12-29, Plan „Markierungswerkzeug“ Schritt 12).** Neu: `main_window_correction_selection.py`; `TransformFrame.show_several` in bw-gui zeichnet die Umrisse und den Auswahlrahmen.
   - Der Controller nimmt Listen statt einzelner Markierungen, die Einzahl-Methoden sind weg. Das von Hand geschriebene Zurückrollen an elf Stellen ist durch einen Weg ersetzt: `_save_annotation_mutation_immediate` stellt die Markierungen aus dem Vor-Snapshot wieder her. Ein Test lässt das Speichern für jede Änderungsart scheitern.
   - Der Guardrail für Undo kennt `_change_marks_immediate` als weiteres Zwischenstück. Es wird selbst mitgeprüft und ruft den Speicherweg auf, die Prüfung ist also nicht schwächer.

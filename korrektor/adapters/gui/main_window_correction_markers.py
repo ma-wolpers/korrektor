@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from korrektor.adapters.gui.mark_layer import MarkLayer
 from korrektor.core.domain.mark_colors import MARK_COLORS, mark_color, mark_color_name
+from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_labels import counted_marks
+from korrektor.core.domain.models import PdfAnnotation
 
 from bw_gui.runtime import bind_drag, bind_wheel, ui, widgets
 from bw_gui.theming import theme_canvas
@@ -10,7 +12,7 @@ from bw_gui.widgets import TransformFrame
 
 
 class MainWindowCorrectionMarkersMixin:
-    """The correction canvas with its right column, and the colour of marks."""
+    """The correction canvas with its right column, and the colour of marks and the background of texts."""
 
     def _build_correction_view_canvas(self) -> None:
         """Canvas (left) and module column (right) of the correction view."""
@@ -57,6 +59,29 @@ class MainWindowCorrectionMarkersMixin:
             exam=self._current_exam, annotation_ids=[mark.annotation_id for mark in marks], color_hex=color_hex
         )
         self._show_changed_marks(updated, f"Farbe geändert: {counted_marks(len(marks))}")
+
+    def _on_text_paper_ticked(self, text_paper: bool) -> None:
+        """The box "Heller Hintergrund": for new texts from now on, and for the selected ones."""
+        self._new_text_paper = text_paper
+        self._leave_mark_text()  # a text being typed is finished first and is then the selected one
+        texts = self._selected_texts()
+        updated = None
+        if texts and self._current_exam is not None and self._controller is not None:
+            updated = self._controller.paper_texts_immediate(
+                exam=self._current_exam, annotation_ids=[mark.annotation_id for mark in texts], text_paper=text_paper
+            )
+        if not self._show_changed_marks(updated, f"Heller Hintergrund {'an' if text_paper else 'aus'}: {counted_marks(len(texts))}"):
+            self._refresh_text_paper_box()
+
+    def _refresh_text_paper_box(self) -> None:
+        """Show what the selected texts have (partly = mixed); without one, what a new text gets."""
+        states = {mark.text_paper for mark in self._selected_texts()} or {self._new_text_paper}
+        self._text_paper_var.set(states == {True})
+        self._text_paper_box.set_mixed(len(states) == 2)
+
+    def _selected_texts(self) -> list[PdfAnnotation]:
+        """The selected marks that are texts, inserted values included."""
+        return [mark for mark in self._selected_correction_annotations() if mark.annotation_type == MarkKind.TEXT]
 
     def _current_marker_color_hex(self) -> str:
         """The colour new marks get: the chosen one, else the default of the settings."""

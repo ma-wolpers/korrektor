@@ -180,6 +180,13 @@ class UiIntentControllerAnnotationsMixin:
             description=f"Farbe geändert: {counted_marks(len(annotation_ids))}",
         )
 
+    def paper_texts_immediate(self, *, exam: ExamProject, annotation_ids: Sequence[str], text_paper: bool) -> ExamProject | None:
+        """Lay these texts - and their sync groups - on a light background, or take it away."""
+        return self._change_marks_immediate(
+            exam=exam, annotation_ids=annotation_ids, change=lambda _mark: {"text_paper": text_paper},
+            description=f"Heller Hintergrund {'an' if text_paper else 'aus'}: {counted_marks(len(annotation_ids))}",
+        )
+
     def set_annotation_text_immediate(
         self, *, exam: ExamProject, annotation_id: str, text: str, shift: tuple[float, float], box: tuple[float, float, float, float]
     ) -> ExamProject | None:

@@ -21,7 +21,7 @@ from korrektor.core.domain.mark_tools import MARK_TOOL_BY_KEY, MARK_TOOLS, MarkT
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
 
 from bw_gui.runtime import on_combobox_select, ui, widgets
-from bw_gui.widgets import FlowFrame
+from bw_gui.widgets import Checkbox, FlowFrame
 
 PALETTE_STYLE = "TButton"
 # The icon carries the marker colour, so the chosen symbol gets an accent frame on a
@@ -61,7 +61,7 @@ class MainWindowCorrectionMarkerPaletteMixin:
     """Colour combobox, symbol buttons and the current-tool state."""
 
     def _build_correction_view_form_markers(self) -> None:
-        """Module "Markierungen": colour choice and the tools in two groups, "Symbole" and "Zeichnen" (`MarkTool.draws`).
+        """Module "Markierungen": colour, light background of texts, and the tools in two groups, "Symbole" and "Zeichnen" (`MarkTool.draws`).
 
         Each group is a ``FlowFrame``: as many buttons per row as the column is wide
         (narrow in the side-by-side layout, wide below each other). The chosen
@@ -73,11 +73,12 @@ class MainWindowCorrectionMarkerPaletteMixin:
         marker_controls = widgets.Frame(self._correction_module(MODULE_MARKS), style="Surface.TFrame")
         marker_controls.pack(fill=ui.X)
 
-        color_row = widgets.Frame(marker_controls, style="Surface.TFrame")
+        color_row = FlowFrame(marker_controls, gap_x=12, gap_y=4, style="Surface.TFrame")
         color_row.pack(fill=ui.X)
-        widgets.Label(color_row, text="Farbe", style="Muted.TLabel").pack(side=ui.LEFT)
+        color = color_row.add(widgets.Frame(color_row, style="Surface.TFrame"))
+        widgets.Label(color, text="Farbe", style="Muted.TLabel").pack(side=ui.LEFT)
         color_combo = widgets.Combobox(
-            color_row,
+            color,
             textvariable=self._correction_marker_color_name_var,
             values=tuple(MARK_COLORS),
             state="readonly",
@@ -85,6 +86,10 @@ class MainWindowCorrectionMarkerPaletteMixin:
         )
         color_combo.pack(side=ui.LEFT, padx=(8, 0))
         on_combobox_select(color_combo, self._on_correction_marker_color_changed)
+        self._text_paper_box = color_row.add(
+            Checkbox(color_row, text="Heller Hintergrund", variable=self._text_paper_var, on_select=self._on_text_paper_ticked)
+        )
+        self._attach_hover_help(self._text_paper_box, label="Text auf hellen Grund legen, damit er über Handschrift lesbar bleibt: neue Texte und die ausgewählten")
 
         palette = widgets.Frame(marker_controls, style="Surface.TFrame")
         palette.pack(fill=ui.X)
