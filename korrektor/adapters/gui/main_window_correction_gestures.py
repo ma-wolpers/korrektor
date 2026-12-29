@@ -1,0 +1,199 @@
+"""Mouse on the correction canvas: press, drag, release (bw-gui ``bind_drag``).
+
+One press, one decision (`_on_correction_canvas_press`). What the press began is one
+`MarkGesture` object in ``_mark_gesture``; ``None`` means that no button is held. The exam
+object is changed live while dragging, but saved only once on release, so one gesture is one
+undo step.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import ClassVar
+
+from korrektor.adapters.gui.main_window_types import CorrectionSegment
+from korrektor.core.domain.annotation_move import move_annotations
+from korrektor.core.domain.mark_kinds import MarkKind
+
+from bw_gui.contracts import KeyModifiers
+from bw_gui.contracts.events import EventResult
+
+Point = tuple[float, float]
+
+
+@dataclass(slots=True, kw_only=True)
+class MarkGesture:
+    """A mark is being changed with the mouse.
+
+    ``before_payload`` is the exam at the press. It must not be taken later: at the release the
+    exam already holds the new state, and undo would do nothing.
+    """
+
+    description: ClassVar[str] = ""
+    """Name of the undo step."""
+
+    annotation_id: str
+    segment: CorrectionSegment
+    before_payload: dict[str, object]
+    changed: bool = False
+
+
+@dataclass(slots=True, kw_only=True)
+class MoveMark(MarkGesture):
+    """A mark follows the pointer.
+
+    ``grab_offset`` is the mark's anchor minus the pointer in PDF points; ``alone`` (Alt) leaves
+    the other members of its sync group where they are.
+    """
+
+    description: ClassVar[str] = "Markierung verschoben"
+
+    grab_offset: Point
+    alone: bool
+
+
+class MainWindowCorrectionGesturesMixin:
+    """Select, place and drag marks on the correction canvas."""
+
+    @staticmethod
+    def _event_has_alt_modifier(event) -> bool:
+        """Alt held when the drag started (bw-gui modifier contract; unknown state -> no).
+
+        Formerly a raw ``event.state`` mask that also treated 0x0008 as Alt - on win32
+        that bit is NumLock, so with NumLock on every drag detached the mark from its
+        sync group.
+        """
+        modifiers = event.start_modifiers
+        return isinstance(modifiers, KeyModifiers) and modifiers.alt
+
+    def _correction_canvas_point(self, event) -> Point:
+        """Mouse position in coordinates of the scrolled correction canvas."""
+        return float(self._correction_canvas.canvasx(event.x)), float(self._correction_canvas.canvasy(event.y))
+
+    def _on_correction_canvas_press(self, event):
+        """Handle a press on the correction canvas (``DragEvent``).
+
+        Supersymbol preview: apply it. Otherwise a press on a mark grabs it
+        (select/drag); a press elsewhere places the current symbol (Schritt 1)
+        or inserts the chosen value (Schritt 2, `_apply_results_value_at`).
+        """
+        if not self._correction_mode_active:
+            return None
+        self._correction_canvas.focus_set()
+        self._mark_gesture = None
+        canvas_x, canvas_y = self._correction_canvas_point(event)
+
+        if self._supersymbol_filter_active:
+            self._apply_supersymbol_at_canvas_position(canvas_x, canvas_y)
+            return EventResult.HANDLED
+
+        annotation_id = self._mark_layer.mark_at(canvas_x, canvas_y)
+        if annotation_id is not None:
+            self._begin_correction_annotation_drag(
+                annotation_id, canvas_x, canvas_y, alt_override=self._event_has_alt_modifier(event)
+            )
+            return EventResult.HANDLED
+
+        if self._correction_in_results_step():
+            self._apply_results_value_at(canvas_x, canvas_y)
+            return EventResult.HANDLED
+
+        lookup = self._marker_tool_lookup(self._correction_marker_tool_key)
+        if lookup is None:
+            return EventResult.HANDLED
+        glyph, label = lookup
+        if self._place_annotation_from_canvas(canvas_x=canvas_x, canvas_y=canvas_y, kind=MarkKind.SYMBOL, content=glyph):
+            self._status_var.set(f"Markierung gesetzt: {label}")
+        return EventResult.HANDLED
+
+    def _begin_correction_annotation_drag(self, annotation_id: str, canvas_x: float, canvas_y: float, *, alt_override: bool) -> None:
+        """Select the mark ``annotation_id`` grabbed at canvas ``(canvas_x, canvas_y)`` and remember the drag start.
+
+        The drag starts in the mark's own segment; it switches region while
+        dragged over another crop (`_on_correction_canvas_drag`).
+        """
+        self._mark_selection.select(annotation_id)
+        annotation = self._annotation_by_id(annotation_id)
+        segment = self._segment_for_annotation(annotation) if annotation is not None else None
+        pdf_pos = self._canvas_to_pdf_coords(canvas_x, canvas_y, segment)
+        if annotation is not None and segment is not None and pdf_pos is not None and self._current_exam is not None:
+            self._mark_gesture = MoveMark(
+                annotation_id=annotation_id,
+                segment=segment,
+                before_payload=self._current_exam.to_dict(),
+                grab_offset=(annotation.x - pdf_pos[0], annotation.y - pdf_pos[1]),
+                alone=alt_override,
+            )
+        self._render_correction_annotations()
+
+    def _on_correction_canvas_drag(self, event):
+        """The pointer moved with the button held: carry on the running gesture."""
+        gesture = self._mark_gesture
+        if not self._correction_mode_active or self._current_exam is None or gesture is None:
+            return None
+        self._drag_mark(gesture, *self._correction_canvas_point(event))
+        return EventResult.HANDLED
+
+    def _drag_mark(self, gesture: MoveMark, canvas_x: float, canvas_y: float) -> None:
+        """Live-move the dragged mark (or its sync group); it stays inside a region and follows the cursor's region.
+
+        The point is always clamped into the crop of its region, and over
+        another region's crop the mark (or its whole group) is re-homed
+        there - see `_drag_target_segment` for which switches are allowed and
+        `move_annotations` for the rule. When the segment changes, the grab
+        offset is rescaled so the mark keeps its on-screen distance to the
+        cursor.
+        """
+        annotation = self._annotation_by_id(gesture.annotation_id)
+        if annotation is None:
+            return
+        is_synced = bool(annotation.sync_group_id)
+        moves_whole_group = is_synced and not gesture.alone and not annotation.position_detached
+        segment = self._drag_target_segment(canvas_y, gesture.segment, moves_whole_group=moves_whole_group, is_synced=is_synced)
+        if segment != gesture.segment:
+            factor = gesture.segment.scale / segment.scale
+            gesture.grab_offset = (gesture.grab_offset[0] * factor, gesture.grab_offset[1] * factor)
+            gesture.segment = segment
+        pdf_pos = self._canvas_to_pdf_coords(canvas_x, canvas_y, segment)
+        if pdf_pos is None:
+            return
+        followers = (
+            [item for item in self._sync_group_members(annotation, include_detached=False) if item is not annotation]
+            if moves_whole_group
+            else []
+        )
+        moved = move_annotations(
+            annotation,
+            followers,
+            pdf_pos[0] + gesture.grab_offset[0],
+            pdf_pos[1] + gesture.grab_offset[1],
+            self._move_target_for_segment(segment),
+            self._selected_correction_task()[0] or "",
+        )
+        if not moved:
+            return
+        if is_synced and gesture.alone:
+            annotation.position_detached = True
+        gesture.changed = True
+        self._redraw_marks([annotation, *followers])
+
+    def _on_correction_canvas_release(self, _event):
+        """End the gesture: save what it changed as one undo step.
+
+        A gesture that changed nothing (a plain click to select) saves
+        nothing. A drag aborted by focus loss ends here as well, so what is
+        shown and what is saved never differ.
+        """
+        gesture, self._mark_gesture = self._mark_gesture, None
+        if not self._correction_mode_active:
+            return None
+        if gesture is not None and gesture.changed and self._current_exam is not None and self._controller is not None:
+            updated = self._controller.commit_annotation_gesture_immediate(
+                exam=self._current_exam, before_payload=gesture.before_payload, description=gesture.description
+            )
+            if updated is not None:
+                self._current_exam = updated
+            # Also after a failed save: the controller rolled the marks back
+            # to the drag start, the canvas still shows the live position.
+            self._render_correction_annotations()
+        return EventResult.HANDLED

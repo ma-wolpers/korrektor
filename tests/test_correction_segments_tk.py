@@ -241,7 +241,7 @@ def test_after_a_failed_move_save_the_mark_is_drawn_at_its_start_again(correctio
     _drag_mark(window, "m-fail", (start[0] + 80.0, start[1] + 40.0))
 
     assert errors and "Datei gesperrt" in errors[-1]
-    drawn = window._correction_canvas.coords(window._correction_annotation_items["m-fail"])
+    drawn = window._correction_canvas.coords(window._mark_layer.items["m-fail"])
     assert drawn == pytest.approx(list(start))
 
 @FOCUS_ONLY

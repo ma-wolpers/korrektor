@@ -217,6 +217,6 @@ class MainWindowCorrectionMarkersTransformMixin:
         if updated is None:
             return False
         self._current_exam = updated
-        self._correction_selected_annotation_id = annotation.annotation_id
+        self._mark_selection.select(annotation.annotation_id)
         self._render_correction_annotations()
         return True

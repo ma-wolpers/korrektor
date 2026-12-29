@@ -65,11 +65,11 @@ def test_the_selection_module_follows_the_selected_mark(panel):
     assert all(str(button.cget("state")) == "disabled" for button in window._selection_buttons)
     assert window._correction_sync_info_var.get() == "Keine Markierung ausgewählt"
     _add_marks(window, PdfAnnotation("m1", "Anna.pdf", 1, "symbol", "✓", "#ff0000", 100, 100, task_code="1A", region_id="sup"))
-    window._correction_selected_annotation_id = "m1"
+    window._mark_selection.select("m1")
     window._render_correction_annotations()
     assert all(str(button.cget("state")) == "normal" for button in window._selection_buttons)
     assert window._correction_sync_info_var.get() == "Sync: lokal"
-    window._correction_selected_annotation_id = None
+    window._mark_selection.clear()
     window._render_correction_annotations()  # a deselection must disable them again
     assert all(str(button.cget("state")) == "disabled" for button in window._selection_buttons)
 

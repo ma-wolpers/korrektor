@@ -372,33 +372,26 @@ class UiIntentControllerAnnotationsMixin:
             rollback=_rollback,
         )
 
-    def commit_annotation_move_immediate(
-        self, *, exam: ExamProject, before_payload: dict[str, object]
+    def commit_annotation_gesture_immediate(
+        self, *, exam: ExamProject, before_payload: dict[str, object], description: str
     ) -> ExamProject | None:
-        """Persist a just-finished drag gesture, using a snapshot taken before the drag started.
+        """Persist what a finished mouse gesture changed, as one undo step.
 
-        The GUI already moved `annotation.x`/`.y` (and, for a synced,
-        non-detached annotation, every group member's position together)
-        live during the drag for immediate visual feedback - see
-        `MainWindow._on_correction_canvas_drag`, unchanged and still
-        unpersisted. `before_payload` must be the exam snapshot taken at
-        drag *start* (`MainWindow._on_correction_canvas_press`), not
-        recomputed here, since by the time this is called the in-memory
-        exam already holds the post-drag (`after`) state - recomputing
-        `before_payload = exam.to_dict()` at this point would make undo a
-        no-op (this was exactly the bug fixed in Meilenstein 0.2 for
-        `save_exam_immediate`). Called at most once per drag gesture
-        (`MainWindow._on_correction_canvas_release`), and only if the
-        position actually changed - one `HistoryAction` per drag, never one
-        per mouse-move.
+        The GUI already changed the marks live while dragging
+        (`MainWindowCorrectionGesturesMixin`). Called at most once per
+        gesture and only if something changed, never per mouse move.
 
-        A drag changes more than ``x``/``y``: dragged into another region, a
-        mark (or its whole sync group) is re-homed (``region_id``,
-        ``page_number``, possibly ``task_code``, see
-        `korrektor.core.domain.annotation_move`), and an Alt-drag sets
-        ``position_detached``. The save-failure rollback therefore restores
-        the complete mark list of the drag-start snapshot - nothing else
-        changes during a drag.
+        Args:
+            exam: The open exam with the marks as they are now.
+            before_payload: The exam when the gesture *began*. It cannot be
+                taken here: ``exam`` already holds the new state, and undo
+                would do nothing.
+            description: Name of the undo step.
+
+        A gesture changes more than ``x``/``y`` (region, page and task of a
+        re-homed group, ``position_detached`` after an Alt-drag). If saving
+        fails, the complete mark list of ``before_payload`` is restored
+        therefore - nothing else changes during a gesture.
         """
         before_annotations = ExamProject.from_dict(before_payload).pdf_annotations
 
@@ -407,7 +400,7 @@ class UiIntentControllerAnnotationsMixin:
 
         return self._save_annotation_mutation_immediate(
             exam=exam,
-            description="Markierung verschoben",
+            description=description,
             before_payload=before_payload,
             rollback=_rollback,
         )

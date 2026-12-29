@@ -1,16 +1,11 @@
 from __future__ import annotations
 
-import base64
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.core.domain.live_text import current_live_texts
 from korrektor.core.domain.mark_bounds import mark_bounds
 from korrektor.core.domain.mark_factory import clone_mark
 from korrektor.core.domain.models import PdfAnnotation
-from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark
-
-from bw_gui.runtime import ui
 
 
 @dataclass(frozen=True)
@@ -23,30 +18,7 @@ class CopiedMark:
 
 
 class MainWindowCorrectionMarkersClipboardMixin:
-    def _current_correction_annotations(self) -> list[PdfAnnotation]:
-        """Marks of the current person that belong to one of the shown segments (see `_segment_for_annotation`)."""
-        if self._current_exam is None:
-            return []
-        student = self._current_correction_student()
-        if student is None or not self._correction_segments:
-            return []
-        return [
-            item
-            for item in self._current_exam.pdf_annotations
-            if item.student_pdf == student.pdf_filename and self._segment_for_annotation(item) is not None
-        ]
-
-    def _selected_correction_annotation(self) -> PdfAnnotation | None:
-        if self._correction_selected_annotation_id is None:
-            return None
-        annotation = self._annotation_by_id(self._correction_selected_annotation_id)
-        if annotation is None:
-            return None
-
-        visible_ids = {item.annotation_id for item in self._current_correction_annotations()}
-        if annotation.annotation_id not in visible_ids:
-            return None
-        return annotation
+    """Copy, cut and paste marks (the program's own clipboard)."""
 
     def _copy_selected_correction_annotation(self) -> bool:
         """Copy the selected annotation's style/content to the local clipboard - pure UI state, no exam mutation.
@@ -133,7 +105,7 @@ class MainWindowCorrectionMarkersClipboardMixin:
         if updated is None:
             return False
         self._current_exam = updated
-        self._correction_selected_annotation_id = annotation.annotation_id
+        self._mark_selection.select(annotation.annotation_id)
         self._render_correction_annotations()
         self._status_var.set("Markierung eingefügt")
         return True
@@ -143,73 +115,3 @@ class MainWindowCorrectionMarkersClipboardMixin:
         selected = self._selected_correction_annotation()
         segment = self._segment_for_annotation(selected) if selected is not None else None
         return segment or next((item for item in self._correction_segments if item.region_id or item.holds_page_marks), None)
-
-    def _annotation_by_id(self, annotation_id: str) -> PdfAnnotation | None:
-        if self._current_exam is None:
-            return None
-        return next((item for item in self._current_exam.pdf_annotations if item.annotation_id == annotation_id), None)
-
-    def _live_preview_texts(self, annotations: list[PdfAnnotation]) -> dict[str, str]:
-        """Current texts of the shown Superposition marks (``{annotation_id: text}``), so the preview matches the export.
-
-        Only reads the points file when a shown mark has a `LiveValue`; a mark
-        whose value is missing now keeps its stored (last known) text, exactly
-        like the PDF write-back. Nothing is changed or saved here.
-        """
-        if self._controller is None or self._current_exam is None or not any(item.live_value for item in annotations):
-            return {}
-        texts = current_live_texts(self._current_exam, self._controller.load_scores_for_exam(exam=self._current_exam))
-        return {annotation_id: result.text for annotation_id, result in texts.items() if result.text is not None}
-
-    def _render_correction_annotations(self) -> None:
-        """Draw the person's marks of all shown segments, each converted through its own segment."""
-        if self._correction_canvas is None:
-            return
-        self._correction_canvas.delete("correction_annotation")
-        self._correction_annotation_items.clear()
-        self._correction_annotation_photos.clear()
-        annotations = self._current_correction_annotations()
-        visible_ids = {item.annotation_id for item in annotations}
-        if self._correction_selected_annotation_id not in visible_ids:
-            self._correction_selected_annotation_id = None
-        if not annotations:
-            self._refresh_correction_sync_info()
-            return
-
-        live_texts = self._live_preview_texts(annotations)
-        for annotation in annotations:
-            segment = self._segment_for_annotation(annotation)
-            canvas_pos = self._pdf_to_canvas_coords(annotation.x, annotation.y, segment)
-            if canvas_pos is None:
-                continue
-            canvas_x, canvas_y = canvas_pos
-            # Same pixels as the PDF stamp (mark_renderer); the image centre is the anchor point.
-            shown = annotation
-            if annotation.annotation_id in live_texts:
-                shown = replace(annotation, content=live_texts[annotation.annotation_id])
-            rendered = render_mark(MarkStyle.of(shown), segment.scale)
-            photo = ui.PhotoImage(master=self.tk_root, data=base64.b64encode(rendered.png).decode("ascii"), format="png")
-            self._correction_annotation_photos.append(photo)
-            item_id = self._correction_canvas.create_image(
-                canvas_x,
-                canvas_y,
-                image=photo,
-                anchor=ui.CENTER,
-                tags=("correction_annotation", f"annotation:{annotation.annotation_id}"),
-            )
-            self._correction_annotation_items[annotation.annotation_id] = item_id
-            if annotation.annotation_id == self._correction_selected_annotation_id:
-                bbox = self._correction_canvas.bbox(item_id)
-                if bbox is not None:
-                    self._correction_canvas.create_rectangle(
-                        bbox[0] - 4,
-                        bbox[1] - 2,
-                        bbox[2] + 4,
-                        bbox[3] + 2,
-                        outline="#f4a261",
-                        width=2,
-                        tags=("correction_annotation",),
-                    )
-                    self._correction_canvas.tag_raise(item_id)
-        # Always (not only with a selection): the module "Auswahl" must also follow a deselection.
-        self._refresh_correction_sync_info()

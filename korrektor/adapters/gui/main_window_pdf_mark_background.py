@@ -123,7 +123,7 @@ class MainWindowPdfMarkBackgroundMixin:
 
     def _pdf_sync_busy(self) -> bool:
         """Something that must not be interrupted by a write: a drag, a grab (dropdown, modal popup), a foreground write."""
-        if self._pdf_sync_foreground or self._correction_drag_annotation_id is not None:
+        if self._pdf_sync_foreground or self._mark_gesture is not None:
             return True
         try:
             return self.grab_current() is not None

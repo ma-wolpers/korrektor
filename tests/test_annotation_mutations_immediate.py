@@ -213,7 +213,7 @@ def test_recolor_annotation_immediate_is_undoable(tmp_path: Path) -> None:
     assert _reload(controller).pdf_annotations[0].color_hex == "#d62828"
 
 
-def test_commit_annotation_move_immediate_uses_drag_start_snapshot_not_current_state(tmp_path: Path) -> None:
+def test_commit_annotation_gesture_immediate_uses_drag_start_snapshot_not_current_state(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     exam.pdf_annotations = [_annotation(x=10.0, y=20.0)]
     controller._deps.exam_repository.save_exam(exam)
@@ -225,7 +225,7 @@ def test_commit_annotation_move_immediate_uses_drag_start_snapshot_not_current_s
     exam.pdf_annotations[0].x = 99.0
     exam.pdf_annotations[0].y = 88.0
 
-    updated = controller.commit_annotation_move_immediate(exam=exam, before_payload=before_payload)
+    updated = controller.commit_annotation_gesture_immediate(exam=exam, before_payload=before_payload, description="Markierung verschoben")
     assert updated is not None
     assert (updated.pdf_annotations[0].x, updated.pdf_annotations[0].y) == (99.0, 88.0)
 
@@ -248,7 +248,7 @@ def test_failed_move_commit_restores_region_page_and_task_of_a_re_homed_mark(tmp
 
     controller._deps.exam_repository.save_exam = _boom  # type: ignore[method-assign]
 
-    assert controller.commit_annotation_move_immediate(exam=exam, before_payload=before_payload) is None
+    assert controller.commit_annotation_gesture_immediate(exam=exam, before_payload=before_payload, description="Markierung verschoben") is None
     restored = exam.pdf_annotations[0]
     assert (restored.x, restored.y, restored.region_id, restored.page_number, restored.task_code) == (10.0, 20.0, "r-a", 1, "1A")
     assert controller.can_undo() is False

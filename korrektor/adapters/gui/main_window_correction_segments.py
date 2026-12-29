@@ -4,6 +4,7 @@ from pathlib import Path
 
 import fitz
 
+from korrektor.adapters.gui.main_window_correction_mark_view import NOTE_TAG
 from korrektor.adapters.gui.main_window_types import CorrectionSegment, CorrectionTemplate
 from korrektor.core.domain.annotation_move import MoveTarget
 from korrektor.core.domain.mark_bounds import point_in_box
@@ -123,19 +124,18 @@ class MainWindowCorrectionSegmentsMixin:
         image_width = (segment.clip_box[2] - segment.clip_box[0]) * segment.scale
         return min(max(canvas_x, 0.0), image_width), min(max(canvas_y, segment.y_offset), segment.y_offset + segment.height)
 
-    def _drag_target_segment(self, canvas_y: float, *, moves_whole_group: bool, is_synced: bool) -> CorrectionSegment | None:
+    def _drag_target_segment(self, canvas_y: float, current: CorrectionSegment, *, moves_whole_group: bool, is_synced: bool) -> CorrectionSegment:
         """Segment a dragged mark belongs to now: the region under the cursor, or the one it is in.
 
         The mark switches region as soon as the cursor is over another
-        region's crop (symbol and text alike). It keeps its current segment
-        (``_correction_drag_segment``) while the cursor is over a header, a
-        gap, outside every crop, or over a segment without ``region_id``.
+        region's crop (symbol and text alike). It keeps its segment
+        ``current`` while the cursor is over a header, a gap, outside every
+        crop, or over a segment without ``region_id``.
         A synced mark may only switch if its whole group moves along
         (``moves_whole_group``) and only into a Superseiten-Bereich: group
         members share one region, and "Durchdrücken" exists only there. An
         Alt-dragged or position-detached member therefore stays in its region.
         """
-        current = self._correction_drag_segment
         candidate = self._segment_at(canvas_y)
         if candidate is None or candidate == current or not candidate.region_id:
             return current
@@ -179,9 +179,7 @@ class MainWindowCorrectionSegmentsMixin:
         if self._correction_in_results_step():
             self._render_results_page()
             return
-        self._correction_canvas.delete("all")
-        self._correction_segments = []
-        self._correction_photos = []
+        self._clear_correction_canvas()
         student = self._current_correction_student()
         code, _max_points = self._selected_correction_task()
         if self._current_exam is None or student is None or code is None:
@@ -193,7 +191,8 @@ class MainWindowCorrectionSegmentsMixin:
         missing_text = f"Seite {', '.join(map(str, missing))} fehlt im Scan" if missing else ""
         if not regions:
             why = missing_text or "für diese Person gibt es keinen Bereich"
-            self._correction_canvas.create_text(12, 12, anchor=ui.NW, text=f"Aufgabe {code}: {why}.", fill="#6b7280")
+            self._correction_canvas.create_text(12, 12, anchor=ui.NW, text=f"Aufgabe {code}: {why}.", tags=(NOTE_TAG,))
+            self._color_correction_notes()
             self._correction_info_var.set(f"Aufgabe {code} | {position} | {missing_text or 'kein Bereich'}")
             self._render_correction_annotations()
             return
@@ -208,7 +207,7 @@ class MainWindowCorrectionSegmentsMixin:
                 scale = (PREVIEW_TARGET_WIDTH / max(clip.width, 1.0)) * (self._correction_zoom_percent / 100.0)
                 pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, alpha=False, annots=False)
                 header = f"Seite {region.page_number}" + (" · Einzelseite" if region.student_pdf else "")
-                self._correction_canvas.create_text(2, y + 2, anchor=ui.NW, text=header, fill="#6b7280", tags=("segment_header",))
+                self._correction_canvas.create_text(2, y + 2, anchor=ui.NW, text=header, tags=(NOTE_TAG,))
                 y += _HEADER_HEIGHT
                 photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
                 self._correction_photos.append(photo)
@@ -218,6 +217,7 @@ class MainWindowCorrectionSegmentsMixin:
                 )
                 y += pix.height + _GAP
                 width = max(width, float(pix.width))
+            self._color_correction_notes()
             self._correction_canvas.configure(scrollregion=(0, 0, width, y))
             self._render_correction_annotations()
             pages = ", ".join(str(region.page_number) for region in regions)
@@ -227,8 +227,7 @@ class MainWindowCorrectionSegmentsMixin:
                 + (f" | {missing_text}" if missing_text else "")
             )
         except Exception as exc:
-            self._correction_canvas.delete("all")
-            self._correction_segments = []
+            self._clear_correction_canvas()
             self._correction_info_var.set(f"Fehler beim Korrektur-Rendering: {exc}")
 
     def _correction_document(self, pdf_filename: str) -> fitz.Document:

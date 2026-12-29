@@ -56,7 +56,7 @@ class MainWindowCorrectionStepsMixin:
         self._cancel_supersymbol_filter()
         self._save_current_correction_score()
         self._save_current_correction_comment()
-        self._correction_selected_annotation_id = None
+        self._mark_selection.clear()
         self._show_correction_step(step)
         if step == CORRECTION_STEP_TASKS:
             self._on_correction_task_switched()

@@ -76,9 +76,8 @@ class MainWindowCorrectionCoreMixin:
         self._correction_mode_active = True
         self._correction_zoom_percent = 100
         self._refresh_correction_zoom_label()
-        self._correction_selected_annotation_id = None
-        self._correction_drag_annotation_id = None
-        self._correction_drag_offset_pdf = None
+        self._mark_selection.clear()
+        self._mark_gesture = None
         self._correction_templates = self._build_correction_templates(self._current_exam)
         self._correction_student_indices = indices
         self._correction_cursor = 0
@@ -112,12 +111,9 @@ class MainWindowCorrectionCoreMixin:
         self._correction_task_code = None
         self._correction_student_indices = []
         self._correction_cursor = 0
-        self._correction_segments = []
-        self._correction_photos = []
-        self._correction_selected_annotation_id = None
-        self._correction_drag_annotation_id = None
-        self._correction_drag_offset_pdf = None
-        self._correction_annotation_items.clear()
+        self._mark_selection.clear()
+        self._mark_gesture = None
+        self._clear_correction_canvas()
         if self._supersymbol_filter_active:
             self._supersymbol_filter_active = False
             self._supersymbol_matched_student_ids = []
@@ -143,7 +139,7 @@ class MainWindowCorrectionCoreMixin:
 
     def _on_correction_task_switched(self) -> None:
         """A new current task: drop stale Supersymbol state, reload points/comment, re-render all its regions."""
-        self._correction_selected_annotation_id = None
+        self._mark_selection.clear()
         self._cancel_supersymbol_filter()
         self._refresh_supersymbol_scope_choices(self._current_correction_template())
         self._refresh_correction_task_meta(load_saved_points=True)

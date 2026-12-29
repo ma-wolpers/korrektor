@@ -135,10 +135,10 @@ def test_a_drag_pauses_and_a_failing_pdf_is_not_retried_until_it_changes(sync_wi
     window._pdf_sync_step()
     clock.now += IDLE_SECONDS + 1
 
-    monkeypatch.setattr(window, "_correction_drag_annotation_id", "m-Alice")
+    monkeypatch.setattr(window, "_mark_gesture", object())
     window._pdf_sync_step()
     assert not pdf_has_marker_stamps(folder / "Alice.pdf")
-    monkeypatch.setattr(window, "_correction_drag_annotation_id", None)
+    monkeypatch.setattr(window, "_mark_gesture", None)
 
     attempts: list[str] = []
     real_write = window._write_pdf_marks

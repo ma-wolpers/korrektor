@@ -113,7 +113,7 @@ class MainWindowViewTransitionsMixin:
         self._close_extra_popup()
         self._clear_reading_page()
         if hasattr(self, "_correction_canvas"):
-            self._correction_canvas.delete("all")
+            self._clear_correction_canvas()
         self._active_region_var.set("-")
         self._show_task_specs_in_editor([])
         self._refresh_region_editor()

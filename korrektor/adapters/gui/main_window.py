@@ -29,6 +29,8 @@ from korrektor.adapters.gui.main_window_pdf_mark_sync import MainWindowPdfMarkSy
 from korrektor.adapters.gui.main_window_pdf_mark_background import MainWindowPdfMarkBackgroundMixin
 from korrektor.adapters.gui.main_window_correction_markers_clipboard import MainWindowCorrectionMarkersClipboardMixin
 from korrektor.adapters.gui.main_window_correction_markers_transform import MainWindowCorrectionMarkersTransformMixin
+from korrektor.adapters.gui.main_window_correction_gestures import MainWindowCorrectionGesturesMixin
+from korrektor.adapters.gui.main_window_correction_mark_view import MainWindowCorrectionMarkViewMixin
 from korrektor.adapters.gui.main_window_correction_markers import MainWindowCorrectionMarkersMixin
 from korrektor.adapters.gui.main_window_correction_marker_palette import MainWindowCorrectionMarkerPaletteMixin
 from korrektor.adapters.gui.main_window_correction_sync import MainWindowCorrectionSyncMixin
@@ -115,6 +117,8 @@ class MainWindow(
     MainWindowPdfMarkBackgroundMixin,
     MainWindowCorrectionMarkersClipboardMixin,
     MainWindowCorrectionMarkersTransformMixin,
+    MainWindowCorrectionGesturesMixin,
+    MainWindowCorrectionMarkViewMixin,
     MainWindowCorrectionMarkersMixin,
     MainWindowCorrectionMarkerPaletteMixin,
     MainWindowCorrectionSyncMixin,

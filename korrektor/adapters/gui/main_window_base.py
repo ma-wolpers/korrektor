@@ -12,10 +12,12 @@ from korrektor.infrastructure.imaging.mark_reading_run import Place
 from korrektor.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
 from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
+from korrektor.adapters.gui.main_window_correction_gestures import MarkGesture
 from korrektor.adapters.gui.main_window_correction_markers_clipboard import CopiedMark
 from korrektor.adapters.gui.main_window_region_gestures import DrawGesture, MoveGesture
 from korrektor.adapters.gui.main_window_appearance import KORREKTOR_DEFAULT_THEME
 from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
+from korrektor.adapters.gui.mark_selection import MarkSelection
 from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.view_models import ExamOverviewRow
@@ -141,12 +143,9 @@ class MainWindowBase(BwBaseWindow):
         self._correction_templates: dict[str, CorrectionTemplate] = {}
         self._correction_task_items: list[tuple[str, float]] = []
         self._correction_task_code: str | None = None
-        self._correction_photo: ui.PhotoImage | None = None
         self._correction_zoom_percent = 100
         self._correction_comment_entry: widgets.Entry | None = None
         self._correction_marker_tool_key = "check"
-        # Tk PhotoImages of the drawn marks; Tk shows an image only while Python holds a reference.
-        self._correction_annotation_photos: list[ui.PhotoImage] = []
         self._supersymbol_filter_active = False
         self._supersymbol_matched_student_ids: list[str] = []
         # Korrektur-Schritt (main_window_correction_steps.py) and the page shown in Schritt 2.
@@ -161,17 +160,12 @@ class MainWindowBase(BwBaseWindow):
         self._retention = dict(settings.retention)  # raw; read by stammbuch
         self._export_open_after = settings.export_open_after  # raw; normalized by bw-gui on apply
         self._export_locked_target_policy = settings.export_locked_target_policy
-        self._correction_selected_annotation_id: str | None = None
-        self._correction_drag_annotation_id: str | None = None
-        self._correction_drag_offset_pdf: tuple[float, float] | None = None
-        self._correction_drag_alt_override = False
-        self._correction_drag_before_payload: dict[str, object] | None = None
-        self._correction_drag_moved = False
-        self._correction_annotation_items: dict[str, int] = {}
+        self._mark_selection = MarkSelection()
+        self._mark_gesture: MarkGesture | None = None  # what the held mouse button does (main_window_correction_gestures)
+        self._correction_live_texts: dict[str, str] = {}  # current texts of the shown inserted values, by mark id
         # Task-centric correction: one segment per region of the current task (stacked).
         self._correction_segments: list = []
-        self._correction_photos: list = []
-        self._correction_drag_segment = None
+        self._correction_photos: list = []  # page images; Tk shows an image only while Python holds a reference
         self._annotation_clipboard: CopiedMark | None = None
         self._correction_finished_check: Switch | None = None
         self._correction_finished_all_check: Switch | None = None

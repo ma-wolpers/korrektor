@@ -205,7 +205,7 @@ class MainWindowCorrectionNavigationMixin:
         direction = -1 if cursor < self._correction_cursor else 1  # before wrapping: -1 → back, n → forward
         self._correction_cursor = cursor % len(self._correction_student_indices)
         self._student_cursor = self._correction_student_indices[self._correction_cursor]
-        self._correction_selected_annotation_id = None
+        self._mark_selection.clear()
         self._refresh_active_student_label()
         self._refresh_correction_task_meta(load_saved_points=True)
         self._render_correction_preview()

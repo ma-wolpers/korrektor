@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Geste, Auswahl und Treffer sind eigene Objekte (2026-12-29, Plan „Markierungswerkzeug“ Schritt 6).** Passungs-Check: Die Mausgeste kannte nur Verschieben und lag in sieben `_correction_drag_*`-Feldern, die Auswahl war eine ID an 15 Stellen, und Treffer kamen von Tk. Anfasser, Linienziehen und Mehrfachauswahl hätten überall Sonderfälle gebraucht.
+  - Neu: `mark_layer.py`, `mark_selection.py`, `main_window_correction_gestures.py`, `main_window_correction_mark_view.py`. `commit_annotation_move_immediate` heißt `commit_annotation_gesture_immediate` und bekommt den Namen des Undo-Schritts.
+  - Treffer liegen jetzt im gedrehten Kasten (`OrientedBox.contains` aus bw-gui) statt im geraden Rechteck um das Bild. Abweichung vom Plan: `core/domain/mark_hit.py` gibt es noch nicht, weil es für Zeichen und Linien nur diese Funktion kopiert hätte. Es kommt mit den Formen, die eine eigene Regel brauchen (Rand, Freihandstrich).
+  - Der Kern importiert weiterhin nichts aus bw-gui, die Kastenrechnung liegt deshalb in der GUI-Schicht.
+  - Beim Ziehen werden nur noch die betroffenen Markierungen angefasst, nicht mehr alle gelöscht und neu gezeichnet. Rahmen und graue Hinweistexte nehmen die Farben des Themes statt fester Werte.
+  - Tests: Zugriffspfade in sechs Dateien nachgezogen, Aussagen unverändert. Ausnahme ist der Rahmentest in `test_correction_mark_geometry_tk.py`: Der Rahmen kommt jetzt aus bw-gui, geprüft wird, dass er das Bild umschließt.
 - **Vorschau skaliert Texte aus vier festen Größen (2026-12-29, Plan „Markierungswerkzeug“ Schritt 5).** Vorarbeit für die Anfasser: matplotlib braucht je neuer Schriftgröße 0,2 s und mehr, beim Ziehen an einer Ecke wäre das ein Ruckeln. Die Vorschau setzt Texte deshalb nur in 12, 24, 48 und 96 pt und verkleinert sie; die PDF wird immer in der genauen Größe gesetzt und bleibt pixelgleich.
   - Dabei gefunden: matplotlib rundet Buchstabenbreiten je Schriftgröße auf ganze Pixel. Ein Text ist in der Vorschau deshalb bis zu 1,5 % breiter oder schmaler als in der PDF, bei gleicher Mitte (`GRENZE(vorschau-text)`).
   - Markierungen mit `geometry` landen nicht im Bildspeicher der Stufe 1, weil beim Ziehen jede Zwischenlänge ein eigenes Bild in 600 dpi wäre. `RenderedMark.unturned_px` nennt die Maße vor dem Drehen, die Rahmen und Trefferregel brauchen.

@@ -29,6 +29,8 @@ class MainWindowThemeMixin:
                     theme_canvas(canvas, tk)
                 except Exception:
                     pass
+        if getattr(self, "_correction_canvas", None) is not None:
+            self._color_correction_notes()
         if self._extra_popup_preview is not None:
             try:
                 theme_canvas(self._extra_popup_preview.canvas, tk)

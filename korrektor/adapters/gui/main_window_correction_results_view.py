@@ -75,7 +75,7 @@ class MainWindowCorrectionResultsViewMixin:
         if not self._correction_in_results_step():
             return
         self._results_page = page
-        self._correction_selected_annotation_id = None
+        self._mark_selection.clear()
         self._render_correction_preview()
         self._refresh_correction_nav_dropdowns()
 
@@ -94,9 +94,7 @@ class MainWindowCorrectionResultsViewMixin:
     def _render_results_page(self) -> None:
         """Render the shown page as one page segment and draw the person's Seitenmarken on it."""
         canvas = self._correction_canvas
-        canvas.delete("all")
-        self._correction_segments = []
-        self._correction_photos = []
+        self._clear_correction_canvas()
         student = self._current_correction_student()
         if self._current_exam is None or student is None:
             self._correction_info_var.set("Ergebnisse: keine Daten")

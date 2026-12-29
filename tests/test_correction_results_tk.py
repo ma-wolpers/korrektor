@@ -90,7 +90,7 @@ def test_a_click_on_the_superseite_inserts_for_everyone_outside_any_region_and_o
     assert all(m.page_level and m.region_id == "" and (m.x, m.y) == pytest.approx((500.0, 700.0), abs=0.5) for m in marks)
     assert len({m.sync_group_id for m in marks}) == 1
     anna_mark = next(m for m in marks if m.student_pdf == "Anna.pdf")
-    assert anna_mark.annotation_id in window._correction_annotation_items
+    assert anna_mark.annotation_id in window._mark_layer.items
 
     window._switch_correction_step("tasks")
     settle(window)
