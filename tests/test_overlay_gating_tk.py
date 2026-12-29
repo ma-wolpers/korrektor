@@ -23,6 +23,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from bw_gui.contracts.hsm import ESCAPE_CLOSE_POPUP
 from bw_gui.dialogs import ScrollablePopupWindow
 from bw_gui.menu.custom_menu_bar import CustomMenuBar
 from bw_gui.menu.menu_types import MenuItem
@@ -31,6 +32,7 @@ from bw_gui.runtime.overlay_stack import unregistered_visible_toplevels
 from bw_gui.testing.tk_root import create_tk_root
 from bw_gui.widgets import HoverTooltip
 
+from korrektor.adapters.gui.main_window_dispatch import MainWindowDispatchMixin
 from korrektor.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
 
 
@@ -147,6 +149,31 @@ def scene(root):
         except tkinter.TclError:
             pass
     root.update()
+
+
+def test_escape_closes_a_popup_the_way_its_owner_does(root):
+    """Escape im Hauptfenster übergeht die Rückfrage eines Popups nicht (bw-gui ``close_topmost``)."""
+    answers = [False, True]
+    popup = ScrollablePopupWindow(
+        root,
+        title="Popup",
+        geometry="200x120",
+        minsize=(80, 60),
+        request_close_confirmation=lambda: answers.pop(0),
+    )
+    host = SimpleNamespace(
+        root=root,
+        _hsm_contract=SimpleNamespace(resolve_escape_action=lambda **state: ESCAPE_CLOSE_POPUP),
+        _correction_mode_active=False,
+        _reading_active=False,
+        _extra_mode_active=False,
+        _active_view="overview",
+        _current_exam=None,
+    )
+    MainWindowDispatchMixin._on_escape(host, None)
+    assert popup.winfo_exists()
+    MainWindowDispatchMixin._on_escape(host, None)
+    assert not popup.winfo_exists() and topmost_window(root) is None
 
 
 def test_nothing_open(scene):

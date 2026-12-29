@@ -5,18 +5,20 @@ from korrektor.core.domain.models import StudentExam
 from bw_gui.contracts.hsm import ESCAPE_CLOSE_POPUP, ESCAPE_EXIT_INLINE_EDITOR, ESCAPE_POP_PARENT
 
 from bw_gui.contracts.events import EventResult
-from bw_gui.runtime import topmost_window, ui, widgets
+from bw_gui.runtime import close_topmost, topmost_window, ui, widgets
 
 
 class MainWindowDispatchMixin:
     def _on_escape(self, _event: object) -> None:
         """Resolve one Escape press via the HSM contract: close popup, leave an inline
-        editor/active mode (reading, extra, naming, correction), or pop back to the overview."""
+        editor/active mode (reading, extra, naming, correction), or pop back to the overview.
+
+        A popup is closed the way its owner registered it (bw-gui ``close_topmost``), so a
+        window with unsaved input still asks.
+        """
         widget = self.root.focus_get()
-        # Juengster Overlay-Eintrag mit Toplevel ausser TRANSIENT (frueher PopupPolicyRegistry.active_popup()).
-        popup = topmost_window(self.root)
         action = self._hsm_contract.resolve_escape_action(
-            has_popup=popup is not None,
+            has_popup=topmost_window(self.root) is not None,
             has_inline_editor=isinstance(widget, (ui.Entry, widgets.Entry))
             or self._correction_mode_active
             or self._reading_active
@@ -26,12 +28,8 @@ class MainWindowDispatchMixin:
         )
 
         if action == ESCAPE_CLOSE_POPUP:
-            if popup is not None:
-                try:
-                    popup.destroy()  # beendet auch die Overlay-Anmeldung
-                except Exception:
-                    pass
-                return
+            close_topmost(self.root)
+            return
 
         if action == ESCAPE_EXIT_INLINE_EDITOR:
             if isinstance(widget, (ui.Entry, widgets.Entry)):

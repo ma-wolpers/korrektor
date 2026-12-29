@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **Escape schließt Pop-ups über ihren Besitzer (2026-12-29, Plan „Markierungswerkzeug“ Schritt 9a).** `_on_escape` nutzt bw-guis `close_topmost` statt `popup.destroy()`. Damit bleibt die Rückfrage eines Fensters mit ungespeicherten Eingaben gewahrt, und das kommende Kontextmenü und die Vorschlagsliste erfahren vom Schließen. Im Alltag sichtbar ist nichts, weil diese Fenster Escape selbst bekommen. Kein CHANGELOG-Eintrag. Test: `test_escape_closes_a_popup_the_way_its_owner_does`.
 - **Text direkt auf der Seite (2026-12-29, Plan „Markierungswerkzeug“ Schritt 8).** Neu: `main_window_correction_text_edit.py`, `core/domain/mark_tools.py`. Ein Text ist kein Symbol; statt eines Schein-Symbols im Katalog arbeiten Palette, Tasten und Leinwand jetzt mit Werkzeugen, die für Symbole aus dem Katalog abgeleitet sind.
   - Entfallen (Nutzerentscheidung): Knopf „Einfügen“ neben dem Kommentar mit `_insert_current_comment_into_preview_center` und `_nearest_segment_point`. Der Hinweis auf unlesbare Formeln steht in der Statuszeile statt in einem Fenster.
   - Punkte und Kommentar wurden an vier Stellen einzeln gespeichert; alle gehen jetzt über `_commit_points_if_possible`, das auch offenen Text und laufende Geste abschließt.
