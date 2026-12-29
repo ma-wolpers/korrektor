@@ -10,9 +10,13 @@ renderer, never here.
 Lines (`LINE_SHAPES`) are drawn level and as long as their mark says (`LineExtent`); their
 thickness follows the em (A+/A−), never their length:
 
-* ``strike``         - straight line
+* ``strike``, ``underline`` - straight line
+* ``bracket``        - curly bracket, ends up and tip down; a longer one has longer straight parts
 * ``wavy``           - sine wave (underline for form errors); a longer one has more waves, not wider ones
 * ``arrow_straight`` - arrow pointing right; a longer one has a longer shaft, the head stays
+
+Shapes with their own width and height (`BOX_SHAPES`, `BoxExtent`) fill exactly that box, their
+line lies inside it: ``frame``, ``circle`` (an ellipse) and ``highlight`` (filled, no line).
 
 All other shapes (`DRAWN_SHAPES`, unrotated, with their size in em):
 
@@ -55,7 +59,7 @@ def crop_to_ink(image: Image.Image, padding_px: int) -> Image.Image:
     return padded
 
 
-def _stroke(em: float) -> int:
+def stroke_width(em: float) -> int:
     """Line width for drawn shapes: about a bold glyph's stem (0.09 em), at least 2 px."""
     return max(2, round(em * 0.09))
 
@@ -80,7 +84,7 @@ def _arrow_head(draw: ImageDraw.ImageDraw, tip: tuple[float, float], direction: 
 def draw_strike(em: float, color: Color, length_em: float) -> Image.Image:
     """Level straight line."""
     image, draw = _new(length_em + 0.2, 0.4, em)
-    draw.line([(0.1 * em, 0.2 * em), ((0.1 + length_em) * em, 0.2 * em)], fill=color, width=_stroke(em))
+    draw.line([(0.1 * em, 0.2 * em), ((0.1 + length_em) * em, 0.2 * em)], fill=color, width=stroke_width(em))
     return image
 
 
@@ -93,7 +97,24 @@ def draw_wavy(em: float, color: Color, length_em: float) -> Image.Image:
         (0.1 * em + length_em * em * i / steps, 0.3 * em + 0.12 * em * math.sin(2 * math.pi * waves * i / steps))
         for i in range(steps + 1)
     ]
-    draw.line(points, fill=color, width=_stroke(em), joint="curve")
+    draw.line(points, fill=color, width=stroke_width(em), joint="curve")
+    return image
+
+
+def draw_bracket(em: float, color: Color, length_em: float) -> Image.Image:
+    """Level curly bracket: both ends bend up, the tip in the middle points down, equally far.
+
+    So the straight parts lie in the middle of the image, exactly between the points
+    where the line begins and ends.
+    """
+    depth = 0.24
+    image, draw = _new(length_em + 0.2, 2 * depth + 0.2, em)
+    bend = min(depth, length_em / 4.0)
+    turns = [math.pi / 2.0 * step / 12 for step in range(13)]
+    left = [(bend * (1.0 - math.cos(turn)), -depth * (1.0 - math.sin(turn))) for turn in turns]
+    left += [(length_em / 2.0 - bend * (1.0 - math.sin(turn)), depth * (1.0 - math.cos(turn))) for turn in turns]
+    points = left + [(length_em - x, y) for x, y in reversed(left)]
+    draw.line([((0.1 + x) * em, (0.1 + depth + y) * em) for x, y in points], fill=color, width=stroke_width(em), joint="curve")
     return image
 
 
@@ -102,7 +123,7 @@ def draw_arrow_straight(em: float, color: Color, length_em: float) -> Image.Imag
     image, draw = _new(length_em + 0.2, 0.7, em)
     shaft_end = length_em - 0.25  # 0.1 em margin + length - 0.35 em inside the head
     if shaft_end > 0.1:
-        draw.line([(0.1 * em, 0.35 * em), (shaft_end * em, 0.35 * em)], fill=color, width=_stroke(em))
+        draw.line([(0.1 * em, 0.35 * em), (shaft_end * em, 0.35 * em)], fill=color, width=stroke_width(em))
     _arrow_head(draw, ((0.1 + length_em) * em, 0.35 * em), (1.0, 0.0), em, color)
     return image
 
@@ -111,16 +132,16 @@ def draw_arrow_curved(em: float, color: Color, _font_path: str) -> Image.Image:
     """Arc from the left over the top to the right, head pointing down (like ↷), ~1.1 × 0.75 em."""
     image, draw = _new(1.4, 1.3, em)
     left, top, right, bottom = 0.1 * em, 0.1 * em, 1.2 * em, 1.2 * em
-    draw.arc([left, top, right, bottom], start=180, end=355, fill=color, width=_stroke(em))
+    draw.arc([left, top, right, bottom], start=180, end=355, fill=color, width=stroke_width(em))
     center_y = (top + bottom) / 2.0
-    _arrow_head(draw, (right - _stroke(em) / 2.0, center_y + 0.3 * em), (0.0, 1.0), em, color)
+    _arrow_head(draw, (right - stroke_width(em) / 2.0, center_y + 0.3 * em), (0.0, 1.0), em, color)
     return image
 
 
 def draw_jargon(em: float, color: Color, _font_path: str) -> Image.Image:
     """Empty speech bubble, tail at the bottom left, ~1.1 × 0.75 em."""
     image, draw = _new(1.3, 0.95, em)
-    width = _stroke(em)
+    width = stroke_width(em)
     bottom = 0.62 * em
     draw.rounded_rectangle([0.05 * em, 0.05 * em, 1.2 * em, bottom], radius=0.18 * em, outline=color, width=width)
     draw.rectangle([0.28 * em, bottom - width, 0.55 * em, bottom + 1], fill=TRANSPARENT)
@@ -213,8 +234,44 @@ def draw_combo(
     return image
 
 
+def _box(width: int, height: int) -> tuple[Image.Image, ImageDraw.ImageDraw, tuple[int, int, int, int]]:
+    """Transparent drawing surface of exactly this size, and the box of its outermost pixels."""
+    image = Image.new("RGBA", (max(1, width), max(1, height)), TRANSPARENT)
+    return image, ImageDraw.Draw(image), (0, 0, image.width - 1, image.height - 1)
+
+
+def draw_frame(width: int, height: int, line: int, color: Color) -> Image.Image:
+    """Rectangle with slightly rounded corners."""
+    image, draw, box = _box(width, height)
+    draw.rounded_rectangle(box, radius=min(1.5 * line, width / 2.0, height / 2.0), outline=color, width=line)
+    return image
+
+
+def draw_circle(width: int, height: int, line: int, color: Color) -> Image.Image:
+    """Ellipse that touches all four sides."""
+    image, draw, box = _box(width, height)
+    draw.ellipse(box, outline=color, width=line)
+    return image
+
+
+def draw_highlight(width: int, height: int, _line: int, color: Color) -> Image.Image:
+    """Filled area with rounded ends, like the stroke of a highlighter."""
+    image, draw, box = _box(width, height)
+    draw.rounded_rectangle(box, radius=0.2 * min(width, height), fill=color)
+    return image
+
+
+BOX_SHAPES: dict[str, Callable[[int, int, int, Color], Image.Image]] = {
+    "frame": draw_frame,
+    "circle": draw_circle,
+    "highlight": draw_highlight,
+}
+"""``draw(width, height, line width, colour)`` in pixels for symbols with `Resize.BOX`."""
+
 LINE_SHAPES: dict[str, Callable[[float, Color, float], Image.Image]] = {
     "strike": draw_strike,
+    "underline": draw_strike,
+    "bracket": draw_bracket,
     "wavy": draw_wavy,
     "arrow_straight": draw_arrow_straight,
 }

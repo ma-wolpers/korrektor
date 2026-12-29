@@ -21,18 +21,24 @@ a shape from ``korrektor/infrastructure/rendering/mark_shapes.py`` (keyed by ``k
 former on-screen ✗ (glyphs differ in size within and between fonts - see ``mark_fonts``);
 measured, see ``tests/test_mark_renderer.py::test_symbols_have_the_former_on_screen_size``.
 ``combo_gap_em`` is the ink-to-ink gap of a ``"combo"`` (negative = slight overlap).
-``description`` explains the symbol to students (``DESCRIPTIONS``; shown in the evaluation's
-symbol overview and in the exported symbol legend).
+``description`` explains the symbol to students (``DESCRIPTIONS``). Only a sign with one fixed
+meaning has one, and only those appear in the evaluation's symbol overview and in the exported
+symbol legend (`symbol_usage`): what a frame, a line or a plain arrow says depends on where it is.
 
 ``resize`` says what the user can drag besides the size (`Resize`); ``default_width_em``,
 ``default_height_em`` and ``default_rotation_deg`` are the extent and angle of a mark that is
 placed with a plain click (`mark_geometry.geometry_for`, `new_mark`).
+
+``highlights`` marks the highlighter: it is drawn in a light tint that multiplies with the page
+and lies below every other mark (`is_highlight`, `mark_order.bottom_to_top`).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import StrEnum
+
+from korrektor.core.domain.mark_kinds import MarkKind
 
 
 class Resize(StrEnum):
@@ -62,6 +68,7 @@ class MarkSymbol:
     default_width_em: float = 0.0
     default_height_em: float = 0.0
     default_rotation_deg: float = 0.0
+    highlights: bool = False
 
 
 _PALETTE: tuple[MarkSymbol, ...] = (
@@ -90,9 +97,16 @@ _PALETTE: tuple[MarkSymbol, ...] = (
     MarkSymbol("sad", "sym:sad", "Traurig", "U", "drawn", 0.79),
     MarkSymbol("shocked", "sym:shocked", "Schockiert", "o", "drawn", 0.79),
     MarkSymbol("heart", "sym:heart", "Herz", "H", "drawn", 0.79),
+    MarkSymbol("highlight", "sym:highlight", "Textmarker", "m", "drawn", resize=Resize.BOX, default_width_em=5.0, default_height_em=1.2, highlights=True),
+    MarkSymbol("frame", "sym:frame", "Rahmen", "R", "drawn", resize=Resize.BOX, default_width_em=4.0, default_height_em=1.6),
+    MarkSymbol("circle", "sym:circle", "Kreis", "K", "drawn", resize=Resize.BOX, default_width_em=2.0, default_height_em=2.0),
+    MarkSymbol("underline", "sym:underline", "Unterstreichen", "D", "drawn", resize=Resize.LENGTH, default_width_em=2.4),
+    # Drawn level with its ends up; drawn from top to bottom it is a "{" in the left margin.
+    MarkSymbol("bracket", "sym:bracket", "Randklammer", "c", "drawn", resize=Resize.LENGTH, default_width_em=3.0, default_rotation_deg=270.0),
 )
 
-# What each symbol means, for students (symbol overview and symbol legend export).
+# What a sign with a fixed meaning says, for students (symbol overview and symbol legend export).
+# Not here (user decision 2026-12-29): strokes, frames and arrows that only point somewhere.
 DESCRIPTIONS: dict[str, str] = {
     "check": "Dieser Schritt ist richtig.",
     "wrong": "Hier ist ein Fehler.",
@@ -106,10 +120,7 @@ DESCRIPTIONS: dict[str, str] = {
     "gap": "Ein Schritt, eine Begründung oder eine Angabe fehlt.",
     "useless": "Die Aussage stimmt, bringt die Lösung aber nicht weiter.",
     "jargon": "Hier fehlt der Fachbegriff oder eine fachlich genaue Formulierung.",
-    "arrow_curved": "Bezieht sich auf die Stelle, auf die der Pfeil zeigt.",
-    "arrow_straight": "Zeigt auf die gemeinte Stelle oder die richtige Position.",
     "example": "Ein Beispiel ist keine Begründung und kein Beweis für den allgemeinen Fall.",
-    "strike": "Gestrichen – gehört nicht dazu oder ist falsch.",
     "wavy": "Formaler Fehler: Schreibweise, Notation oder Form stimmt nicht.",
     "smile": "Schön gemacht!",
     "sad": "Schade – hier wäre mehr drin gewesen.",
@@ -117,11 +128,17 @@ DESCRIPTIONS: dict[str, str] = {
     "heart": "Besonders gelungen!",
 }
 
-MARK_SYMBOLS: tuple[MarkSymbol, ...] = tuple(replace(symbol, description=DESCRIPTIONS[symbol.key]) for symbol in _PALETTE)
+MARK_SYMBOLS: tuple[MarkSymbol, ...] = tuple(replace(symbol, description=DESCRIPTIONS.get(symbol.key, "")) for symbol in _PALETTE)
 
 SYMBOL_BY_KEY: dict[str, MarkSymbol] = {symbol.key: symbol for symbol in MARK_SYMBOLS}
 SYMBOL_BY_CONTENT: dict[str, MarkSymbol] = {symbol.content: symbol for symbol in MARK_SYMBOLS}
 DEFAULT_SYMBOL_KEY = "check"
+
+
+def is_highlight(kind: str, content: str) -> bool:
+    """True for a highlighter mark (``kind`` is a `MarkKind` or the raw ``annotation_type``)."""
+    symbol = SYMBOL_BY_CONTENT.get(content) if kind == MarkKind.SYMBOL else None
+    return symbol is not None and symbol.highlights
 
 
 def default_rotation_deg(content: str) -> float:

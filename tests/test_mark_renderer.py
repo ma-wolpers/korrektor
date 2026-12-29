@@ -152,6 +152,8 @@ def test_symbols_have_the_former_on_screen_size(symbol):
     Former symbols match their own former height; new compact symbols match the former ✗.
     Long shapes (straight arrow, strike, wave) are sized by length and only bounded.
     """
+    if symbol.key in {"highlight", "frame", "circle", "underline", "bracket"}:
+        return  # never had a former size; how large they are is dragged (test_mark_shapes)
     height = _red_ink_height(render_mark_image(MarkStyle.of_symbol(symbol.content, "#d62828", 20.0), 4.0))
     if symbol.key in {"arrow_straight", "strike", "wavy"}:
         assert 0.3 * _FORMER_X_HEIGHT_PX <= height <= 1.2 * _FORMER_X_HEIGHT_PX

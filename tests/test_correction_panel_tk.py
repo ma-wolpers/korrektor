@@ -50,10 +50,10 @@ def test_steps_show_their_modules_and_the_layout_change_is_stored(panel):
     window._switch_correction_step(CORRECTION_STEP_RESULTS)
     settle(window)
     assert _mapped(window, "grade", "supersymbol", "results") == [False, False, True]
-    assert not window._marker_palette_grid.winfo_ismapped()
+    assert not window._marker_palette.winfo_ismapped()
     window._switch_correction_step(CORRECTION_STEP_TASKS)
     settle(window)
-    assert _mapped(window, "grade", "results") == [True, False] and window._marker_palette_grid.winfo_ismapped()
+    assert _mapped(window, "grade", "results") == [True, False] and window._marker_palette.winfo_ismapped()
 
     column.select_layout(LAYOUT_COLUMNS)
     stored = window.deps.settings_repository.load()

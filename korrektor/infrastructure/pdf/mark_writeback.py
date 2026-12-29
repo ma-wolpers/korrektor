@@ -16,6 +16,7 @@ from pathlib import Path
 import fitz
 
 from korrektor.core.domain.mark_bounds import RegionBox, mark_is_inside
+from korrektor.core.domain.mark_order import bottom_to_top
 from korrektor.core.domain.models import PdfAnnotation, StudentExam
 from korrektor.infrastructure.pdf.mark_stamps import MARKER_SUBJECT_PREFIX, add_mark_stamp, remove_marker_stamps
 from korrektor.infrastructure.pdf.pdf_document_writer import rewrite_pdf_atomically
@@ -41,7 +42,7 @@ def write_marks_into_pdf(
         outside.clear()
         for page_index in range(document.page_count):
             remove_marker_stamps(document.load_page(page_index))
-        for annotation in annotations:
+        for annotation in bottom_to_top(annotations):
             try:
                 page = student_page(document, student, annotation.page_number)
             except ValueError:

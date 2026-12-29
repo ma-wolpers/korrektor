@@ -1,4 +1,4 @@
-"""Grips of the selected mark: size, length, angle, mirroring - and drawing a line from A to B.
+"""Grips of the selected mark: size, extent, angle, mirroring - and drawing a line or a shape from A to B.
 
 The frame and the arithmetic come from bw-gui (``TransformFrame``, ``oriented_box.dragged``);
 here a changed box becomes a mark's data again:
@@ -6,6 +6,9 @@ here a changed box becomes a mark's data again:
 ==================  =====================================================================
 corner              ``font_size`` (whole mark, proportions stay)
 end of a line       ``geometry`` (length) and ``rotation_deg``; the line width stays
+corner or edge of   ``geometry`` (width and height); the line width stays
+a frame, circle or
+highlighter
 turning point       ``rotation_deg``, in 15° steps, freely with Shift
 mirror arrows       the same command as the buttons in "Auswahl"
 ==================  =====================================================================
@@ -20,24 +23,28 @@ import math
 
 from korrektor.adapters.gui.mark_gesture import Point, TransformMark
 from korrektor.core.domain.annotation_move import move_annotations
-from korrektor.core.domain.mark_geometry import LineExtent
+from korrektor.core.domain.mark_geometry import BoxExtent, LineExtent
 from korrektor.core.domain.mark_kinds import MarkKind
+from korrektor.core.domain.mark_symbols import Resize
+from korrektor.core.domain.mark_tools import MarkTool
 from korrektor.core.domain.mark_transform import clamp_mark_size, flipped_horizontally, flipped_vertically, snap_rotation_deg, wrap_rotation_deg
 from korrektor.core.domain.models import PdfAnnotation
 
 from bw_gui.contracts.oriented_box import Grip, GripKind, OrientedBox, dragged, scaled_by
-from bw_gui.widgets import corner_grips, end_grips
+from bw_gui.widgets import corner_grips, end_grips, stretch_grips
 
 LINE_SNAP_DEG = 3.0
 """A line that is this close to level or upright becomes exactly that (not with Shift)."""
-MIN_LINE_LENGTH_PT = 6.0
-MIN_LINE_DRAG_PX = 5.0
-"""Shorter ways are a click: the line is set in its standard length."""
+MIN_EXTENT_PT = 6.0
+"""Shortest line and smallest side of a shape."""
+MIN_DRAWING_WAY_PX = 5.0
+"""Shorter ways are a click: the line or shape is set in its standard size."""
 
 _FLIPS = {GripKind.FLIP_HORIZONTAL: flipped_horizontally, GripKind.FLIP_VERTICAL: flipped_vertically}
 _DESCRIPTIONS = {
     GripKind.SCALE: "Markierungsgröße geändert",
     GripKind.END: "Linie geändert",
+    GripKind.STRETCH: "Form geändert",
     GripKind.ROTATE: "Markierung gedreht",
 }
 
@@ -53,6 +60,8 @@ class MainWindowCorrectionMarkGripsMixin:
             self._mark_frame.hide()
         elif isinstance(annotation.geometry, LineExtent):
             self._mark_frame.show(box, end_grips(), rotate=False)
+        elif isinstance(annotation.geometry, BoxExtent):
+            self._mark_frame.show(box, stretch_grips())
         else:
             self._mark_frame.show(box, corner_grips(), flips=annotation.annotation_type != MarkKind.TEXT)
 
@@ -77,9 +86,9 @@ class MainWindowCorrectionMarkGripsMixin:
         )
         return True
 
-    def _begin_line(self, canvas_x: float, canvas_y: float, content: str) -> bool:
-        """Start drawing the line ``content`` at a canvas position; ``False`` beside every region."""
-        pending = self._new_annotation_at(canvas_x, canvas_y, MarkKind.SYMBOL, content)
+    def _begin_drawing(self, canvas_x: float, canvas_y: float, tool: MarkTool) -> bool:
+        """Start drawing a line or shape at a canvas position; ``False`` beside every region."""
+        pending = self._new_annotation_at(canvas_x, canvas_y, tool.kind, tool.content)
         if pending is None or self._current_exam is None:
             return False
         segment = self._segment_for_annotation(pending)
@@ -88,9 +97,9 @@ class MainWindowCorrectionMarkGripsMixin:
             segment=segment,
             before_payload=self._current_exam.to_dict(),
             description="Markierung gesetzt",
-            grip=Grip(GripKind.END, 1),
+            grip=Grip(GripKind.END, 1) if tool.resize is Resize.LENGTH else Grip(GripKind.STRETCH, 1, 1),
             grab=(canvas_x, canvas_y),
-            box=OrientedBox(*self._pdf_to_canvas_coords(pending.x, pending.y, segment), 0.0, 1.0),
+            box=OrientedBox(*self._pdf_to_canvas_coords(pending.x, pending.y, segment), 0.0, 0.0),
             font_size=pending.font_size,
             pending=pending,
         )
@@ -105,7 +114,7 @@ class MainWindowCorrectionMarkGripsMixin:
             free: Shift is held: no angle snaps.
         """
         if gesture.pending is not None:
-            if math.dist(pointer, gesture.grab) < MIN_LINE_DRAG_PX:
+            if math.dist(pointer, gesture.grab) < MIN_DRAWING_WAY_PX:
                 return
             self._current_exam.pdf_annotations.append(gesture.pending)
             self._mark_selection.select(gesture.annotation_id)
@@ -117,10 +126,10 @@ class MainWindowCorrectionMarkGripsMixin:
         scale = gesture.segment.scale
         box = dragged(
             gesture.box,
-            gesture.grip,
+            _pulled_corner(gesture, pointer),
             gesture.grab,
             pointer,
-            least=MIN_LINE_LENGTH_PT * scale if gesture.grip.kind is GripKind.END else 1.0,
+            least=1.0 if gesture.grip.kind is GripKind.SCALE else MIN_EXTENT_PT * scale,
             axis_tolerance_deg=0.0 if free else LINE_SNAP_DEG,
         )
         group = self._sync_group_members(annotation, include_detached=True)
@@ -132,6 +141,9 @@ class MainWindowCorrectionMarkGripsMixin:
                 box = scaled_by(gesture.box, size / gesture.font_size, gesture.grip.h, gesture.grip.v)
                 for mark in group:
                     mark.font_size = size
+            elif gesture.grip.kind is GripKind.STRETCH:
+                for mark in group:
+                    mark.geometry = BoxExtent(round(box.width / scale, 2), round(box.height / scale, 2))
             else:
                 self._turn_marks(group, box.angle_deg)
                 for mark in group:
@@ -149,3 +161,13 @@ class MainWindowCorrectionMarkGripsMixin:
         """Give all ``marks`` this angle."""
         for mark in marks:
             mark.rotation_deg = wrap_rotation_deg(angle_deg)
+
+
+def _pulled_corner(gesture: TransformMark, pointer: Point) -> Grip:
+    """The grip that is being dragged; while a shape is drawn the corner on the pointer's side of the start.
+
+    So a frame can be drawn in every direction, and the start stays one of its corners.
+    """
+    if gesture.grip.kind is not GripKind.STRETCH or gesture.box.width:
+        return gesture.grip
+    return Grip(GripKind.STRETCH, 1 if pointer[0] >= gesture.grab[0] else -1, 1 if pointer[1] >= gesture.grab[1] else -1)

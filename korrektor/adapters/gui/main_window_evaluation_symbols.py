@@ -1,4 +1,4 @@
-"""Evaluation symbols view: every symbol used in at least one current submission.
+"""Evaluation symbols view: every symbol with a fixed meaning used in at least one current submission.
 
 One row per ``SymbolUsage`` (``used_symbols_for_exam``; palette order, older symbols last):
 icon in the default marker colour, name, explanation, "n× in m Abgaben" and the tasks.
@@ -31,7 +31,7 @@ class MainWindowEvaluationSymbolsMixin:
         self._attach_hover_help(self._evaluation_legend_button,
                                 label="Legende für Schüler:innen als PDF oder PNG: Symbol, Name und Erklärung (ohne Häufigkeiten)")
         widgets.Label(parent, style="Muted.TLabel", justify=ui.LEFT,
-                      text="Alle Symbole, die in mindestens einer Abgabe dieser Klausur vorkommen.").pack(anchor=ui.W, pady=(10, 0))
+                      text="Alle Symbole mit fester Bedeutung, die in mindestens einer Abgabe dieser Klausur vorkommen.").pack(anchor=ui.W, pady=(10, 0))
         self._evaluation_symbols_rows = widgets.Frame(parent)
         self._evaluation_symbols_rows.pack(fill=ui.X, pady=(8, 0))
         self._evaluation_symbol_usages = []
@@ -49,7 +49,7 @@ class MainWindowEvaluationSymbolsMixin:
         for key in [key for key in self._evaluation_photos if key.startswith("symbol_")]:
             del self._evaluation_photos[key]
         if not usages:
-            widgets.Label(frame, text="In dieser Klausur wurden noch keine Symbole gesetzt.", style="Muted.TLabel").pack(anchor=ui.W)
+            widgets.Label(frame, text="In dieser Klausur wurden noch keine Symbole mit fester Bedeutung gesetzt.", style="Muted.TLabel").pack(anchor=ui.W)
             return
         for index, usage in enumerate(usages):
             png = palette_icon_png(usage.content, self._default_annotation_color_hex)

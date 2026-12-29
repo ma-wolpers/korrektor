@@ -55,9 +55,9 @@ class MainWindowCorrectionMarkerPaletteMixin:
     """Colour combobox, symbol buttons and the current-tool state."""
 
     def _build_correction_view_form_markers(self) -> None:
-        """Module "Markierungen": colour choice and the symbol grid.
+        """Module "Markierungen": colour choice and the tools in two groups, "Symbole" and "Zeichnen" (`MarkTool.draws`).
 
-        The grid is a ``FlowFrame``: as many symbols per row as the column is wide
+        Each group is a ``FlowFrame``: as many buttons per row as the column is wide
         (narrow in the side-by-side layout, wide below each other). The chosen
         symbol is highlighted (``SelectedTile.TButton``: accent frame, the icon in the
         marker colour stays on a light tint) instead of being named
@@ -80,13 +80,23 @@ class MainWindowCorrectionMarkerPaletteMixin:
         color_combo.pack(side=ui.LEFT, padx=(8, 0))
         on_combobox_select(color_combo, self._on_correction_marker_color_changed)
 
-        grid = FlowFrame(marker_controls, gap_x=4, gap_y=4, style="Surface.TFrame")
-        grid.pack(fill=ui.X, pady=(6, 0))
-        self._marker_palette_grid = grid  # hidden in Korrektur-Schritt 2 (a click inserts a value there)
+        palette = widgets.Frame(marker_controls, style="Surface.TFrame")
+        palette.pack(fill=ui.X)
+        self._marker_palette = palette  # hidden in Korrektur-Schritt 2 (a click inserts a value there)
         self._marker_color_row = color_row
         self._marker_palette_buttons: dict[str, widgets.Button] = {}
         self._marker_palette_photos: list[ui.PhotoImage] = []
-        for tool in MARK_TOOLS:
+        self._add_tool_group("Symbole", [tool for tool in MARK_TOOLS if not tool.draws])
+        self._add_tool_group("Zeichnen", [tool for tool in MARK_TOOLS if tool.draws])
+        self._refresh_marker_palette_icons()
+        self._refresh_marker_palette_selection()
+
+    def _add_tool_group(self, title: str, tools: list[MarkTool]) -> None:
+        """One titled group of tool buttons below the ones already there."""
+        widgets.Label(self._marker_palette, text=title, style="Muted.TLabel").pack(anchor=ui.W, pady=(6, 2))
+        grid = FlowFrame(self._marker_palette, gap_x=4, gap_y=4, style="Surface.TFrame")
+        grid.pack(fill=ui.X)
+        for tool in tools:
             button = grid.add(widgets.Button(
                 grid,
                 style=PALETTE_STYLE,
@@ -96,8 +106,6 @@ class MainWindowCorrectionMarkerPaletteMixin:
             ))
             self._attach_hover_help(button, label=f"Markierung: {tool.label}", shortcut=shortcut_display(tool.shortcut))
             self._marker_palette_buttons[tool.key] = button
-        self._refresh_marker_palette_icons()
-        self._refresh_marker_palette_selection()
 
     def _refresh_marker_palette_selection(self) -> None:
         """Highlight the button of the current symbol (the one a canvas click places)."""
@@ -105,11 +113,11 @@ class MainWindowCorrectionMarkerPaletteMixin:
             button.configure(style=PALETTE_ACTIVE_STYLE if key == self._correction_marker_tool_key else PALETTE_STYLE)
 
     def _show_marker_palette(self, shown: bool) -> None:
-        """Show the symbol grid (Schritt 1) or hide it (Schritt 2: a click inserts a value there)."""
+        """Show the tools (Schritt 1) or hide them (Schritt 2: a click inserts a value there)."""
         if not shown:
-            self._marker_palette_grid.pack_forget()
-        elif not self._marker_palette_grid.winfo_manager():
-            self._marker_palette_grid.pack(fill=ui.X, pady=(6, 0), after=self._marker_color_row)
+            self._marker_palette.pack_forget()
+        elif not self._marker_palette.winfo_manager():
+            self._marker_palette.pack(fill=ui.X, after=self._marker_color_row)
 
     def _refresh_marker_palette_icons(self) -> None:
         """(Re-)draw every palette icon in the current marker colour."""

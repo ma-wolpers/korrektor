@@ -3,7 +3,8 @@
 Contracts (see ``docs/ARCHITEKTUR.md`` "Auswertung"):
 
 * Only ``annotation_type == "symbol"`` counts. Supersymbols are real symbols and count;
-  comments and points/grade superpositions are ``"text"`` and do not.
+  comments and points/grade superpositions are ``"text"`` and do not. Catalog symbols without
+  an explanation (lines, frames, plain arrows) have no fixed meaning and do not count either.
 * Only marks on the PDFs of the current persons (``student_pdfs``) count.
 * ``count`` = number of marks (several in one submission count several times);
   ``submission_count`` = number of different submissions (``student_pdf``) with at least
@@ -50,15 +51,21 @@ class SymbolUsage:
         return self.symbol.description if self.symbol is not None else LEGACY_DESCRIPTION
 
 
+def _has_fixed_meaning(content: str) -> bool:
+    """False only for catalog symbols without an explanation; an older symbol is always listed."""
+    symbol = SYMBOL_BY_CONTENT.get(content)
+    return symbol is None or bool(symbol.description)
+
+
 def _symbol_marks(annotations: Iterable[PdfAnnotation], student_pdfs: Iterable[str]) -> list[PdfAnnotation]:
-    """Symbol marks of the current persons, each once (by ``annotation_id``)."""
+    """Symbol marks of the current persons that mean something by themselves, each once (by ``annotation_id``)."""
     allowed = set(student_pdfs)
     seen: set[str] = set()
     marks = []
     for annotation in annotations:
         if annotation.annotation_type != MarkKind.SYMBOL or annotation.student_pdf not in allowed:
             continue
-        if annotation.annotation_id in seen:
+        if annotation.annotation_id in seen or not _has_fixed_meaning(annotation.content):
             continue
         seen.add(annotation.annotation_id)
         marks.append(annotation)

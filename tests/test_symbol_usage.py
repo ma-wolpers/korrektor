@@ -55,5 +55,11 @@ def test_symbols_for_task_most_frequent_and_deterministic_ties():
     assert all(usage.task_codes == ("1A",) for usage in top)
 
 
-def test_every_catalog_symbol_has_a_description():
-    assert all(symbol.description.strip() for symbol in MARK_SYMBOLS)
+def test_only_signs_with_a_fixed_meaning_are_explained_and_listed():
+    """User decision 2026-12-29: lines, frames and arrows that only point somewhere are not in overview and legend."""
+    unexplained = {symbol.key for symbol in MARK_SYMBOLS if not symbol.description.strip()}
+    assert unexplained == {"arrow_curved", "arrow_straight", "strike", "highlight", "frame", "circle", "underline", "bracket"}
+    marks = [_mark(symbol.key, symbol.content) for symbol in MARK_SYMBOLS]
+    explained = [symbol.key for symbol in MARK_SYMBOLS if symbol.key not in unexplained]
+    assert [usage.symbol.key for usage in used_symbols(marks, PDFS)] == explained
+    assert {usage.symbol.key for usage in symbols_for_task(marks, PDFS, "1A", limit=99)} == set(explained)

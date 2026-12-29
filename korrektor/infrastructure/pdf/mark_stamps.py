@@ -17,6 +17,9 @@ page coordinates and draws the image unrotated. So the rectangle is converted wi
 (`_upright_on_page`) - the mark then looks exactly as on an unrotated page
 (``test_stamp_on_rotated_page_*``). Pages rewritten by the Scan-Werkstatt have
 ``/Rotate 0`` and take the plain path.
+
+A highlighter's stamp gets the PDF blend mode *Multiply*: writing under it stays as dark as it is,
+which a half-transparent stamp would turn grey. The preview computes the same (`mark_blend`).
 """
 
 from __future__ import annotations
@@ -28,8 +31,9 @@ from PIL import Image
 
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_labels import mark_label
+from korrektor.core.domain.mark_symbols import is_highlight
 from korrektor.core.domain.models import PdfAnnotation
-from korrektor.infrastructure.rendering.mark_renderer import EXPORT_PX_PER_PT, MarkStyle, render_mark
+from korrektor.infrastructure.rendering.mark_renderer import render_for_export
 
 MARKER_SUBJECT_PREFIX = "KORREKTOR_MARKER:"
 
@@ -67,22 +71,52 @@ def _upright_on_page(png: bytes, page_rotation: int) -> bytes:
     return buffer.getvalue()
 
 
+def _keep_one_colour(page: fitz.Page, annot: fitz.Annot, png: bytes) -> None:
+    """If the stamp's image has a single colour, give the image in the PDF that colour everywhere.
+
+    MuPDF stores an image as colours plus transparency and turns the colour of transparent
+    pixels into black, which a viewer then mixes into the edge (`mark_renderer._in_one_colour`).
+    Images that are not of one colour stay as MuPDF stored them.
+    """
+    image = Image.open(io.BytesIO(png)).convert("RGB")
+    if any(darkest != lightest for darkest, lightest in image.getextrema()):
+        return
+    document = page.parent
+    appearance = _reference(document, annot.xref, "AP/N")
+    document.update_stream(_reference(document, appearance, "Resources/XObject/I"), image.tobytes())
+
+
+def _reference(document: fitz.Document, xref: int, key: str) -> int:
+    """The object that ``key`` of the object ``xref`` refers to.
+
+    Raises:
+        ValueError: There is no such reference (PyMuPDF builds stamps differently than expected).
+    """
+    kind, value = document.xref_get_key(xref, key)
+    if kind != "xref":
+        raise ValueError(f"Stempel ohne {key}: {kind} {value}")
+    return int(value.split()[0])
+
+
 def add_mark_stamp(page: fitz.Page, annotation: PdfAnnotation) -> fitz.Annot:
     """Add ``annotation`` to ``page`` as an image stamp (see module docstring).
 
     The annotation's info text is the symbol label (e.g. "Richtig") or the comment,
     so PDF viewers listing annotations show something readable.
     """
-    rendered = render_mark(MarkStyle.of(annotation), EXPORT_PX_PER_PT)
+    rendered = render_for_export(annotation)
     rect = stamp_rect(annotation, rendered.width_pt, rendered.height_pt)
     png = rendered.png
     if page.rotation:
         rect = rect * page.derotation_matrix
         png = _upright_on_page(png, page.rotation)
     annot = page.add_stamp_annot(rect, stamp=png)
+    _keep_one_colour(page, annot, png)
     annot.set_info(
         title="Korrektor",
         subject=f"{MARKER_SUBJECT_PREFIX}{annotation.annotation_id}",
         content=annotation.content if annotation.annotation_type == MarkKind.TEXT else mark_label(annotation),
     )
+    if is_highlight(annotation.annotation_type, annotation.content):
+        annot.update(blend_mode="Multiply")
     return annot

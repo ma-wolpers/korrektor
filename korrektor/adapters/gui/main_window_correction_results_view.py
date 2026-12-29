@@ -24,8 +24,6 @@ from korrektor.adapters.gui.main_window_correction_segments import PREVIEW_TARGE
 from korrektor.core.domain.models import StudentExam
 from korrektor.infrastructure.pdf.student_page import student_page
 
-from bw_gui.runtime import ui
-
 
 class MainWindowCorrectionResultsViewMixin:
     """Page view, targets and page navigation of Korrektur-Schritt 2."""
@@ -118,9 +116,7 @@ class MainWindowCorrectionResultsViewMixin:
         except Exception as exc:
             self._correction_info_var.set(f"Ergebnisse: {exc}")
             return
-        photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
-        self._correction_photos.append(photo)
-        canvas.create_image(0, 0, anchor=ui.NW, image=photo)
+        self._show_page_image(pix)
         canvas.configure(scrollregion=(0, 0, pix.width, pix.height))
         self._install_single_segment(
             region_id="", page_number=page_number, clip_box=(0.0, 0.0, rect.width, rect.height),

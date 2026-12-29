@@ -29,9 +29,9 @@ def _raster(page: fitz.Page) -> Image.Image:
 
 
 def _red(image: Image.Image) -> numpy.ndarray:
-    """Boolean mask of the red ink in a white page raster."""
+    """Boolean mask of the red ink in a white page raster, also of the light red of a highlighter."""
     rgb = numpy.asarray(image).astype(int)
-    return (rgb[..., 0] > 150) & (rgb[..., 1] < 140) & (rgb[..., 2] < 140)
+    return (rgb[..., 0] > 150) & (rgb[..., 0] - rgb[..., 1] > 60) & (rgb[..., 0] - rgb[..., 2] > 60)
 
 
 def _ink_box(image: Image.Image) -> tuple[int, int, int, int] | None:

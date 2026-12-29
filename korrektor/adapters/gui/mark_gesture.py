@@ -51,9 +51,9 @@ class TransformMark(MarkGesture):
     ``box`` (canvas pixels) and ``font_size`` are those at the grab at ``grab``; every step is
     computed from them, never from the step before.
 
-    A new line is drawn the same way, with the end grip of a line that has no length yet.
+    A new line or shape is drawn the same way, with a grip of a ``box`` that has no extent yet.
     ``pending`` is then the mark that is not on the page until the pointer has really moved; a
-    mere click sets it as it is, in its standard length.
+    mere click sets it as it is, in its standard size.
     """
 
     grip: Grip

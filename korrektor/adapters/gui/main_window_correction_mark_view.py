@@ -4,11 +4,16 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import fitz
+from PIL import Image
+
 from korrektor.adapters.gui.main_window_types import CorrectionSegment
 from korrektor.core.domain.live_text import current_live_texts
+from korrektor.core.domain.mark_order import bottom_to_top
 from korrektor.core.domain.models import PdfAnnotation
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle
 
+from bw_gui.runtime import ui
 from bw_gui.theming import canvas_text_fill
 
 NOTE_TAG = "correction_note"
@@ -35,8 +40,17 @@ class MainWindowCorrectionMarkViewMixin:
         self._correction_segments = []
         self._correction_photos = []
         self._mark_layer.clear()
+        self._mark_layer.pages.clear()
         self._mark_frame.hide()
         self._correction_canvas.delete("all")
+
+    def _show_page_image(self, pixmap: fitz.Pixmap, top: float = 0.0) -> None:
+        """Lay a rendered page or crop on the canvas at the left edge; highlighters blend with it (`MarkLayer.pages`)."""
+        image = Image.frombytes("L" if pixmap.n == 1 else "RGB", (pixmap.width, pixmap.height), pixmap.samples)
+        photo = ui.PhotoImage(master=self.tk_root, data=pixmap.tobytes("ppm"), format="ppm")
+        self._correction_photos.append(photo)
+        self._correction_canvas.create_image(0, top, anchor=ui.NW, image=photo)
+        self._mark_layer.pages.add(image, 0, round(top))
 
     def _color_correction_notes(self) -> None:
         """Give the grey texts on the canvas the theme's colour (when drawn and after a theme switch)."""
@@ -50,17 +64,17 @@ class MainWindowCorrectionMarkViewMixin:
         return next((item for item in self._current_exam.pdf_annotations if item.annotation_id == annotation_id), None)
 
     def _current_correction_annotations(self) -> list[PdfAnnotation]:
-        """Marks of the current person that belong to one of the shown segments (see `_segment_for_annotation`)."""
+        """Marks of the current person that belong to one of the shown segments (see `_segment_for_annotation`), bottom to top."""
         if self._current_exam is None:
             return []
         student = self._current_correction_student()
         if student is None or not self._correction_segments:
             return []
-        return [
+        return bottom_to_top(
             item
             for item in self._current_exam.pdf_annotations
             if item.student_pdf == student.pdf_filename and self._segment_for_annotation(item) is not None
-        ]
+        )
 
     def _selected_correction_annotation(self) -> PdfAnnotation | None:
         """The one selected mark, if it is shown."""

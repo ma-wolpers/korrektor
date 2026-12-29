@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from korrektor.core.domain.mark_kinds import MarkKind
-from korrektor.core.domain.mark_symbols import MARK_SYMBOLS
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_CONTENT, Resize
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,16 @@ class MarkTool:
     label: str
     shortcut: str
     icon: str
+
+    @property
+    def resize(self) -> Resize:
+        """How the new mark is resized; `Resize.SCALE` for everything that is not a symbol."""
+        return SYMBOL_BY_CONTENT[self.content].resize if self.kind is MarkKind.SYMBOL else Resize.SCALE
+
+    @property
+    def draws(self) -> bool:
+        """True for what is drawn or written on the page, False for a finished sign that is set."""
+        return self.kind is not MarkKind.SYMBOL or self.resize is not Resize.SCALE
 
 
 TEXT_TOOL = MarkTool("text", MarkKind.TEXT, "", "Text schreiben", "k", "Abc")

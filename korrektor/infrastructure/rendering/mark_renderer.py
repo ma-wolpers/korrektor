@@ -15,7 +15,10 @@ What is drawn:
 
 Size: 1 em = ``font_size`` × ``EM_PER_FONT_SIZE`` (the former on-screen size) × the
 symbol's catalog ``scale`` (evens out glyphs that are naturally small or large). A line is as
-long as its ``geometry`` says (`mark_geometry`), whatever its size.
+long and a frame as wide and high as its ``geometry`` says (`mark_geometry`), whatever its size.
+
+A highlighter is drawn in its light tint, opaque. That it multiplies with the page is done where
+it meets the page: by the stamp in the PDF (``mark_stamps``) and by `mark_blend` in the preview.
 
 * ``annotation_type == "symbol"``: a catalog symbol (``mark_symbols``) - a glyph in
   Segoe UI Semibold / Segoe UI Symbol (``mark_fonts``) or a drawn shape (``mark_shapes``); unknown content (e.g. the
@@ -41,6 +44,11 @@ rotation, mirroring or zoom always yields a new key and no stale image can appea
 2. ``_transformed_png(style, px_per_pt)`` - resized, mirrored, rotated, PNG-encoded,
    ``lru_cache(512)``; ``px_per_pt`` rounded to 0.01.
 
+Shapes with a width and height can be as large as the page; at 600 dpi one image would take
+over 100 MB. So the PDF gets at most `_MAX_SHAPE_PIXELS` of them (`export_px_per_pt`; a frame
+around the whole page still has almost 300 dpi), and the preview draws them only as finely as
+it needs (`_drawing_px_per_pt`).
+
 Texts in the preview: matplotlib needs 0.2 s and more for each new size, too slow while the
 user drags a corner. So the preview scales a text from a few fixed sizes (`_drawn_text_size`,
 always from at least as many pixels as it shows). The PDF is always set in the exact size.
@@ -60,14 +68,22 @@ from typing import Any
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from korrektor.core.domain.formula_source import mathtext_comment
-from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR
-from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE, LineExtent, MarkGeometry, geometry_for, symbol_em_pt
+from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR, highlight_tint
+from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE, BoxExtent, LineExtent, MarkGeometry, geometry_for, symbol_em_pt
 from korrektor.core.domain.mark_kinds import MarkKind
-from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY, default_rotation_deg
+from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY, default_rotation_deg, is_highlight
 from korrektor.core.domain.mark_transform import MAX_MARK_SIZE_PT, wrap_rotation_deg
 from korrektor.infrastructure.rendering.mark_fonts import TEXT_FONT_PATH, font_for_char, font_for_text
 from korrektor.infrastructure.rendering.matplotlib_loader import MATHTEXT_RC, matplotlib_kit
-from korrektor.infrastructure.rendering.mark_shapes import DRAWN_SHAPES, LINE_SHAPES, TRANSPARENT, crop_to_ink, draw_combo
+from korrektor.infrastructure.rendering.mark_shapes import (
+    BOX_SHAPES,
+    DRAWN_SHAPES,
+    LINE_SHAPES,
+    TRANSPARENT,
+    crop_to_ink,
+    draw_combo,
+    stroke_width,
+)
 
 EXPORT_DPI = 600
 EXPORT_PX_PER_PT = EXPORT_DPI / 72.0
@@ -81,6 +97,10 @@ _PADDING_EM = 0.08
 """Transparent margin around the ink."""
 _MEASURING_PX = 200
 """Font size in which `text_line_start` measures letters."""
+_MAX_SHAPE_PIXELS = 8_000_000
+"""Largest image of a shape with its own width and height."""
+_SUPERSAMPLING = 3.0
+"""How much finer than shown such a shape is drawn for the preview; scaling it down smooths its edges."""
 
 
 @dataclass(frozen=True)
@@ -99,6 +119,11 @@ class MarkStyle:
     def of_symbol(cls, content: str, color_hex: str, font_size_pt: float) -> "MarkStyle":
         """The symbol ``content`` as a plain click places it (palette, legend)."""
         return cls(MarkKind.SYMBOL.value, content, color_hex, font_size_pt, default_rotation_deg(content))
+
+    @property
+    def is_highlight(self) -> bool:
+        """True for a highlighter, which multiplies with what lies below it."""
+        return is_highlight(self.annotation_type, self.content)
 
     @classmethod
     def of(cls, annotation: Any) -> "MarkStyle":
@@ -151,9 +176,23 @@ def render_mark(style: MarkStyle, px_per_pt: float) -> RenderedMark:
     return RenderedMark(png=png, width_px=size[0], height_px=size[1], unturned_px=unturned, px_per_pt=scale)
 
 
+def export_px_per_pt(style: MarkStyle) -> float:
+    """Resolution of a mark in the PDF: 600 dpi, less only for a shape that would become too large an image."""
+    if not isinstance(style.geometry, BoxExtent):
+        return EXPORT_PX_PER_PT
+    area = max(1.0, style.geometry.width_pt * style.geometry.height_pt)
+    return min(EXPORT_PX_PER_PT, math.sqrt(_MAX_SHAPE_PIXELS / area))
+
+
+def render_for_export(annotation: Any) -> RenderedMark:
+    """A ``PdfAnnotation`` as it is written into the PDF."""
+    style = MarkStyle.of(annotation)
+    return render_mark(style, export_px_per_pt(style))
+
+
 def mark_size_pt(annotation: Any) -> tuple[float, float]:
     """Width and height of a ``PdfAnnotation`` as it is written into the PDF, in points (upright box around the turned mark)."""
-    rendered = render_mark(MarkStyle.of(annotation), EXPORT_PX_PER_PT)
+    rendered = render_for_export(annotation)
     return rendered.width_pt, rendered.height_pt
 
 
@@ -282,7 +321,14 @@ def _text_image(content: str, color: tuple[int, int, int, int], size_pt: float) 
 @lru_cache(maxsize=256)
 def _base_image(style: MarkStyle) -> Image.Image:
     """Stage 1: the untransformed mark at export resolution, kept (never mutated by callers)."""
-    return _drawn_base(style)
+    return _drawn_base(style, EXPORT_PX_PER_PT)
+
+
+def _drawing_px_per_pt(style: MarkStyle, px_per_pt: float) -> float:
+    """Resolution in which a mark is drawn before it is scaled to ``px_per_pt``."""
+    if not isinstance(style.geometry, BoxExtent):
+        return EXPORT_PX_PER_PT
+    return max(px_per_pt, min(export_px_per_pt(style), _SUPERSAMPLING * px_per_pt))
 
 
 def _drawn_text_size(style: MarkStyle, px_per_pt: float) -> float:
@@ -293,14 +339,34 @@ def _drawn_text_size(style: MarkStyle, px_per_pt: float) -> float:
     return next((size for size in _TEXT_SIZES_PT if size >= needed), style.font_size_pt)
 
 
-def _drawn_base(style: MarkStyle) -> Image.Image:
-    """Draw the untransformed mark at export resolution."""
-    content, color = style.content, _rgba(style.color_hex)
+def _ink(style: MarkStyle) -> tuple[int, int, int, int]:
+    """The opaque colour a mark is drawn in; for a highlighter its light tint."""
+    return _rgba(highlight_tint(style.color_hex) if style.is_highlight else style.color_hex)
+
+
+def _in_one_colour(image: Image.Image, color: tuple[int, int, int, int]) -> Image.Image:
+    """``image`` with this colour everywhere, also where it is transparent; its transparency stays.
+
+    Transparent pixels are black otherwise. A PDF viewer scales colour and transparency
+    separately, so that black would get into the edge: a grey line around a light highlighter.
+    The stamp keeps the colour (`mark_stamps._keep_one_colour`).
+    """
+    flat = Image.new("RGBA", image.size, color)
+    flat.putalpha(image.getchannel("A"))
+    return flat
+
+
+def _drawn_base(style: MarkStyle, px_per_pt: float) -> Image.Image:
+    """Draw the untransformed mark at ``px_per_pt`` (a text always at export resolution)."""
+    content, color = style.content, _ink(style)
     if style.annotation_type == MarkKind.TEXT:
         return _text_image(content, color, style.font_size_pt * EM_PER_FONT_SIZE)
     symbol = SYMBOL_BY_CONTENT.get(content)
-    em = max(1.0, symbol_em_pt(symbol, style.font_size_pt) * EXPORT_PX_PER_PT)
+    em = max(1.0, symbol_em_pt(symbol, style.font_size_pt) * px_per_pt)
     geometry = geometry_for(style.annotation_type, content, style.font_size_pt, style.geometry)
+    if isinstance(geometry, BoxExtent):
+        width, height = round(geometry.width_pt * px_per_pt), round(geometry.height_pt * px_per_pt)
+        return crop_to_ink(BOX_SHAPES[symbol.key](width, height, stroke_width(em), color), _padding(em))
     if isinstance(geometry, LineExtent):
         # Rounded, so a line of standard length is drawn with exactly the catalog's number of em.
         length_em = round(geometry.length_pt / symbol_em_pt(symbol, style.font_size_pt), 6)
@@ -319,8 +385,9 @@ def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, tuple[i
     """Stage 2: resize to ``px_per_pt``, mirror, then rotate; PNG bytes, image size and size before turning."""
     drawn_size = _drawn_text_size(style, px_per_pt)
     base = replace(style, rotation_deg=0.0, mirrored=False, font_size_pt=drawn_size)
-    image = _base_image(base) if style.geometry is None else _drawn_base(base)
-    factor = px_per_pt / EXPORT_PX_PER_PT * (style.font_size_pt / drawn_size)
+    drawn_px_per_pt = _drawing_px_per_pt(style, px_per_pt)
+    image = _base_image(base) if style.geometry is None else _drawn_base(base, drawn_px_per_pt)
+    factor = px_per_pt / drawn_px_per_pt * (style.font_size_pt / drawn_size)
     if not math.isclose(factor, 1.0):
         size = (max(1, round(image.width * factor)), max(1, round(image.height * factor)))
         image = image.resize(size, Image.Resampling.LANCZOS)
@@ -328,6 +395,10 @@ def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, tuple[i
         image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     unturned = image.size
     image = rotate_ccw(image, wrap_rotation_deg(style.rotation_deg))
+    if isinstance(style.geometry, BoxExtent):
+        # BAUSTELLE(dunkler-saum): all other marks still have a faint dark edge in PDF viewers. The same
+        # call would remove it, but their stamps would then differ from those already in the PDFs.
+        image = _in_one_colour(image, _ink(style))
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", compress_level=3)
     return buffer.getvalue(), image.size, unturned

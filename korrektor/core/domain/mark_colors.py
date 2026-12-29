@@ -8,6 +8,7 @@ MARK_COLORS: dict[str, str] = {
     "Blau": "#1d4ed8",
     "Grün": "#2a9d8f",
     "Orange": "#f77f00",
+    "Gelb": "#facc15",
     "Violett": "#7b2cbf",
     "Schwarz": "#111111",
 }
@@ -18,6 +19,15 @@ DEFAULT_MARK_COLOR = MARK_COLORS[DEFAULT_MARK_COLOR_NAME]
 
 PAPER_COLOR = "#ffffff"
 """The page behind a text while it is typed."""
+
+HIGHLIGHT_STRENGTH = 0.45
+"""How much of its colour a highlighter leaves on white paper; black writing under it keeps a contrast of at least 6.9."""
+
+
+def highlight_tint(color_hex: str) -> str:
+    """The light tint in which a highlighter of ``color_hex`` is drawn (it multiplies with the page below)."""
+    channels = (int(normalized_mark_color(color_hex)[start:start + 2], 16) for start in (1, 3, 5))
+    return "#" + "".join(f"{round(255 - (255 - channel) * HIGHLIGHT_STRENGTH):02x}" for channel in channels)
 
 
 def normalized_mark_color(raw: object) -> str:

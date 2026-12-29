@@ -7,6 +7,7 @@ from korrektor.adapters.gui.main_window_correction_panel import MODULE_SELECTION
 from korrektor.core.domain.annotation_move import clamp_into_box
 from korrektor.core.domain.mark_factory import new_mark
 from korrektor.core.domain.mark_kinds import MarkKind
+from korrektor.core.domain.mark_symbols import is_highlight
 from korrektor.core.domain.mark_transform import MARK_ROTATION_STEP_DEG, Orientation, flipped_horizontally, flipped_vertically, rotated
 from korrektor.core.domain.models import PdfAnnotation
 
@@ -96,6 +97,9 @@ class MainWindowCorrectionMarkersTransformMixin:
         annotation = self._selected_correction_annotation()
         if annotation is None:
             messagebox.showinfo("Hinweis", "Bitte zuerst eine Markierung auswählen.")
+            return
+        if is_highlight(annotation.annotation_type, annotation.content):  # has no line that could get thicker
+            self._status_var.set("Textmarker: Breite und Höhe an Ecken und Kanten ziehen")
             return
         updated = self._controller.resize_annotation_immediate(
             exam=self._current_exam, annotation_id=annotation.annotation_id, delta=delta

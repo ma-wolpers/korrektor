@@ -11,11 +11,16 @@ from __future__ import annotations
 from korrektor.adapters.gui.mark_gesture import MoveMark, Point, TransformMark
 from korrektor.core.domain.annotation_move import move_annotations
 from korrektor.core.domain.mark_kinds import MarkKind
-from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, Resize
+from korrektor.core.domain.mark_symbols import Resize
 from korrektor.core.domain.models import PdfAnnotation
 
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
+
+_DRAWING_HINTS = {
+    Resize.LENGTH: "bis ans Ende ziehen (Umschalt: ohne Einrasten)",
+    Resize.BOX: "bis zur gegenüberliegenden Ecke ziehen",
+}
 
 
 class MainWindowCorrectionGesturesMixin:
@@ -76,13 +81,13 @@ class MainWindowCorrectionGesturesMixin:
         return EventResult.HANDLED
 
     def _use_mark_tool_at(self, canvas_x: float, canvas_y: float) -> None:
-        """A press on a free spot in Schritt 1: write a text, start drawing a line, or set a symbol."""
+        """A press on a free spot in Schritt 1: write a text, start drawing a line or shape, or set a symbol."""
         tool = self._mark_tool()
         if tool.kind is MarkKind.TEXT:
             self._begin_new_text(canvas_x, canvas_y)
-        elif SYMBOL_BY_CONTENT[tool.content].resize is Resize.LENGTH:
-            if self._begin_line(canvas_x, canvas_y, tool.content):
-                self._status_var.set(f"{tool.label}: bis ans Ende ziehen (Umschalt: ohne Einrasten)")
+        elif tool.resize in _DRAWING_HINTS:
+            if self._begin_drawing(canvas_x, canvas_y, tool):
+                self._status_var.set(f"{tool.label}: {_DRAWING_HINTS[tool.resize]}")
         elif self._place_annotation_from_canvas(canvas_x=canvas_x, canvas_y=canvas_y, kind=tool.kind, content=tool.content):
             self._status_var.set(f"Markierung gesetzt: {tool.label}")
 
@@ -171,7 +176,7 @@ class MainWindowCorrectionGesturesMixin:
         A gesture that changed nothing (a plain click to select) saves
         nothing. A drag aborted by focus loss (``event`` is ``None``) ends
         here as well, so what is shown and what is saved never differ. A
-        click with a line tool sets the line in its standard length.
+        click with a drawing tool sets the line or shape in its standard size.
         """
         gesture, self._mark_gesture = self._mark_gesture, None
         if not self._correction_mode_active:

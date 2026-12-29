@@ -145,9 +145,6 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
             return 0
         pixmap, reference_rect, source_count = built
 
-        pgm_header = f"P5 {pixmap.width} {pixmap.height} 255\n".encode("ascii")
-        photo = ui.PhotoImage(master=self.tk_root, data=pgm_header + pixmap.samples, format="ppm")
-        self._correction_photos.append(photo)
         scale = pixmap.width / max(reference_rect.width, 1.0)
         clip_box = (0.0, 0.0, float(reference_rect.width), float(reference_rect.height))
         template = self._current_correction_template()
@@ -158,7 +155,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
             scale=scale,
             height=float(pixmap.height),
         )
-        self._correction_canvas.create_image(0, 0, anchor=ui.NW, image=photo)
+        self._show_page_image(pixmap)
         self._correction_canvas.configure(scrollregion=(0, 0, pixmap.width, pixmap.height))
         self._correction_info_var.set(f"Supersymbol-Vorschau | Seite {page_number} | Treffer: {source_count}")
         return source_count
