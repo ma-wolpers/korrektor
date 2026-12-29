@@ -143,11 +143,11 @@ def test_a_drag_pauses_and_a_failing_pdf_is_not_retried_until_it_changes(sync_wi
     attempts: list[str] = []
     real_write = window._write_pdf_marks
 
-    def failing_for_alice(exam, pdf, marks):
+    def failing_for_alice(exam, pdf, marks, **options):
         attempts.append(pdf)
         if pdf == "Alice.pdf":
             raise PermissionError("in Acrobat geöffnet")
-        real_write(exam, pdf, marks)
+        real_write(exam, pdf, marks, **options)
 
     monkeypatch.setattr(window, "_write_pdf_marks", failing_for_alice)
     for _ in range(4):
@@ -155,6 +155,27 @@ def test_a_drag_pauses_and_a_failing_pdf_is_not_retried_until_it_changes(sync_wi
     assert attempts == ["Alice.pdf", "Bob.pdf"]
     assert window._pdf_status_var.get() == "PDFs: 1 nicht schreibbar"
     assert "Alice.pdf ließ sich nicht schreiben" in window._status_var.get()
+
+
+def test_no_pdf_is_written_in_another_font_unasked(sync_window, monkeypatch) -> None:
+    """The font of a text is missing on this computer: the background leaves that PDF alone, the button asks."""
+    window, clock, folder = sync_window
+    window._current_exam.pdf_annotations[0].text_font = "schrift-von-morgen"
+    window.deps.exam_repository.save_exam(window._current_exam)
+    window._pdf_sync_step()
+    clock.now += IDLE_SECONDS + 1
+    for _ in range(3):
+        window._pdf_sync_step()
+    stamped = lambda: [pdf_has_marker_stamps(folder / f"{name}.pdf") for name in ("Alice", "Bob")]  # noqa: E731
+    assert stamped() == [False, True]
+    assert "fehlt die Schrift schrift-von-morgen" in window._status_var.get()
+
+    answers, questions = [False, True], []
+    monkeypatch.setattr(dialog_services.messagebox, "askyesno", lambda title, text, **_: questions.append(text) or answers.pop(0))
+    assert window._write_pdfs_now() is False and stamped() == [False, True]
+    assert window._write_pdfs_now() is True and stamped() == [True, True]
+    assert all("schrift-von-morgen" in text for text in questions)
+    assert window._write_pdfs_now() is True and len(questions) == 2  # nothing pending, nothing to ask
 
 
 def test_batch_export_writes_pending_pdfs_before_copying_them(sync_window, monkeypatch) -> None:

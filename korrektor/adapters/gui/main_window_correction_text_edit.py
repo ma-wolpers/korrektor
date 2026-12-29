@@ -118,7 +118,8 @@ class MainWindowCorrectionTextEditMixin:
 
     def _open_mark_text(self, opened: OpenText, *, original: str | None, finish) -> None:
         """Put the field on the canvas; the mark's image and frame are hidden meanwhile (`_show_mark`)."""
-        look = CanvasTextLook(text_font_family(), round(_em_px(opened.mark, opened.segment)), opened.mark.color_hex, PAPER_COLOR)
+        family, bold = text_font_family(opened.mark.text_font)
+        look = CanvasTextLook(family, round(_em_px(opened.mark, opened.segment)), opened.mark.color_hex, PAPER_COLOR, bold=bold)
         self._mark_text_editor.open(
             opened.mark.annotation_id, (*opened.start, *opened.start), opened.mark.content, original=original, look=look,
             on_done=partial(finish, opened), suggest=partial(self._text_suggestions, opened.mark),

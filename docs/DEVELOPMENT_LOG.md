@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Texte in acht Schriften zeichnen (2026-12-29, Schritt 16a).** Auswählen lässt sich die Schrift erst mit dem nächsten Schritt.
+  - Katalog `text_fonts.TEXT_FONTS`, Dateien in `mark_fonts.text_font`. Am Probebild entschieden: alle neuen Schriften fett, Ink Free (hat kein Fett) mit einer Linie von 0,035 em um die Buchstaben. Dünnes Rot geht über Handschrift unter.
+  - Altfund: Ein eingetipptes „✓“ kam als Kästchen mit Flugzeug heraus, weil matplotlib je Text nur eine Schrift bekam. Jetzt bekommt es eine Kette (`font_properties`), jedes Zeichen kommt aus der ersten Schrift, die es hat. Neben einer Formel kennt matplotlib keine Kette, dort wird ein fehlendes Zeichen selbst zur Formel (`_lacking_as_formulas`). Die Schriften sind unter eigenen Namen angemeldet, sonst wählt matplotlib nach Fettgrad eine andere Datei derselben Familie.
+  - Texte in der Standardschrift bleiben pixelgleich (Test zeichnet beide Wege). `STAMP_FORMAT_VERSION` bleibt deshalb. GRENZE(ersatzzeichen): Eine schon geschriebene PDF mit so einem Kästchen behält es, bis sich an ihren Markierungen etwas ändert.
+  - Fehlt eine Schrift: Hintergrund und „Schließen“ lassen die PDF liegen und nennen den Grund, „PDFs jetzt schreiben“ und der Sammelexport fragen.
+  - bw-gui `467a457`: `CanvasTextLook(bold=…)`, damit das Schreibfeld dieselbe Schrift zeigt.
 - **Schema v7: Notiz zur ganzen Aufgabe und Schrift eines Textes (2026-12-29, Schritt 15).** Kein CHANGELOG-Eintrag, sichtbar wird beides erst mit den nächsten Schritten. Beide Felder in einer Version: Zwei Zwischenstände mit derselben Nummer hätten sich gegenseitig die Daten verworfen.
   - `ExamProject.task_notes` (`core/domain/task_notes.py`): je Aufgabencode Text und „für die Klasse“, Vorgabe aus. Leere Notizen werden nicht gespeichert. Fällt eine Aufgabe weg, bleibt die Notiz unter ihrem Code liegen.
   - `PdfAnnotation.text_font`: Schlüssel der Schrift, leer = bisherige Schrift. Steht nur im JSON, wenn gesetzt; Fingerabdrücke alter Markierungen bleiben gleich.

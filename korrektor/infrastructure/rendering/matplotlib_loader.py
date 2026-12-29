@@ -18,8 +18,10 @@ first user would be random, so it lives in the loader that every user goes throu
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -66,3 +68,30 @@ def matplotlib_kit() -> MatplotlibKit:
         MathTextParser=MathTextParser,
         PdfPages=PdfPages,
     )
+
+
+@lru_cache(maxsize=None)
+def _registered_font(path: str) -> str:
+    """Make a font file known to matplotlib under a name only Korrektor uses; returns that name.
+
+    Its real family name would not do: matplotlib then picks a file of that family by weight.
+    """
+    matplotlib_kit()
+    from matplotlib.font_manager import FontEntry, fontManager
+
+    name = f"korrektor-{Path(path).stem}"
+    fontManager.ttflist.append(FontEntry(fname=path, name=name, style="normal", variant="normal", weight=400, stretch="normal", size="scalable"))
+    return name
+
+
+def font_properties(paths: Sequence[str], size_pt: float) -> Any:
+    """``FontProperties`` that take each character from the first of these files that has it (not inside formulas)."""
+    return matplotlib_kit().FontProperties(family=[_registered_font(path) for path in paths], size=size_pt)
+
+
+def thicker(width_pt: float, color: tuple[float, ...]) -> list[Any]:
+    """Path effects that draw a line of this width around the letters, in their own colour."""
+    matplotlib_kit()
+    from matplotlib.patheffects import Normal, Stroke
+
+    return [Stroke(linewidth=width_pt, foreground=color), Normal()]

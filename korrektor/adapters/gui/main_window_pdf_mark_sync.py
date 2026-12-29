@@ -14,6 +14,9 @@ Two callers, one difference: "PDFs jetzt schreiben", the batch export and the
 score); the background writer (`main_window_pdf_mark_background.py`) writes one
 PDF at a time and never saves the exam - a save would change ``updated_at``
 and turn another open copy's next save into an `ExamConflictError`.
+
+A text in a font this computer does not have would come out in the standard font. No PDF is
+written like that unasked (`MissingFontError`); only the button asks and then does it (``stand_in``).
 """
 
 from __future__ import annotations
@@ -27,6 +30,11 @@ from korrektor.core.domain.live_text import with_current_live_texts
 from korrektor.core.domain.models import ExamProject, PdfAnnotation
 from korrektor.core.domain.pdf_mark_fingerprint import PdfMarks, pdf_fingerprints
 from korrektor.infrastructure.pdf.mark_writeback import write_marks_into_pdf
+from korrektor.infrastructure.rendering.mark_fonts import missing_text_fonts
+
+
+class MissingFontError(ValueError):
+    """A PDF was not written because one of its texts has a font that is missing on this computer."""
 
 
 @dataclass(slots=True)
@@ -83,14 +91,19 @@ class MainWindowPdfMarkSyncMixin:
         """PDFs that have to be rewritten (``PdfMarkStateRepository.pending``)."""
         return self.deps.pdf_mark_state_repository.pending(self._pdf_folder(), wanted)
 
-    def _write_pdf_marks(self, exam: ExamProject, pdf: str, marks: PdfMarks) -> None:
+    def _write_pdf_marks(self, exam: ExamProject, pdf: str, marks: PdfMarks, *, stand_in: bool = False) -> None:
         """Write the marks of ``pdf`` from ``exam`` and record the new state; raises if the write fails (file unchanged).
+
+        ``stand_in``: the user agreed to the standard font where a font is missing; otherwise that
+        raises a `MissingFontError`.
 
         The write is no history step, so it is noted in `OwnRewrites`: an undo
         of the Scan-Werkstatt must not take it for a foreign change.
         """
-        self._pdf_documents.invalidate([pdf])  # the preview reads the rewritten file afterwards
         annotations = [item for item in exam.pdf_annotations if item.student_pdf == pdf]
+        if not stand_in and (fonts := missing_text_fonts(annotations)):
+            raise MissingFontError(f"auf diesem Rechner fehlt die Schrift {', '.join(fonts)}")
+        self._pdf_documents.invalidate([pdf])  # the preview reads the rewritten file afterwards
         student = next((item for item in exam.students if item.pdf_filename == pdf), None)
         if student is None:
             raise ValueError("gehört zu keiner Person dieser Klausur")
@@ -102,8 +115,14 @@ class MainWindowPdfMarkSyncMixin:
             self._pdf_folder(), {pdf: (marks.fingerprint, [item.annotation_id for item in outside])}
         )
 
-    def _write_pending_pdfs(self) -> PdfWriteRound:
-        """Write every pending PDF now, saving updated texts first; failures are collected, not raised."""
+    def _missing_fonts_of_pending_pdfs(self) -> list[str]:
+        """Names of the fonts that are missing here for the PDFs to be written next."""
+        exam, _stale = self._pdf_target_exam(save=False)
+        pending = set(self._pending_pdfs(pdf_fingerprints(exam)))
+        return missing_text_fonts(mark for mark in exam.pdf_annotations if mark.student_pdf in pending)
+
+    def _write_pending_pdfs(self, *, stand_in: bool = False) -> PdfWriteRound:
+        """Write every pending PDF now, saving updated texts first; failures are collected, not raised (``stand_in``: `_write_pdf_marks`)."""
         result = PdfWriteRound()
         exam, result.stale_live_marks = self._pdf_target_exam(save=True)
         wanted = pdf_fingerprints(exam)
@@ -111,7 +130,7 @@ class MainWindowPdfMarkSyncMixin:
         result.failures.extend(f"Datei fehlt: {pdf}" for pdf in missing)
         for pdf in self._pending_pdfs(wanted):
             try:
-                self._write_pdf_marks(exam, pdf, wanted[pdf])
+                self._write_pdf_marks(exam, pdf, wanted[pdf], stand_in=stand_in)
             except Exception as exc:
                 result.failures.append(f"{pdf}: {exc}")
                 continue
@@ -129,14 +148,15 @@ class MainWindowPdfMarkSyncMixin:
         exam, _stale = self._pdf_target_exam(save=False)
         wanted = pdf_fingerprints(exam)
         pending = self._pending_pdfs(wanted)
-        failed = [pdf for pdf in pending if self._pdf_sync_failed.get(pdf) == wanted[pdf].fingerprint]
+        failed = [pdf for pdf in pending if self._pdf_sync_failed.get(pdf, ("",))[0] == wanted[pdf].fingerprint]
         todo = [pdf for pdf in pending if pdf not in failed]
         if todo:
             pdf = todo.pop(0)
             try:
                 self._write_pdf_marks(exam, pdf, wanted[pdf])
-            except Exception:
-                self._pdf_sync_failed[pdf] = wanted[pdf].fingerprint
+            except Exception as exc:
+                reason = str(exc) if isinstance(exc, MissingFontError) else "in einem anderen Programm geöffnet?"
+                self._pdf_sync_failed[pdf] = (wanted[pdf].fingerprint, reason)
                 failed.append(pdf)
         return PdfMarkStatus(pending=len(todo), failed=len(failed), outside=len(self._marks_left_out_of_pdfs()))
 

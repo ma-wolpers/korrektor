@@ -24,7 +24,8 @@ it meets the page: by the stamp in the PDF (``mark_stamps``) and by `mark_blend`
   Segoe UI Semibold / Segoe UI Symbol (``mark_fonts``) or a drawn shape (``mark_shapes``); unknown content (e.g. the
   removed △) is drawn as plain glyph text, so no stored mark ever disappears.
 * ``annotation_type == "ink"``: a freehand stroke through the points of its geometry.
-* ``annotation_type == "text"``: the comment, set by matplotlib (Segoe UI Semibold / Segoe UI Symbol (``mark_fonts``)).
+* ``annotation_type == "text"``: the comment, set by matplotlib in its font (``mark_fonts.text_font``;
+  characters that font lacks come from the next one).
   Text between unescaped ``$…$`` is matplotlib mathtext (any number of formulas per
   comment, mixed with text; ``\\$`` is a literal dollar), after ``formula_source``
   translated what mathtext writes differently from LaTeX (``\\le``, ``$$…$$`` …). An odd number of unescaped
@@ -75,8 +76,9 @@ from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE, BoxExtent, Ink
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY, default_rotation_deg, is_highlight
 from korrektor.core.domain.mark_transform import MAX_MARK_SIZE_PT, wrap_rotation_deg
-from korrektor.infrastructure.rendering.mark_fonts import TEXT_FONT_PATH, font_for_char, font_for_text
-from korrektor.infrastructure.rendering.matplotlib_loader import MATHTEXT_RC, matplotlib_kit
+from korrektor.core.domain.text_fonts import STANDARD_TEXT_FONT
+from korrektor.infrastructure.rendering.mark_fonts import TEXT_FONT_PATH, TextFont, font_for_char, font_for_text, text_font
+from korrektor.infrastructure.rendering.matplotlib_loader import MATHTEXT_RC, font_properties, matplotlib_kit, thicker
 from korrektor.infrastructure.rendering.mark_shapes import (
     BOX_SHAPES,
     DRAWN_SHAPES,
@@ -118,6 +120,7 @@ class MarkStyle:
     mirrored: bool = False
     geometry: MarkGeometry | None = None
     text_paper: bool = False
+    text_font: str = STANDARD_TEXT_FONT
 
     @classmethod
     def of_symbol(cls, content: str, color_hex: str, font_size_pt: float) -> "MarkStyle":
@@ -141,6 +144,7 @@ class MarkStyle:
             mirrored=bool(annotation.mirrored),
             geometry=annotation.geometry,
             text_paper=bool(annotation.text_paper),
+            text_font=annotation.text_font,
         )
 
 
@@ -216,11 +220,13 @@ def text_line_start(style: MarkStyle, px_per_pt: float) -> tuple[float, float]:
     this point a typed text and the drawn one stand at the same place, whatever letters they have.
     """
     em = style.font_size_pt * EM_PER_FONT_SIZE * px_per_pt
-    font = _font(TEXT_FONT_PATH, _MEASURING_PX)
+    lettering = text_font(style.text_font)
+    font = _font(lettering.paths[0], _MEASURING_PX)
     boxes = [font.getbbox(line) for line in style.content.split("\n")]
     width, height = render_mark(style, px_per_pt).unturned_px
     left, top = min(box[0] for box in boxes) / _MEASURING_PX, boxes[0][1] / _MEASURING_PX
-    return -width / 2.0 + (_PADDING_EM - left) * em, -height / 2.0 + (_PADDING_EM - top) * em
+    around = _PADDING_EM + lettering.stroke_em / 2.0
+    return -width / 2.0 + (around - left) * em, -height / 2.0 + (around - top) * em
 
 
 def render_mark_image(style: MarkStyle, px_per_pt: float) -> Image.Image:
@@ -236,7 +242,7 @@ def validate_mark_text(text: str) -> str | None:
     if count == 0:
         return None
     try:
-        _render_text(text, (0, 0, 0, 255), 10.0, 1.0, parse_math=True)
+        _render_text(text, (0, 0, 0, 255), 10.0, 1.0, text_font(STANDARD_TEXT_FONT), parse_math=True)
     except Exception as exc:  # matplotlib raises ValueError subclasses for bad mathtext
         return f"Formel kann nicht gesetzt werden: {_mathtext_reason(exc)}"
     return None
@@ -298,37 +304,53 @@ def _render_glyph(content: str, color: tuple[int, int, int, int], em: float) -> 
     return crop_to_ink(image, pad)
 
 
-def _render_text(content: str, color: tuple[int, int, int, int], size_pt: float, px_per_pt: float, *, parse_math: bool) -> Image.Image:
+def _lacking_as_formulas(content: str, font: TextFont) -> str:
+    """The text with every character ``font`` lacks turned into a formula of its own.
+
+    Beside formulas matplotlib sets the words in one font only, without the others of ``TextFont.paths``;
+    formulas have a font that knows all signs.
+
+    GRENZE(ersatzzeichen): until 2026-12-29 such a character was drawn as a box. A PDF written then
+    keeps it until its marks change; `STAMP_FORMAT_VERSION` was not raised, or every PDF would be rewritten.
+    """
+    parts = _UNESCAPED_DOLLAR.split(content)
+    parts[::2] = ["".join(f"${char}$" if font.lacks(char) else char for char in words) for words in parts[::2]]
+    return "$".join(parts)
+
+
+def _render_text(
+    content: str, color: tuple[int, int, int, int], size_pt: float, px_per_pt: float, font: TextFont, *, parse_math: bool
+) -> Image.Image:
     """Comment text via matplotlib (``parse_math`` = formulas between ``$``, see ``formula_source``), cropped to its ink.
 
     matplotlib is loaded here, at the first comment, not with the module (see module docstring).
     """
     kit = matplotlib_kit()
     if parse_math:
-        content = mathtext_comment(content)
+        content = _lacking_as_formulas(mathtext_comment(content), font)
     dpi = 72.0 * px_per_pt
     figure = kit.Figure(dpi=dpi)
     kit.FigureCanvasAgg(figure)
     with kit.matplotlib.rc_context(MATHTEXT_RC):
-        figure.text(
-            0, 0, content, color=tuple(c / 255 for c in color), parse_math=parse_math,
-            fontproperties=kit.FontProperties(fname=TEXT_FONT_PATH, size=size_pt),
-        )
+        paint = tuple(c / 255 for c in color)
+        text = figure.text(0, 0, content, color=paint, parse_math=parse_math, fontproperties=font_properties(font.paths, size_pt))
+        if font.stroke_em:
+            text.set_path_effects(thicker(font.stroke_em * size_pt, paint))
         buffer = io.BytesIO()
         figure.savefig(buffer, format="png", dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.05)
     return crop_to_ink(Image.open(buffer).convert("RGBA"), _padding(size_pt * px_per_pt))
 
 
-def _text_image(content: str, color: tuple[int, int, int, int], size_pt: float) -> Image.Image:
+def _text_image(content: str, color: tuple[int, int, int, int], size_pt: float, font: TextFont) -> Image.Image:
     """A comment: formulas if the ``$`` are balanced and valid, else the literal text."""
     dollars = len(_UNESCAPED_DOLLAR.findall(content))
     if dollars and dollars % 2 == 0:
         try:
-            return _render_text(content, color, size_pt, EXPORT_PX_PER_PT, parse_math=True)
+            return _render_text(content, color, size_pt, EXPORT_PX_PER_PT, font, parse_math=True)
         except Exception:
             pass
     literal = content if dollars else content.replace("\\$", "$")
-    return _render_text(literal or " ", color, size_pt, EXPORT_PX_PER_PT, parse_math=False)
+    return _render_text(literal or " ", color, size_pt, EXPORT_PX_PER_PT, font, parse_math=False)
 
 
 @lru_cache(maxsize=256)
@@ -388,7 +410,7 @@ def _drawn_base(style: MarkStyle, px_per_pt: float) -> Image.Image:
     """Draw the untransformed mark at ``px_per_pt`` (a text always at export resolution)."""
     content, color = style.content, _paint(style)
     if style.annotation_type == MarkKind.TEXT:
-        return _text_image(content, color, style.font_size_pt * EM_PER_FONT_SIZE)
+        return _text_image(content, color, style.font_size_pt * EM_PER_FONT_SIZE, text_font(style.text_font))
     symbol = SYMBOL_BY_CONTENT.get(content)
     em = max(1.0, symbol_em_pt(symbol, style.font_size_pt) * px_per_pt)
     geometry = geometry_for(style.annotation_type, content, style.font_size_pt, style.geometry)

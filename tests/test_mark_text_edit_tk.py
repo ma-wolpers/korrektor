@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tkinter import font as tkfont
+
 import pytest
 from correction_mouse import Mouse
 from test_correction_segments_tk import _add_marks, _saved_mark, correction  # noqa: F401  (fixture)
@@ -63,6 +65,20 @@ def test_a_click_with_the_text_tool_opens_a_field_and_the_text_stays_where_it_wa
     em = mark.font_size * EM_PER_FONT_SIZE * window._correction_segments[0].scale
     assert (x, y) == pytest.approx((PLACE[0], PLACE[1] - 0.66 * em), abs=1.0)
     assert window._mark_selection.single == mark.annotation_id
+
+
+@pytest.mark.parametrize("key", ["times", "ink_free"])
+def test_a_text_is_typed_in_the_font_it_is_drawn_in_and_stays_in_place(correction, key):
+    window = correction
+    _add_marks(window, _text(content="Rechenweg", text_font=key))
+    before = _line_start(window, _marks(window)[0])
+    Mouse(window).double_click(_centre(window, "t"))
+    shown = tkfont.Font(root=window.tk_root, font=window._mark_text_editor.field.text["font"]).actual()
+    assert (shown["family"], shown["weight"]) == {"times": ("Times New Roman", "bold"), "ink_free": ("Ink Free", "normal")}[key]
+    _write(window, "Rechenweg fehlt")
+    window._mark_text_editor.commit()
+    assert _saved_mark(window, "t").text_font == key
+    assert _line_start(window, _marks(window)[0]) == pytest.approx(before, abs=1.0)
 
 
 def test_a_click_beside_an_open_text_finishes_it_and_sets_nothing_new(writing):

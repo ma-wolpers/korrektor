@@ -56,7 +56,7 @@ class MainWindowPdfMarkBackgroundMixin:
         self._pdf_sync_auto = True
         self._pdf_sync_clock = time.monotonic
         self._pdf_sync_user_idle_ms = lambda: user_idle_ms(self)
-        self._pdf_sync_failed: dict[str, str] = {}
+        self._pdf_sync_failed: dict[str, tuple[str, str]] = {}  # PDF -> its fingerprint then, and why
         self._pdf_sync_signature: tuple | None = None
         self._pdf_sync_dirty = False
         self._pdf_sync_changed_at = 0.0
@@ -100,7 +100,7 @@ class MainWindowPdfMarkBackgroundMixin:
         failed_before = set(self._pdf_sync_failed)
         status = self._write_next_pending_pdf()
         for pdf in set(self._pdf_sync_failed) - failed_before:
-            self._status_var.set(f"{pdf} ließ sich nicht schreiben (in einem anderen Programm geöffnet?)")
+            self._status_var.set(f"{pdf} ließ sich nicht schreiben ({self._pdf_sync_failed[pdf][1]})")
         self._pdf_sync_dirty = status.pending > 0
         self._pdf_status_var.set(pdf_status_text(status))
         return NEXT_PDF_MS if status.pending else POLL_MS

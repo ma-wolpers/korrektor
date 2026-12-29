@@ -51,7 +51,15 @@ class MainWindowCorrectionMarkersExportMixin:
 
     def _write_pdfs_now_unguarded(self) -> bool:
         self._commit_points_if_possible()
-        result = self._write_pending_pdfs()
+        fonts = self._missing_fonts_of_pending_pdfs()
+        if fonts and not messagebox.askyesno(
+            "Schrift fehlt",
+            f"Auf diesem Rechner fehlt: {', '.join(fonts)}\n\n"
+            "Texte in dieser Schrift stehen dann in der Standardschrift in den PDFs. Trotzdem schreiben?",
+        ):
+            self._status_var.set("PDFs nicht geschrieben: Schrift fehlt")
+            return False
+        result = self._write_pending_pdfs(stand_in=bool(fonts))
         if result.failures:
             messagebox.showerror("PDF-Speichern fehlgeschlagen", "\n".join(result.failures))
             return False

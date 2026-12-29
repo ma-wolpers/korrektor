@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Zeichen wie ✓ oder ∈ in einem getippten Text erscheinen jetzt richtig.** Bisher stand dort ein Kästchen mit einem fremden Symbol. Eine schon geschriebene PDF wird erst neu geschrieben, wenn du an ihren Markierungen etwas änderst.
 - **Alle Tastenkürzel im Menü „Hilfe → Tastenkürzel“**, getrennt nach Überall, Scan-Werkstatt, Zuschnitt, Korrektur und den Werkzeugen der Korrektur.
 - **Korrektur: Enter = fertig und weiter.** Enter speichert die Punkte, markiert die Person als fertig und zeigt die nächste, die noch nicht fertig ist. Bisher waren das drei Tasten.
   - Das gilt im Punktefeld, auf der Seite und in der Abhakeliste. Ohne Punkte bleibst du stehen und die Statuszeile sagt warum.
