@@ -68,14 +68,27 @@ class MainWindowCorrectionTextEditMixin:
 
     def _begin_new_text(self, canvas_x: float, canvas_y: float) -> bool:
         """Open an empty field whose first line is at the click; ``False`` beside every region."""
+        opened = self._new_text_at(canvas_x, canvas_y)
+        if opened is None:
+            return False
+        self._mark_selection.clear()
+        self._open_mark_text(opened, original=None, finish=self._finish_new_text)
+        return True
+
+    def _set_ready_text(self, canvas_x: float, canvas_y: float, text: str) -> None:
+        """Set ``text`` as if it had just been typed at the click; nothing happens beside every region."""
+        opened = self._new_text_at(canvas_x, canvas_y)
+        if opened is not None:
+            self._finish_new_text(opened, text)
+
+    def _new_text_at(self, canvas_x: float, canvas_y: float) -> OpenText | None:
+        """A text without words whose first line is at the click; ``None`` beside every region."""
         mark = self._new_annotation_at(canvas_x, canvas_y, MarkKind.TEXT, "")
         if mark is None:
-            return False
+            return None
         segment = self._segment_for_annotation(mark)
         x, y = self._pdf_to_canvas_coords(mark.x, mark.y, segment)
-        self._mark_selection.clear()
-        self._open_mark_text(OpenText(mark, segment, (x, y - _HALF_LINE_EM * _em_px(mark, segment))), original=None, finish=self._finish_new_text)
-        return True
+        return OpenText(mark, segment, (x, y - _HALF_LINE_EM * _em_px(mark, segment)))
 
     def _on_correction_canvas_double(self, event):
         """Double click on a text: change it. Anything else stays a normal press."""

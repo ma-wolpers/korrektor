@@ -22,6 +22,8 @@ from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.view_models import ExamOverviewRow
 from korrektor.core.domain.mark_colors import mark_color_name, normalized_mark_color
+from korrektor.core.domain.mark_symbols import DEFAULT_SYMBOL_KEY
+from korrektor.core.domain.mark_tools import TOOL_BY_KEY, Tool
 from korrektor.core.domain.mark_transform import clamp_mark_size
 from korrektor.core.domain.models import ExamProject
 from bw_gui.contracts.hsm import build_ui_hsm_contract
@@ -145,7 +147,7 @@ class MainWindowBase(BwBaseWindow):
         self._correction_task_code: str | None = None
         self._correction_zoom_percent = 100
         self._correction_comment_entry: widgets.Entry | None = None
-        self._correction_marker_tool_key = "check"
+        self._correction_tool: Tool = TOOL_BY_KEY[DEFAULT_SYMBOL_KEY]
         self._supersymbol_filter_active = False
         self._supersymbol_matched_student_ids: list[str] = []
         # Korrektur-Schritt (main_window_correction_steps.py) and the page shown in Schritt 2.

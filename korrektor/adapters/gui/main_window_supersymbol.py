@@ -86,7 +86,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         """
         if self._current_exam is None or self._controller is None:
             return
-        if self._mark_tool().kind is not MarkKind.SYMBOL:
+        if self._correction_tool.kind is not MarkKind.SYMBOL:
             messagebox.showinfo("Hinweis", _NEEDS_SYMBOL)
             return
         template = self._current_correction_template()
@@ -117,7 +117,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         self._supersymbol_cancel_button.pack(side=ui.LEFT, padx=(8, 0))
         self._render_supersymbol_filtered_page(students=matched_students, page_number=template.page_number)
         self._supersymbol_info_var.set(
-            f"{len(matched_ids)} Treffer - Klick auf die Vorschau platziert '{self._mark_tool().label}' bei allen gleichzeitig."
+            f"{len(matched_ids)} Treffer - Klick auf die Vorschau platziert '{self._correction_tool.label}' bei allen gleichzeitig."
         )
 
     def _cancel_supersymbol_filter(self) -> None:
@@ -170,7 +170,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         pdf_pos = self._canvas_to_pdf_coords(canvas_x, canvas_y)
         if pdf_pos is None:
             return
-        tool = self._mark_tool()
+        tool = self._correction_tool
         if tool.kind is not MarkKind.SYMBOL:  # chosen while the preview was open
             self._status_var.set(_NEEDS_SYMBOL)
             return

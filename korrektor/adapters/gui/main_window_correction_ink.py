@@ -28,7 +28,7 @@ class MainWindowCorrectionInkMixin:
 
     def _pen_draws_over(self, mark_id: str) -> bool:
         """True if a press on this mark starts a stroke instead of grabbing the mark (see the module docstring)."""
-        pen = self._mark_tool().kind is MarkKind.INK and not self._correction_in_results_step()
+        pen = self._correction_tool.kind is MarkKind.INK and not self._correction_in_results_step()
         return pen and mark_id not in self._mark_selection.ids
 
     def _begin_ink(self, canvas_x: float, canvas_y: float, over: str | None) -> None:

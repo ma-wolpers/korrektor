@@ -17,7 +17,7 @@ from korrektor.adapters.gui.main_window_correction_panel import MODULE_MARKS
 from korrektor.core.domain.mark_colors import MARK_COLORS
 from korrektor.core.domain.mark_geometry import InkPath
 from korrektor.core.domain.mark_kinds import MarkKind
-from korrektor.core.domain.mark_tools import MARK_TOOL_BY_KEY, MARK_TOOLS, MarkTool
+from korrektor.core.domain.mark_tools import MARK_TOOLS, TOOL_BY_KEY, MarkTool, Tool
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
 
 from bw_gui.runtime import on_combobox_select, ui, widgets
@@ -121,7 +121,7 @@ class MainWindowCorrectionMarkerPaletteMixin:
     def _refresh_marker_palette_selection(self) -> None:
         """Highlight the button of the current symbol (the one a canvas click places)."""
         for key, button in self._marker_palette_buttons.items():
-            button.configure(style=PALETTE_ACTIVE_STYLE if key == self._correction_marker_tool_key else PALETTE_STYLE)
+            button.configure(style=PALETTE_ACTIVE_STYLE if key == self._correction_tool.key else PALETTE_STYLE)
 
     def _show_marker_palette(self, shown: bool) -> None:
         """Show the tools (Schritt 1) or hide them (Schritt 2: a click inserts a value there)."""
@@ -140,16 +140,13 @@ class MainWindowCorrectionMarkerPaletteMixin:
             self._marker_palette_photos.append(photo)
             self._marker_palette_buttons[tool.key].configure(image=photo)
 
-    def _mark_tool(self) -> MarkTool:
-        """What a click on a free spot of the page sets."""
-        return MARK_TOOL_BY_KEY[self._correction_marker_tool_key]
-
     def _set_correction_marker_tool(self, tool_key: str) -> None:
-        """Make ``tool_key`` the tool of a canvas click (unknown keys are ignored)."""
-        tool = MARK_TOOL_BY_KEY.get(tool_key)
-        if tool is None:
-            return
-        self._correction_marker_tool_key = tool_key
+        """Choose the tool with this key."""
+        self._choose_tool(TOOL_BY_KEY[tool_key])
+
+    def _choose_tool(self, tool: Tool) -> None:
+        """From now on a press on a free spot of the page does what ``tool`` does (``_correction_tool``)."""
+        self._correction_tool = tool
         # Status text for the tool's key (`_on_marker_tool_key`); the palette shows the highlight.
         self._correction_marker_info_var.set(f"Markierung: {tool.label} ({shortcut_display(tool.shortcut)})")
         self._refresh_marker_palette_selection()
@@ -157,5 +154,5 @@ class MainWindowCorrectionMarkerPaletteMixin:
 
     def _refresh_correction_cursor(self) -> None:
         """Text cursor or pencil over the page while a press there writes or draws (only Schritt 1 sets marks by click)."""
-        cursor = "" if self._correction_in_results_step() else _CURSORS.get(self._mark_tool().kind, "")
+        cursor = "" if self._correction_in_results_step() else _CURSORS.get(self._correction_tool.kind, "")
         self._correction_canvas.configure(cursor=cursor)

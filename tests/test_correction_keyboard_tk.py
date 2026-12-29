@@ -28,23 +28,23 @@ def test_every_symbol_letter_selects_its_symbol_on_the_canvas(correction, symbol
     window._set_correction_marker_tool("check" if symbol.key != "check" else "wrong")
     state = SHIFT if symbol.shortcut.isupper() else 0
     assert _press(window._correction_canvas, symbol.shortcut.lower() if state else symbol.shortcut, state)
-    assert window._correction_marker_tool_key == symbol.key
+    assert window._correction_tool.key == symbol.key
 
 
 def test_t_and_shift_t_differ_and_caps_lock_does_not_count(correction):
     window = correction
     canvas = window._correction_canvas
-    assert _press(canvas, "T", SHIFT) and window._correction_marker_tool_key == "swap_v"
-    assert _press(canvas, "t") and window._correction_marker_tool_key == "swap_h"
+    assert _press(canvas, "T", SHIFT) and window._correction_tool.key == "swap_v"
+    assert _press(canvas, "t") and window._correction_tool.key == "swap_h"
     window._set_correction_marker_tool("check")
-    assert _press(canvas, "T", CAPS_LOCK) and window._correction_marker_tool_key == "swap_h"
+    assert _press(canvas, "T", CAPS_LOCK) and window._correction_tool.key == "swap_h"
 
 
 def test_letters_in_the_points_field_choose_the_symbol_and_are_not_typed(correction):
     window = correction
     window._correction_points_var.set("1")
     assert _press(window._correction_points_entry, "f")
-    assert window._correction_marker_tool_key == "wrong"
+    assert window._correction_tool.key == "wrong"
     assert window._correction_points_var.get() == "1"
 
 
@@ -68,7 +68,7 @@ def test_nothing_fires_in_the_comment_field(correction, monkeypatch):
     assert not _press(comment, "5")
     assert not press_key(comment, "space", char=" ")
     assert not press_key(comment, "space", char=" ", state=CONTROL)
-    assert window._correction_marker_tool_key == "check"
+    assert window._correction_tool.key == "check"
     assert window._correction_points_var.get() == "1"
     assert clicks == []
 

@@ -9,6 +9,7 @@ from tk_test_support import settle
 
 from korrektor.core.domain.live_text import LIVE_POINTS, LiveValue
 from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE
+from korrektor.core.domain.mark_tools import SELECT_TOOL, text_tool
 from korrektor.core.domain.models import PdfAnnotation
 from korrektor.infrastructure.rendering.mark_renderer import EXPORT_PX_PER_PT, MarkStyle, text_line_start
 from bw_gui.testing.keys import press_key
@@ -220,6 +221,29 @@ def test_entf_and_arrows_belong_to_the_field_while_typing(correction):
     assert window._annotation_by_id("t") is not None and window._current_correction_student().student_id == "anna"
 
 
+def test_a_ready_text_stands_where_the_same_words_would_have_been_typed(writing):
+    window, mouse = writing, Mouse(writing)
+    mouse.click(PLACE)
+    _write(window, "Einheit fehlt\nm/s")
+    window._mark_text_editor.commit()
+    window._choose_tool(text_tool("Einheit fehlt\nm/s"))
+    window._mark_selection.clear()
+    window._use_tool_at(window._correction_tool, *PLACE)
+    typed, ready = _marks(window)
+    assert not window._mark_text_editor.is_open
+    assert (ready.content, ready.x, ready.y, ready.text_paper) == (typed.content, typed.x, typed.y, typed.text_paper)
+
+
+def test_the_select_tool_sets_nothing_and_takes_the_selection_away(writing):
+    window = writing
+    _add_marks(window, _text())
+    window._choose_tool(SELECT_TOOL)
+    window._mark_selection.select("t")
+    Mouse(window).click((20.0, 20.0))
+    assert [mark.annotation_id for mark in _marks(window)] == ["t"]
+    assert window._mark_selection.ids == ()
+
+
 def test_the_text_tool_has_its_key_and_the_supersymbol_refuses_it(writing, monkeypatch):
     from korrektor.adapters.gui import dialog_services
 
@@ -228,7 +252,7 @@ def test_the_text_tool_has_its_key_and_the_supersymbol_refuses_it(writing, monke
     window._set_correction_marker_tool("check")
     assert str(window._correction_canvas.cget("cursor")) == ""
     assert press_key(window._correction_canvas, "k", char="k")
-    assert window._correction_marker_tool_key == "text" and str(window._correction_canvas.cget("cursor")) == "xterm"
+    assert window._correction_tool.key == "text" and str(window._correction_canvas.cget("cursor")) == "xterm"
     window._start_supersymbol_filter()
     assert "Supersymbol" in shown[-1] and not window._supersymbol_filter_active
 

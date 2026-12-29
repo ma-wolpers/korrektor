@@ -89,7 +89,7 @@ class MainWindowCorrectionCoreMixin:
         self._show_correction_step(CORRECTION_STEP_TASKS)
         self._start_task_with_present_person()
         self._refresh_correction_nav_dropdowns()
-        self._set_correction_marker_tool(self._correction_marker_tool_key)
+        self._choose_tool(self._correction_tool)
         self._show_view("correction")
         self._refresh_active_student_label()
         self._on_correction_task_switched()

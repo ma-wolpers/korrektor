@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 - **Texte mit hellem Hintergrund haben wieder genau ihre Farbe (2026-12-29).** Seit „Kein dunkler Saum mehr“ war `test_the_text_stays_as_it_is…` rot: `_in_one_colour` galt nur ohne Hintergrund, die Buchstaben auf dem Papier behielten die beim Verkleinern leicht verschobene Farbe (219 statt 214). Jetzt wird die Farbe vereinheitlicht, bevor das Papier darunterkommt. `STAMP_FORMAT_VERSION` bleibt: Der Unterschied ist nicht zu sehen und keinen neuen Durchlauf aller PDFs wert. Kein CHANGELOG-Eintrag.
+- **Werkzeug als Wert, Werkzeuge in Gruppen (2026-12-29, Plan „Schnellere Korrekturansicht“ Schritt 5).** Vorbereitung der Werkzeugleiste, sichtbar ändert sich nichts. Kein CHANGELOG-Eintrag.
+  - `_correction_tool` hält das Werkzeug selbst statt seines Schlüssels. Nur so kann ein Textwerkzeug die Worte mitbringen, die es setzt (`text_tool`). `SELECT_TOOL` ist kein `MarkTool`, weil es nichts erzeugt.
+  - `TOOL_GROUPS` in `core/domain/mark_tools.py` sagt als einzige Stelle, was zusammengehört. Es ist kein Feld im Symbolkatalog, weil dessen Reihenfolge auch die der Legende ist.
+  - `_use_tool_at` bekommt das Werkzeug als Argument, damit der Werkzeugkasten später ein Zeichen setzen kann, ohne das gewählte umzuschalten. Ein fertiger Text nimmt den Weg eines getippten (`_finish_new_text`) und steht darum an derselben Stelle.
+  - Tests: `test_mark_tools.py`, `test_mark_text_edit_tk.py`.
 - **Einzelne Originalseiten und ganze Abgaben zurückholen (2026-12-29, Nutzerwunsch).** Neu: `scan_originals_window.py`, `scan_workshop_session_pages.py` (Lücken und zurückgeholte Seiten, aus `scan_workshop_session.py` herausgezogen), `restore_points.saved_versions`, `PageSource`.
   - Verworfen: die Seite wie beim Nachscan sofort in die PDF zu schreiben. Offene Änderungen aller Personen hätten dann vorher übernommen oder verworfen werden müssen. Als offene Änderung gelten Strg+Z, „Verwerfen“, Umsortieren und die eine Bestätigung ohne eigenen Code.
   - `PdfPagePlan.added_places`: Ohne die Unterscheidung „ersetzt“/„gelöscht“ hätte das Zurücksetzen bei einer Klausur mit einer Person gemeldet, die Seite mit dem gemeinsamen Bereich würde bei allen gelöscht.

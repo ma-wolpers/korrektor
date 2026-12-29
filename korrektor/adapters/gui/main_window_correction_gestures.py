@@ -15,6 +15,7 @@ from korrektor.core.domain.annotation_move import move_annotations
 from korrektor.core.domain.mark_factory import clone_mark
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import Resize
+from korrektor.core.domain.mark_tools import SELECT_TOOL, Tool
 from korrektor.core.domain.models import PdfAnnotation
 
 from bw_gui.contracts import KeyModifiers
@@ -57,7 +58,7 @@ class MainWindowCorrectionGesturesMixin:
         grip of the selected mark (`_use_grip_at`), Shift for selecting
         several (`_extend_selection_at`), a mark (`_grab_mark`), a
         free spot. There Schritt 1 does what the current tool does
-        (`_use_mark_tool_at`), Schritt 2 inserts the chosen value
+        (`_use_tool_at`), Schritt 2 inserts the chosen value
         (`_apply_results_value_at`). A text being typed is finished first;
         a click on a free spot then only ends it and sets nothing new.
         """
@@ -89,16 +90,21 @@ class MainWindowCorrectionGesturesMixin:
         if self._correction_in_results_step():
             self._apply_results_value_at(canvas_x, canvas_y)
         else:
-            self._use_mark_tool_at(canvas_x, canvas_y, over=annotation_id)
+            self._use_tool_at(self._correction_tool, canvas_x, canvas_y, over=annotation_id)
         return EventResult.HANDLED
 
-    def _use_mark_tool_at(self, canvas_x: float, canvas_y: float, *, over: str | None) -> None:
-        """What the current tool does at a press in Schritt 1: write a text, draw a stroke, a line or a shape, or set a symbol.
+    def _use_tool_at(self, tool: Tool, canvas_x: float, canvas_y: float, *, over: str | None = None) -> None:
+        """What ``tool`` does at a press in Schritt 1: write a text or set a ready one, draw a stroke, a line or a shape, or set a symbol.
 
-        ``over`` is the mark that lies there; only the pen gets so far then (`_pen_draws_over`).
+        `SELECT_TOOL` finds no mark here and takes the selection away. ``over`` is the mark that
+        lies there; only the pen gets so far then (`_pen_draws_over`).
         """
-        tool = self._mark_tool()
-        if tool.kind is MarkKind.TEXT:
+        if tool is SELECT_TOOL:
+            self._mark_selection.clear()
+            self._render_correction_annotations()
+        elif tool.kind is MarkKind.TEXT and tool.content:
+            self._set_ready_text(canvas_x, canvas_y, tool.content)
+        elif tool.kind is MarkKind.TEXT:
             self._begin_new_text(canvas_x, canvas_y)
         elif tool.kind is MarkKind.INK:
             self._begin_ink(canvas_x, canvas_y, over)
