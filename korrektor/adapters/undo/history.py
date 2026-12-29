@@ -93,17 +93,26 @@ class UndoHistory:
         self._max_entries = max(1, int(max_entries))
         self._undo_stack: list[HistoryAction] = []
         self._redo_stack: list[HistoryAction] = []
+        self.on_change: Callable[[], None] | None = None
+        """Told after every change of the steps, for a view that lists them. It may only note that it has to
+        draw itself again: whoever recorded the step is still at work."""
 
     def push(self, action: HistoryAction) -> None:
         self._undo_stack.append(action)
         self._redo_stack.clear()
         if len(self._undo_stack) > self._max_entries:
             self._undo_stack = self._undo_stack[-self._max_entries :]
+        self._changed()
 
     def discard(self, belongs: Callable[[HistoryAction], bool]) -> None:
         """Drop every step (undo and redo) for which ``belongs`` is true - what it changed no longer exists."""
         self._undo_stack = [action for action in self._undo_stack if not belongs(action)]
         self._redo_stack = [action for action in self._redo_stack if not belongs(action)]
+        self._changed()
+
+    def newest(self, limit: int | None = None) -> list[HistoryAction]:
+        """The steps `undo()` would run one after another, at most ``limit`` (``None``: all)."""
+        return self._undo_stack[::-1][:limit]
 
     def can_undo(self) -> bool:
         return bool(self._undo_stack)
@@ -145,6 +154,7 @@ class UndoHistory:
             self._undo_stack.append(action)  # a failed undo must not lose the action
             raise
         self._redo_stack.append(action)
+        self._changed()
         return action
 
     def redo(self) -> HistoryAction | None:
@@ -158,4 +168,10 @@ class UndoHistory:
             self._redo_stack.append(action)
             raise
         self._undo_stack.append(action)
+        self._changed()
         return action
+
+    def _changed(self) -> None:
+        """Tell the listener."""
+        if self.on_change is not None:
+            self.on_change()

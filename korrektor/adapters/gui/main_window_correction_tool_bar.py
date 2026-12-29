@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 from collections.abc import Callable
 
+from korrektor.adapters.gui.main_window_correction_history import PINNED_ROWS, UNDO_SLOT
 from korrektor.adapters.gui.main_window_correction_text_edit import one_line
 from korrektor.adapters.gui.mark_pictures import mark_picture_png, swatch_png
 from korrektor.adapters.gui.tool_bar_command import ToolBarCommand
@@ -158,8 +159,11 @@ class MainWindowCorrectionToolBarMixin:
         self._place_tool_bar()
         self._change_settings(correction_bar_side=side)
 
-    def _show_tool_bar_menu(self, _slot_key: str | None, at: Point) -> None:
-        """Right click on the bar: where it stands."""
+    def _show_tool_bar_menu(self, slot_key: str | None, at: Point) -> None:
+        """Right click on the bar: where it stands; on "Rückgängig" the last steps, since a click there acts at once."""
+        if slot_key == UNDO_SLOT:
+            self._tool_bar.open_drawer(slot_key)
+            return
         items = [
             MenuItem("radio", f"Leiste {name.lower()}", lambda side=side: self._set_tool_bar_side(side), checked=side == self._tool_bar.side)
             for name, side in BAR_SIDES.items()
@@ -169,19 +173,8 @@ class MainWindowCorrectionToolBarMixin:
 
     def _tool_bar_slots(self, *, with_tools: bool) -> tuple[ToolSlot, ...]:
         """Every place on the bar, from top to bottom; without tools those of the signs are there as well, but `_show_tools_on_bar` hides them."""
-        history = (ToolSlot.single(command.item, starts_group=index == 0) for index, command in enumerate(self._history_commands()))
         paste = ToolSlot(PASTE_SLOT, "Einfügen", own_content=True)
-        return (*_rating_slots(), _select_slot(self._selection_commands_on_bar, with_tool=with_tools), *_group_slots(), _color_slot(), *history, paste)
-
-    def _history_commands(self) -> tuple[ToolBarCommand, ...]:
-        """Undo and redo, as in the menu "Bearbeiten"; the keys in their names are known once the program's shortcuts are."""
-        return tuple(
-            ToolBarCommand(ToolItem(key, self._menu_label(name, intent), ToolKind.COMMAND), TileFace(icon=key), run)
-            for key, name, intent, run in (
-                ("undo", "Rückgängig", UiIntent.GLOBAL_UNDO, self._menu_undo),
-                ("redo", "Wiederholen", UiIntent.GLOBAL_REDO, self._menu_redo),
-            )
-        )
+        return (*_rating_slots(), _select_slot(self._selection_commands_on_bar, with_tool=with_tools), *_group_slots(), _color_slot(), *self._history_slots(), paste)
 
     def _show_tools_on_bar(self, shown: bool) -> None:
         """Offer the tools (Schritt 1) or hide them (Schritt 2: a click inserts a value there); everything else stays."""
@@ -215,7 +208,9 @@ class MainWindowCorrectionToolBarMixin:
         return TileFace(image=photo)
 
     def _fill_tool_bar_drawer(self, slot_key: str, area: widgets.Frame, _pinned: bool) -> None:
-        """What a drawer holds besides its tiles: what is selected; for texts the ready ones and whether they lie on a light background."""
+        """What a drawer holds besides its tiles: the last steps; what is selected; for texts the ready ones and whether they lie on a light background."""
+        if slot_key == UNDO_SLOT:
+            self._fill_history_drawer(area)
         if slot_key == SELECT_SLOT:
             info = widgets.Label(area, textvariable=self._correction_sync_info_var, style="Muted.TLabel")
             info.pack(anchor=ui.W, padx=4, pady=2)
@@ -231,10 +226,10 @@ class MainWindowCorrectionToolBarMixin:
             self._attach_hover_help(self._text_paper_box, label="Text auf hellen Grund legen, damit er über Handschrift lesbar bleibt: neue Texte und die ausgewählten")
             self._refresh_text_paper_box()
 
-    def _show_ready_texts(self, rows: ButtonRows, use: Callable[[str], object]) -> None:
-        """Put the texts for the shown person and task into the list; ``use`` gets the clicked one."""
+    def _show_ready_texts(self, rows: ButtonRows, texts: list[str], use: Callable[[str], object]) -> None:
+        """Put these texts into the list; ``use`` gets the clicked one."""
         chosen = self._correction_tool.content if self._correction_tool.kind is MarkKind.TEXT else ""
-        labels = {text: one_line(text, _ROW_CHARS) for text in self._ready_texts()}
+        labels = {text: one_line(text, _ROW_CHARS) for text in texts}
         rows.show(
             ButtonRow(label, lambda text=text: use(text), tooltip=text if label != text else "", marked=text == chosen)
             for text, label in labels.items()
@@ -243,7 +238,8 @@ class MainWindowCorrectionToolBarMixin:
     def _refresh_ready_texts(self) -> None:
         """The drawer "Text" follows person, task and what was written, while it is open."""
         if self._ready_text_rows is not None and self._ready_text_rows.winfo_exists():
-            self._show_ready_texts(self._ready_text_rows, self._choose_ready_text)
+            texts = self._ready_texts(PINNED_ROWS) if self._tool_bar_model.pinned == TEXT_SLOT else self._ready_texts()
+            self._show_ready_texts(self._ready_text_rows, texts, self._choose_ready_text)
 
     # -- choosing ----------------------------------------------------------------
 

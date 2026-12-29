@@ -141,12 +141,12 @@ class MainWindowCorrectionTextEditMixin:
             return []
         return suggested_texts(exam.pdf_annotations, place, typed, {student.pdf_filename for student in exam.students})
 
-    def _ready_texts(self) -> list[str]:
+    def _ready_texts(self, limit: int = _READY_TEXTS) -> list[str]:
         """The most useful texts for the shown person and task, to be set without typing."""
         student, (task_code, _max_points) = self._current_correction_student(), self._selected_correction_task()
         if student is None or task_code is None:
             return []
-        return self._exam_texts(TextPlace(task_code, student.pdf_filename))[:_READY_TEXTS]
+        return self._exam_texts(TextPlace(task_code, student.pdf_filename))[:limit]
 
     # -- finishing ---------------------------------------------------------------
 

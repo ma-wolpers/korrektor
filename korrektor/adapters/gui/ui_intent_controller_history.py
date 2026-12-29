@@ -105,12 +105,56 @@ class UiIntentControllerHistoryMixin:
         return self._run_next(_REDO)
 
     def _run_next(self, direction: _Direction) -> bool:
-        """Run `_next_step`: ask first where needed, report failures, refresh the view, go to the step's place and name it."""
+        """Run `_next_step`, or say that there is none."""
         step = self._next_step(direction)
         if step is None:
             self._app.set_status(self._nothing_text(direction))
             return False
-        history, action = step
+        return self._run_until(direction, step[1])
+
+    def undoable_steps(self, limit: int | None = None) -> list[tuple[HistoryAction, str]]:
+        """The next steps undo would take back in the open exam with their names, the newest first.
+
+        Ends before a step that lies outside of it (another exam, an exam created or deleted): nobody
+        should take that back unseen among others. Undo itself still reaches it, one step at a time.
+        """
+        exam, steps = self._app.open_exam(), []
+        if exam is None or self._undo_scope() is not None:
+            return []
+        for action in self._deps.undo_history.newest(limit):
+            if action.context != "content" or (action.place is not None and action.place.exam_id != exam.exam_id):
+                break
+            steps.append((action, self._step_text(action)))
+        return steps
+
+    def undo_through(self, last: HistoryAction) -> bool:
+        """Undo everything up to and including ``last``, one of `undoable_steps`; ``True`` if it got that far."""
+        if not any(action is last for action, _text in self.undoable_steps()):
+            self._app.set_status("Dieser Schritt lässt sich nicht mehr auf einmal zurücknehmen")
+            return False
+        return self._run_until(_UNDO, last)
+
+    def _run_until(self, direction: _Direction, last: HistoryAction) -> bool:
+        """Run steps up to and including ``last``, then refresh the view once, go to the place of the last one and name it.
+
+        Stops where the user declines a question or a step fails; what was done until then stays done and
+        is shown. All steps need the same refresh: one alone does, and `undoable_steps` lists only such.
+        """
+        done: list[HistoryAction] = []
+        while not (done and done[-1] is last) and (step := self._next_step(direction)) is not None and self._run_step(direction, *step):
+            done.append(step[1])
+        if not done:
+            return False
+        self._refresh_after_history_action(context=done[-1].context)
+        place = next((action.place for action in reversed(done) if action.place is not None), None)
+        if place is not None:
+            self._app.show_step_place(place)
+        name = self._step_text(done[-1])
+        self._app.set_status(f"{direction.done}: {name}" if len(done) == 1 else f"{direction.done}: {len(done)} Schritte, zuletzt {name}")
+        return done[-1] is last
+
+    def _run_step(self, direction: _Direction, history: UndoHistory, action: HistoryAction) -> bool:
+        """Run the newest step of ``history``: ask first where needed, report a failure. ``False``: it was not run."""
         question = self._question_before(direction, history, action)
         if question is not None and not messagebox.askyesno(direction.title, question):
             return False
@@ -119,10 +163,6 @@ class UiIntentControllerHistoryMixin:
         except Exception as exc:
             messagebox.showerror(f"{direction.title} nicht möglich", str(exc))
             return False
-        self._refresh_after_history_action(context=action.context)
-        if action.place is not None:
-            self._app.show_step_place(action.place)
-        self._app.set_status(f"{direction.done}: {self._step_text(action)}")
         return True
 
     def _nothing_text(self, direction: _Direction) -> str:

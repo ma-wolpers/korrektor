@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Mehrere Schritte auf einmal zurücknehmen.** Lass den Mauszeiger kurz auf „Rückgängig“ in der Werkzeugleiste ruhen oder klicke rechts darauf: Dort stehen die letzten acht Schritte mit Person und Aufgabe. Ein Klick nimmt alles bis einschließlich dieses Schritts zurück. „Wiederholen“ bringt sie einzeln wieder.
 - **Korrektur: Rechtsklick auf eine freie Stelle öffnet alle Zeichen direkt am Mauszeiger.**
   - Was du anklickst, sitzt sofort an der angeklickten Stelle. Dein Werkzeug auf der Leiste bleibt gewählt.
   - Dabei sind auch deine häufigen Kommentare und „Einfügen“. „Text schreiben“ öffnet dort gleich den Cursor.

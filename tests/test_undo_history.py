@@ -67,3 +67,16 @@ def test_push_clears_redo_stack() -> None:
     history.push(second)
     assert history.can_redo() is False
     assert history.peek_undo() == "second"
+
+
+def test_newest_lists_what_undo_would_run_and_the_listener_hears_of_every_change() -> None:
+    history, heard = UndoHistory(), []
+    history.on_change = lambda: heard.append(len(history.newest()))
+    steps = [HistoryAction(description=name, undo=lambda: None, redo=lambda: None) for name in "abc"]
+    for step in steps:
+        history.push(step)
+    assert history.newest(2) == [steps[2], steps[1]] and history.newest() == steps[::-1]
+    history.undo()
+    history.redo()
+    history.discard(lambda step: step is steps[0])
+    assert heard == [1, 2, 3, 2, 3, 2]

@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Verlauf im Fach „Rückgängig“ (2026-12-29, Schritt 12).** `undoable_steps` nennt die nächsten Schritte samt Ort, `undo_through(schritt)` nimmt sie bis dorthin zurück. Beide Wege (Strg+Z und Verlauf) laufen durch `_run_until`: ausführen, einmal neu laden, zum Ort des letzten Schritts gehen.
+  - Übergeben wird der Schritt selbst, keine Anzahl. Kommt vorher noch eine getippte Punktzahl als Schritt dazu, stimmt das Ziel trotzdem.
+  - Die Liste endet vor Schritten außerhalb der offenen Klausur (andere Klausur, Klausur angelegt oder gelöscht). Strg+Z erreicht sie weiterhin einzeln.
+  - `UndoHistory.on_change` meldet jede Änderung, damit eine festgesteckte Liste folgt. Gezeichnet wird erst im Leerlauf (`IdleRenderScheduler`).
+  - Festgesteckt zeigen „Text“ und „Rückgängig“ nur drei Zeilen (`PINNED_ROWS`), sie nehmen dem Scan Höhe weg.
 - **Werkzeugkasten am Mauszeiger (2026-12-29, Schritt 10).** Neu: `main_window_correction_toolbox.py` auf bw-guis `ToolBar.open_toolbox`. Die Plätze kommen aus `TOOL_SLOT_KEYS`, ein neues Werkzeug ist also von selbst dabei.
   - Gesetzt wird über `_use_tool_at(werkzeug, …)`, das gewählte Werkzeug wird dafür nicht umgeschaltet. Werkzeuge zum Ziehen erkennt `_drawing_hint`.
   - Die angeklickte Stelle gilt nur für das gezeigte Bild. Deshalb schließt `_clear_correction_canvas` den Kasten, sonst säße ein Zeichen nach einem Personenwechsel in der falschen Arbeit.

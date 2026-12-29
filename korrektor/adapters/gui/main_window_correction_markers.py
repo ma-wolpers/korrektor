@@ -33,6 +33,7 @@ class MainWindowCorrectionMarkersMixin:
         self._mark_layer = MarkLayer(self._correction_canvas)
         self._mark_frame = TransformFrame(self._correction_canvas)
         self._build_mark_text_editor()
+        self._build_correction_history()
         self._build_correction_tool_bar(correction_canvas_panel)
         bind_wheel(self._correction_canvas, self._on_correction_mousewheel)
         on_resize(self._correction_canvas, self._on_correction_canvas_resized)

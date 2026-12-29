@@ -65,7 +65,7 @@ class MainWindowCorrectionToolboxMixin:
         if slot_key == TEXT_SLOT:
             rows = ButtonRows(area)
             rows.pack(fill=ui.X, padx=2)
-            self._show_ready_texts(rows, lambda text: self._after_toolbox(lambda: self._set_ready_text(*place, text)))
+            self._show_ready_texts(rows, self._ready_texts(), lambda text: self._after_toolbox(lambda: self._set_ready_text(*place, text)))
         if slot_key == PASTE_SLOT:
             button = widgets.Button(
                 area,
