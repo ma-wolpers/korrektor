@@ -154,7 +154,7 @@ class MainWindowCorrectionSegmentsMixin:
         """Render the correction view: in Schritt 2 the page (`_render_results_page`), else every region of the current task.
 
         Schritt 1: every region of the current task for the current person,
-        stacked, and the status line. Every re-render (person/task switch,
+        stacked, and a notice if a page of the task is missing. Every re-render (person/task switch,
         zoom, undo, a placed mark) goes through here, so it always follows
         the current step.
         """
@@ -165,9 +165,8 @@ class MainWindowCorrectionSegmentsMixin:
         student = self._current_correction_student()
         code, _max_points = self._selected_correction_task()
         if self._current_exam is None or student is None or code is None:
-            self._correction_info_var.set("Korrektur: keine Daten")
+            self._show_correction_notice("Keine Daten")
             return
-        position = f"{student.display_name} ({self._correction_cursor + 1}/{len(self._correction_student_indices)})"
         regions = regions_for_task(self._current_exam, code, student)
         missing = missing_task_pages(self._current_exam, code, student)
         missing_text = f"Seite {', '.join(map(str, missing))} fehlt im Scan" if missing else ""
@@ -175,7 +174,7 @@ class MainWindowCorrectionSegmentsMixin:
             why = missing_text or "für diese Person gibt es keinen Bereich"
             self._correction_canvas.create_text(12, 12, anchor=ui.NW, text=f"Aufgabe {code}: {why}.", tags=(NOTE_TAG,))
             self._color_correction_notes()
-            self._correction_info_var.set(f"Aufgabe {code} | {position} | {missing_text or 'kein Bereich'}")
+            self._show_correction_notice("")  # the canvas says it
             self._render_correction_annotations()
             return
         try:
@@ -200,15 +199,10 @@ class MainWindowCorrectionSegmentsMixin:
             self._color_correction_notes()
             self._correction_canvas.configure(scrollregion=(0, 0, width, y))
             self._render_correction_annotations()
-            pages = ", ".join(str(region.page_number) for region in regions)
-            self._correction_info_var.set(
-                f"Aufgabe {code} | {position} | Seite {pages}"
-                + (f" | {len(regions)} Bereiche" if len(regions) > 1 else "")
-                + (f" | {missing_text}" if missing_text else "")
-            )
+            self._show_correction_notice(missing_text)
         except Exception as exc:
             self._clear_correction_canvas()
-            self._correction_info_var.set(f"Fehler beim Korrektur-Rendering: {exc}")
+            self._show_correction_notice(f"Fehler beim Zeichnen der Seite: {exc}")
 
     def _correction_document(self, pdf_filename: str) -> fitz.Document:
         """A student's PDF from the document cache; raises ``FileMissingError`` ("Datei fehlt: ...") if it is gone."""

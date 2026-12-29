@@ -1,6 +1,9 @@
 # Development Log
 
 ## [Unreleased]
+- **Kopfbereich der Korrektur auf eine Zeile (2026-12-29, Schritt 8).** Der Kopf ist ein bw-gui `FlowFrame`, er bricht um statt abzuschneiden (Mindestbreite des Fensters: 980 px).
+  - `_correction_title_var` und `_correction_info_var` sind weg. `_show_correction_notice` zeigt nur, was sonst nirgends steht: fehlende Seite, Zeichenfehler, Supersymbol-Treffer und in Schritt 2, bei wem ein Klick einfügt.
+  - „(k/n)“ steht im Dropdown „Abgabe“, die Seitenzahl schon über jedem Ausschnitt.
 - **Auswählen spannt den Rahmen ohne Umschalt auf (2026-12-29, Schritt 7).** Dieselbe Geste `SelectArea` wie mit Umschalt, nur mit leerem `before`: Sie ersetzt die Auswahl, statt sie zu ergänzen. In Schritt 2 gibt es das Werkzeug nicht, dort bleibt Umschalt.
 - **Auswahlbefehle, Rückgängig und Wiederholen auf der Werkzeugleiste (2026-12-29, Schritt 6b).** Das Modul „Auswahl“ entfällt, seine acht Befehle stehen im Fach „Auswählen“, die Infozeile mit dem Sync-Stand ebenso.
   - bw-gui bekam die Icons `layers` (Durchdrücken) und `unlink` (Entkoppeln).

@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Eine Zeile über dem Scan statt drei.** Der Scan bekommt mehr Höhe.
+  - Überschrift und Infozeile wiederholten nur, was die Auswahlfelder schon zeigen. Eine Zeile darunter erscheint nur noch, wenn es etwas zu sagen gibt, zum Beispiel „Seite 2 fehlt im Scan“.
+  - Das Feld „Abgabe“ nennt jetzt die Stelle in der Reihe: „Anna (1/28)“.
+  - Zoom als „− 100 % +“, auch im Zuschnitt. Ein Klick auf die Zahl setzt auf 100 % zurück.
+  - In schmalen Fenstern bricht die Zeile um; bisher war „PDFs jetzt schreiben“ abgeschnitten.
 - **Korrektur: Werkzeugleiste direkt neben dem Scan.** Sie ersetzt die Bereiche „Markierungen“ und „Auswahl“ in der rechten Spalte, der Weg zum nächsten Zeichen ist viel kürzer.
   - Richtig, Falsch, Teilrichtig, Folgerichtig und „Stimmt, hilft aber nicht“ haben je einen festen Knopf. Alles andere steckt in Gruppen: Text, Anstreichen, Hinweise, Pfeile, Formen, Emojis und Farbe.
   - Ein Gruppenknopf zeigt das zuletzt benutzte Zeichen. Ein Klick wählt es und öffnet das Fach mit den übrigen; das Fach öffnet sich auch, wenn der Mauszeiger kurz darauf ruht.

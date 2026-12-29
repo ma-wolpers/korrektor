@@ -497,7 +497,7 @@ def test_zoom_keeps_the_middle_the_regions_and_the_level_in_both_steps(step2_win
         for _ in range(10):
             window._on_ctrl_plus_key(None)
         settle(window)
-        assert window._reading_zoom_info_var.get() == "Zoom: 200%"
+        assert window._reading_zoom_info_var.get() == "200\u00a0%"
         assert window._render_photo.width() == pytest.approx(2 * width, abs=2) and canvas.cget("width") == requested
         assert canvas.canvasy(canvas.winfo_height() / 2) * window._y_factor == pytest.approx(middle, abs=3)
         outline = next(i for i in canvas.find_withtag("region") if not canvas.itemcget(i, "stipple"))

@@ -28,8 +28,8 @@ def stepped_zoom_percent(current: int, delta: int) -> int:
 
 
 def zoom_text(percent: int) -> str:
-    """The zoom level as shown beside the zoom buttons."""
-    return f"Zoom: {percent}%"
+    """The zoom level as shown between the zoom buttons."""
+    return f"{percent}\u00a0%"
 
 
 def center_canvas_on(canvas: Any, x: float, y: float, content_size: tuple[float, float]) -> None:

@@ -74,10 +74,10 @@ def test_inserted_values_lie_on_a_light_background_if_that_is_chosen(results):
 
 def test_schritt_2_shows_the_whole_page_and_offers_every_task(results):
     window = results
-    assert window._correction_title_var.get() == "Korrektur · Schritt 2: Ergebnisse eintragen"
+    assert window._correction_step_button.cget("text") == "◄ Schritt 1: Aufgaben"
     [segment] = window._correction_segments
     assert segment.holds_page_marks and segment.page_number == 1 and segment.clip_box == (0.0, 0.0, 595.0, 842.0)
-    assert "Seite 1 | Superseite: 2 Personen" in window._correction_info_var.get()
+    assert "bei allen 2 Personen mit Seite 1" in window._correction_notice_var.get()
     assert tuple(window._results_scope_combo["values"]) == ("Gesamte Klausur", "1A", "1B", "2A", "Aufgabe 1 gesamt (1A-B)")
     assert not window._correction_form_frame.winfo_ismapped() and window._results_controls_frame.winfo_ismapped()
 
@@ -119,7 +119,7 @@ def test_page_2_on_the_superseite_targets_only_who_has_it_and_the_einzelseite_on
     window._on_results_superpage_toggled()
     window._change_correction_student(1)  # Ben has one page only: the view falls back to page 1
     settle(window)
-    assert window._results_page == 1 and "Ben (2/2)" in window._correction_info_var.get()
+    assert window._results_page == 1 and "nur bei Ben" in window._correction_notice_var.get()
     _choose(window, "Punkte", "1B")
     assert _click_pdf(window, 500.0, 100.0)
     assert [(m.student_pdf, m.content) for m in window._current_exam.pdf_annotations][-1:] == [("Ben.pdf", "1")]

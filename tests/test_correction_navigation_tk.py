@@ -59,7 +59,7 @@ def test_person_pick_saves_old_person_and_loads_new(correction):
     assert _saved(window, "anna", "1A")[1] == "Anna-Kommentar"
     assert _saved(window, "ben", "1A")[0] in (None, "")
     assert window._correction_comment_var.get() == ""
-    assert window._correction_info_var.get().count("Ben") == 1
+    assert window._correction_student_dropdown.widget.get() == "Ben (2/2)"
 
 
 def test_arrow_moves_keep_dropdowns_in_sync_and_old_value_stays_pickable(correction):
@@ -90,7 +90,7 @@ def test_rename_during_correction_updates_person_labels(correction):
     window = correction
     window._current_exam.students[1].display_name = "Benjamin"
     window._refresh_correction_nav_dropdowns()
-    assert "Benjamin" in window._correction_student_dropdown.widget.cget("values")
+    assert "Benjamin (2/2)" in window._correction_student_dropdown.widget.cget("values")
     assert window._correction_student_dropdown.selected_key == "anna"
 
 

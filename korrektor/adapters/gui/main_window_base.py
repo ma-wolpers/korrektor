@@ -288,7 +288,6 @@ class MainWindowBase(BwBaseWindow):
         self._correction_finished_hint_var = ui.StringVar(value="Fertigstatus nicht aktiv")
         self._correction_finished_all_var = ui.BooleanVar(value=False)
         self._correction_finished_all_hint_var = ui.StringVar(value="")
-        self._correction_title_var = ui.StringVar(value="Korrektur")
         self._results_kind_var = ui.StringVar(value=next(iter(RESULTS_KIND_BY_LABEL)))
         self._results_scope_var = ui.StringVar(value=SUPERPOSITION_WHOLE_EXAM_LABEL)
         self._results_show_max_var = ui.BooleanVar(value=False)

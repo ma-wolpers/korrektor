@@ -99,8 +99,8 @@ class MainWindowViewTransitionsMixin:
         self._refresh_correction_zoom_label()
         self._reading_mode_title_var.set("Zuschnitt")
         self._reading_info_var.set("Zuschnitt: nicht aktiv")
-        if hasattr(self, "_correction_info_var"):
-            self._correction_info_var.set("Korrektur: nicht aktiv")
+        if hasattr(self, "_correction_notice"):
+            self._show_correction_notice("")
         if hasattr(self, "_correction_points_var"):
             self._correction_points_var.set("")
         if hasattr(self, "_correction_comment_var"):

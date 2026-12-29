@@ -6,6 +6,7 @@ from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.models import ExamProject
 
 from bw_gui.runtime import ui, widgets
+from bw_gui.widgets import FlowFrame
 
 
 class MainWindowCorrectionCoreMixin:
@@ -16,41 +17,40 @@ class MainWindowCorrectionCoreMixin:
     """
 
     def _build_correction_view_canvas_header(self) -> None:
-        """Title, status line and the action row (back, task/page combo, max points, step switch, zoom) of the correction view."""
-        widgets.Label(self._correction_view, textvariable=self._correction_title_var, style="Title.TLabel").pack(anchor=ui.W)
-        self._correction_info_var = ui.StringVar(value="Korrektur: nicht aktiv")
-        widgets.Label(self._correction_view, textvariable=self._correction_info_var, style="Muted.TLabel").pack(anchor=ui.W, pady=(4, 8))
+        """One row above the page: back, task or page, person, state of the PDFs, step switch, zoom.
 
-        correction_actions = widgets.Frame(self._correction_view, style="Surface.TFrame")
-        correction_actions.pack(fill=ui.X, pady=(0, 8))
+        A window too narrow for all of it wraps the row instead of cutting something off. Below it a
+        line appears for what stands nowhere else (`_show_correction_notice`).
+        """
+        row = FlowFrame(self._correction_view, gap_x=14, gap_y=4, style="Surface.TFrame")
+        row.pack(fill=ui.X, pady=(0, 8))
+        self._correction_header = row
+        self._correction_notice_var = ui.StringVar(value="")
+        self._correction_notice = widgets.Label(self._correction_view, textvariable=self._correction_notice_var, style="Muted.TLabel")
 
-        correction_back_button = widgets.Button(
-            correction_actions,
-            text="Zurück zur Klausur",
-            style="Action.Tinted.TButton",
-            command=self._stop_correction_mode,
-        )
-        correction_back_button.pack(side=ui.LEFT)
-        self._attach_hover_help(correction_back_button, label="Korrekturansicht verlassen", intent=UiIntent.GLOBAL_ESCAPE)
+        correction_back_button = row.add(widgets.Button(row, text="Zurück", style="Action.Tinted.TButton", command=self._stop_correction_mode))
+        self._attach_hover_help(correction_back_button, label="Zurück zur Klausur", intent=UiIntent.GLOBAL_ESCAPE)
+        self._build_correction_nav_dropdowns(row.add(widgets.Frame(row, style="Surface.TFrame")))
 
-        self._build_correction_nav_dropdowns(correction_actions)
-
-        self._build_zoom_controls(correction_actions, self._correction_zoom_info_var).pack(side=ui.RIGHT)
-        self._build_correction_step_button(correction_actions)
-        # Formerly at the bottom of the right column (footer removed with the module panel).
-        save_comments_button = widgets.Button(
-            correction_actions,
-            text="PDFs jetzt schreiben",
-            style="TButton",
-            command=self._save_correction_annotations_to_pdfs,
-        )
-        save_comments_button.pack(side=ui.RIGHT, padx=(0, 12))
+        pdfs = row.add(widgets.Frame(row, style="Surface.TFrame"))
+        widgets.Label(pdfs, textvariable=self._pdf_status_var, style="Muted.TLabel").pack(side=ui.LEFT, padx=(0, 8))
+        save_comments_button = widgets.Button(pdfs, text="PDFs jetzt schreiben", style="TButton", command=self._save_correction_annotations_to_pdfs)
+        save_comments_button.pack(side=ui.LEFT)
         self._attach_hover_help(
             save_comments_button,
             label="Geänderte Original-PDFs sofort mit ihren Markierungen überschreiben und Markierungen außerhalb nennen "
             "(geschieht sonst von selbst nach 3 s Ruhe)",
         )
-        widgets.Label(correction_actions, textvariable=self._pdf_status_var, style="Muted.TLabel").pack(side=ui.RIGHT, padx=(0, 8))
+        self._build_correction_step_button(row)
+        row.add(self._build_zoom_controls(row, self._correction_zoom_info_var))
+
+    def _show_correction_notice(self, text: str) -> None:
+        """Say below the header what cannot be seen anywhere else (a page is missing, who gets a value, an error); empty = no line."""
+        self._correction_notice_var.set(text)
+        if not text:
+            self._correction_notice.pack_forget()
+        elif not self._correction_notice.winfo_manager():
+            self._correction_notice.pack(anchor=ui.W, pady=(0, 6), after=self._correction_header)
 
     def _start_correction_mode(self) -> None:
         """Enter the task-centric correction: one (sub)task at a time, all its regions stacked."""

@@ -7,7 +7,7 @@ Seitenmarken, independent of the regions (`main_window_correction_results*.py`).
 
 ``self._correction_step`` (`CORRECTION_STEP_TASKS` / `CORRECTION_STEP_RESULTS`)
 is the one state; `_show_correction_step` only arranges the widgets for it
-(title, header dropdowns, form blocks) and never renders, so start/stop of the
+(header dropdowns, form blocks, tools) and never renders, so start/stop of the
 correction can reset it without side effects. `_switch_correction_step` is the
 user's move: save the entries of Schritt 1, switch, render.
 """
@@ -18,6 +18,7 @@ from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_RESULTS
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_GRADE, MODULE_RESULTS, MODULE_SUPERSYMBOL
 
 from bw_gui.runtime import ui, widgets
+from bw_gui.widgets import FlowFrame
 
 _TITLES = {
     CORRECTION_STEP_TASKS: "Korrektur · Schritt 1: Aufgaben bewerten",
@@ -29,12 +30,11 @@ _BUTTON_TEXTS = {CORRECTION_STEP_TASKS: "Schritt 2: Ergebnisse ►", CORRECTION_
 class MainWindowCorrectionStepsMixin:
     """State and widget arrangement of the two correction steps."""
 
-    def _build_correction_step_button(self, parent: widgets.Frame) -> None:
-        """The step switch in the correction action row (right side, left of the zoom buttons)."""
-        self._correction_step_button = widgets.Button(
-            parent, text=_BUTTON_TEXTS[CORRECTION_STEP_TASKS], style="TButton", command=self._toggle_correction_step
+    def _build_correction_step_button(self, parent: FlowFrame) -> None:
+        """The step switch in the header; it names the other step, so it also says which one is shown."""
+        self._correction_step_button = parent.add(
+            widgets.Button(parent, text=_BUTTON_TEXTS[CORRECTION_STEP_TASKS], style="TButton", command=self._toggle_correction_step)
         )
-        self._correction_step_button.pack(side=ui.RIGHT, padx=(0, 12))
         self._attach_hover_help(
             self._correction_step_button,
             label="Zwischen Schritt 1 (Aufgaben bewerten) und Schritt 2 (Note, Prozent und Punkte frei auf den Seiten eintragen) wechseln",
@@ -67,7 +67,7 @@ class MainWindowCorrectionStepsMixin:
         self._status_var.set(_TITLES[step])
 
     def _show_correction_step(self, step: str) -> None:
-        """Arrange title, header dropdowns and form blocks for ``step`` (no rendering, no saving).
+        """Arrange header dropdowns, form blocks and tools for ``step`` (no rendering, no saving).
 
         Schritt 1 shows "Aufgabe", the modules "Bewerten" (points/comment) and
         "Supersymbol" and the tools on the bar; Schritt 2 shows "Seite" and the
@@ -76,7 +76,6 @@ class MainWindowCorrectionStepsMixin:
         (`set_module_hidden`), never the user's arrangement.
         """
         self._correction_step = step
-        self._correction_title_var.set(_TITLES[step])
         self._correction_step_button.configure(text=_BUTTON_TEXTS[step])
         results = step == CORRECTION_STEP_RESULTS
         if results:

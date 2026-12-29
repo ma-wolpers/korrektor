@@ -64,13 +64,19 @@ def correction(korrektor_window, tmp_path, monkeypatch):
     window.update()
 
 
+def _canvas_text(window) -> str:
+    """What is written on the canvas itself (headers, hints)."""
+    canvas = window._correction_canvas
+    return " ".join(canvas.itemcget(item, "text") for item in canvas.find_all() if canvas.type(item) == "text")
+
+
 def test_task_with_two_regions_shows_two_segments_and_a_click_lands_in_the_clicked_one(correction):
     window = correction
     assert window._selected_correction_task()[0] == "1A"
     segments = window._correction_segments
     assert [(s.region_id, s.page_number) for s in segments] == [("sup", 1), ("anna2", 2)]
     assert segments[1].y_offset > segments[0].y_offset + segments[0].height
-    assert "Seite 1, 2 | 2 Bereiche" in window._correction_info_var.get()
+    assert window._correction_notice_var.get() == "" and not window._correction_notice.winfo_manager()
 
     second = segments[1]
     x, y = 30.0, second.y_offset + 25.0
@@ -97,7 +103,7 @@ def test_navigation_subtask_main_task_and_person_without_region(correction):
     assert window._current_correction_student().student_id == "anna" and "Ben (kein Bereich)" in window._status_var.get()
     window._on_correction_student_picked("ben")
     settle(window)
-    assert window._correction_segments == [] and "kein Bereich" in window._correction_info_var.get()
+    assert window._correction_segments == [] and "keinen Bereich" in _canvas_text(window)
     window._cycle_correction_main_task(-1)
     assert window._selected_correction_task()[0] == "1A"
 

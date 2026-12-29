@@ -95,7 +95,7 @@ class MainWindowCorrectionResultsViewMixin:
         self._clear_correction_canvas()
         student = self._current_correction_student()
         if self._current_exam is None or student is None:
-            self._correction_info_var.set("Ergebnisse: keine Daten")
+            self._show_correction_notice("Keine Daten")
             return
         self._results_page = max(1, min(self._results_page, self._results_page_limit()))
         page_number = self._results_page
@@ -114,7 +114,7 @@ class MainWindowCorrectionResultsViewMixin:
                 zoom = width / max(rect.width, 1.0)
                 pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False, annots=False)
         except Exception as exc:
-            self._correction_info_var.set(f"Ergebnisse: {exc}")
+            self._show_correction_notice(f"Fehler beim Zeichnen der Seite: {exc}")
             return
         self._show_page_image(pix)
         canvas.configure(scrollregion=(0, 0, pix.width, pix.height))
@@ -124,7 +124,7 @@ class MainWindowCorrectionResultsViewMixin:
         )
         self._render_correction_annotations()
         if superpage:
-            where = f"Superseite: {len(targets)} {'Person' if len(targets) == 1 else 'Personen'} – Klick fügt bei allen ein"
+            count = "einer Person" if len(targets) == 1 else f"allen {len(targets)} Personen"
+            self._show_correction_notice(f"Superseite: Ein Klick fügt den Wert bei {count} mit Seite {page_number} ein.")
         else:
-            where = f"{student.display_name} ({self._correction_cursor + 1}/{len(self._correction_student_indices)}) – Klick fügt nur hier ein"
-        self._correction_info_var.set(f"Ergebnisse | Seite {page_number} | {where}")
+            self._show_correction_notice(f"Ein Klick fügt den Wert nur bei {student.display_name} ein.")

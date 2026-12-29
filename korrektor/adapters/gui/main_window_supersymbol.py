@@ -141,7 +141,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         built = self._build_superposed_pixmap(students=students, page_number=page_number)
         self._clear_correction_canvas()
         if built is None:
-            self._correction_info_var.set("Supersymbol: keine renderbaren Seiten für die Treffer")
+            self._show_correction_notice("Supersymbol: keine Seite der Treffer lässt sich darstellen")
             return 0
         pixmap, reference_rect, source_count = built
 
@@ -157,7 +157,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         )
         self._show_page_image(pixmap)
         self._correction_canvas.configure(scrollregion=(0, 0, pixmap.width, pixmap.height))
-        self._correction_info_var.set(f"Supersymbol-Vorschau | Seite {page_number} | Treffer: {source_count}")
+        self._show_correction_notice(f"Supersymbol-Vorschau | Seite {page_number} | Treffer: {source_count}")
         return source_count
 
     def _apply_supersymbol_at_canvas_position(self, canvas_x: float, canvas_y: float) -> None:

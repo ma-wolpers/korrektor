@@ -54,6 +54,24 @@ def test_steps_show_their_modules_and_the_layout_change_is_stored(panel):
     assert stored.correction_panel_layout == LAYOUT_COLUMNS and stored.correction_panel_collapsed == ("supersymbol",)
 
 
+@pytest.mark.parametrize(("width", "one_row"), [(980, False), (1180, True)])
+def test_the_header_cuts_nothing_off_and_is_one_row_in_the_usual_window(panel, width, one_row):
+    window, _column = panel
+    window._pdf_status_var.set("PDFs: 2 ausstehend")
+    header, before = window._correction_header, window.tk_root.geometry()
+    try:
+        window.tk_root.geometry(f"{width}x740")
+        settle(window)
+        shown = [child for child in header.winfo_children() if child.winfo_ismapped()]
+        assert len(shown) == 5 and max(child.winfo_x() + child.winfo_width() for child in shown) <= header.winfo_width()
+        assert min(child.winfo_width() - child.winfo_reqwidth() for child in shown) >= 0
+        rows = len({child.winfo_y() // 12 for child in shown})
+        assert rows == 1 or not one_row
+    finally:
+        window.tk_root.geometry(before)
+        settle(window)
+
+
 def test_the_header_arrows_move_the_person(panel):
     window, _column = panel
     buttons = [child for child in window._correction_student_nav_frame.winfo_children() if child.winfo_class() == "TButton"]

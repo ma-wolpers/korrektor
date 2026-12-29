@@ -30,22 +30,22 @@ class MainWindowCorrectionNavigationMixin:
     """Task/person state of the correction view and every way to change it."""
 
     def _build_correction_nav_dropdowns(self, parent: widgets.Frame) -> None:
-        """Add "Aufgabe" (Schritt 1) / "Seite" (Schritt 2) and "Abgabe" dropdowns to the correction action row.
+        """Add "Aufgabe" (Schritt 1) / "Seite" (Schritt 2) and "Abgabe" dropdowns to the header of the correction.
 
         Each label+dropdown pair sits in its own frame, so the step switch
         (`_show_correction_step`) swaps "Aufgabe" and "Seite" in place, before
         the "Abgabe" pair.
 
         Args:
-            parent: The action row (packed left to right).
+            parent: Their place in the header.
         """
         self._correction_task_nav_frame = widgets.Frame(parent, style="Surface.TFrame")
         self._correction_task_nav_frame.pack(side=ui.LEFT)
-        widgets.Label(self._correction_task_nav_frame, text="Aufgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
+        widgets.Label(self._correction_task_nav_frame, text="Aufgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(0, 4))
         self._correction_task_dropdown = NavDropdown(self._correction_task_nav_frame, width=14, on_pick=self._on_correction_task_picked)
         self._correction_task_dropdown.widget.pack(side=ui.LEFT)
         self._results_page_nav_frame = widgets.Frame(parent, style="Surface.TFrame")
-        widgets.Label(self._results_page_nav_frame, text="Seite", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
+        widgets.Label(self._results_page_nav_frame, text="Seite", style="Muted.TLabel").pack(side=ui.LEFT, padx=(0, 4))
         self._results_page_dropdown = NavDropdown(self._results_page_nav_frame, width=22, on_pick=self._on_results_page_picked)
         self._results_page_dropdown.widget.pack(side=ui.LEFT)
         self._correction_student_nav_frame = widgets.Frame(parent, style="Surface.TFrame")
@@ -53,7 +53,7 @@ class MainWindowCorrectionNavigationMixin:
         widgets.Label(self._correction_student_nav_frame, text="Abgabe", style="Muted.TLabel").pack(side=ui.LEFT, padx=(14, 4))
         # ◄ dropdown ► (the arrows were "◄ Person"/"Person ►" below the right column).
         self._student_step_button("◄", -1, "Vorherige Person", UiIntent.DETAIL_NAVIGATE_LEFT).pack(side=ui.LEFT, padx=(0, 4))
-        self._correction_student_dropdown = NavDropdown(self._correction_student_nav_frame, width=22, on_pick=self._on_correction_student_picked)
+        self._correction_student_dropdown = NavDropdown(self._correction_student_nav_frame, width=26, on_pick=self._on_correction_student_picked)
         self._correction_student_dropdown.widget.pack(side=ui.LEFT)
         self._student_step_button("►", 1, "Nächste Person", UiIntent.DETAIL_NAVIGATE_RIGHT).pack(side=ui.LEFT, padx=(4, 0))
 
@@ -79,8 +79,10 @@ class MainWindowCorrectionNavigationMixin:
             skipped = {student.student_id for student in self._correction_skipped_students()}
             for index in self._correction_student_indices:
                 student = self._current_exam.students[index]
-                suffix = f" ({self._absence_text(student)})" if student.student_id in skipped else ""
-                student_items.append((student.student_id, student.display_name + suffix))
+                notes = [f"{len(student_items) + 1}/{len(self._correction_student_indices)}"]
+                if student.student_id in skipped:
+                    notes.append(self._absence_text(student))
+                student_items.append((student.student_id, f"{student.display_name} ({', '.join(notes)})"))
         current = self._current_correction_student()
         self._correction_student_dropdown.set_items(student_items, current.student_id if current else None)
         self._results_page_dropdown.set_items(self._results_page_items(), self._results_page)

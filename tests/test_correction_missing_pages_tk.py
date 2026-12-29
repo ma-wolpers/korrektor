@@ -7,6 +7,7 @@ Anna is complete, Ben lacks page 2, Cleo lacks pages 1 and 2.
 from __future__ import annotations
 
 import pytest
+from test_correction_segments_tk import _canvas_text
 from tk_test_support import build_pdf, settle
 
 from korrektor.adapters.gui import dialog_services
@@ -83,20 +84,20 @@ def test_a_half_missing_task_is_corrected_normally_with_a_hint(correction):
     window._go_to_correction_task("3A")
     window._change_correction_student(1)
     assert _person(window) == "Ben" and len(window._correction_segments) == 1
-    assert window._correction_info_var.get().endswith("Seite 3 | Seite 2 fehlt im Scan")
+    assert window._correction_notice_var.get() == "Seite 2 fehlt im Scan" and window._correction_notice.winfo_manager()
 
 
 def test_a_skipped_person_stays_selectable_and_recorded_points_bring_them_back(correction):
     window, _messages = correction
     dropdown = window._correction_student_dropdown
-    assert "Cleo (Seite fehlt)" in dropdown.widget.cget("values")
+    assert "Cleo (3/3, Seite fehlt)" in dropdown.widget.cget("values")
     window._on_correction_student_picked("cleo")
-    assert _person(window) == "Cleo" and "Seite 1 fehlt im Scan" in window._correction_info_var.get()
+    assert _person(window) == "Cleo" and "Seite 1 fehlt im Scan" in _canvas_text(window)
     window._correction_points_var.set("1")  # from the paper
     window._change_correction_student(1)
     assert _person(window) == "Anna"
     window._change_correction_student(-1)
-    assert _person(window) == "Cleo" and "Cleo (Seite fehlt)" not in dropdown.widget.cget("values")
+    assert _person(window) == "Cleo" and "Cleo (3/3, Seite fehlt)" not in dropdown.widget.cget("values")
 
 
 def test_finished_for_all_needs_only_the_persons_who_have_the_task(correction):
