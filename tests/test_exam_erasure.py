@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 from pathlib import Path
 
 import fitz
@@ -15,6 +16,7 @@ from korrektor.core.domain.exam_anonymization import anonymize_exam
 from korrektor.core.domain.exam_retention import ExamOrigin, exam_retentions
 from korrektor.core.domain.models import RegionBox
 from korrektor.core.domain.pdf_mark_fingerprint import pdf_fingerprints
+from korrektor.infrastructure.rendering.mark_renderer import mark_size_pt
 from korrektor.infrastructure.repositories import exam_erasure
 from korrektor.infrastructure.repositories.csv_score_repository import CsvScoreRepository
 from korrektor.infrastructure.repositories.exam_erasure import STAGE_DIRNAME, ExamErasure
@@ -136,6 +138,24 @@ def test_covered_area_is_white_and_its_marks_are_gone_from_the_data(repositories
     assert [mark for mark in exam.pdf_annotations if mark.student_pdf == pdf] == []
     with fitz.open(exam.folder / pdf) as document:
         assert min(document[0].get_pixmap(clip=fitz.Rect(2, 102, 298, 298)).samples) > 250
+
+
+def test_a_text_reaching_into_a_covered_area_goes_as_a_whole(repositories, exam_file, erasure):
+    """Its centre lies outside: before, the text stayed in the data and stood on top of the white with all its words."""
+    staged = _staged(erasure, exam_file)
+    pair, page = next((pair, page) for pair, page in staged.pages() if pair.source.display_name == "Annika Testmann")
+    exam = staged.result.exam
+    text = next(mark for mark in exam.pdf_annotations if mark.is_free_text)
+    place = {"student_pdf": pair.person.pdf_filename, "page_number": page.page_number, "x": 150.0, "y": 60.0}
+    long_text = replace(text, annotation_id="lang", content="Spitzname steht links", font_size=12.0, **place)
+    far_text = replace(long_text, annotation_id="fern", y=100.0)
+    tick = replace(long_text, annotation_id="haken", annotation_type="symbol", content="✓")
+    exam.pdf_annotations = [long_text, far_text, tick]
+    width, height = mark_size_pt(long_text)
+
+    staged.cover(pair, page, RegionBox(0, 50, 150 - width / 2 + 3, 60 + height / 2))
+
+    assert [mark.annotation_id for mark in staged.result.exam.pdf_annotations] == ["fern", "haken"]
 
 
 def test_discarding_changes_nothing(repositories, exam_file, erasure):

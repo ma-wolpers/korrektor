@@ -126,6 +126,12 @@ def render_mark(style: MarkStyle, px_per_pt: float) -> RenderedMark:
     return RenderedMark(png=png, width_px=width, height_px=height, px_per_pt=scale)
 
 
+def mark_size_pt(annotation: Any) -> tuple[float, float]:
+    """Width and height of a ``PdfAnnotation`` as it is written into the PDF, in points (upright box around the turned mark)."""
+    rendered = render_mark(MarkStyle.of(annotation), EXPORT_PX_PER_PT)
+    return rendered.width_pt, rendered.height_pt
+
+
 def render_mark_image(style: MarkStyle, px_per_pt: float) -> Image.Image:
     """``render_mark`` as a Pillow image (tests and diagnostics)."""
     return Image.open(io.BytesIO(render_mark(style, px_per_pt).png)).convert("RGBA")

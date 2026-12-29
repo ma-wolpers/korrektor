@@ -51,6 +51,17 @@ def point_in_box(x: float, y: float, box: Box) -> bool:
     return x0 <= x <= x1 and y0 <= y <= y1
 
 
+def box_around(x: float, y: float, size: tuple[float, float]) -> Box:
+    """The box of ``size`` (width, height) with its centre at ``(x, y)`` - where a mark lies, whose anchor is its centre."""
+    width, height = size
+    return x - width / 2.0, y - height / 2.0, x + width / 2.0, y + height / 2.0
+
+
+def boxes_touch(first: Box, second: Box) -> bool:
+    """True if the boxes share at least one point (edges included)."""
+    return first[0] <= second[2] and second[0] <= first[2] and first[1] <= second[3] and second[1] <= first[3]
+
+
 def mark_bounds(annotation: PdfAnnotation, templates: Mapping[str, RegionBox], page_box: Box | None) -> Box | None:
     """Bounds of ``annotation`` (see module docstring), or ``None`` if it has none.
 

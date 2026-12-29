@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Löschfristen: Texte, die in eine weiß gemachte Stelle hineinragen, verschwinden jetzt ganz.** Bisher blieb ein Text stehen, wenn nur sein Rand in der Fläche lag, und stand dann über dem Weiß. Wer schon Klausuren ohne Personen angelegt hat, sieht dort am besten einmal nach.
 - **„Zuschnitt abschließen“: „Nein“ bleibt jetzt im Zuschnitt.** Fehlten noch Markierungen auf Standardseiten, führte auch „Nein“ auf die Frage „Trotzdem abschließen?“ aus dem Zuschnitt heraus. Dasselbe galt, wenn das Speichern scheiterte.
 - **Punkte stehen im Punktefeld so, wie du sie tippst.** Aus „2“ wird beim nächsten Aufruf nicht mehr „2.00“, aus „1,5“ nicht mehr „1.50“.
 - **Löschfristen für Klausuren.** Sechs Wochen nach dem Ende des Schuljahrs meldet Korrektor über der Übersicht, welche Klausuren fällig sind, zwei Wochen vorher kündigt er es an. Unter Datei → „Löschfristen…“ entscheidest du: löschen, mit Grund zurückstellen oder später. Von selbst wird nichts gelöscht.

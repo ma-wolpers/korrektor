@@ -113,6 +113,11 @@ class PdfAnnotation:
     live_value: LiveValue | None = None
     page_level: bool = False
 
+    @property
+    def is_free_text(self) -> bool:
+        """True for a text somebody typed, which may therefore name a person (a value inserted by Korrektor does not)."""
+        return self.annotation_type == "text" and self.live_value is None
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "annotation_id": self.annotation_id,

@@ -28,13 +28,13 @@ user therefore sees every page and every text before the originals are deleted.
 from __future__ import annotations
 
 import random
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
 from stammbuch.names import mask_names
 
-from korrektor.core.domain.mark_bounds import point_in_box
+from korrektor.core.domain.mark_bounds import box_around, boxes_touch, point_in_box
 from korrektor.core.domain.models import (
     ExamProject,
     PdfAnnotation,
@@ -248,13 +248,12 @@ def _marks(
         if page is None:
             dropped += 1
             continue
-        is_text = mark.annotation_type == "text" and mark.live_value is None
         place = f"Text auf der Seite zu {mark.task_code}" if mark.task_code else "Text auf der Seite"
         marks.append(replace(
             mark, annotation_id=uuid4().hex, student_pdf=pair.person.pdf_filename, page_number=page.page_number,
             region_id="" if mark.page_level else new_ids[page.region_id],
             x=mark.x - page.box.x0, y=mark.y - page.box.y0,
-            content=masking.masked(mark.content, place) if is_text else mark.content,
+            content=masking.masked(mark.content, place) if mark.is_free_text else mark.content,
         ))
     return marks, dropped
 
@@ -278,15 +277,31 @@ def _exam_name(exam: ExamProject, masking: _Masking) -> str:
     return f"{name} ({exam.course.term})" if exam.course else name
 
 
-def cover_area(result: AnonymizedExam, pair: AnonymousPerson, page: AreaPage, box: RegionBox) -> None:
+def cover_area(
+    result: AnonymizedExam, pair: AnonymousPerson, page: AreaPage, box: RegionBox,
+    size_of: Callable[[PdfAnnotation], tuple[float, float]],
+) -> None:
     """Leave ``box`` (coordinates of the new page) white and remove the marks in it.
 
     The marks go from the data as well: a comment that names somebody must not
-    survive in the exam file under a white area.
+    survive in the exam file under a white area. A typed text goes as soon as it
+    touches the area, because it would otherwise stand on top of the white with
+    all its words; any other sign goes if its centre lies in the area.
+
+    Args:
+        result: The new exam; its marks are replaced by a shorter list.
+        pair: The person whose page it is.
+        page: The page.
+        box: The area.
+        size_of: Width and height of a mark as drawn, in points.
     """
     page.covers.append(box)
     area = (box.x0, box.y0, box.x1, box.y1)
-    result.exam.pdf_annotations = [
-        mark for mark in result.exam.pdf_annotations
-        if (mark.student_pdf, mark.page_number) != (pair.person.pdf_filename, page.page_number) or not point_in_box(mark.x, mark.y, area)
-    ]
+
+    def covered(mark: PdfAnnotation) -> bool:
+        """True if ``mark`` lies on this page and in the area (see above)."""
+        if (mark.student_pdf, mark.page_number) != (pair.person.pdf_filename, page.page_number):
+            return False
+        return boxes_touch(box_around(mark.x, mark.y, size_of(mark)), area) if mark.is_free_text else point_in_box(mark.x, mark.y, area)
+
+    result.exam.pdf_annotations = [mark for mark in result.exam.pdf_annotations if not covered(mark)]

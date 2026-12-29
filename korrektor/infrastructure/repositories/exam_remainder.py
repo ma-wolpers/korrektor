@@ -23,6 +23,7 @@ from korrektor.core.domain.pdf_mark_fingerprint import pdf_fingerprints
 from korrektor.infrastructure.pdf.area_pages import write_area_pdf
 from korrektor.infrastructure.pdf.mark_writeback import write_marks_into_pdf
 from korrektor.infrastructure.pdf.pdf_io import open_pdf
+from korrektor.infrastructure.rendering.mark_renderer import mark_size_pt
 from korrektor.infrastructure.repositories.csv_score_repository import CsvScoreRepository
 from korrektor.infrastructure.repositories.json_exam_repository import EXAM_DATA_FILENAME, JsonExamRepository
 from korrektor.infrastructure.repositories.pdf_mark_state_repository import PdfMarkStateRepository
@@ -58,7 +59,7 @@ class StagedExam:
     def cover(self, pair: AnonymousPerson, page: AreaPage, box: RegionBox) -> None:
         """Leave ``box`` white on a page (with the marks in it) and write that person's PDF and the exam again."""
         self.covered.append((pair, page, self.result.exam.pdf_annotations))
-        cover_area(self.result, pair, page, box)
+        cover_area(self.result, pair, page, box, mark_size_pt)
         self.write_pdf(pair)
         self.write_exam()
 
