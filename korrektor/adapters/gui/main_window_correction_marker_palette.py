@@ -1,4 +1,4 @@
-"""Correction marker palette: colour choice and one image button per catalog symbol.
+"""Correction marker palette: colour choice and one image button per tool (`mark_tools`: symbols and text).
 
 The buttons show the symbols exactly as they will be drawn (``mark_renderer``), in
 the currently chosen marker colour (re-rendered when the colour changes; a coloured
@@ -16,7 +16,8 @@ import io
 
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_MARKS
 from korrektor.core.domain.mark_colors import MARK_COLORS
-from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_KEY
+from korrektor.core.domain.mark_kinds import MarkKind
+from korrektor.core.domain.mark_tools import MARK_TOOL_BY_KEY, MARK_TOOLS, MarkTool
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
 
 from bw_gui.runtime import on_combobox_select, ui, widgets
@@ -85,16 +86,16 @@ class MainWindowCorrectionMarkerPaletteMixin:
         self._marker_color_row = color_row
         self._marker_palette_buttons: dict[str, widgets.Button] = {}
         self._marker_palette_photos: list[ui.PhotoImage] = []
-        for symbol in MARK_SYMBOLS:
+        for tool in MARK_TOOLS:
             button = grid.add(widgets.Button(
                 grid,
                 style=PALETTE_STYLE,
                 padding=PALETTE_BUTTON_PADDING,
                 takefocus=False,
-                command=lambda value=symbol.key: self._set_correction_marker_tool(value),
+                command=lambda value=tool.key: self._set_correction_marker_tool(value),
             ))
-            self._attach_hover_help(button, label=f"Markierung: {symbol.label}", shortcut=shortcut_display(symbol.shortcut))
-            self._marker_palette_buttons[symbol.key] = button
+            self._attach_hover_help(button, label=f"Markierung: {tool.label}", shortcut=shortcut_display(tool.shortcut))
+            self._marker_palette_buttons[tool.key] = button
         self._refresh_marker_palette_icons()
         self._refresh_marker_palette_selection()
 
@@ -114,24 +115,28 @@ class MainWindowCorrectionMarkerPaletteMixin:
         """(Re-)draw every palette icon in the current marker colour."""
         color_hex = self._current_marker_color_hex()
         self._marker_palette_photos.clear()
-        for symbol in MARK_SYMBOLS:
-            png = palette_icon_png(symbol.content, color_hex)
+        for tool in MARK_TOOLS:
+            png = palette_icon_png(tool.icon, color_hex)
             photo = ui.PhotoImage(master=self.tk_root, data=base64.b64encode(png).decode("ascii"), format="png")
             self._marker_palette_photos.append(photo)
-            self._marker_palette_buttons[symbol.key].configure(image=photo)
+            self._marker_palette_buttons[tool.key].configure(image=photo)
 
-    @staticmethod
-    def _marker_tool_lookup(tool_key: str) -> tuple[str, str] | None:
-        """``(content, label)`` of catalog symbol ``tool_key``, or ``None``."""
-        symbol = SYMBOL_BY_KEY.get(tool_key)
-        return (symbol.content, symbol.label) if symbol is not None else None
+    def _mark_tool(self) -> MarkTool:
+        """What a click on a free spot of the page sets."""
+        return MARK_TOOL_BY_KEY[self._correction_marker_tool_key]
 
     def _set_correction_marker_tool(self, tool_key: str) -> None:
-        """Make ``tool_key`` the symbol a canvas click places (unknown keys are ignored)."""
-        symbol = SYMBOL_BY_KEY.get(tool_key)
-        if symbol is None:
+        """Make ``tool_key`` the tool of a canvas click (unknown keys are ignored)."""
+        tool = MARK_TOOL_BY_KEY.get(tool_key)
+        if tool is None:
             return
         self._correction_marker_tool_key = tool_key
-        # Status text for the symbol key (`_on_marker_tool_key`); the palette shows the highlight.
-        self._correction_marker_info_var.set(f"Markierung: {symbol.label} ({shortcut_display(symbol.shortcut)})")
+        # Status text for the tool's key (`_on_marker_tool_key`); the palette shows the highlight.
+        self._correction_marker_info_var.set(f"Markierung: {tool.label} ({shortcut_display(tool.shortcut)})")
         self._refresh_marker_palette_selection()
+        self._refresh_correction_cursor()
+
+    def _refresh_correction_cursor(self) -> None:
+        """Text cursor over the page while a click there writes text (only Schritt 1 sets marks by click)."""
+        writes = self._mark_tool().kind is MarkKind.TEXT and not self._correction_in_results_step()
+        self._correction_canvas.configure(cursor="xterm" if writes else "")

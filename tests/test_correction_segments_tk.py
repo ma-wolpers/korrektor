@@ -202,21 +202,6 @@ def test_a_synced_group_never_enters_an_einzelseiten_region(correction):
     assert (anna.x, anna.y) == (ben.x, ben.y) and anna.y == 300.0
 
 
-def test_comment_inserted_while_the_preview_centre_is_on_a_gap_goes_into_the_nearest_crop(correction, monkeypatch):
-    window = correction
-    canvas = window._correction_canvas
-    first = window._correction_segments[0]
-    gap_y = first.y_offset + first.height + 4.0  # 4 px below the first crop, far from the second one
-    monkeypatch.setattr(canvas, "winfo_height", lambda: int(round(2 * (gap_y - canvas.canvasy(0)))))
-    window._correction_comment_var.set("Gut gemacht")
-
-    window._insert_current_comment_into_preview_center()
-
-    mark = window._current_exam.pdf_annotations[-1]
-    assert (mark.annotation_type, mark.content, mark.region_id) == ("text", "Gut gemacht", "sup")
-    assert mark.y == pytest.approx(first.clip_box[3])
-
-
 def test_a_click_beside_a_narrow_crop_places_the_mark_on_its_edge(correction):
     window = correction
     first = window._correction_segments[0]

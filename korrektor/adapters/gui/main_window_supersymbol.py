@@ -4,12 +4,15 @@ from typing import Sequence
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_SUPERSYMBOL
+from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.score_filter import filter_matching_student_ids
 
 from bw_gui.runtime import on_combobox_select, ui, widgets
 from korrektor.adapters.gui.main_window_supersymbol_criterion import MainWindowSupersymbolCriterionMixin
 from korrektor.adapters.gui.main_window_supersymbol_scope import MainWindowSupersymbolScopeMixin
+
+_NEEDS_SYMBOL = "Das Supersymbol setzt ein Symbol, keinen Text. Bitte unter „Markierungen“ eines wählen."
 
 
 class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupersymbolCriterionMixin):
@@ -83,6 +86,9 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         """
         if self._current_exam is None or self._controller is None:
             return
+        if self._mark_tool().kind is not MarkKind.SYMBOL:
+            messagebox.showinfo("Hinweis", _NEEDS_SYMBOL)
+            return
         template = self._current_correction_template()
         if template is None:
             messagebox.showinfo("Hinweis", "Diese Aufgabe liegt nur in Einzelseiten-Bereichen – Supersymbol braucht einen Superseiten-Bereich.")
@@ -110,10 +116,8 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         self._supersymbol_preview_button.configure(state="disabled")
         self._supersymbol_cancel_button.pack(side=ui.LEFT, padx=(8, 0))
         self._render_supersymbol_filtered_page(students=matched_students, page_number=template.page_number)
-        lookup = self._marker_tool_lookup(self._correction_marker_tool_key)
-        glyph_label = lookup[1] if lookup else "?"
         self._supersymbol_info_var.set(
-            f"{len(matched_ids)} Treffer - Klick auf die Vorschau platziert '{glyph_label}' bei allen gleichzeitig."
+            f"{len(matched_ids)} Treffer - Klick auf die Vorschau platziert '{self._mark_tool().label}' bei allen gleichzeitig."
         )
 
     def _cancel_supersymbol_filter(self) -> None:
@@ -169,16 +173,16 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
         pdf_pos = self._canvas_to_pdf_coords(canvas_x, canvas_y)
         if pdf_pos is None:
             return
-        lookup = self._marker_tool_lookup(self._correction_marker_tool_key)
-        if lookup is None:
+        tool = self._mark_tool()
+        if tool.kind is not MarkKind.SYMBOL:  # chosen while the preview was open
+            self._status_var.set(_NEEDS_SYMBOL)
             return
-        glyph, _label = lookup
         updated = self._controller.apply_super_symbol_immediate(
             exam=self._current_exam,
             region_id=template.region_id,
             page_number=template.page_number,
             matched_student_ids=self._supersymbol_matched_student_ids,
-            content=glyph,
+            content=tool.content,
             color_hex=self._current_marker_color_hex(),
             font_size=self._default_annotation_font_size,
             x=pdf_pos[0],

@@ -41,12 +41,14 @@ class MainWindowCorrectionGesturesMixin:
 
         Supersymbol preview: apply it. Otherwise the first that applies: a
         grip of the selected mark (`_use_grip_at`), a mark (select/drag), a
-        free spot. There Schritt 1 places the current symbol or starts
-        drawing the current line (`_begin_line`), Schritt 2 inserts the
-        chosen value (`_apply_results_value_at`).
+        free spot. There Schritt 1 does what the current tool does
+        (`_use_mark_tool_at`), Schritt 2 inserts the chosen value
+        (`_apply_results_value_at`). A text being typed is finished first;
+        a click on a free spot then only ends it and sets nothing new.
         """
         if not self._correction_mode_active:
             return None
+        ended_text = self._leave_mark_text()
         self._correction_canvas.focus_set()
         self._mark_gesture = None
         canvas_x, canvas_y = self._correction_canvas_point(event)
@@ -65,20 +67,24 @@ class MainWindowCorrectionGesturesMixin:
             )
             return EventResult.HANDLED
 
+        if ended_text:
+            return EventResult.HANDLED
         if self._correction_in_results_step():
             self._apply_results_value_at(canvas_x, canvas_y)
-            return EventResult.HANDLED
-
-        lookup = self._marker_tool_lookup(self._correction_marker_tool_key)
-        if lookup is None:
-            return EventResult.HANDLED
-        glyph, label = lookup
-        if SYMBOL_BY_CONTENT[glyph].resize is Resize.LENGTH:
-            if self._begin_line(canvas_x, canvas_y, glyph):
-                self._status_var.set(f"{label}: ziehen, wohin sie reichen soll (Umschalt: ohne Einrasten)")
-        elif self._place_annotation_from_canvas(canvas_x=canvas_x, canvas_y=canvas_y, kind=MarkKind.SYMBOL, content=glyph):
-            self._status_var.set(f"Markierung gesetzt: {label}")
+        else:
+            self._use_mark_tool_at(canvas_x, canvas_y)
         return EventResult.HANDLED
+
+    def _use_mark_tool_at(self, canvas_x: float, canvas_y: float) -> None:
+        """A press on a free spot in Schritt 1: write a text, start drawing a line, or set a symbol."""
+        tool = self._mark_tool()
+        if tool.kind is MarkKind.TEXT:
+            self._begin_new_text(canvas_x, canvas_y)
+        elif SYMBOL_BY_CONTENT[tool.content].resize is Resize.LENGTH:
+            if self._begin_line(canvas_x, canvas_y, tool.content):
+                self._status_var.set(f"{tool.label}: bis ans Ende ziehen (Umschalt: ohne Einrasten)")
+        elif self._place_annotation_from_canvas(canvas_x=canvas_x, canvas_y=canvas_y, kind=tool.kind, content=tool.content):
+            self._status_var.set(f"Markierung gesetzt: {tool.label}")
 
     def _begin_correction_annotation_drag(self, annotation_id: str, canvas_x: float, canvas_y: float, *, alt_override: bool) -> None:
         """Select the mark ``annotation_id`` grabbed at canvas ``(canvas_x, canvas_y)`` and remember the drag start.

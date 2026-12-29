@@ -147,21 +147,3 @@ def test_mirror_buttons_refuse_comments(marks, monkeypatch):
     assert "Spiegelschrift" in shown[-1]
 
 
-@pytest.mark.parametrize(
-    ("comment", "warned"),
-    [(r"Ableitung $f'(x)=\frac{1}{2}$", False), ("kostet 5$", True), (r"$\frac{1}{$ und $x$", True)],
-)
-def test_inserting_a_comment_explains_bad_formulas_and_inserts_it_literally(correction, monkeypatch, comment, warned):
-    from korrektor.adapters.gui import dialog_services
-
-    warnings = []
-    monkeypatch.setattr(dialog_services.messagebox, "showwarning", lambda title, text, **_: warnings.append(text))
-    window = correction
-    window._correction_comment_var.set(comment)
-    window._insert_current_comment_into_preview_center()
-    mark = window._current_exam.pdf_annotations[-1]
-    assert (mark.annotation_type, mark.content) == ("text", comment)
-    assert bool(warnings) is warned
-    if warned:
-        assert "sichtbaren $" in warnings[-1]
-    assert window._correction_canvas.type(window._mark_layer.items[mark.annotation_id]) == "image"

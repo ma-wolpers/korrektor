@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Text direkt auf der Seite (2026-12-29, Plan „Markierungswerkzeug“ Schritt 8).** Neu: `main_window_correction_text_edit.py`, `core/domain/mark_tools.py`. Ein Text ist kein Symbol; statt eines Schein-Symbols im Katalog arbeiten Palette, Tasten und Leinwand jetzt mit Werkzeugen, die für Symbole aus dem Katalog abgeleitet sind.
+  - Entfallen (Nutzerentscheidung): Knopf „Einfügen“ neben dem Kommentar mit `_insert_current_comment_into_preview_center` und `_nearest_segment_point`. Der Hinweis auf unlesbare Formeln steht in der Statuszeile statt in einem Fenster.
+  - Punkte und Kommentar wurden an vier Stellen einzeln gespeichert; alle gehen jetzt über `_commit_points_if_possible`, das auch offenen Text und laufende Geste abschließt.
+  - Fehler behoben: Entf löschte beim Tippen im Kommentarfeld die ausgewählte Markierung.
+  - Das Supersymbol lehnt das Text-Werkzeug mit einem Hinweis ab.
+  - Tests: `tests/test_mark_text_edit_tk.py` (auch: ein halb getippter Text übersteht Zoom, Personen-, Aufgaben- und Schrittwechsel, PDF-Schreiben und Verlassen). Die beiden Tests zum entfallenen Knopf sind gestrichen; ihre Aussage „kaputte Formel bleibt wörtlich“ steht jetzt dort. Mausweg der Tests in `tests/correction_mouse.py`.
 - **Anfasser an der ausgewählten Markierung, Linien ziehen (2026-12-29, Plan „Markierungswerkzeug“ Schritt 7).** `main_window_correction_mark_grips.py` und `mark_gesture.py`; Rahmen und Geometrie aus bw-gui. Aufziehen einer Linie benutzt den Endanfasser, damit Einrasten und Mindestlänge beim Setzen und beim Ändern dieselben sind.
   - Gespeichert wird einmal beim Loslassen (`commit_annotation_gesture_immediate`), die Statuszeile nennt den Undo-Schritt. Wer die Korrektur mit gedrückter Maustaste per Tastatur verlässt, verliert die Änderung nicht mehr: `_stop_correction_mode` schließt die Geste zuerst ab.
   - Der Kasten einer Linie reicht genau von Ende zu Ende, ohne den durchsichtigen Rand ihres Bildes.

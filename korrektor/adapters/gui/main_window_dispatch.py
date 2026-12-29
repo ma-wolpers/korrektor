@@ -235,9 +235,10 @@ class MainWindowDispatchMixin:
         return EventResult.HANDLED
 
     def _commit_points_if_possible(self) -> bool:
-        """Save the points form (correction mode: points and comment of the current task).
+        """Save what is typed but not stored yet (correction mode: points, comment, a text on the page, a running drag).
 
-        Not re-entrant (`CommitGuard`, its return contract): ``False`` only if
+        The one path before anything that leaves the shown task, person or
+        page, writes PDFs or undoes. Not re-entrant (`CommitGuard`, its return contract): ``False`` only if
         an input was rejected with a message, ``True`` if saved or nothing
         to save.
         """
@@ -246,6 +247,8 @@ class MainWindowDispatchMixin:
     def _commit_points_once(self) -> bool:
         """One commit attempt of `_commit_points_if_possible` (same return contract, see there)."""
         if self._correction_mode_active:
+            self._on_correction_canvas_release(None)
+            self._leave_mark_text()
             score_ok = self._save_current_correction_score()
             comment_ok = self._save_current_correction_comment()
             return score_ok and comment_ok

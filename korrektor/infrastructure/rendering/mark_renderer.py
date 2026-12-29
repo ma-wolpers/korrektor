@@ -77,6 +77,10 @@ COMBO_COMPANION_SCALE = {"(": 0.62, ")": 0.62, "∅": 0.62}
 _UNESCAPED_DOLLAR = re.compile(r"(?<!\\)\$")
 _TEXT_SIZES_PT = (12.0, 24.0, 48.0, MAX_MARK_SIZE_PT)
 """Font sizes in which texts are set for the preview."""
+_PADDING_EM = 0.08
+"""Transparent margin around the ink."""
+_MEASURING_PX = 200
+"""Font size in which `text_line_start` measures letters."""
 
 
 @dataclass(frozen=True)
@@ -153,6 +157,20 @@ def mark_size_pt(annotation: Any) -> tuple[float, float]:
     return rendered.width_pt, rendered.height_pt
 
 
+def text_line_start(style: MarkStyle, px_per_pt: float) -> tuple[float, float]:
+    """Where the first line of a text begins (left, top of the line), from the middle of the unturned text in pixels, y down.
+
+    A text field places its letters from there; the rendered image instead begins at the ink. With
+    this point a typed text and the drawn one stand at the same place, whatever letters they have.
+    """
+    em = style.font_size_pt * EM_PER_FONT_SIZE * px_per_pt
+    font = _font(TEXT_FONT_PATH, _MEASURING_PX)
+    boxes = [font.getbbox(line) for line in style.content.split("\n")]
+    width, height = render_mark(style, px_per_pt).unturned_px
+    left, top = min(box[0] for box in boxes) / _MEASURING_PX, boxes[0][1] / _MEASURING_PX
+    return -width / 2.0 + (_PADDING_EM - left) * em, -height / 2.0 + (_PADDING_EM - top) * em
+
+
 def render_mark_image(style: MarkStyle, px_per_pt: float) -> Image.Image:
     """``render_mark`` as a Pillow image (tests and diagnostics)."""
     return Image.open(io.BytesIO(render_mark(style, px_per_pt).png)).convert("RGBA")
@@ -214,7 +232,7 @@ def _font(font_path: str, size_px: int) -> ImageFont.FreeTypeFont:
 
 def _padding(em: float) -> int:
     """Transparent margin around the ink (keeps antialiased edges and rotation clean)."""
-    return max(1, round(0.08 * em))
+    return max(1, round(_PADDING_EM * em))
 
 
 def _render_glyph(content: str, color: tuple[int, int, int, int], em: float) -> Image.Image:

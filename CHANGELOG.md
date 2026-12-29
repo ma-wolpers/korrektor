@@ -2,6 +2,9 @@
 
 ## Unreleased
 - **Bitte alle Rechner aktualisieren.** Klausuren, die dieser Stand speichert, öffnet ein älterer Korrektor nicht mehr. PDFs mit Durchstreichen, Wellenlinie oder geradem Pfeil gelten einmal als nicht aktuell und werden neu geschrieben.
+- **Text direkt auf die Seite schreiben.** Werkzeug „Text schreiben“ (Taste K) wählen, auf die Seite klicken, tippen. Strg+Enter oder ein Klick daneben übernimmt, Escape verwirft. Ein Doppelklick auf einen Text öffnet ihn wieder, auch später noch. Formeln zwischen zwei $ gehen weiterhin.
+  - Der Knopf „Einfügen“ neben dem Kommentar ist weggefallen. Der Kommentar ist deine private Notiz und erscheint nicht in der PDF.
+  - Entf löscht im Kommentarfeld jetzt nur noch Text und nicht mehr die ausgewählte Markierung.
 - **Markierungen mit der Maus vergrößern, drehen und spiegeln.** Eine ausgewählte Markierung hat jetzt Anfasser wie in einem Grafikprogramm: Die Ecken ändern die Größe, der Punkt darüber dreht in 15°-Schritten (mit Umschalt frei), die beiden kleinen Pfeile spiegeln. Das geht auch später noch, einfach das Zeichen anklicken. Die Knöpfe in „Auswahl“ bleiben.
 - **Durchstreichen, Wellenlinie und gerader Pfeil ziehst du jetzt von Anfang bis Ende.** Ein einfacher Klick setzt sie wie bisher. Danach lassen sich beide Enden verschieben. Fast gerade Linien werden ganz gerade, mit Umschalt nicht. „A+“ und „A−“ ändern nur noch die Dicke, die Länge bleibt stehen.
 - **Neben eine schräge Markierung klicken setzt jetzt ein neues Zeichen.** Bisher wählte der Klick die schräge Markierung aus, auch wenn er deutlich danebenlag.

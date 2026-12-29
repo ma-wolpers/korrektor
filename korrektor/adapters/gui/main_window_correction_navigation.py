@@ -169,8 +169,7 @@ class MainWindowCorrectionNavigationMixin:
             return
         if code not in [item[0] for item in self._correction_task_items]:
             return
-        self._save_current_correction_score()
-        self._save_current_correction_comment()
+        self._commit_points_if_possible()
         self._correction_task_code = code
         self._start_task_with_present_person()
         self._on_correction_task_switched()
@@ -200,8 +199,7 @@ class MainWindowCorrectionNavigationMixin:
             return
         stick_to_bottom = self._correction_view_at_bottom()
         self._cancel_supersymbol_filter()
-        self._save_current_correction_score()
-        self._save_current_correction_comment()
+        self._commit_points_if_possible()
         direction = -1 if cursor < self._correction_cursor else 1  # before wrapping: -1 → back, n → forward
         self._correction_cursor = cursor % len(self._correction_student_indices)
         self._student_cursor = self._correction_student_indices[self._correction_cursor]

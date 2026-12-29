@@ -8,45 +8,15 @@ from __future__ import annotations
 import math
 
 import pytest
+from correction_mouse import NO_KEYS, SHIFT, Mouse
 from test_correction_segments_tk import _add_marks, _saved_mark, correction  # noqa: F401  (fixture)
 
 from korrektor.core.domain.mark_geometry import LineExtent
 from korrektor.core.domain.models import PdfAnnotation
 
-from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.oriented_box import Grip, GripKind
 
-NO_KEYS = KeyModifiers()
-SHIFT = KeyModifiers(shift=True)
 CORNERS = [Grip(GripKind.SCALE, h, v) for v in (-1, 1) for h in (-1, 1)]
-
-
-class _Mouse:
-    """A press, drag and release on the correction canvas, in canvas coordinates."""
-
-    def __init__(self, window) -> None:
-        self.window = window
-
-    def _event(self, place, keys):
-        canvas = self.window._correction_canvas
-        x, y = place[0] - canvas.canvasx(0), place[1] - canvas.canvasy(0)
-        return type("Event", (), {"x": x, "y": y, "start_modifiers": keys, "modifiers": keys})()
-
-    def press(self, place, keys=NO_KEYS) -> None:
-        self.window._on_correction_canvas_press(self._event(place, keys))
-
-    def move(self, place, keys=NO_KEYS) -> None:
-        self.window._on_correction_canvas_drag(self._event(place, keys))
-
-    def release(self, place, keys=NO_KEYS) -> None:
-        self.window._on_correction_canvas_release(self._event(place, keys))
-
-    def drag(self, start, *way, keys=NO_KEYS) -> None:
-        """One whole gesture over all places of ``way``."""
-        self.press(start, keys)
-        for place in way:
-            self.move(place, keys)
-        self.release(way[-1] if way else start, keys)
 
 
 def _mark(name: str = "m", content: str = "✓", kind: str = "symbol", **fields) -> PdfAnnotation:
@@ -55,12 +25,12 @@ def _mark(name: str = "m", content: str = "✓", kind: str = "symbol", **fields)
     return PdfAnnotation(name, "Anna.pdf", 1, kind, content, "#d62828", 220, 170, **values)
 
 
-def _show(window, *marks: PdfAnnotation, selected: str = "m") -> _Mouse:
+def _show(window, *marks: PdfAnnotation, selected: str = "m") -> Mouse:
     """Put ``marks`` on the page and select one."""
     _add_marks(window, *marks)
     window._mark_selection.select(selected)
     window._render_correction_annotations()
-    return _Mouse(window)
+    return Mouse(window)
 
 
 def _corner(window, h: int, v: int, name: str = "m") -> tuple[float, float]:
@@ -161,7 +131,7 @@ def test_a_plus_keeps_the_length_of_a_line(correction):
 def test_a_line_is_drawn_from_a_to_b_and_snaps_only_when_almost_level(correction, keys, angle):
     window = correction
     window._set_correction_marker_tool("wavy")
-    mouse, scale = _Mouse(window), window._correction_segments[0].scale
+    mouse, scale = Mouse(window), window._correction_segments[0].scale
     start = (100.0, 100.0)
     end = _moved(start, 100 * scale, 100 * scale * math.tan(math.radians(2)))
     steps = _undo_steps(window)
@@ -185,7 +155,7 @@ def test_a_slanted_line_follows_the_pointer_exactly(correction):
     window = correction
     window._set_correction_marker_tool("strike")
     start, scale = (150.0, 200.0), window._correction_segments[0].scale
-    _Mouse(window).drag(start, _moved(start, 60 * scale, -20 * scale))
+    Mouse(window).drag(start, _moved(start, 60 * scale, -20 * scale))
     mark = window._current_exam.pdf_annotations[-1]
     assert mark.rotation_deg == pytest.approx(math.degrees(math.atan2(20, 60)), abs=0.4)
 
@@ -193,7 +163,7 @@ def test_a_slanted_line_follows_the_pointer_exactly(correction):
 def test_a_click_with_a_line_tool_sets_the_standard_line_around_the_click(correction):
     window = correction
     window._set_correction_marker_tool("strike")
-    mouse = _Mouse(window)
+    mouse = Mouse(window)
     mouse.press((150.0, 120.0))
     assert window._current_exam.pdf_annotations == []
     mouse.move((152.0, 121.0))
@@ -207,7 +177,7 @@ def test_a_click_with_a_line_tool_sets_the_standard_line_around_the_click(correc
 def test_a_line_that_lost_the_mouse_before_moving_is_not_set(correction):
     window = correction
     window._set_correction_marker_tool("strike")
-    _Mouse(window).press((150.0, 120.0))
+    Mouse(window).press((150.0, 120.0))
     window._on_correction_canvas_release(None)
     assert window._current_exam.pdf_annotations == [] and window._mark_gesture is None
 

@@ -29,6 +29,7 @@ class MainWindowCorrectionMarkersMixin:
         self._correction_canvas.pack(fill=ui.BOTH, expand=True)
         self._mark_layer = MarkLayer(self._correction_canvas)
         self._mark_frame = TransformFrame(self._correction_canvas)
+        self._build_mark_text_editor()
         bind_wheel(self._correction_canvas, self._on_correction_mousewheel)
         # Press = select/place (threshold 0), move = live drag, release = commit. A drag
         # aborted by focus loss commits like a release, so the live-moved position and
@@ -39,6 +40,7 @@ class MainWindowCorrectionMarkersMixin:
             on_move=self._on_correction_canvas_drag,
             on_end=self._on_correction_canvas_release,
             on_cancel=lambda _reason: self._on_correction_canvas_release(None),
+            on_double=self._on_correction_canvas_double,
         )
 
     def _on_correction_marker_color_changed(self, _event: object) -> None:

@@ -234,7 +234,8 @@ class MainWindowRegionFormMixin:
                 self._scan_toggle_delete()
             return
         if self._active_view == "correction" and self._correction_mode_active:
-            self._delete_selected_correction_annotation()
+            if not self._types_free_text():
+                self._delete_selected_correction_annotation()
             return
         if self._is_editable_widget(self.root.focus_get()):
             return

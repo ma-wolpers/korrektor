@@ -3,6 +3,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 from korrektor.adapters.gui.dialog_services import messagebox
+from korrektor.core.domain.annotation_move import clamp_into_box
 from korrektor.core.domain.annotation_sync import build_annotation_clones, sync_group_members
 from korrektor.core.domain.mark_transform import clamp_mark_size
 from korrektor.core.domain.models import ExamProject, PdfAnnotation
@@ -217,6 +218,42 @@ class UiIntentControllerAnnotationsMixin:
         return self._save_annotation_mutation_immediate(
             exam=exam,
             description=f"Markierung ausgerichtet: {rotation_deg:.0f}°{mirror_text}",
+            before_payload=before_payload,
+            rollback=_rollback,
+        )
+
+    def set_annotation_text_immediate(
+        self, *, exam: ExamProject, annotation_id: str, text: str, shift: tuple[float, float], box: tuple[float, float, float, float]
+    ) -> ExamProject | None:
+        """Change the wording of a text - and of every sync-group member that said the same - in one undo step.
+
+        Args:
+            exam: The open exam.
+            annotation_id: The text that was edited.
+            text: The new wording (not empty; an emptied text is deleted by the caller).
+            shift: How far the anchor moves so that the letters stay in place (PDF
+                points); the copies move by the same way from where they are.
+            box: The region's crop; no anchor leaves it (`clamp_into_box`).
+        """
+        annotation = self._find_annotation(exam, annotation_id)
+        if annotation is None:
+            return None
+
+        before_payload = exam.to_dict()
+        old_text = annotation.content
+        members = [item for item in self._group_or_self(exam, annotation, include_detached=True) if item.content == old_text]
+        previous = [(item, item.x, item.y) for item in members]
+        for item in members:
+            item.content = text
+            item.x, item.y = clamp_into_box(item.x + shift[0], item.y + shift[1], box)
+
+        def _rollback() -> None:
+            for item, old_x, old_y in previous:
+                item.content, item.x, item.y = old_text, old_x, old_y
+
+        return self._save_annotation_mutation_immediate(
+            exam=exam,
+            description="Text geändert",
             before_payload=before_payload,
             rollback=_rollback,
         )

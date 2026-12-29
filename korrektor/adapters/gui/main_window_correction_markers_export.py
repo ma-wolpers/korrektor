@@ -50,8 +50,7 @@ class MainWindowCorrectionMarkersExportMixin:
             self._pdf_sync_foreground = False
 
     def _write_pdfs_now_unguarded(self) -> bool:
-        self._save_current_correction_score()
-        self._save_current_correction_comment()
+        self._commit_points_if_possible()
         result = self._write_pending_pdfs()
         if result.failures:
             messagebox.showerror("PDF-Speichern fehlgeschlagen", "\n".join(result.failures))

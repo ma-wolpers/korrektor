@@ -9,7 +9,6 @@ from korrektor.core.domain.mark_factory import new_mark
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_transform import MARK_ROTATION_STEP_DEG, Orientation, flipped_horizontally, flipped_vertically, rotated
 from korrektor.core.domain.models import PdfAnnotation
-from korrektor.infrastructure.rendering.mark_renderer import validate_mark_text
 
 from bw_gui.runtime import ui, widgets
 from bw_gui.theming import set_button_icon
@@ -65,8 +64,9 @@ class MainWindowCorrectionMarkersTransformMixin:
         self._refresh_selection_module()
 
     def _refresh_selection_module(self) -> None:
-        """Enable the "Auswahl" buttons only while a mark is selected (called with every Sync-info refresh)."""
-        state = "normal" if self._selected_correction_annotation() is not None else "disabled"
+        """Enable the "Auswahl" buttons only while a mark is selected and not being rewritten (called with every Sync-info refresh)."""
+        usable = self._selected_correction_annotation() is not None and not self._mark_text_editor.is_open
+        state = "normal" if usable else "disabled"
         for button in self._selection_buttons:
             button.configure(state=state)
 
@@ -139,41 +139,6 @@ class MainWindowCorrectionMarkersTransformMixin:
         self._render_correction_annotations()
         mirror_text = ", gespiegelt" if target.mirrored else ""
         self._status_var.set(f"Markierungswinkel: {target.rotation_deg:.0f}°{mirror_text}")
-
-    def _insert_current_comment_into_preview_center(self) -> None:
-        """Place the typed comment as a text mark at the preview centre, or in the nearest crop.
-
-        If the centre is on a header, a gap or beside the image, the comment
-        goes to the nearest point of the nearest crop (`_nearest_segment_point`)
-        instead of being silently dropped; without any crop (the person has
-        no region for this task) a hint says so. Text between `$…$` is set as a
-        formula (`mark_renderer`); if the `$` are unbalanced or a formula is invalid,
-        a warning explains why before the comment is inserted literally.
-        """
-        if not self._correction_mode_active:
-            return
-        comment = self._correction_comment_var.get().strip()
-        if not comment:
-            messagebox.showinfo("Hinweis", "Bitte zuerst einen Kommentar eintragen.")
-            return
-        self._save_current_correction_comment()
-        if self._correction_canvas is None:
-            return
-        problem = validate_mark_text(comment)
-        if problem is not None:
-            messagebox.showwarning(
-                "Formel",
-                f"{problem}\n\nDer Kommentar wird so eingefügt, wie er getippt ist (mit sichtbaren $).",
-            )
-        center_x = float(self._correction_canvas.canvasx(self._correction_canvas.winfo_width() / 2.0))
-        center_y = float(self._correction_canvas.canvasy(self._correction_canvas.winfo_height() / 2.0))
-        point = self._nearest_segment_point(center_x, center_y)
-        if point is None:
-            messagebox.showinfo("Hinweis", "Kommentar nicht eingefügt: Hier ist kein Ausschnitt, in den er gesetzt werden kann.")
-            return
-        # A failed save is already reported by the controller.
-        if self._place_annotation_from_canvas(canvas_x=point[0], canvas_y=point[1], kind=MarkKind.TEXT, content=comment):
-            self._status_var.set("Kommentar eingefügt")
 
     def _place_annotation_from_canvas(
         self,

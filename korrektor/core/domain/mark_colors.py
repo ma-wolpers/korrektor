@@ -16,6 +16,9 @@ MARK_COLORS: dict[str, str] = {
 DEFAULT_MARK_COLOR_NAME = "Rot"
 DEFAULT_MARK_COLOR = MARK_COLORS[DEFAULT_MARK_COLOR_NAME]
 
+PAPER_COLOR = "#ffffff"
+"""The page behind a text while it is typed."""
+
 
 def normalized_mark_color(raw: object) -> str:
     """``raw`` as lower-case ``#rrggbb``; anything else becomes `DEFAULT_MARK_COLOR`."""

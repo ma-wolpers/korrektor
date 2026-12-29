@@ -54,8 +54,7 @@ class MainWindowCorrectionStepsMixin:
         if not self._correction_mode_active or step == self._correction_step:
             return
         self._cancel_supersymbol_filter()
-        self._save_current_correction_score()
-        self._save_current_correction_comment()
+        self._commit_points_if_possible()
         self._mark_selection.clear()
         self._show_correction_step(step)
         if step == CORRECTION_STEP_TASKS:
@@ -92,3 +91,4 @@ class MainWindowCorrectionStepsMixin:
         panel.set_module_hidden(MODULE_SUPERSYMBOL, results)
         panel.set_module_hidden(MODULE_RESULTS, not results)
         self._show_marker_palette(not results)
+        self._refresh_correction_cursor()

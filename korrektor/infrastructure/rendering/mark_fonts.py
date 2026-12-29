@@ -63,6 +63,15 @@ def _font_cmap(font_path: str) -> frozenset[int]:
         return frozenset(font.getBestCmap() or {})
 
 
+@lru_cache(maxsize=None)
+def text_font_family() -> str:
+    """The family name under which Tk knows the letter font ("Segoe UI Semibold")."""
+    from fontTools.ttLib import TTFont
+
+    with TTFont(TEXT_FONT_PATH, lazy=True) as font:
+        return font["name"].getDebugName(1) or ""
+
+
 def _has_glyph(font_path: str, char: str) -> bool:
     """True if ``font_path`` contains a glyph for ``char`` (same answer as FreeType's char index)."""
     return ord(char) in _font_cmap(font_path)

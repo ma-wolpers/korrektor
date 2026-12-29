@@ -29,7 +29,9 @@ class MainWindowCorrectionMarkViewMixin:
         """Take everything off the correction canvas: page images, segments, marks and frame.
 
         The only place that empties this canvas, so nothing of the old view can be hit or left behind.
+        A text being typed is finished first (deleting the canvas items would leave its field behind).
         """
+        self._leave_mark_text()
         self._correction_segments = []
         self._correction_photos = []
         self._mark_layer.clear()
@@ -99,7 +101,12 @@ class MainWindowCorrectionMarkViewMixin:
         self._show_mark_frame()
 
     def _show_mark(self, annotation: PdfAnnotation, segment: CorrectionSegment) -> None:
-        """Draw or move one mark, converted through its own segment; the image centre is its anchor point."""
+        """Draw or move one mark, converted through its own segment; the image centre is its anchor point.
+
+        A text that is being changed is not drawn, its field stands there.
+        """
+        if annotation.annotation_id == self._mark_text_editor.target:
+            return
         shown = annotation
         if annotation.annotation_id in self._correction_live_texts:
             shown = replace(annotation, content=self._correction_live_texts[annotation.annotation_id])

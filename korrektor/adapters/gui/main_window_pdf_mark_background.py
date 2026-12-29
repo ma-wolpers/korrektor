@@ -122,8 +122,8 @@ class MainWindowPdfMarkBackgroundMixin:
         return exam.exam_id, exam.updated_at, scores_mtime
 
     def _pdf_sync_busy(self) -> bool:
-        """Something that must not be interrupted by a write: a drag, a grab (dropdown, modal popup), a foreground write."""
-        if self._pdf_sync_foreground or self._mark_gesture is not None:
+        """Something that must not be interrupted by a write: a drag, a text being typed on the page, a grab (dropdown, modal popup), a foreground write."""
+        if self._pdf_sync_foreground or self._mark_gesture is not None or self._mark_text_editor.is_open:
             return True
         try:
             return self.grab_current() is not None
@@ -140,6 +140,7 @@ class MainWindowPdfMarkBackgroundMixin:
         """
         if self._current_exam is None or self._controller is None:
             return
+        self._leave_mark_text()
         if file_entry(self.deps.exam_repository.exam_file_for(self._current_exam)) is None:
             return
         try:
