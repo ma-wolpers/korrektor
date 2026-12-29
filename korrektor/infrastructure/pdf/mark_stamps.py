@@ -26,7 +26,8 @@ import io
 import fitz
 from PIL import Image
 
-from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT
+from korrektor.core.domain.mark_kinds import MarkKind
+from korrektor.core.domain.mark_labels import mark_label
 from korrektor.core.domain.models import PdfAnnotation
 from korrektor.infrastructure.rendering.mark_renderer import EXPORT_PX_PER_PT, MarkStyle, render_mark
 
@@ -79,10 +80,9 @@ def add_mark_stamp(page: fitz.Page, annotation: PdfAnnotation) -> fitz.Annot:
         rect = rect * page.derotation_matrix
         png = _upright_on_page(png, page.rotation)
     annot = page.add_stamp_annot(rect, stamp=png)
-    symbol = SYMBOL_BY_CONTENT.get(annotation.content) if annotation.annotation_type == "symbol" else None
     annot.set_info(
         title="Korrektor",
         subject=f"{MARKER_SUBJECT_PREFIX}{annotation.annotation_id}",
-        content=symbol.label if symbol is not None else annotation.content,
+        content=annotation.content if annotation.annotation_type == MarkKind.TEXT else mark_label(annotation),
     )
     return annot

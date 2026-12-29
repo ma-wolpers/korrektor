@@ -5,6 +5,8 @@ from uuid import uuid4
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.annotation_sync import build_scored_annotation_clones
 from korrektor.core.domain.live_text import live_text, with_current_live_texts
+from korrektor.core.domain.mark_factory import new_mark
+from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.model_students import LIVE_GRADE, LIVE_PERCENT, LIVE_POINTS, LiveValue
 from korrektor.core.domain.models import ExamProject, PdfAnnotation
 from korrektor.core.domain.student_absence import student_absence
@@ -147,19 +149,9 @@ class UiIntentControllerSuperpositionMixin:
         """Shared tail: all values already resolved, only the clone-and-persist step remains (Seitenmarken)."""
         before_payload = exam.to_dict()
         sync_group_id = f"sg-{uuid4().hex[:12]}"
-        base = PdfAnnotation(
-            annotation_id="",
-            student_pdf="",
-            page_number=page_number,
-            annotation_type="text",
-            content="",
-            color_hex=color_hex,
-            x=x,
-            y=y,
-            font_size=font_size,
-            rotation_deg=0.0,
-            live_value=live_value,
-            page_level=True,
+        base = new_mark(
+            MarkKind.TEXT, "", page_number=page_number, color_hex=color_hex, x=x, y=y, font_size=font_size,
+            live_value=live_value, page_level=True,
         )
         clones = build_scored_annotation_clones(base, target_students, content_by_student_id, sync_group_id)
         if not clones:

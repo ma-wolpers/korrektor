@@ -115,7 +115,7 @@ def test_supersymbol_reaches_only_persons_with_the_page(correction):
     window, _messages = correction
     updated = window._controller.apply_super_symbol_immediate(
         exam=window._current_exam, region_id="a", page_number=1, matched_student_ids=["anna", "ben", "cleo"],
-        annotation_type="symbol", content="✓", color_hex="#ff0000", font_size=14.0, x=50.0, y=50.0,
+        content="✓", color_hex="#ff0000", font_size=14.0, x=50.0, y=50.0,
     )
     assert sorted(mark.student_pdf for mark in updated.pdf_annotations) == ["anna.pdf", "ben.pdf"]
 

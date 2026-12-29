@@ -5,6 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR
+from korrektor.core.domain.mark_geometry import MarkGeometry, geometry_for, geometry_from_dict
+from korrektor.core.domain.mark_kinds import MarkKind
+
 
 @dataclass(slots=True)
 class PersonTaskCompletion:
@@ -78,7 +82,15 @@ class PdfAnnotation:
     `task_code` is a `TaskDefinition.code` and is unrelated to region
     identity; it is never rewritten by region relabeling.
 
-    Orientation is ``rotation_deg`` (counter-clockwise, on the ``MARK_ROTATION_STEP_DEG`` grid) plus ``mirrored``:
+    ``annotation_type`` is a `MarkKind`. ``font_size`` is the size of the mark and, for
+    drawn shapes, their line width; ``geometry`` is the extent some marks have besides it
+    (`mark_geometry`): always there for lines, boxes and freehand strokes, ``None`` for
+    everything else. In JSON the key is missing if there is none, so the
+    fingerprint of older marks (`pdf_mark_fingerprint`) stays the same.
+
+    ``text_paper`` (missing in JSON = ``False``): a text lies on a light background.
+
+    Orientation is ``rotation_deg`` (counter-clockwise, any angle in [0, 360)) plus ``mirrored``:
     the mark is drawn mirrored horizontally first (if ``mirrored``), then rotated
     (see ``korrektor/core/domain/mark_transform.py``). ``mirrored`` is optional in JSON
     (missing = ``False``), so older exam files load unchanged.
@@ -112,14 +124,27 @@ class PdfAnnotation:
     mirrored: bool = False
     live_value: LiveValue | None = None
     page_level: bool = False
+    geometry: MarkGeometry | None = None
+    text_paper: bool = False
+
+    def __post_init__(self) -> None:
+        """Give the mark the geometry its kind and symbol have (`mark_geometry.geometry_for`)."""
+        self.geometry = geometry_for(self.annotation_type, self.content, self.font_size, self.geometry)
 
     @property
     def is_free_text(self) -> bool:
         """True for a text somebody typed, which may therefore name a person (a value inserted by Korrektor does not)."""
-        return self.annotation_type == "text" and self.live_value is None
+        return self.annotation_type == MarkKind.TEXT and self.live_value is None
 
     def to_dict(self) -> dict[str, Any]:
+        """JSON form; the keys added later (geometry, text_paper) only where they say something."""
+        extras: dict[str, Any] = {}
+        if self.geometry is not None:
+            extras["geometry"] = self.geometry.to_dict()
+        if self.text_paper:
+            extras["text_paper"] = True
         return {
+            **extras,
             "annotation_id": self.annotation_id,
             "student_pdf": self.student_pdf,
             "page_number": self.page_number,
@@ -141,13 +166,14 @@ class PdfAnnotation:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "PdfAnnotation":
+        """Parse one mark; missing keys get the values they had before they existed."""
         return cls(
             annotation_id=str(raw.get("annotation_id", "")).strip(),
             student_pdf=str(raw.get("student_pdf", "")).strip(),
             page_number=int(raw.get("page_number", 1)),
-            annotation_type=str(raw.get("annotation_type", "symbol")).strip().lower() or "symbol",
+            annotation_type=str(raw.get("annotation_type", "")).strip().lower() or MarkKind.SYMBOL.value,
             content=str(raw.get("content", "")).strip(),
-            color_hex=str(raw.get("color_hex", "#d62828")).strip() or "#d62828",
+            color_hex=str(raw.get("color_hex", "")).strip() or DEFAULT_MARK_COLOR,
             x=float(raw.get("x", 0.0)),
             y=float(raw.get("y", 0.0)),
             task_code=str(raw.get("task_code", "")).strip().upper(),
@@ -159,6 +185,8 @@ class PdfAnnotation:
             mirrored=bool(raw.get("mirrored", False)),
             live_value=LiveValue.from_dict(raw.get("live_value")),
             page_level=bool(raw.get("page_level", False)),
+            geometry=geometry_from_dict(raw.get("geometry")),
+            text_paper=bool(raw.get("text_paper", False)),
         )
 
 

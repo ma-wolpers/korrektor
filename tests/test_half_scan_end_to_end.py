@@ -90,7 +90,7 @@ def test_from_a_half_scan_to_the_grade_and_back(half_exam, tmp_path, dialogs):  
     region = exam.regions[2]
     exam = controller.apply_super_symbol_immediate(
         exam=exam, region_id=region.region_id, page_number=3, matched_student_ids=["a", "b"],
-        annotation_type="symbol", content="✓", color_hex="#ff0000", font_size=14.0, x=200.0, y=200.0,
+        content="✓", color_hex="#ff0000", font_size=14.0, x=200.0, y=200.0,
     )
     copy = tmp_path / "ben_mit_symbol.pdf"
     copy.write_bytes((folder / "b.pdf").read_bytes())

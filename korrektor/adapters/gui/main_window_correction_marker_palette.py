@@ -13,8 +13,9 @@ from __future__ import annotations
 import base64
 import io
 
-from korrektor.adapters.gui.main_window_constants import CORRECTION_MARKER_COLORS
+
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_MARKS
+from korrektor.core.domain.mark_colors import MARK_COLORS
 from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_KEY
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
 
@@ -42,7 +43,7 @@ def shortcut_display(shortcut: str) -> str:
 
 def palette_icon_png(content: str, color_hex: str) -> bytes:
     """The symbol ``content`` rendered and shrunk to fit ``ICON_BOX_PX`` (PNG bytes)."""
-    image = render_mark_image(MarkStyle("symbol", content, color_hex, ICON_FONT_PT), 2.0)
+    image = render_mark_image(MarkStyle.of_symbol(content, color_hex, ICON_FONT_PT), 2.0)
     image.thumbnail(ICON_BOX_PX)
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
@@ -71,7 +72,7 @@ class MainWindowCorrectionMarkerPaletteMixin:
         color_combo = widgets.Combobox(
             color_row,
             textvariable=self._correction_marker_color_name_var,
-            values=tuple(CORRECTION_MARKER_COLORS.keys()),
+            values=tuple(MARK_COLORS),
             state="readonly",
             width=12,
         )

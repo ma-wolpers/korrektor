@@ -1,16 +1,25 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import replace
-from uuid import uuid4
+from dataclasses import dataclass, replace
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.live_text import current_live_texts
 from korrektor.core.domain.mark_bounds import mark_bounds
+from korrektor.core.domain.mark_factory import clone_mark
 from korrektor.core.domain.models import PdfAnnotation
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark
 
 from bw_gui.runtime import ui
+
+
+@dataclass(frozen=True)
+class CopiedMark:
+    """The clipboard: a copy of the mark (later changes to the original do not reach it) and where it lay in its box (0 to 1)."""
+
+    mark: PdfAnnotation
+    rel_x: float
+    rel_y: float
 
 
 class MainWindowCorrectionMarkersClipboardMixin:
@@ -62,18 +71,7 @@ class MainWindowCorrectionMarkersClipboardMixin:
         rel_x = (annotation.x - clip_box[0]) / width
         rel_y = (annotation.y - clip_box[1]) / height
 
-        self._annotation_clipboard = {
-            "annotation_type": annotation.annotation_type,
-            "content": annotation.content,
-            "color_hex": self._normalize_marker_color_hex(annotation.color_hex),
-            "font_size": self._normalize_marker_font_size(annotation.font_size),
-            "rotation_deg": self._normalize_rotation_deg(annotation.rotation_deg),
-            "mirrored": bool(annotation.mirrored),
-            "live_value": annotation.live_value,
-            "task_code": annotation.task_code,
-            "rel_x": rel_x,
-            "rel_y": rel_y,
-        }
+        self._annotation_clipboard = CopiedMark(clone_mark(annotation), rel_x, rel_y)
         self._status_var.set("Markierung kopiert")
         return True
 
@@ -100,7 +98,8 @@ class MainWindowCorrectionMarkersClipboardMixin:
         """
         if self._current_exam is None or self._controller is None:
             return False
-        if not self._annotation_clipboard:
+        copied = self._annotation_clipboard
+        if copied is None:
             messagebox.showinfo("Hinweis", "Zwischenablage ist leer.")
             return False
 
@@ -108,38 +107,26 @@ class MainWindowCorrectionMarkersClipboardMixin:
         segment = self._paste_target_segment()
         if student is None or segment is None:
             return False
-        live_value = self._annotation_clipboard.get("live_value")
         if segment.holds_page_marks:
             box, region_id, task_code = segment.clip_box, "", ""
         else:
             template = self._correction_templates.get(segment.region_id)
             if template is None:
                 return False
-            if live_value is not None:
+            if copied.mark.live_value is not None:
                 messagebox.showinfo("Hinweis", "Eingefügte Werte (Punkte, Prozent, Note) gehören auf eine Seite – bitte in Schritt 2 „Ergebnisse“ einfügen.")
                 return False
             box, region_id, task_code = template.box, template.region_id, self._selected_correction_task()[0] or ""
 
-        rel_x = float(self._annotation_clipboard.get("rel_x", 0.5))
-        rel_y = float(self._annotation_clipboard.get("rel_y", 0.5))
         x0, y0, x1, y1 = box
-        annotation = PdfAnnotation(
-            annotation_id=f"ann-{uuid4().hex[:12]}",
+        annotation = clone_mark(
+            copied.mark,
             student_pdf=student.pdf_filename,
             page_number=segment.page_number,
-            annotation_type=str(self._annotation_clipboard.get("annotation_type", "symbol")),
-            content=str(self._annotation_clipboard.get("content", "")).strip(),
-            color_hex=self._normalize_marker_color_hex(self._annotation_clipboard.get("color_hex")),
-            x=x0 + rel_x * (x1 - x0),
-            y=y0 + rel_y * (y1 - y0),
+            x=x0 + copied.rel_x * (x1 - x0),
+            y=y0 + copied.rel_y * (y1 - y0),
             task_code=task_code,
             region_id=region_id,
-            font_size=self._normalize_marker_font_size(self._annotation_clipboard.get("font_size", 14.0)),
-            rotation_deg=self._normalize_rotation_deg(float(self._annotation_clipboard.get("rotation_deg", 0.0))),
-            mirrored=bool(self._annotation_clipboard.get("mirrored", False)),
-            live_value=live_value,
-            sync_group_id="",
-            position_detached=False,
             page_level=segment.holds_page_marks,
         )
         updated = self._controller.place_annotation_immediate(exam=self._current_exam, annotation=annotation)

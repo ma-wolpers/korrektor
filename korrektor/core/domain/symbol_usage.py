@@ -21,6 +21,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_CONTENT, MarkSymbol
 from korrektor.core.domain.models import PdfAnnotation
 
@@ -55,7 +56,7 @@ def _symbol_marks(annotations: Iterable[PdfAnnotation], student_pdfs: Iterable[s
     seen: set[str] = set()
     marks = []
     for annotation in annotations:
-        if annotation.annotation_type != "symbol" or annotation.student_pdf not in allowed:
+        if annotation.annotation_type != MarkKind.SYMBOL or annotation.student_pdf not in allowed:
             continue
         if annotation.annotation_id in seen:
             continue

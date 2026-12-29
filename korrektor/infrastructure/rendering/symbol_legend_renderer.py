@@ -55,7 +55,7 @@ def _draw_rows(figure: Figure, entries: Sequence[SymbolUsage], title: str, color
     figure.text(0.6 / width_in, 1 - 0.75 / height_in, title, fontproperties=_font(10), color="#555555")
     for index, entry in enumerate(entries):
         top = _HEADER_INCHES + index * _ROW_INCHES
-        icon = render_mark_image(MarkStyle("symbol", entry.content, color_hex, _ICON_FONT_PT), 4.0)
+        icon = render_mark_image(MarkStyle.of_symbol(entry.content, color_hex, _ICON_FONT_PT), 4.0)
         axes = figure.add_axes((0.6 / width_in, 1 - (top + _ROW_INCHES * 0.85) / height_in, 0.7 / width_in, _ROW_INCHES * 0.75 / height_in))
         axes.imshow(numpy.asarray(icon))
         axes.set_axis_off()

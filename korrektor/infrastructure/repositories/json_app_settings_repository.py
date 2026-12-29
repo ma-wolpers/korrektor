@@ -5,12 +5,15 @@ from pathlib import Path
 
 from bw_gui.files import AppPaths, atomic_write_json, ensure_dir, query, read_json_or_default
 
+from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR, normalized_mark_color
+from korrektor.core.domain.mark_transform import DEFAULT_MARK_SIZE_PT, clamp_mark_size
+
 
 @dataclass(slots=True, frozen=True)
 class AppRuntimeSettings:
     exam_index_dir: Path
-    default_annotation_color: str = "#d62828"
-    default_annotation_pdf_font_size: float = 14.0
+    default_annotation_color: str = DEFAULT_MARK_COLOR
+    default_annotation_pdf_font_size: float = DEFAULT_MARK_SIZE_PT
     # Scan-Werkstatt: Strg+←/→ step in degrees (product decision: default 2.0, allowed 0.1-45).
     scan_rotation_step_deg: float = 2.0
     # Scan-Werkstatt: Strg+Shift+Pfeile step in cm (product decision: default 0.5, allowed 0.1-5).
@@ -155,20 +158,10 @@ class JsonAppSettingsRepository:
             exam_index_dir = self.normalize_exam_index_dir(raw_exam_index_dir)
         except ValueError:
             exam_index_dir = ensure_dir(self._default_exam_index_dir)
-        raw_color = str(raw.get("default_annotation_color", "#d62828")).strip()
-        default_color = raw_color if raw_color.startswith("#") and len(raw_color) == 7 else "#d62828"
-
-        raw_size = raw.get("default_annotation_pdf_font_size", 14.0)
-        try:
-            default_size = float(raw_size)
-        except (TypeError, ValueError):
-            default_size = 14.0
-        default_size = max(8.0, min(96.0, default_size))
-
         return AppRuntimeSettings(
             exam_index_dir=exam_index_dir,
-            default_annotation_color=default_color,
-            default_annotation_pdf_font_size=default_size,
+            default_annotation_color=normalized_mark_color(raw.get("default_annotation_color")),
+            default_annotation_pdf_font_size=clamp_mark_size(raw.get("default_annotation_pdf_font_size")),
             scan_rotation_step_deg=clamp_scan_rotation_step(raw.get("scan_rotation_step_deg", 2.0)),
             scan_shift_step_cm=clamp_scan_shift_step(raw.get("scan_shift_step_cm", 0.5)),
             appearance=raw_appearance(raw.get("appearance"), raw),
@@ -187,14 +180,10 @@ class JsonAppSettingsRepository:
         (see `save_exam_index_dir`), so a value they do not know is never dropped.
         """
         normalized = ensure_dir(query.real_path(settings.exam_index_dir))
-        color = settings.default_annotation_color.strip()
-        if not (color.startswith("#") and len(color) == 7):
-            color = "#d62828"
-        size = max(8.0, min(96.0, float(settings.default_annotation_pdf_font_size)))
         payload = {
             "exam_index_dir": str(normalized),
-            "default_annotation_color": color,
-            "default_annotation_pdf_font_size": size,
+            "default_annotation_color": normalized_mark_color(settings.default_annotation_color),
+            "default_annotation_pdf_font_size": clamp_mark_size(settings.default_annotation_pdf_font_size),
             "scan_rotation_step_deg": clamp_scan_rotation_step(settings.scan_rotation_step_deg),
             "scan_shift_step_cm": clamp_scan_shift_step(settings.scan_shift_step_cm),
             "appearance": raw_appearance(settings.appearance),
@@ -211,8 +200,8 @@ class JsonAppSettingsRepository:
         return replace(
             settings,
             exam_index_dir=normalized,
-            default_annotation_color=color,
-            default_annotation_pdf_font_size=size,
+            default_annotation_color=str(payload["default_annotation_color"]),
+            default_annotation_pdf_font_size=float(payload["default_annotation_pdf_font_size"]),
             scan_rotation_step_deg=clamp_scan_rotation_step(settings.scan_rotation_step_deg),
             scan_shift_step_cm=clamp_scan_shift_step(settings.scan_shift_step_cm),
             appearance=payload["appearance"],

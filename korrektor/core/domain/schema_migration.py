@@ -1,9 +1,11 @@
-"""Exam data schema v1 -> ... -> v5 on the raw JSON dict (pure, idempotent).
+"""Exam data schema v1 -> ... -> v6 on the raw JSON dict (pure, idempotent).
 
 `migrate_schema` is the one entry point; every step writes the version it
 produces (a literal, not `SCHEMA_VERSION`), so the steps chain.
 
-v5 adds ``course``, ``is_final_exam`` and ``students[*].person_id``, v4
+v6 gives marks an extent (``pdf_annotations[*].geometry``) and allows any angle
+(`migrate_v5_marks`): lines get the length they had, the slanted strike-through becomes
+a straight line that is turned. v5 adds ``course``, ``is_final_exam`` and ``students[*].person_id``, v4
 added ``task_plan`` (the typed task list of an exam without Blattwerk), v3
 added ``students[*].missing_pages`` (places without a page in the scan). Older
 files have none of these, so only the version changes; it is raised because an older
@@ -40,8 +42,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from korrektor.core.domain.mark_transform import snap_rotation_deg, wrap_rotation_deg
 from korrektor.core.domain.task_regions import next_free_label
 from korrektor.core.domain.task_spec import task_sort_key
+
+_V5_LINE_LENGTHS = {"sym:strike": 2.136 * 96 / 72, "sym:wavy": 2.4 * 96 / 72, "sym:arrow_straight": 1.4 * 96 / 72}
+"""Length of each line in v5, as a multiple of ``font_size`` (then fixed; literals, because the catalog may change)."""
+_V5_STRIKE_ANGLE_DEG = 20.56
+"""Slant of the strike-through shape in v5 (2 em to the right, 0.75 em up)."""
 
 
 def migrate_schema(raw: dict[str, Any]) -> dict[str, Any]:
@@ -50,6 +58,34 @@ def migrate_schema(raw: dict[str, Any]) -> dict[str, Any]:
     for version in (2, 3, 4):
         if raw.get("schema_version") == version:
             raw["schema_version"] = version + 1
+    return migrate_v5_marks(raw)
+
+
+def migrate_v5_marks(raw: dict[str, Any]) -> dict[str, Any]:
+    """Upgrade ``raw`` from schema v5 to v6 in place and return it (any other version stays untouched).
+
+    1. Angles are put on the 15° steps they were always **shown** on: v5 stored an
+       older odd angle as it was and rounded it while drawing, v6 draws what is stored.
+    2. The strike-through was a slanted shape. It becomes a level line turned by that slant
+       (mirrored: by the opposite one); a line looks the same mirrored, so the flag goes.
+    3. Every line gets its present length explicitly.
+    """
+    if raw.get("schema_version") != 5:
+        return raw
+    marks = raw.get("pdf_annotations")
+    for mark in marks if isinstance(marks, list) else []:
+        if not isinstance(mark, dict):
+            continue
+        mark["rotation_deg"] = snap_rotation_deg(float(mark.get("rotation_deg", 0.0)))
+        content = str(mark.get("content", "")).strip()
+        if str(mark.get("annotation_type", "symbol")).strip().lower() not in ("symbol", "") or content not in _V5_LINE_LENGTHS:
+            continue
+        if content == "sym:strike":
+            slant = -_V5_STRIKE_ANGLE_DEG if mark.get("mirrored") else _V5_STRIKE_ANGLE_DEG
+            mark["rotation_deg"] = wrap_rotation_deg(mark["rotation_deg"] + slant)
+            mark["mirrored"] = False
+        mark["geometry"] = {"length_pt": _V5_LINE_LENGTHS[content] * float(mark.get("font_size", 20.0))}
+    raw["schema_version"] = 6
     return raw
 
 

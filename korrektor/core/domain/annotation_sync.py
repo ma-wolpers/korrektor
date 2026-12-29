@@ -1,30 +1,9 @@
 from __future__ import annotations
 
 from typing import Sequence
-from uuid import uuid4
 
+from korrektor.core.domain.mark_factory import clone_mark
 from korrektor.core.domain.models import PdfAnnotation, StudentExam
-
-
-# The rotation grid of correction marks (product decision 2026-11-29: 15°, was 45°).
-# The rotate buttons turn by this step and `normalize_rotation_deg` snaps to it.
-MARK_ROTATION_STEP_DEG = 15.0
-
-
-def normalize_rotation_deg(raw_deg: float) -> float:
-    """Snap a mark rotation to the nearest `MARK_ROTATION_STEP_DEG` step, wrapped into [0, 360).
-
-    Every write path and the renderer (`mark_renderer`) normalize through this one
-    function, so a stored off-grid value (older data, e.g. 10°) is shown and
-    exported on the grid. Exact halves follow Python's round-half-to-even
-    (7.5° -> 0°, 22.5° -> 30°); the GUI only ever stores grid values.
-
-    Any grid is safe for the PDF: marks are burnt in as image stamps rendered by
-    `mark_renderer` (`mark_stamps`), the same pixels as the preview. The former
-    90° limit came from the old FreeText export, which is gone.
-    """
-    snapped = round(float(raw_deg) / MARK_ROTATION_STEP_DEG) * MARK_ROTATION_STEP_DEG
-    return float(snapped % 360.0)
 
 
 def sync_group_members(
@@ -72,28 +51,7 @@ def build_annotation_clones(
     to clone. Pure: it neither mutates `base` nor appends anywhere; callers
     own persistence and undo/redo.
     """
-    return [
-        PdfAnnotation(
-            annotation_id=f"ann-{uuid4().hex[:12]}",
-            student_pdf=student.pdf_filename,
-            page_number=base.page_number,
-            annotation_type=base.annotation_type,
-            content=base.content,
-            color_hex=base.color_hex,
-            x=base.x,
-            y=base.y,
-            task_code=base.task_code,
-            region_id=base.region_id,
-            font_size=base.font_size,
-            rotation_deg=base.rotation_deg,
-            mirrored=base.mirrored,
-            live_value=base.live_value,
-            page_level=base.page_level,
-            sync_group_id=sync_group_id,
-            position_detached=False,
-        )
-        for student in students
-    ]
+    return [clone_mark(base, student_pdf=student.pdf_filename, sync_group_id=sync_group_id) for student in students]
 
 
 def build_scored_annotation_clones(
@@ -120,24 +78,8 @@ def build_scored_annotation_clones(
     resolved students here.
     """
     return [
-        PdfAnnotation(
-            annotation_id=f"ann-{uuid4().hex[:12]}",
-            student_pdf=student.pdf_filename,
-            page_number=base.page_number,
-            annotation_type=base.annotation_type,
-            content=content_by_student_id[student.student_id],
-            color_hex=base.color_hex,
-            x=base.x,
-            y=base.y,
-            task_code=base.task_code,
-            region_id=base.region_id,
-            font_size=base.font_size,
-            rotation_deg=base.rotation_deg,
-            mirrored=base.mirrored,
-            live_value=base.live_value,
-            page_level=base.page_level,
-            sync_group_id=sync_group_id,
-            position_detached=False,
+        clone_mark(
+            base, student_pdf=student.pdf_filename, content=content_by_student_id[student.student_id], sync_group_id=sync_group_id
         )
         for student in students
         if student.student_id in content_by_student_id

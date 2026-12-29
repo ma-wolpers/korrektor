@@ -7,11 +7,15 @@ where ``PdfAnnotation.x/y`` points - for the drawn shapes exactly as for glyphs 
 texts (see ``mark_renderer``). Rotation and mirroring are applied afterwards by the
 renderer, never here.
 
-Shapes (unrotated), with their size in em:
+Lines (`LINE_SHAPES`) are drawn level and as long as their mark says (`LineExtent`); their
+thickness follows the em (A+/A−), never their length:
 
-* ``strike``         - rising diagonal stroke, 2 × 0.75, like a line crossing out a word
-* ``wavy``           - horizontal sine wave, 2.4 wide, three periods (underline for form errors)
-* ``arrow_straight`` - arrow pointing right, 1.4 long
+* ``strike``         - straight line
+* ``wavy``           - sine wave (underline for form errors); a longer one has more waves, not wider ones
+* ``arrow_straight`` - arrow pointing right; a longer one has a longer shaft, the head stays
+
+All other shapes (`DRAWN_SHAPES`, unrotated, with their size in em):
+
 * ``arrow_curved``   - half-circle arc from left over the top, head pointing down at the right end
 * ``jargon``         - empty speech bubble with its tail at the bottom left
 * ``partial``        - the ✓ glyph with a short stroke crossing its long arm (half ✓, half ✗)
@@ -20,8 +24,7 @@ Shapes (unrotated), with their size in em:
 * ``smile``/``sad``/``shocked``/``heart`` - emojis in a slim hand-drawn style
   (``mark_emoji_shapes.py``)
 
-Compact shapes are about as tall as a glyph (~0.7 em, like ✗); strike, wave and the
-straight arrow are longer by nature - their length follows A+/A−.
+They are about as tall as a glyph (~0.7 em, like ✗).
 """
 
 from __future__ import annotations
@@ -74,30 +77,33 @@ def _arrow_head(draw: ImageDraw.ImageDraw, tip: tuple[float, float], direction: 
     )
 
 
-def draw_strike(em: float, color: Color, _font_path: str) -> Image.Image:
-    """Rising diagonal stroke (bottom left -> top right), 2 × 0.75 em."""
-    image, draw = _new(2.2, 0.95, em)
-    draw.line([(0.1 * em, 0.85 * em), (2.1 * em, 0.1 * em)], fill=color, width=_stroke(em))
+def draw_strike(em: float, color: Color, length_em: float) -> Image.Image:
+    """Level straight line."""
+    image, draw = _new(length_em + 0.2, 0.4, em)
+    draw.line([(0.1 * em, 0.2 * em), ((0.1 + length_em) * em, 0.2 * em)], fill=color, width=_stroke(em))
     return image
 
 
-def draw_wavy(em: float, color: Color, _font_path: str) -> Image.Image:
-    """Horizontal sine wave, three periods over 2.4 em."""
-    image, draw = _new(2.6, 0.6, em)
-    steps = 96
+def draw_wavy(em: float, color: Color, length_em: float) -> Image.Image:
+    """Level sine wave with waves of about 0.8 em, always whole ones."""
+    image, draw = _new(length_em + 0.2, 0.6, em)
+    waves = max(1, round(length_em / 0.8))
+    steps = 32 * waves
     points = [
-        (0.1 * em + 2.4 * em * i / steps, 0.3 * em + 0.12 * em * math.sin(2 * math.pi * 3 * i / steps))
+        (0.1 * em + length_em * em * i / steps, 0.3 * em + 0.12 * em * math.sin(2 * math.pi * waves * i / steps))
         for i in range(steps + 1)
     ]
     draw.line(points, fill=color, width=_stroke(em), joint="curve")
     return image
 
 
-def draw_arrow_straight(em: float, color: Color, _font_path: str) -> Image.Image:
-    """Arrow pointing right, 1.4 em long."""
-    image, draw = _new(1.6, 0.7, em)
-    draw.line([(0.1 * em, 0.35 * em), (1.15 * em, 0.35 * em)], fill=color, width=_stroke(em))
-    _arrow_head(draw, (1.5 * em, 0.35 * em), (1.0, 0.0), em, color)
+def draw_arrow_straight(em: float, color: Color, length_em: float) -> Image.Image:
+    """Arrow pointing right; the shaft ends inside the head (a very short arrow is only its head)."""
+    image, draw = _new(length_em + 0.2, 0.7, em)
+    shaft_end = length_em - 0.25  # 0.1 em margin + length - 0.35 em inside the head
+    if shaft_end > 0.1:
+        draw.line([(0.1 * em, 0.35 * em), (shaft_end * em, 0.35 * em)], fill=color, width=_stroke(em))
+    _arrow_head(draw, ((0.1 + length_em) * em, 0.35 * em), (1.0, 0.0), em, color)
     return image
 
 
@@ -207,10 +213,14 @@ def draw_combo(
     return image
 
 
-DRAWN_SHAPES: dict[str, Callable[[float, Color, str], Image.Image]] = {
+LINE_SHAPES: dict[str, Callable[[float, Color, float], Image.Image]] = {
     "strike": draw_strike,
     "wavy": draw_wavy,
     "arrow_straight": draw_arrow_straight,
+}
+"""``draw(em, colour, length_em)`` for symbols with `Resize.LENGTH`: em in pixels, length in em."""
+
+DRAWN_SHAPES: dict[str, Callable[[float, Color, str], Image.Image]] = {
     "arrow_curved": draw_arrow_curved,
     "jargon": draw_jargon,
     "partial": draw_partial,

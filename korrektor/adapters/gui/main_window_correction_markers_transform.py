@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from uuid import uuid4
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_SELECTION
 from korrektor.core.domain.annotation_move import clamp_into_box
-from korrektor.core.domain.annotation_sync import MARK_ROTATION_STEP_DEG
-from korrektor.core.domain.mark_transform import Orientation, flipped_horizontally, flipped_vertically, rotated
-from korrektor.core.domain.models import PdfAnnotation
+from korrektor.core.domain.mark_factory import new_mark
+from korrektor.core.domain.mark_kinds import MarkKind
+from korrektor.core.domain.mark_transform import MARK_ROTATION_STEP_DEG, Orientation, flipped_horizontally, flipped_vertically, rotated
 from korrektor.infrastructure.rendering.mark_renderer import validate_mark_text
 
 from bw_gui.runtime import ui, widgets
@@ -123,7 +122,7 @@ class MainWindowCorrectionMarkersTransformMixin:
         if annotation is None:
             messagebox.showinfo("Hinweis", "Bitte zuerst eine Markierung auswählen.")
             return
-        if mirrors and annotation.annotation_type == "text":
+        if mirrors and annotation.annotation_type == MarkKind.TEXT:
             messagebox.showinfo("Hinweis", "Kommentare lassen sich nicht spiegeln (das wäre Spiegelschrift).")
             return
         target = change(Orientation.of(annotation.rotation_deg, annotation.mirrored))
@@ -172,7 +171,7 @@ class MainWindowCorrectionMarkersTransformMixin:
             messagebox.showinfo("Hinweis", "Kommentar nicht eingefügt: Hier ist kein Ausschnitt, in den er gesetzt werden kann.")
             return
         # A failed save is already reported by the controller.
-        if self._place_annotation_from_canvas(canvas_x=point[0], canvas_y=point[1], annotation_type="text", content=comment):
+        if self._place_annotation_from_canvas(canvas_x=point[0], canvas_y=point[1], kind=MarkKind.TEXT, content=comment):
             self._status_var.set("Kommentar eingefügt")
 
     def _place_annotation_from_canvas(
@@ -180,7 +179,7 @@ class MainWindowCorrectionMarkersTransformMixin:
         *,
         canvas_x: float,
         canvas_y: float,
-        annotation_type: str,
+        kind: MarkKind,
         content: str,
     ) -> bool:
         """Place a new correction mark at the clicked canvas position and persist it immediately.
@@ -202,22 +201,17 @@ class MainWindowCorrectionMarkersTransformMixin:
         pdf_pos = clamp_into_box(pdf_pos[0], pdf_pos[1], segment.clip_box)
 
         task_code, _max_points = self._selected_correction_task()
-        default_font_size = self._default_annotation_font_size
-        annotation = PdfAnnotation(
-            annotation_id=f"ann-{uuid4().hex[:12]}",
+        annotation = new_mark(
+            kind,
+            content,
             student_pdf=student.pdf_filename,
             page_number=segment.page_number,
-            annotation_type=annotation_type,
-            content=content,
             color_hex=self._current_marker_color_hex(),
             x=pdf_pos[0],
             y=pdf_pos[1],
             task_code=task_code or "",
             region_id=segment.region_id,
-            font_size=default_font_size,
-            rotation_deg=0.0,
-            sync_group_id="",
-            position_detached=False,
+            font_size=self._default_annotation_font_size,
         )
         updated = self._controller.place_annotation_immediate(exam=self._current_exam, annotation=annotation)
         if updated is None:

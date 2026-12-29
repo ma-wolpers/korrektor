@@ -1,4 +1,4 @@
-from korrektor.core.domain.annotation_sync import build_annotation_clones, normalize_rotation_deg, sync_group_members
+from korrektor.core.domain.annotation_sync import build_annotation_clones, sync_group_members
 from korrektor.core.domain.models import PdfAnnotation, StudentExam
 
 
@@ -98,19 +98,6 @@ def test_sync_group_members_excludes_position_detached_when_asked() -> None:
 def test_sync_group_members_empty_sync_group_id_returns_empty_list() -> None:
     a = _sync_annotation("ann-a", sync_group_id="sg-1")
     assert sync_group_members([a], "", include_detached=True) == []
-
-
-def test_normalize_rotation_deg_snaps_to_nearest_15_and_wraps() -> None:
-    assert normalize_rotation_deg(0.0) == 0.0
-    assert normalize_rotation_deg(8.0) == 15.0
-    assert normalize_rotation_deg(22.0) == 15.0
-    assert normalize_rotation_deg(-15.0) == 345.0
-    assert normalize_rotation_deg(89.0) == 90.0
-    assert normalize_rotation_deg(50.0) == 45.0
-    assert normalize_rotation_deg(-45.0) == 315.0
-    assert normalize_rotation_deg(-90.0) == 270.0
-    assert normalize_rotation_deg(360.0) == 0.0
-    assert normalize_rotation_deg(455.0) == 90.0
 
 
 def test_clones_keep_rotation_and_mirror_flag() -> None:

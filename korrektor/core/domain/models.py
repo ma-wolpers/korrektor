@@ -21,9 +21,9 @@ from korrektor.core.domain.model_regions import (  # noqa: F401 - re-exported, s
 )
 from korrektor.core.domain.model_students import LiveValue, PdfAnnotation, PersonTaskCompletion, StudentExam  # noqa: F401
 
-# Exam data schema written by this version (5 = course); older files
+# Exam data schema written by this version (6 = extent and free angle of marks); older files
 # are upgraded by `schema_migration.migrate_schema`.
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"

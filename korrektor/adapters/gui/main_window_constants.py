@@ -30,19 +30,6 @@ CORRECTION_STEP_RESULTS = "results"
 # "Wert" choice of Schritt 2 -> LiveValue kind (korrektor/core/domain/model_students.py).
 RESULTS_KIND_BY_LABEL: dict[str, str] = {"Note": LIVE_GRADE, "Prozent": LIVE_PERCENT, "Punkte": LIVE_POINTS}
 
-CORRECTION_MARKER_COLORS: dict[str, str] = {
-    "Rot": "#d62828",
-    "Pink": "#ff4fa3",
-    "Blau": "#1d4ed8",
-    "Grün": "#2a9d8f",
-    "Orange": "#f77f00",
-    "Violett": "#7b2cbf",
-    "Schwarz": "#111111",
-}
-
-CORRECTION_DEFAULT_COLOR_NAME = "Rot"
-CORRECTION_DEFAULT_FONT_SIZE_PT = 14.0
-
 GRADING_SCALE_TYPE_BY_LABEL: dict[str, str] = {
     "Punktnoten (0-15)": SCALE_TYPE_POINTS_0_15,
     "Schulnoten (sehr gut 1 - ungenügend 6)": SCALE_TYPE_SCHOOL_1_6,

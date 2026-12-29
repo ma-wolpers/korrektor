@@ -12,12 +12,15 @@ from korrektor.infrastructure.imaging.mark_reading_run import Place
 from korrektor.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
 from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
+from korrektor.adapters.gui.main_window_correction_markers_clipboard import CopiedMark
 from korrektor.adapters.gui.main_window_region_gestures import DrawGesture, MoveGesture
 from korrektor.adapters.gui.main_window_appearance import KORREKTOR_DEFAULT_THEME
 from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
 from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.view_models import ExamOverviewRow
+from korrektor.core.domain.mark_colors import mark_color_name, normalized_mark_color
+from korrektor.core.domain.mark_transform import clamp_mark_size
 from korrektor.core.domain.models import ExamProject
 from bw_gui.contracts.hsm import build_ui_hsm_contract
 from bw_gui.contracts.keybinding import KeybindingRegistry
@@ -150,8 +153,8 @@ class MainWindowBase(BwBaseWindow):
         self._correction_step = CORRECTION_STEP_TASKS
         self._results_page = 1
         settings = self.deps.runtime_settings
-        self._default_annotation_color_hex = self._normalize_marker_color_hex(settings.default_annotation_color)
-        self._default_annotation_font_size = self._normalize_marker_font_size(settings.default_annotation_pdf_font_size)
+        self._default_annotation_color_hex = normalized_mark_color(settings.default_annotation_color)
+        self._default_annotation_font_size = clamp_mark_size(settings.default_annotation_pdf_font_size)
         self._scan_rotation_step_deg = settings.scan_rotation_step_deg
         self._scan_shift_step_cm = settings.scan_shift_step_cm
         self._appearance = dict(settings.appearance)  # raw; normalized by bw-gui on apply
@@ -169,7 +172,7 @@ class MainWindowBase(BwBaseWindow):
         self._correction_segments: list = []
         self._correction_photos: list = []
         self._correction_drag_segment = None
-        self._annotation_clipboard: dict[str, object] | None = None
+        self._annotation_clipboard: CopiedMark | None = None
         self._correction_finished_check: Switch | None = None
         self._correction_finished_all_check: Switch | None = None
         self._save_correction_button: widgets.Button | None = None
@@ -281,7 +284,7 @@ class MainWindowBase(BwBaseWindow):
         self._reading_zoom_info_var = ui.StringVar(value=zoom_text(self._reading_zoom_percent))
         self._correction_comment_var = ui.StringVar(value="")
         self._correction_marker_color_name_var = ui.StringVar(
-            value=self._marker_color_name_for_hex(self._default_annotation_color_hex)
+            value=mark_color_name(self._default_annotation_color_hex)
         )
         self._correction_marker_info_var = ui.StringVar(value="Markierung: Richtig")
         self._correction_sync_info_var = ui.StringVar(value="Keine Markierung ausgewählt")

@@ -5,7 +5,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.adapters.gui.main_window_constants import CORRECTION_DEFAULT_COLOR_NAME, CORRECTION_MARKER_COLORS
+from korrektor.core.domain.mark_colors import MARK_COLORS, mark_color, mark_color_name, normalized_mark_color
+from korrektor.core.domain.mark_transform import clamp_mark_size
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.app_info import APP_INFO
 from korrektor.infrastructure.repositories.json_app_settings_repository import clamp_scan_rotation_step, clamp_scan_shift_step
@@ -209,8 +210,8 @@ class MainWindowMenuMixin:
                             key="default_annotation_color",
                             label="Standardfarbe Markierungen",
                             field_type="enum",
-                            enum_values=tuple(CORRECTION_MARKER_COLORS.keys()),
-                            default=self._marker_color_name_for_hex(self._default_annotation_color_hex),
+                            enum_values=tuple(MARK_COLORS),
+                            default=mark_color_name(self._default_annotation_color_hex),
                         ),
                         SharedSettingsFieldSpec(
                             key="default_annotation_pdf_font_size",
@@ -259,7 +260,7 @@ class MainWindowMenuMixin:
         return {
             "assignment_mode": self._assignment_mode_var.get(),
             "exam_index_dir": self._exam_index_dir_value,
-            "default_annotation_color": self._marker_color_name_for_hex(self._default_annotation_color_hex),
+            "default_annotation_color": mark_color_name(self._default_annotation_color_hex),
             "default_annotation_pdf_font_size": f"{self._default_annotation_font_size:.0f}",
             "scan_rotation_step_deg": f"{self._scan_rotation_step_deg:g}",
             "scan_shift_step_cm": f"{self._scan_shift_step_cm:g}",
@@ -288,17 +289,12 @@ class MainWindowMenuMixin:
             if normalized is not None:
                 self._exam_index_dir_value = str(normalized)
 
-        selected_color_name = str(
-            payload.get("default_annotation_color", self._marker_color_name_for_hex(self._default_annotation_color_hex))
-            or CORRECTION_DEFAULT_COLOR_NAME
-        ).strip()
-        if selected_color_name not in CORRECTION_MARKER_COLORS:
-            selected_color_name = CORRECTION_DEFAULT_COLOR_NAME
-        self._default_annotation_color_hex = CORRECTION_MARKER_COLORS[selected_color_name]
-        self._correction_marker_color_name_var.set(selected_color_name)
+        if "default_annotation_color" in payload:
+            self._default_annotation_color_hex = mark_color(str(payload["default_annotation_color"] or "").strip())
+        self._correction_marker_color_name_var.set(mark_color_name(self._default_annotation_color_hex))
 
         requested_size = payload.get("default_annotation_pdf_font_size", self._default_annotation_font_size)
-        self._default_annotation_font_size = self._normalize_marker_font_size(requested_size)
+        self._default_annotation_font_size = clamp_mark_size(requested_size)
         self._scan_rotation_step_deg = clamp_scan_rotation_step(
             payload.get("scan_rotation_step_deg", self._scan_rotation_step_deg)
         )
@@ -325,12 +321,8 @@ class MainWindowMenuMixin:
                     retention=dict(self._retention),
                 )
             )
-            self._default_annotation_color_hex = self._normalize_marker_color_hex(
-                persisted_settings.default_annotation_color
-            )
-            self._default_annotation_font_size = self._normalize_marker_font_size(
-                persisted_settings.default_annotation_pdf_font_size
-            )
+            self._default_annotation_color_hex = normalized_mark_color(persisted_settings.default_annotation_color)
+            self._default_annotation_font_size = clamp_mark_size(persisted_settings.default_annotation_pdf_font_size)
             self._exam_index_dir_value = str(persisted_settings.exam_index_dir)
         except Exception as exc:
             messagebox.showerror("Fehler", f"Einstellungen konnten nicht gespeichert werden: {exc}")

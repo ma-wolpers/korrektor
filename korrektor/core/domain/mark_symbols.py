@@ -23,11 +23,27 @@ measured, see ``tests/test_mark_renderer.py::test_symbols_have_the_former_on_scr
 ``combo_gap_em`` is the ink-to-ink gap of a ``"combo"`` (negative = slight overlap).
 ``description`` explains the symbol to students (``DESCRIPTIONS``; shown in the evaluation's
 symbol overview and in the exported symbol legend).
+
+``resize`` says what the user can drag besides the size (`Resize`); ``default_width_em``,
+``default_height_em`` and ``default_rotation_deg`` are the extent and angle of a mark that is
+placed with a plain click (`mark_geometry.geometry_for`, `new_mark`).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from enum import StrEnum
+
+
+class Resize(StrEnum):
+    """How a symbol is resized."""
+
+    SCALE = "scale"
+    """As a whole, proportions stay: it only has a size."""
+    LENGTH = "length"
+    """A line: its two ends are dragged, the size is its thickness."""
+    BOX = "box"
+    """A shape: width and height are dragged freely, the size is its line width."""
 
 
 @dataclass(frozen=True)
@@ -42,6 +58,10 @@ class MarkSymbol:
     scale: float = 1.0
     combo_gap_em: float = 0.07
     description: str = ""
+    resize: Resize = Resize.SCALE
+    default_width_em: float = 0.0
+    default_height_em: float = 0.0
+    default_rotation_deg: float = 0.0
 
 
 _PALETTE: tuple[MarkSymbol, ...] = (
@@ -61,10 +81,11 @@ _PALETTE: tuple[MarkSymbol, ...] = (
     MarkSymbol("useless", "✓∅", "Stimmt, hilft aber nicht", "n", "combo", combo_gap_em=-0.04),
     MarkSymbol("jargon", "sym:jargon", "Fachsprache", "s", "drawn", 0.84),
     MarkSymbol("arrow_curved", "sym:arrow_curved", "Gebogener Pfeil", "b", "drawn", 0.86),
-    MarkSymbol("arrow_straight", "sym:arrow_straight", "Gerader Pfeil", "p", "drawn"),
+    MarkSymbol("arrow_straight", "sym:arrow_straight", "Gerader Pfeil", "p", "drawn", resize=Resize.LENGTH, default_width_em=1.4),
     MarkSymbol("example", "sym:example", "Beispiel ist kein Beweis", "e", "drawn", 0.92),
-    MarkSymbol("strike", "sym:strike", "Durchstreichen", "d", "drawn"),
-    MarkSymbol("wavy", "sym:wavy", "Wellenlinie (Form/Schreibweise)", "w", "drawn"),
+    # A plain click still sets the slanted stroke across a word: 2 em to the right, 0.75 em up.
+    MarkSymbol("strike", "sym:strike", "Durchstreichen", "d", "drawn", resize=Resize.LENGTH, default_width_em=2.136, default_rotation_deg=20.56),
+    MarkSymbol("wavy", "sym:wavy", "Wellenlinie (Form/Schreibweise)", "w", "drawn", resize=Resize.LENGTH, default_width_em=2.4),
     MarkSymbol("smile", "sym:smile", "Lächeln", "L", "drawn", 0.79),
     MarkSymbol("sad", "sym:sad", "Traurig", "U", "drawn", 0.79),
     MarkSymbol("shocked", "sym:shocked", "Schockiert", "o", "drawn", 0.79),
@@ -101,3 +122,9 @@ MARK_SYMBOLS: tuple[MarkSymbol, ...] = tuple(replace(symbol, description=DESCRIP
 SYMBOL_BY_KEY: dict[str, MarkSymbol] = {symbol.key: symbol for symbol in MARK_SYMBOLS}
 SYMBOL_BY_CONTENT: dict[str, MarkSymbol] = {symbol.content: symbol for symbol in MARK_SYMBOLS}
 DEFAULT_SYMBOL_KEY = "check"
+
+
+def default_rotation_deg(content: str) -> float:
+    """Angle at which the symbol ``content`` is placed by a plain click and shown in palette and legend."""
+    symbol = SYMBOL_BY_CONTENT.get(content)
+    return symbol.default_rotation_deg if symbol is not None else 0.0

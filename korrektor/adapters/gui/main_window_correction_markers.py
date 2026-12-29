@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-from korrektor.adapters.gui.main_window_constants import (
-    CORRECTION_DEFAULT_COLOR_NAME,
-    CORRECTION_DEFAULT_FONT_SIZE_PT,
-    CORRECTION_MARKER_COLORS,
-)
 from korrektor.core.domain.annotation_move import move_annotations
-from korrektor.core.domain.annotation_sync import normalize_rotation_deg
+from korrektor.core.domain.mark_colors import MARK_COLORS, mark_color, mark_color_name
+from korrektor.core.domain.mark_kinds import MarkKind
 
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
@@ -43,10 +39,9 @@ class MainWindowCorrectionMarkersMixin:
         )
 
     def _on_correction_marker_color_changed(self, _event: object) -> None:
-        color_name = self._correction_marker_color_name_var.get()
-        if color_name not in CORRECTION_MARKER_COLORS:
-            color_name = CORRECTION_DEFAULT_COLOR_NAME
-            self._correction_marker_color_name_var.set(color_name)
+        """A colour was chosen: use it for new marks and give it to the selected one."""
+        color_hex = mark_color(self._correction_marker_color_name_var.get())
+        self._correction_marker_color_name_var.set(mark_color_name(color_hex))
         self._refresh_marker_palette_icons()
 
         if self._current_exam is None or self._controller is None:
@@ -55,7 +50,6 @@ class MainWindowCorrectionMarkersMixin:
         if annotation is None:
             return
 
-        color_hex = CORRECTION_MARKER_COLORS.get(color_name, CORRECTION_MARKER_COLORS[CORRECTION_DEFAULT_COLOR_NAME])
         updated = self._controller.recolor_annotation_immediate(
             exam=self._current_exam, annotation_id=annotation.annotation_id, color_hex=color_hex
         )
@@ -64,29 +58,6 @@ class MainWindowCorrectionMarkersMixin:
         self._current_exam = updated
         self._render_correction_annotations()
         self._status_var.set("Markierungsfarbe aktualisiert")
-
-    @staticmethod
-    def _normalize_marker_color_hex(raw_color: object) -> str:
-        value = str(raw_color or "").strip().lower()
-        if len(value) == 7 and value.startswith("#"):
-            return value
-        return CORRECTION_MARKER_COLORS[CORRECTION_DEFAULT_COLOR_NAME]
-
-    @staticmethod
-    def _normalize_marker_font_size(raw_size: object) -> float:
-        try:
-            size = float(raw_size)
-        except (TypeError, ValueError):
-            size = CORRECTION_DEFAULT_FONT_SIZE_PT
-        return max(8.0, min(96.0, size))
-
-    @classmethod
-    def _marker_color_name_for_hex(cls, color_hex: str) -> str:
-        normalized = cls._normalize_marker_color_hex(color_hex)
-        for name, hex_value in CORRECTION_MARKER_COLORS.items():
-            if hex_value.lower() == normalized:
-                return name
-        return CORRECTION_DEFAULT_COLOR_NAME
 
     @staticmethod
     def _event_has_alt_modifier(event) -> bool:
@@ -100,14 +71,8 @@ class MainWindowCorrectionMarkersMixin:
         return isinstance(modifiers, KeyModifiers) and modifiers.alt
 
     def _current_marker_color_hex(self) -> str:
-        selected = self._correction_marker_color_name_var.get()
-        if selected in CORRECTION_MARKER_COLORS:
-            return CORRECTION_MARKER_COLORS[selected]
-        return self._default_annotation_color_hex
-
-    @staticmethod
-    def _normalize_rotation_deg(raw_deg: float) -> float:
-        return normalize_rotation_deg(raw_deg)
+        """The colour new marks get: the chosen one, else the default of the settings."""
+        return MARK_COLORS.get(self._correction_marker_color_name_var.get(), self._default_annotation_color_hex)
 
     def _on_correction_canvas_press(self, event):
         """Handle a press on the correction canvas (``DragEvent``).
@@ -151,7 +116,7 @@ class MainWindowCorrectionMarkersMixin:
         if self._place_annotation_from_canvas(
             canvas_x=canvas_x,
             canvas_y=canvas_y,
-            annotation_type="symbol",
+            kind=MarkKind.SYMBOL,
             content=glyph,
         ):
             self._status_var.set(f"Markierung gesetzt: {label}")

@@ -8,6 +8,7 @@ mark (comment, points/grade superposition) is shown as ``Text „…“``, short
 
 from __future__ import annotations
 
+from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT
 from korrektor.core.domain.models import PdfAnnotation
 
@@ -15,8 +16,10 @@ _TEXT_PREVIEW = 30
 
 
 def mark_label(annotation: PdfAnnotation) -> str:
-    """"Richtig" for a catalog symbol, the raw content for an older symbol, ``Text „…“`` for text."""
-    if annotation.annotation_type == "symbol":
+    """"Richtig" for a catalog symbol, the raw content for an older symbol, "Freihand", ``Text „…“`` for text."""
+    if annotation.annotation_type == MarkKind.INK:
+        return "Freihand"
+    if annotation.annotation_type == MarkKind.SYMBOL:
         symbol = SYMBOL_BY_CONTENT.get(annotation.content)
         return symbol.label if symbol is not None else annotation.content
     text = " ".join(annotation.content.split())

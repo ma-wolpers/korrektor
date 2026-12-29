@@ -178,7 +178,6 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
             region_id=template.region_id,
             page_number=template.page_number,
             matched_student_ids=self._supersymbol_matched_student_ids,
-            annotation_type="symbol",
             content=glyph,
             color_hex=self._current_marker_color_hex(),
             font_size=self._default_annotation_font_size,

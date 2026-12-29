@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Bitte alle Rechner aktualisieren.** Klausuren, die dieser Stand speichert, öffnet ein älterer Korrektor nicht mehr. PDFs mit Durchstreichen, Wellenlinie oder geradem Pfeil gelten einmal als nicht aktuell und werden neu geschrieben.
+- **Durchstreichen, Wellenlinie und gerader Pfeil: „A+“ und „A−“ ändern nur noch die Dicke.** Die Länge bleibt dabei stehen.
 - **Löschfristen: Texte, die in eine weiß gemachte Stelle hineinragen, verschwinden jetzt ganz.** Bisher blieb ein Text stehen, wenn nur sein Rand in der Fläche lag, und stand dann über dem Weiß. Wer schon Klausuren ohne Personen angelegt hat, sieht dort am besten einmal nach.
 - **„Zuschnitt abschließen“: „Nein“ bleibt jetzt im Zuschnitt.** Fehlten noch Markierungen auf Standardseiten, führte auch „Nein“ auf die Frage „Trotzdem abschließen?“ aus dem Zuschnitt heraus. Dasselbe galt, wenn das Speichern scheiterte.
 - **Punkte stehen im Punktefeld so, wie du sie tippst.** Aus „2“ wird beim nächsten Aufruf nicht mehr „2.00“, aus „1,5“ nicht mehr „1.50“.

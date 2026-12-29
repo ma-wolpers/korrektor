@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_CONTENT, SYMBOL_BY_KEY
-from korrektor.infrastructure.rendering.mark_shapes import DRAWN_SHAPES
+from korrektor.core.domain.mark_symbols import MARK_SYMBOLS, SYMBOL_BY_CONTENT, SYMBOL_BY_KEY, Resize
+from korrektor.infrastructure.rendering.mark_shapes import DRAWN_SHAPES, LINE_SHAPES
 
 from bw_gui.contracts.key_spec import KeySpec, overlaps
 
@@ -34,7 +34,7 @@ def test_user_decisions():
 def test_every_drawn_symbol_has_a_shape_and_drawn_contents_are_namespaced():
     for symbol in MARK_SYMBOLS:
         if symbol.drawing == "drawn":
-            assert symbol.key in DRAWN_SHAPES
+            assert symbol.key in (LINE_SHAPES if symbol.resize is Resize.LENGTH else DRAWN_SHAPES)
             assert symbol.content == f"sym:{symbol.key}"
         else:
             assert symbol.drawing in {"glyph", "combo"} and not symbol.content.startswith("sym:")

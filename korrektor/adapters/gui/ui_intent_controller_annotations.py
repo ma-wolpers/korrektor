@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.annotation_sync import build_annotation_clones, sync_group_members
+from korrektor.core.domain.mark_transform import clamp_mark_size
 from korrektor.core.domain.models import ExamProject, PdfAnnotation
 
 
@@ -167,7 +168,7 @@ class UiIntentControllerAnnotationsMixin:
 
         before_payload = exam.to_dict()
         members = self._group_or_self(exam, annotation, include_detached=True)
-        next_size = max(8.0, min(96.0, float(annotation.font_size) + delta))
+        next_size = clamp_mark_size(annotation.font_size + delta)
         previous_sizes = [(item, item.font_size) for item in members]
         for item in members:
             item.font_size = next_size

@@ -3,7 +3,9 @@ from __future__ import annotations
 from uuid import uuid4
 
 from korrektor.core.domain.annotation_sync import build_annotation_clones
-from korrektor.core.domain.models import ExamProject, PdfAnnotation
+from korrektor.core.domain.mark_factory import new_mark
+from korrektor.core.domain.mark_kinds import MarkKind
+from korrektor.core.domain.models import ExamProject
 
 
 class UiIntentControllerSupersymbolMixin:
@@ -14,14 +16,13 @@ class UiIntentControllerSupersymbolMixin:
         region_id: str,
         page_number: int,
         matched_student_ids: list[str],
-        annotation_type: str,
         content: str,
         color_hex: str,
         font_size: float,
         x: float,
         y: float,
     ) -> ExamProject | None:
-        """Place one annotation per matched student at (x, y), as one undoable action.
+        """Place the symbol ``content`` for each matched student at (x, y), as one undoable action.
 
         A single logical HistoryAction (whole-exam before/after snapshot,
         same convention as every other `_immediate` mutator) covers every
@@ -38,19 +39,8 @@ class UiIntentControllerSupersymbolMixin:
 
         before_payload = exam.to_dict()
         sync_group_id = f"sg-{uuid4().hex[:12]}"
-        base = PdfAnnotation(
-            annotation_id="",
-            student_pdf="",
-            page_number=page_number,
-            annotation_type=annotation_type,
-            content=content,
-            color_hex=color_hex,
-            x=x,
-            y=y,
-            task_code="",
-            region_id=region_id,
-            font_size=font_size,
-            rotation_deg=0.0,
+        base = new_mark(
+            MarkKind.SYMBOL, content, page_number=page_number, color_hex=color_hex, x=x, y=y, region_id=region_id, font_size=font_size
         )
         students_by_id = {student.student_id: student for student in exam.students}
         matched_students = [

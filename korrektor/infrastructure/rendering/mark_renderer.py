@@ -13,8 +13,9 @@ counter-clockwise by ``rotation_deg`` (Pillow's ``rotate`` direction, same as Tk
 
 What is drawn:
 
-Size: 1 em = ``font_size`` × ``SCREEN_POINT_SCALE`` (the former on-screen size) × the
-symbol's catalog ``scale`` (evens out glyphs that are naturally small or large).
+Size: 1 em = ``font_size`` × ``EM_PER_FONT_SIZE`` (the former on-screen size) × the
+symbol's catalog ``scale`` (evens out glyphs that are naturally small or large). A line is as
+long as its ``geometry`` says (`mark_geometry`), whatever its size.
 
 * ``annotation_type == "symbol"``: a catalog symbol (``mark_symbols``) - a glyph in
   Segoe UI Semibold / Segoe UI Symbol (``mark_fonts``) or a drawn shape (``mark_shapes``); unknown content (e.g. the
@@ -33,10 +34,10 @@ matplotlib is loaded inside ``_render_text`` only (the first comment or formula,
 Caching (all keys are immutable values, never ids, so a changed text, colour, size,
 rotation, mirroring or zoom always yields a new key and no stale image can appear):
 
-1. ``_base_image(annotation_type, content, color_hex, font_size_pt)`` - the untransformed
-   RGBA image at export resolution, ``lru_cache(256)``. Never mutated.
-2. ``_transformed_png(<stage-1 key>, rotation_deg, mirrored, px_per_pt)`` - resized,
-   mirrored, rotated, PNG-encoded, ``lru_cache(512)``; ``px_per_pt`` rounded to 0.01.
+1. ``_base_image(style without rotation and mirroring)`` - the untransformed RGBA image at
+   export resolution, ``lru_cache(256)``. Never mutated.
+2. ``_transformed_png(style, px_per_pt)`` - resized, mirrored, rotated, PNG-encoded,
+   ``lru_cache(512)``; ``px_per_pt`` rounded to 0.01.
 """
 
 from __future__ import annotations
@@ -44,28 +45,24 @@ from __future__ import annotations
 import io
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Any
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
-from korrektor.core.domain.annotation_sync import normalize_rotation_deg
 from korrektor.core.domain.formula_source import mathtext_comment
-from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY
+from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR
+from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE, LineExtent, MarkGeometry, geometry_for, symbol_em_pt
+from korrektor.core.domain.mark_kinds import MarkKind
+from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY, default_rotation_deg
+from korrektor.core.domain.mark_transform import wrap_rotation_deg
 from korrektor.infrastructure.rendering.mark_fonts import TEXT_FONT_PATH, font_for_char, font_for_text
 from korrektor.infrastructure.rendering.matplotlib_loader import MATHTEXT_RC, matplotlib_kit
-from korrektor.infrastructure.rendering.mark_shapes import DRAWN_SHAPES, TRANSPARENT, crop_to_ink, draw_combo
+from korrektor.infrastructure.rendering.mark_shapes import DRAWN_SHAPES, LINE_SHAPES, TRANSPARENT, crop_to_ink, draw_combo
 
 EXPORT_DPI = 600
 EXPORT_PX_PER_PT = EXPORT_DPI / 72.0
-# Size of 1 ``font_size`` point in PDF points. The former canvas drew marks with a Tk font
-# size in *points*, which Tk turns into pixels at 96 dpi (x 4/3), so on screen they were a
-# third larger than ``font_size`` (and than in the PDF). The user chose the old screen size
-# as the reference, so preview and PDF now both use it. Fixed, not the live DPI: the PDF
-# must look the same on every computer.
-SCREEN_POINT_SCALE = 96.0 / 72.0
-_FALLBACK_RGB = (214, 40, 40)
 # Companion characters next to the ✓ in "(✓)" and "✓∅": smaller than the ✓, so the check
 # stays the main sign (centred on it, see ``mark_shapes.COMBO_COMPANIONS``).
 COMBO_COMPANION_SCALE = {"(": 0.62, ")": 0.62, "∅": 0.62}
@@ -82,17 +79,24 @@ class MarkStyle:
     font_size_pt: float
     rotation_deg: float = 0.0
     mirrored: bool = False
+    geometry: MarkGeometry | None = None
+
+    @classmethod
+    def of_symbol(cls, content: str, color_hex: str, font_size_pt: float) -> "MarkStyle":
+        """The symbol ``content`` as a plain click places it (palette, legend)."""
+        return cls(MarkKind.SYMBOL.value, content, color_hex, font_size_pt, default_rotation_deg(content))
 
     @classmethod
     def of(cls, annotation: Any) -> "MarkStyle":
-        """Style of a ``PdfAnnotation`` (rotation snapped to the ``MARK_ROTATION_STEP_DEG`` grid)."""
+        """Style of a ``PdfAnnotation``."""
         return cls(
             annotation_type=str(annotation.annotation_type),
             content=str(annotation.content),
             color_hex=str(annotation.color_hex),
             font_size_pt=float(annotation.font_size),
-            rotation_deg=normalize_rotation_deg(annotation.rotation_deg),
-            mirrored=bool(getattr(annotation, "mirrored", False)),
+            rotation_deg=wrap_rotation_deg(annotation.rotation_deg),
+            mirrored=bool(annotation.mirrored),
+            geometry=annotation.geometry,
         )
 
 
@@ -119,10 +123,7 @@ class RenderedMark:
 def render_mark(style: MarkStyle, px_per_pt: float) -> RenderedMark:
     """Render ``style`` at ``px_per_pt`` pixels per PDF point (cached, see module docstring)."""
     scale = max(0.05, round(float(px_per_pt), 2))
-    png, width, height = _transformed_png(
-        style.annotation_type, style.content, style.color_hex, float(style.font_size_pt),
-        normalize_rotation_deg(style.rotation_deg), bool(style.mirrored), scale,
-    )
+    png, width, height = _transformed_png(style, scale)
     return RenderedMark(png=png, width_px=width, height_px=height, px_per_pt=scale)
 
 
@@ -181,7 +182,7 @@ def _rgba(color_hex: str) -> tuple[int, int, int, int]:
     try:
         red, green, blue = ImageColor.getrgb(color_hex)[:3]
     except ValueError:
-        red, green, blue = _FALLBACK_RGB
+        red, green, blue = ImageColor.getrgb(DEFAULT_MARK_COLOR)
     return red, green, blue, 255
 
 
@@ -241,14 +242,18 @@ def _text_image(content: str, color: tuple[int, int, int, int], size_pt: float) 
 
 
 @lru_cache(maxsize=256)
-def _base_image(annotation_type: str, content: str, color_hex: str, font_size_pt: float) -> Image.Image:
+def _base_image(style: MarkStyle) -> Image.Image:
     """Stage 1: the untransformed mark at export resolution (never mutated by callers)."""
-    color = _rgba(color_hex)
-    size_pt = font_size_pt * SCREEN_POINT_SCALE
-    if annotation_type == "text":
-        return _text_image(content, color, size_pt)
+    content, color = style.content, _rgba(style.color_hex)
+    if style.annotation_type == MarkKind.TEXT:
+        return _text_image(content, color, style.font_size_pt * EM_PER_FONT_SIZE)
     symbol = SYMBOL_BY_CONTENT.get(content)
-    em = max(1.0, size_pt * EXPORT_PX_PER_PT * (symbol.scale if symbol is not None else 1.0))
+    em = max(1.0, symbol_em_pt(symbol, style.font_size_pt) * EXPORT_PX_PER_PT)
+    geometry = geometry_for(style.annotation_type, content, style.font_size_pt, style.geometry)
+    if isinstance(geometry, LineExtent):
+        # Rounded, so a line of standard length is drawn with exactly the catalog's number of em.
+        length_em = round(geometry.length_pt / symbol_em_pt(symbol, style.font_size_pt), 6)
+        return crop_to_ink(LINE_SHAPES[symbol.key](em, color, max(0.01, length_em)), _padding(em))
     if symbol is not None and symbol.drawing == "drawn":
         return crop_to_ink(DRAWN_SHAPES[symbol.key](em, color, TEXT_FONT_PATH), _padding(em))
     if symbol is not None and symbol.drawing == "combo":
@@ -259,19 +264,16 @@ def _base_image(annotation_type: str, content: str, color_hex: str, font_size_pt
 
 
 @lru_cache(maxsize=512)
-def _transformed_png(
-    annotation_type: str, content: str, color_hex: str, font_size_pt: float,
-    rotation_deg: float, mirrored: bool, px_per_pt: float,
-) -> tuple[bytes, int, int]:
+def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, int, int]:
     """Stage 2: resize to ``px_per_pt``, mirror, then rotate; PNG bytes and size."""
-    image = _base_image(annotation_type, content, color_hex, font_size_pt)
+    image = _base_image(replace(style, rotation_deg=0.0, mirrored=False))
     factor = px_per_pt / EXPORT_PX_PER_PT
     if not math.isclose(factor, 1.0):
         size = (max(1, round(image.width * factor)), max(1, round(image.height * factor)))
         image = image.resize(size, Image.Resampling.LANCZOS)
-    if mirrored:
+    if style.mirrored:
         image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    image = rotate_ccw(image, rotation_deg)
+    image = rotate_ccw(image, wrap_rotation_deg(style.rotation_deg))
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", compress_level=3)
     return buffer.getvalue(), image.width, image.height

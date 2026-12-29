@@ -75,9 +75,9 @@ def test_straight_arrow_points_where_expected(rotation, mirrored, tip):
 def test_example_symbol_is_taller_than_wide_and_strike_rises():
     example = render_mark_image(_style("sym:example"), 4.0)
     assert example.height > example.width
-    strike = _ink_halves(render_mark_image(_style("sym:strike"), 4.0))
-    # rising diagonal: ink of the left half sits low, so bottom-left dominates top-left
-    image = render_mark_image(_style("sym:strike"), 4.0)
+    # placed by a plain click it is a rising diagonal: ink of the left half sits low, so bottom-left dominates top-left
+    image = render_mark_image(MarkStyle.of_symbol("sym:strike", RED, 20.0), 4.0)
+    strike = _ink_halves(image)
     left = image.crop((0, 0, image.width // 3, image.height)).getchannel("A").getbbox()
     assert left is not None and left[1] > image.height // 3
     assert strike["left"] > 0 and strike["right"] > 0
@@ -152,7 +152,7 @@ def test_symbols_have_the_former_on_screen_size(symbol):
     Former symbols match their own former height; new compact symbols match the former ✗.
     Long shapes (straight arrow, strike, wave) are sized by length and only bounded.
     """
-    height = _red_ink_height(render_mark_image(MarkStyle("symbol", symbol.content, "#d62828", 20.0), 4.0))
+    height = _red_ink_height(render_mark_image(MarkStyle.of_symbol(symbol.content, "#d62828", 20.0), 4.0))
     if symbol.key in {"arrow_straight", "strike", "wavy"}:
         assert 0.3 * _FORMER_X_HEIGHT_PX <= height <= 1.2 * _FORMER_X_HEIGHT_PX
         return
@@ -164,7 +164,8 @@ def test_symbols_have_the_former_on_screen_size(symbol):
 def test_combo_symbols_are_set_tightly(key):
     """Combos are set ink to ink: no empty column run between the characters is wider than the fixed gap."""
     from korrektor.core.domain.mark_symbols import SYMBOL_BY_KEY
-    from korrektor.infrastructure.rendering.mark_renderer import EXPORT_PX_PER_PT, SCREEN_POINT_SCALE
+    from korrektor.core.domain.mark_geometry import symbol_em_pt
+    from korrektor.infrastructure.rendering.mark_renderer import EXPORT_PX_PER_PT
     from korrektor.infrastructure.rendering.mark_shapes import COMBO_GAP_EM
 
     symbol = SYMBOL_BY_KEY[key]
@@ -175,5 +176,5 @@ def test_combo_symbols_are_set_tightly(key):
     for has_ink in columns[inked[0]:inked[-1] + 1]:
         run = 0 if has_ink else run + 1
         longest_gap = max(longest_gap, run)
-    em = 20.0 * SCREEN_POINT_SCALE * EXPORT_PX_PER_PT * symbol.scale
+    em = symbol_em_pt(symbol, 20.0) * EXPORT_PX_PER_PT
     assert longest_gap <= round(COMBO_GAP_EM * em) + 2

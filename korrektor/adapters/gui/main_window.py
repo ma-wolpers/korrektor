@@ -15,9 +15,6 @@ from __future__ import annotations
 
 from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
 from korrektor.adapters.gui.main_window_constants import (
-    CORRECTION_DEFAULT_COLOR_NAME,
-    CORRECTION_DEFAULT_FONT_SIZE_PT,
-    CORRECTION_MARKER_COLORS,
     SUPERSYMBOL_OPERATOR_BY_LABEL,
     SUPERSYMBOL_OPERATOR_LABELS,
     SUPERSYMBOL_SUM_SCOPE_LABEL,

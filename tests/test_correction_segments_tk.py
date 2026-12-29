@@ -6,6 +6,7 @@ import pytest
 from tk_test_support import FOCUS_ONLY, build_pdf, settle
 
 from korrektor.adapters.gui import dialog_services
+from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition, utc_now_iso
 from korrektor.core.domain.task_regions import regions_for_task
 
@@ -73,7 +74,7 @@ def test_task_with_two_regions_shows_two_segments_and_a_click_lands_in_the_click
 
     second = segments[1]
     x, y = 30.0, second.y_offset + 25.0
-    assert window._place_annotation_from_canvas(canvas_x=x, canvas_y=y, annotation_type="symbol", content="✓")
+    assert window._place_annotation_from_canvas(canvas_x=x, canvas_y=y, kind=MarkKind.SYMBOL, content="✓")
     mark = window._current_exam.pdf_annotations[-1]
     assert (mark.page_number, mark.region_id, mark.task_code) == (2, "anna2", "1A")
     assert window._pdf_to_canvas_coords(mark.x, mark.y, window._segment_for_annotation(mark)) == pytest.approx((x, y))
@@ -220,7 +221,7 @@ def test_a_click_beside_a_narrow_crop_places_the_mark_on_its_edge(correction):
     window = correction
     first = window._correction_segments[0]
 
-    assert window._place_annotation_from_canvas(canvas_x=5000.0, canvas_y=first.y_offset + 10.0, annotation_type="symbol", content="✓")
+    assert window._place_annotation_from_canvas(canvas_x=5000.0, canvas_y=first.y_offset + 10.0, kind=MarkKind.SYMBOL, content="✓")
 
     mark = window._current_exam.pdf_annotations[-1]
     assert (mark.region_id, mark.x) == ("sup", first.clip_box[2])
