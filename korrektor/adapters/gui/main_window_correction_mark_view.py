@@ -34,8 +34,10 @@ class MainWindowCorrectionMarkViewMixin:
         """Take everything off the correction canvas: page images, segments, marks and frame.
 
         The only place that empties this canvas, so nothing of the old view can be hit or left behind.
-        A text being typed is finished first (deleting the canvas items would leave its field behind).
+        A text being typed is finished first (deleting the canvas items would leave its field behind),
+        and the toolbox closes: its place would lie in another work or at another spot from now on.
         """
+        self._tool_bar.close_drawer()
         self._leave_mark_text()
         self._correction_drawn_width = self._correction_canvas.winfo_width()
         self._correction_segments = []

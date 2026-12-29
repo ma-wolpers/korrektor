@@ -15,13 +15,14 @@ from korrektor.core.domain.annotation_move import move_annotations
 from korrektor.core.domain.mark_factory import clone_mark
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import Resize
-from korrektor.core.domain.mark_tools import SELECT_TOOL, Tool
+from korrektor.core.domain.mark_tools import SELECT_TOOL, MarkTool, Tool
 from korrektor.core.domain.models import PdfAnnotation
 
 from bw_gui.contracts import KeyModifiers
 from bw_gui.contracts.events import EventResult
 
 _NO_KEYS = KeyModifiers()
+_PEN_HINT = "mit gedrückter Maustaste zeichnen"
 _DRAWING_HINTS = {
     Resize.LENGTH: "bis ans Ende ziehen (Umschalt: ohne Einrasten)",
     Resize.BOX: "bis zur gegenüberliegenden Ecke ziehen",
@@ -113,6 +114,11 @@ class MainWindowCorrectionGesturesMixin:
                 self._status_var.set(f"{tool.label}: {_DRAWING_HINTS[tool.resize]}")
         elif self._place_annotation_from_canvas(canvas_x=canvas_x, canvas_y=canvas_y, kind=tool.kind, content=tool.content):
             self._status_var.set(f"Markierung gesetzt: {tool.label}")
+
+    @staticmethod
+    def _drawing_hint(tool: MarkTool) -> str | None:
+        """How to draw with a tool that needs a stroke of the mouse; ``None`` for one that sets its mark by a click."""
+        return _PEN_HINT if tool.kind is MarkKind.INK else _DRAWING_HINTS.get(tool.resize)
 
     def _grab_mark(self, annotation_id: str, place: Point, *, alone: bool, copies: bool) -> None:
         """Take hold of a mark: of several selected ones together, else select it and drag it alone.

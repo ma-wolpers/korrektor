@@ -31,6 +31,8 @@ from bw_gui.widgets import ButtonRow, ButtonRows, Checkbox, TileFace, ToolBar
 COLOR_SLOT = "color"
 TEXT_SLOT = "text"
 SELECT_SLOT = "select"
+PASTE_SLOT = "paste"
+"""Pasting where the user clicked; only the toolbox at the pointer shows it."""
 _SELECT_HELP = (
     "Mehrere auswählen: auf freier Stelle einen Rahmen ziehen (mit einem anderen Werkzeug dabei Umschalt halten) oder Umschalt+Klick. "
     "Strg+C kopieren, Strg+X ausschneiden, Strg+V einfügen, Strg+D duplizieren, Strg+Ziehen zieht eine Kopie heraus"
@@ -85,6 +87,10 @@ def _group_slots() -> tuple[ToolSlot, ...]:
     )
 
 
+TOOL_SLOT_KEYS = tuple(slot.key for slot in (*_rating_slots(), *_group_slots()))
+"""The places of everything that puts a mark on the page, from top to bottom."""
+
+
 def _color_slot() -> ToolSlot:
     """The colours; the item's key is the colour value.
 
@@ -113,6 +119,7 @@ class MainWindowCorrectionToolBarMixin:
             self._tool_bar_slots(with_tools=True),
             ToolBarMemory({slot: str(item) for slot, item in stored.correction_bar_last_used.items()}, stored.correction_bar_pinned),
         )
+        self._tool_bar_model.set_hidden((PASTE_SLOT,))
         self._tool_bar_model.select(self._correction_tool.key)
         self._tool_bar_model.select(self._mark_color_hex)
         self._tool_bar_pin_area = widgets.Frame(parent, style="Surface.TFrame")
@@ -163,7 +170,8 @@ class MainWindowCorrectionToolBarMixin:
     def _tool_bar_slots(self, *, with_tools: bool) -> tuple[ToolSlot, ...]:
         """Every place on the bar, from top to bottom; without tools those of the signs are there as well, but `_show_tools_on_bar` hides them."""
         history = (ToolSlot.single(command.item, starts_group=index == 0) for index, command in enumerate(self._history_commands()))
-        return (*_rating_slots(), _select_slot(self._selection_commands_on_bar, with_tool=with_tools), *_group_slots(), _color_slot(), *history)
+        paste = ToolSlot(PASTE_SLOT, "Einfügen", own_content=True)
+        return (*_rating_slots(), _select_slot(self._selection_commands_on_bar, with_tool=with_tools), *_group_slots(), _color_slot(), *history, paste)
 
     def _history_commands(self) -> tuple[ToolBarCommand, ...]:
         """Undo and redo, as in the menu "Bearbeiten"; the keys in their names are known once the program's shortcuts are."""
@@ -178,7 +186,7 @@ class MainWindowCorrectionToolBarMixin:
     def _show_tools_on_bar(self, shown: bool) -> None:
         """Offer the tools (Schritt 1) or hide them (Schritt 2: a click inserts a value there); everything else stays."""
         self._tool_bar_model.set_slots(self._tool_bar_slots(with_tools=shown))
-        self._tool_bar_model.set_hidden(() if shown else [slot.key for slot in (*_rating_slots(), *_group_slots())])
+        self._tool_bar_model.set_hidden((PASTE_SLOT,) if shown else (PASTE_SLOT, *TOOL_SLOT_KEYS))
         if shown:
             self._tool_bar_model.select(self._correction_tool.key)
         self._tool_bar.refresh()

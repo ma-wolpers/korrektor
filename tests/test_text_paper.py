@@ -123,6 +123,6 @@ def test_a_new_text_gets_it_also_if_ticked_while_typing(correction):
     correction._mark_text_editor.commit()
     assert correction._current_exam.pdf_annotations[-1].text_paper
     correction._set_correction_marker_tool("check")
-    Mouse(correction).click((300.0, 230.0))
+    Mouse(correction).click((30.0, 230.0))
     assert not correction._current_exam.pdf_annotations[-1].text_paper  # a symbol never has one
     correction._on_text_paper_ticked(False)

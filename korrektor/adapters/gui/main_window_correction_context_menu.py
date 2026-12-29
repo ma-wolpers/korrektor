@@ -1,6 +1,6 @@
 """Right click on the correction canvas: the commands for the mark under the pointer.
 
-The menu is bw-gui's ``show_context_menu``. Every row calls a command that also has a button or
+On a free spot of a Bereich the toolbox opens instead (`main_window_correction_toolbox.py`). The menu is bw-gui's ``show_context_menu``. Every row calls a command that also has a button or
 a key, on the marks selected at that moment; the menu itself changes nothing but the selection.
 """
 
@@ -24,8 +24,8 @@ class MainWindowCorrectionContextMenuMixin:
         """Select what lies under the pointer and open the menu for it.
 
         A text being typed is finished first, as with any click beside it. A mark that belongs to
-        a selection of several keeps that selection; a free spot clears it and offers pasting
-        only. While a mark is being dragged, and in the Supersymbol preview, nothing opens.
+        a selection of several keeps that selection; a free spot clears it and offers the signs
+        for that place, or pasting only where no sign can stand (Schritt 2). While a mark is being dragged, and in the Supersymbol preview, nothing opens.
         """
         if not self._correction_mode_active or self._supersymbol_filter_active or self._mark_gesture is not None:
             return None
@@ -39,8 +39,11 @@ class MainWindowCorrectionContextMenuMixin:
         elif mark_id not in self._mark_selection.ids:
             self._mark_selection.select(mark_id)
         self._render_correction_annotations()
-        items = self._mark_menu_items(self._selected_correction_annotations(), self._segment_at(y))
-        show_context_menu(self._correction_canvas, items, Point(event.x_root, event.y_root))
+        at, segment = Point(event.x_root, event.y_root), self._segment_at(y)
+        if mark_id is None and segment is not None and segment.region_id:
+            self._open_correction_toolbox(at, (x, y), segment)
+        else:
+            show_context_menu(self._correction_canvas, self._mark_menu_items(self._selected_correction_annotations(), segment), at)
         return EventResult.HANDLED
 
     def _mark_menu_items(self, marks: list[PdfAnnotation], segment: CorrectionSegment | None) -> list[MenuItem]:

@@ -38,6 +38,7 @@ from korrektor.adapters.gui.main_window_correction_mark_view import MainWindowCo
 from korrektor.adapters.gui.main_window_correction_text_edit import MainWindowCorrectionTextEditMixin
 from korrektor.adapters.gui.main_window_correction_markers import MainWindowCorrectionMarkersMixin
 from korrektor.adapters.gui.main_window_correction_tool_bar import MainWindowCorrectionToolBarMixin
+from korrektor.adapters.gui.main_window_correction_toolbox import MainWindowCorrectionToolboxMixin
 from korrektor.adapters.gui.main_window_correction_sync import MainWindowCorrectionSyncMixin
 from korrektor.adapters.gui.main_window_correction_zoom import MainWindowCorrectionZoomMixin
 from korrektor.adapters.gui.main_window_correction_completion import MainWindowCorrectionCompletionMixin
@@ -133,6 +134,7 @@ class MainWindow(
     MainWindowCorrectionTextEditMixin,
     MainWindowCorrectionMarkersMixin,
     MainWindowCorrectionToolBarMixin,
+    MainWindowCorrectionToolboxMixin,
     MainWindowCorrectionSyncMixin,
     MainWindowCorrectionZoomMixin,
     MainWindowCorrectionCompletionMixin,

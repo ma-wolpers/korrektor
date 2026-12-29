@@ -10,6 +10,8 @@ from bw_gui.runtime import overlay_state
 from bw_gui.testing.keys import press_key
 from korrektor.adapters.gui import main_window_correction_context_menu as context_menu
 from korrektor.core.domain.live_text import LIVE_POINTS, LiveValue
+from korrektor.core.domain.mark_colors import MARK_COLORS
+from korrektor.core.domain.mark_tools import MARK_TOOLS, TOOL_BY_KEY
 from korrektor.core.domain.models import PdfAnnotation
 
 
@@ -108,19 +110,107 @@ def test_a_mark_pressed_through_offers_both_ways_out(window):
     assert "Durchdrücken" not in labels
 
 
-def test_a_free_spot_clears_the_selection_and_pastes_into_the_region_that_was_clicked(window, opened):
+# -- a free spot: the toolbox ----------------------------------------------------------------
+
+
+FREE = (40.0, 60.0)
+
+
+@pytest.fixture
+def toolbox(window):
+    """Right click on a free spot; gives the open toolbox (``None`` without one)."""
+
+    def open_it(place=FREE):
+        _right_click(window, place)
+        return window._tool_bar._drawers.toolbox
+
+    window._set_correction_marker_tool("check")
+    window._show_mark_color("#d62828")
+    return open_it
+
+
+def _rows(box) -> dict[str, object]:
+    """The lines of the toolbox (texts and pasting) by their words."""
+    found, todo = {}, [box]
+    while todo:
+        widget = todo.pop(0)
+        todo += widget.winfo_children()
+        if str(widget.cget("style") if "style" in widget.keys() else "").startswith("Row."):
+            found[str(widget.cget("text")).split(" (")[0]] = widget
+    return found
+
+
+def _place(window, mark) -> tuple[int, int]:
+    """Where a mark lies on the canvas."""
+    segment = window._segment_for_annotation(mark)
+    return tuple(round(value) for value in window._pdf_to_canvas_coords(mark.x, mark.y, segment))
+
+
+def test_a_sign_from_the_toolbox_is_set_where_the_click_was_and_the_tool_stays(window, opened, toolbox):
+    window._mark_selection.select("a")
+    before = len(_marks(window))
+    box = toolbox()
+    assert window._mark_selection.ids == () and opened == []
+    box.tile("heart").invoke()
+    (new,) = _marks(window)[before:]
+    assert new.content == TOOL_BY_KEY["heart"].content and _place(window, new) == FREE
+    assert window._correction_tool.key == "check" and window._tool_bar._drawers.toolbox is None
+
+
+def test_every_tool_that_sets_something_and_every_colour_is_in_the_toolbox(window, toolbox):
+    box = toolbox()
+    for tool in MARK_TOOLS:
+        assert box.tile(tool.key)
+    for color in MARK_COLORS.values():
+        assert box.tile(color)
+
+
+def test_a_colour_leaves_the_toolbox_open_for_the_sign_it_is_meant_for(window, toolbox):
+    toolbox().tile(MARK_COLORS["Blau"]).invoke()
+    window._tool_bar._drawers.toolbox.tile("wrong").invoke()
+    assert (_marks(window)[-1].color_hex, _place(window, _marks(window)[-1])) == (MARK_COLORS["Blau"], FREE)
+
+
+def test_a_tool_for_drawing_is_chosen_and_writing_begins_at_once(window, toolbox):
+    before = len(_marks(window))
+    toolbox().tile("arrow_straight").invoke()
+    assert window._correction_tool.key == "arrow_straight" and "ziehen" in window._status_var.get()
+    toolbox().tile("ink").invoke()
+    assert window._correction_tool.key == "ink" and len(_marks(window)) == before
+    window._set_correction_marker_tool("check")
+    toolbox().tile("text").invoke()
+    assert window._mark_text_editor.is_open and window._correction_tool.key == "check"
+
+
+def test_a_text_written_before_is_set_at_once(window, toolbox):
+    before = len(_marks(window))
+    _rows(toolbox())["Gut"].invoke()
+    assert [mark.content for mark in _marks(window)[before:]] == ["Gut"] and not window._mark_text_editor.is_open
+    assert window._correction_tool.key == "check" and window._tool_bar._drawers.toolbox is None
+
+
+def test_pasting_goes_into_the_region_that_was_clicked(window, toolbox):
+    second = window._correction_segments[1]
+    place = (20.0, second.y_offset + second.height - 8.0)
+    assert "disabled" in _rows(toolbox(place))["Einfügen"].state()
     window._mark_selection.select("a")
     assert window._copy_selected_correction_annotation()
-    second = window._correction_segments[1]
-    _right_click(window, (20.0, second.y_offset + second.height - 8.0))
-    assert window._mark_selection.ids == () and list(opened[0]) == ["Einfügen"]
-    opened[0]["Einfügen"].command()
+    _rows(toolbox(place))["Einfügen"].invoke()
     assert _marks(window)[-1].region_id == second.region_id == "anna2"
+
+
+def test_the_toolbox_goes_when_another_work_is_shown_and_with_escape(window, toolbox):
+    assert toolbox() is not None
+    window._render_correction_preview()
+    assert window._tool_bar._drawers.toolbox is None
+    assert toolbox() is not None
+    window._on_escape(None)
+    assert window._tool_bar._drawers.toolbox is None and window._correction_mode_active
 
 
 def test_a_text_being_typed_is_finished_first(window, opened):
     window._set_correction_marker_tool("text")
-    Mouse(window).click((140.0, 130.0))
+    Mouse(window).click(FREE)
     window._mark_text_editor.field.set("Neu")
     _right_click(window, _at(window, "a"))
     assert not window._mark_text_editor.is_open and _marks(window)[-1].content == "Neu"

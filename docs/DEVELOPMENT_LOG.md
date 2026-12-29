@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Werkzeugkasten am Mauszeiger (2026-12-29, Schritt 10).** Neu: `main_window_correction_toolbox.py` auf bw-guis `ToolBar.open_toolbox`. Die Plätze kommen aus `TOOL_SLOT_KEYS`, ein neues Werkzeug ist also von selbst dabei.
+  - Gesetzt wird über `_use_tool_at(werkzeug, …)`, das gewählte Werkzeug wird dafür nicht umgeschaltet. Werkzeuge zum Ziehen erkennt `_drawing_hint`.
+  - Die angeklickte Stelle gilt nur für das gezeigte Bild. Deshalb schließt `_clear_correction_canvas` den Kasten, sonst säße ein Zeichen nach einem Personenwechsel in der falschen Arbeit.
+  - „Einfügen“ ist ein immer versteckter Platz der Leiste (`PASTE_SLOT`), nur der Kasten zeigt ihn. In Schritt 2 und neben allen Bereichen bleibt es beim Menü mit „Einfügen“.
+  - Nachgeholt aus Schritt 9: Ein Test klickte auf eine feste Stelle, an der beim größeren Scan eine Markierung liegt.
 - **Häufige Kommentare im Fach „Text“ (2026-12-29, Schritt 11, vor 10 gezogen).** `suggested_texts` fragt jetzt nach einer Stelle (`TextPlace`: Aufgabe, Abgabe, Seite) statt nach einer geschriebenen Markierung; `TextPlace.of(mark)` deckt den alten Fall ab. Gleiche Reihenfolge, nichts wird zusätzlich gespeichert.
   - `_ready_texts` (höchstens 6) ist die eine Quelle für Fach und Werkzeugkasten. Ein gewählter Text ist das Werkzeug `text_tool(text)`.
   - Die Zeilen zeichnet bw-guis neues `ButtonRows` (allgemeines Widget, der Guardrail verlangt es dort). Ein festgestecktes Fach folgt Aufgabe, Person und Geschriebenem über `_render_correction_annotations`; ist es zu, wird nichts gerechnet.
