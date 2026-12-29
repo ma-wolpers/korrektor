@@ -6,7 +6,7 @@
   - Ein Gruppenknopf zeigt das zuletzt benutzte Zeichen. Ein Klick wählt es und öffnet das Fach mit den übrigen; das Fach öffnet sich auch, wenn der Mauszeiger kurz darauf ruht.
   - Mit der Nadel steckst du ein Fach unter dem Scan fest.
   - Auf jedem Knopf steht seine Taste, so wie man sie tippt: „t“ ist die Taste T, „T“ dasselbe mit Umschalt.
-  - Neues Werkzeug „Auswählen“ (Taste V): Ein Klick auf eine freie Stelle hebt nur die Auswahl auf und setzt nichts.
+  - Neues Werkzeug „Auswählen“ (Taste V): Ein Klick auf eine freie Stelle hebt nur die Auswahl auf und setzt nichts, Ziehen spannt einen Auswahlrahmen auf, ohne Umschalt.
     Sein Fach enthält alles für die ausgewählten Markierungen: Größe, Drehen, Spiegeln, Durchdrücken und Entkoppeln.
   - „Rückgängig“ und „Wiederholen“ stehen unten auf der Leiste.
   - Eine Farbe wählst du mit einem Klick weniger. „Heller Hintergrund“ steht jetzt im Fach „Text“.

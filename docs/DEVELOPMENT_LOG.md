@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **Auswählen spannt den Rahmen ohne Umschalt auf (2026-12-29, Schritt 7).** Dieselbe Geste `SelectArea` wie mit Umschalt, nur mit leerem `before`: Sie ersetzt die Auswahl, statt sie zu ergänzen. In Schritt 2 gibt es das Werkzeug nicht, dort bleibt Umschalt.
 - **Auswahlbefehle, Rückgängig und Wiederholen auf der Werkzeugleiste (2026-12-29, Schritt 6b).** Das Modul „Auswahl“ entfällt, seine acht Befehle stehen im Fach „Auswählen“, die Infozeile mit dem Sync-Stand ebenso.
   - bw-gui bekam die Icons `layers` (Durchdrücken) und `unlink` (Entkoppeln).
   - In Schritt 2 gibt es kein Werkzeug „Auswählen“, weil dort ein Klick auf eine freie Stelle einen Wert einfügt. Das Feld ist dort `opens_only`.

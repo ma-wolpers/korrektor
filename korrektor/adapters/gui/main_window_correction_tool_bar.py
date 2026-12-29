@@ -31,7 +31,7 @@ COLOR_SLOT = "color"
 TEXT_SLOT = "text"
 SELECT_SLOT = "select"
 _SELECT_HELP = (
-    "Mehrere auswählen: Umschalt+Klick, oder auf freier Stelle mit Umschalt einen Rahmen ziehen. "
+    "Mehrere auswählen: auf freier Stelle einen Rahmen ziehen (mit einem anderen Werkzeug dabei Umschalt halten) oder Umschalt+Klick. "
     "Strg+C kopieren, Strg+X ausschneiden, Strg+V einfügen, Strg+D duplizieren, Strg+Ziehen zieht eine Kopie heraus"
 )
 BAR_SIDES = {"Rechts": "right", "Links": "left", "Unten": "bottom"}

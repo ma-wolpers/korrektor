@@ -89,6 +89,27 @@ def test_the_selection_rectangle_takes_what_lies_in_it_as_a_whole(three):
     assert len(three._current_exam.pdf_annotations) == 4 and _steps(three) == 0
 
 
+def test_with_the_select_tool_a_rectangle_needs_no_shift_and_replaces_the_selection(three):
+    three._set_correction_marker_tool("select")
+    _select(three, "c")
+    (ax, ay), (bx, by) = _at(three, "a"), _at(three, "b")
+    mouse = Mouse(three)
+    mouse.press((bx + 40, by + 40))
+    assert three._mark_selection.ids == ()
+    mouse.move((ax - 40, ay - 40))
+    assert three._mark_selection.ids == ("a", "b") and three._mark_frame.visible
+    mouse.release((ax - 40, ay - 40))
+    assert three._mark_selection.ids == ("a", "b") and three._mark_gesture is None
+
+    mouse.click((bx + 40, by + 40))  # a click on a free spot only takes the selection away
+    assert three._mark_selection.ids == () and len(three._current_exam.pdf_annotations) == 3 and _steps(three) == 0
+    mouse.press((bx + 40, by + 40), SHIFT)  # with Shift as with any other tool: added
+    mouse.release((bx + 40, by + 40))
+    mouse.click(_at(three, "c"))
+    assert three._mark_selection.single == "c"
+    three._set_correction_marker_tool("check")
+
+
 def test_dragging_one_of_them_moves_all_and_the_distances_stay_at_the_edge(three):
     _select(three, "a", "c")
     scale, start = three._correction_segments[0].scale, _at(three, "a")

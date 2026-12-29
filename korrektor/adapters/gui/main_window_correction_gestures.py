@@ -97,12 +97,11 @@ class MainWindowCorrectionGesturesMixin:
     def _use_tool_at(self, tool: Tool, canvas_x: float, canvas_y: float, *, over: str | None = None) -> None:
         """What ``tool`` does at a press in Schritt 1: write a text or set a ready one, draw a stroke, a line or a shape, or set a symbol.
 
-        `SELECT_TOOL` finds no mark here and takes the selection away. ``over`` is the mark that
+        `SELECT_TOOL` finds no mark here: it takes the selection away and may pull up a rectangle. ``over`` is the mark that
         lies there; only the pen gets so far then (`_pen_draws_over`).
         """
         if tool is SELECT_TOOL:
-            self._mark_selection.clear()
-            self._render_correction_annotations()
+            self._begin_selection_area((canvas_x, canvas_y))
         elif tool.kind is MarkKind.TEXT and tool.content:
             self._set_ready_text(canvas_x, canvas_y, tool.content)
         elif tool.kind is MarkKind.TEXT:

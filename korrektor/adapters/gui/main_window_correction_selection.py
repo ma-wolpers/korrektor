@@ -3,18 +3,19 @@
 ==========================  ==================================================================
 Shift+click on a mark       select it as well, or take it out
 Shift+drag on a free spot   selection rectangle; marks that lie in it as a whole are added
+the same with "Auswählen"   without Shift: they are selected instead of the ones before
 drag a selected mark        moves all selected ones, a mere click selects only this one
 Ctrl+drag                   moves copies and leaves the originals
 Ctrl+D                      copies a little beside the originals
 ==========================  ==================================================================
 
-What the buttons in "Auswahl" and the colour do with several marks is their own matter
+What the commands in the drawer "Auswählen" and the colour do with several marks is their own matter
 (`MainWindowCorrectionMarkersTransformMixin`): each mark is changed around its own centre.
 
 GRENZE(mehrfachauswahl): several marks have no common frame with grips, each stays in its own
 Bereich while they are moved together, and Durchdrücken works on one mark only.
 
-GRENZE(umschalt-ziehen): Shift at the press always means the selection rectangle. A line that
+GRENZE(umschalt-ziehen): With a tool that draws, Shift at the press always means the selection rectangle. A line that
 must not snap is therefore begun without Shift, which is pressed while drawing.
 """
 
@@ -42,11 +43,18 @@ class MainWindowCorrectionSelectionMixin:
     def _extend_selection_at(self, mark_id: str | None, place: Point) -> None:
         """Shift+press: take the mark in or out; on a free spot begin the selection rectangle."""
         if mark_id is None:
-            self._mark_gesture = SelectArea(start=place, before=self._mark_selection.ids)
+            self._begin_selection_area(place, keeping=self._mark_selection.ids)
             self._status_var.set("Auswahlrahmen aufziehen: Was ganz darin liegt, kommt zur Auswahl dazu")
             return
         self._mark_selection.toggle(mark_id)
         self._render_correction_annotations()
+
+    def _begin_selection_area(self, place: Point, *, keeping: tuple[str, ...] = ()) -> None:
+        """A press on a free spot from which a selection rectangle can be pulled up; without pulling, only ``keeping`` is selected."""
+        self._mark_gesture = SelectArea(start=place, before=keeping)
+        if keeping != self._mark_selection.ids:
+            self._mark_selection.select(*keeping)
+            self._render_correction_annotations()
 
     def _pull_selection_area(self, gesture: SelectArea, pointer: Point) -> None:
         """The rectangle reaches to the pointer now; the selection is what was selected before plus its content."""
