@@ -13,6 +13,8 @@ Marks stay data (they are written into the new PDF like any other mark) instead
 of being drawn into the picture: only then a name in a typed comment can be
 replaced, and the symbol statistics survive. A mark whose anchor lies outside
 every Bereich goes with the margin; the PDF never showed such region marks.
+Freehand strokes that touch the name field go as well: they would lie on top of
+its white, and a written name cannot be replaced like a typed one.
 
 GRENZE: A mark that sticks out of its Bereich is cut off at the edge of the new
 page; its text stays complete in the exam file.
@@ -51,6 +53,9 @@ from korrektor.core.domain.task_regions import next_free_label, single_page_regi
 _CODE_LETTERS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 """Without 0/O and 1/I, which look alike."""
 _CODE_LENGTH = 4
+
+SizeOf = Callable[[PdfAnnotation], tuple[float, float]]
+"""Width and height of a mark as drawn, in points; the core cannot draw, so its callers bring it."""
 
 
 @dataclass(slots=True)
@@ -97,7 +102,7 @@ class ReplacedName:
 
 @dataclass(slots=True)
 class AnonymizedExam:
-    """The new exam with the pages to be drawn and the replaced names; ``dropped_marks`` lay outside every Bereich."""
+    """The new exam with the pages to be drawn and the replaced names; ``dropped_marks`` lay outside every Bereich or were written on the name field."""
 
     exam: ExamProject
     persons: list[AnonymousPerson]
@@ -105,11 +110,12 @@ class AnonymizedExam:
     dropped_marks: int
 
 
-def anonymize_exam(exam: ExamProject, *, rng: random.Random | None = None) -> AnonymizedExam:
+def anonymize_exam(exam: ExamProject, size_of: SizeOf, *, rng: random.Random | None = None) -> AnonymizedExam:
     """Build the exam without persons from ``exam``, which stays as it is.
 
     Args:
         exam: The exam, with the texts of its marks up to date (`live_text.with_current_live_texts`).
+        size_of: Width and height of a mark as drawn, in points.
         rng: Source of order and codes; default the system's secure one (tests pass a seeded one).
     """
     rng = rng or random.SystemRandom()
@@ -117,7 +123,7 @@ def anonymize_exam(exam: ExamProject, *, rng: random.Random | None = None) -> An
     persons = _persons(exam, shared, rng)
     new_ids = {region.region_id: uuid4().hex for region in exam.regions}
     masking = _Masking(exam)
-    marks, dropped = _marks(exam, persons, new_ids, masking)
+    marks, dropped = _marks(exam, persons, new_ids, masking, size_of)
     by_id = {pair.source.student_id: pair.person.student_id for pair in persons}
     students = [pair.person for pair in persons]
     result = replace(
@@ -236,9 +242,9 @@ def _regions(
 
 
 def _marks(
-    exam: ExamProject, persons: list[AnonymousPerson], new_ids: dict[str, str], masking: _Masking
+    exam: ExamProject, persons: list[AnonymousPerson], new_ids: dict[str, str], masking: _Masking, size_of: SizeOf
 ) -> tuple[list[PdfAnnotation], int]:
-    """The marks on their new pages, and how many had no place there."""
+    """The marks on their new pages, and how many had no place there (see the module docstring)."""
     by_pdf = {pair.source.pdf_filename: pair for pair in persons}
     marks: list[PdfAnnotation] = []
     dropped = 0
@@ -249,13 +255,22 @@ def _marks(
             dropped += 1
             continue
         place = f"Text auf der Seite zu {mark.task_code}" if mark.task_code else "Text auf der Seite"
-        marks.append(replace(
+        moved = replace(
             mark, annotation_id=uuid4().hex, student_pdf=pair.person.pdf_filename, page_number=page.page_number,
             region_id="" if mark.page_level else new_ids[page.region_id],
             x=mark.x - page.box.x0, y=mark.y - page.box.y0,
             content=masking.masked(mark.content, place) if mark.is_free_text else mark.content,
-        ))
+        )
+        if moved.is_handwriting and any(_touches(moved, cover, size_of) for cover in page.covers):
+            dropped += 1
+            continue
+        marks.append(moved)
     return marks, dropped
+
+
+def _touches(mark: PdfAnnotation, box: RegionBox, size_of: SizeOf) -> bool:
+    """True if any part of the drawn mark may lie in ``box`` (the upright rectangle around it counts)."""
+    return boxes_touch(box_around(mark.x, mark.y, size_of(mark)), (box.x0, box.y0, box.x1, box.y1))
 
 
 def _page_of(mark: PdfAnnotation, pages: Iterable[AreaPage]) -> AreaPage | None:
@@ -278,15 +293,14 @@ def _exam_name(exam: ExamProject, masking: _Masking) -> str:
 
 
 def cover_area(
-    result: AnonymizedExam, pair: AnonymousPerson, page: AreaPage, box: RegionBox,
-    size_of: Callable[[PdfAnnotation], tuple[float, float]],
+    result: AnonymizedExam, pair: AnonymousPerson, page: AreaPage, box: RegionBox, size_of: SizeOf
 ) -> None:
     """Leave ``box`` (coordinates of the new page) white and remove the marks in it.
 
     The marks go from the data as well: a comment that names somebody must not
-    survive in the exam file under a white area. A typed text goes as soon as it
-    touches the area, because it would otherwise stand on top of the white with
-    all its words; any other sign goes if its centre lies in the area.
+    survive in the exam file under a white area. A typed text or a freehand stroke
+    goes as soon as it touches the area, because it would otherwise stand on top of
+    the white as a whole; any other sign goes if its centre lies in the area.
 
     Args:
         result: The new exam; its marks are replaced by a shorter list.
@@ -302,6 +316,8 @@ def cover_area(
         """True if ``mark`` lies on this page and in the area (see above)."""
         if (mark.student_pdf, mark.page_number) != (pair.person.pdf_filename, page.page_number):
             return False
-        return boxes_touch(box_around(mark.x, mark.y, size_of(mark)), area) if mark.is_free_text else point_in_box(mark.x, mark.y, area)
+        if mark.is_free_text or mark.is_handwriting:
+            return _touches(mark, box, size_of)
+        return point_in_box(mark.x, mark.y, area)
 
     result.exam.pdf_annotations = [mark for mark in result.exam.pdf_annotations if not covered(mark)]

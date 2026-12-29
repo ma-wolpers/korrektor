@@ -52,8 +52,13 @@ def test_the_json_form_brings_the_mark_back(mark):
 
 
 def test_unreadable_geometry_becomes_the_standard_one():
-    for broken in ({"length_pt": "lang"}, {"width_pt": 3}, [1], {"points_pt": [[1]]}):
+    for broken in ({"length_pt": "lang"}, {"width_pt": 3}, [1], {"points_pt": "1,2 3"}, {"points_pt": [[1, 2]]}):
         assert PdfAnnotation.from_dict({**_mark("sym:strike").to_dict(), "geometry": broken}).geometry == _mark("sym:strike").geometry
+
+
+def test_an_unreadable_stroke_is_empty_and_keeps_the_exam_readable():
+    damaged = {**_mark("", MarkKind.INK).to_dict(), "geometry": {"points_pt": "1,2 x"}}
+    assert PdfAnnotation.from_dict(damaged).geometry == InkPath(())
 
 
 def test_marks_without_extent_are_written_as_before():

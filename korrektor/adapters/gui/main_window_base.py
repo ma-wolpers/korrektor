@@ -16,7 +16,7 @@ from korrektor.adapters.gui.main_window_correction_markers_clipboard import Copi
 from korrektor.adapters.gui.main_window_region_gestures import DrawGesture, MoveGesture
 from korrektor.adapters.gui.main_window_appearance import KORREKTOR_DEFAULT_THEME
 from korrektor.adapters.gui.main_window_types import CorrectionTemplate, DraftRegion
-from korrektor.adapters.gui.mark_gesture import MarkGesture
+from korrektor.adapters.gui.mark_gesture import DrawInk, MarkGesture
 from korrektor.adapters.gui.mark_selection import MarkSelection
 from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.adapters.gui.ui_intents import UiIntent
@@ -161,7 +161,7 @@ class MainWindowBase(BwBaseWindow):
         self._export_open_after = settings.export_open_after  # raw; normalized by bw-gui on apply
         self._export_locked_target_policy = settings.export_locked_target_policy
         self._mark_selection = MarkSelection()
-        self._mark_gesture: MarkGesture | None = None  # what the held mouse button does (main_window_correction_gestures)
+        self._mark_gesture: MarkGesture | DrawInk | None = None  # what the held mouse button does (main_window_correction_gestures)
         self._correction_live_texts: dict[str, str] = {}  # current texts of the shown inserted values, by mark id
         # Task-centric correction: one segment per region of the current task (stacked).
         self._correction_segments: list = []

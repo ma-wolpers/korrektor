@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Freihandstift (2026-12-29, Plan „Markierungswerkzeug“ Schritt 11).** Neu: `core/domain/mark_ink.py` (Vereinfachen, Abstand zum Strich), `main_window_correction_ink.py`. Ein Strich ist eine Markierung der Art `ink` mit `InkPath`.
+  - Der Stift weicht an zwei Stellen von den anderen Werkzeugen ab: Ziehen zeichnet auch auf einer Markierung, und ein fertiger Strich wird nicht ausgewählt. Beim Schreiben setzt man ständig neben oder auf dem letzten Strich an; sonst hätte der zweite Strich eines „A“ den ersten verschoben.
+  - Ecken-Anfasser vergrößern den Strich, nicht seine Dicke, wie bei Linien und Formen. Ein Punkt hat keine Ecken.
+  - Datenschutz: Handschrift kann ein Name sein und lässt sich nicht ersetzen wie Text. `anonymize_exam` lässt Striche weg, die das Namensfeld berühren, `cover_area` behandelt sie wie getippten Text. Der Kern bekommt die Maße vom Aufrufer (`SizeOf`), die Tests übergeben sie jetzt mit.
+  - Die Punkte stehen als ein Text in der Klausurdatei. Als Liste brauchte jeder Punkt mehrere Zeilen: 300 lange Striche ergaben 2,3 MB, jetzt 1,1 MB. Gespeichert wird nach jedem Strich, gemessen rund 0,2 s bei dieser Menge.
+  - Tests: `test_mark_ink.py`, `test_mark_ink_tk.py`, zwei neue in `test_exam_erasure.py`.
 - **Textmarker, Rahmen, Kreis, Unterstreichen und Randklammer (2026-12-29, Plan „Markierungswerkzeug“ Schritt 10).** Alle fünf sind normale Katalogeinträge; Palette, Tasten, Undo und Durchdrücken brauchten keinen Sonderweg. Unterstreichen ist dieselbe Zeichnung wie Durchstreichen.
   - Der Textmarker multipliziert mit der Seite (PDF: Blend-Modus *Multiply*, Vorschau: `mark_blend`). Halbtransparent wäre schwarze Schrift grau geworden. Vorschau und PDF weichen auch bei Überlappung höchstens um 3 von 255 ab.
   - `core/domain/mark_hit.py` ist jetzt da: Formen trifft man nur am Rand (`GRENZE(formen-rand)`), sonst ließe sich im Rahmen kein Haken setzen. `mark_order.bottom_to_top` ist die eine Reihenfolge für PDF, Vorschau und Klick.

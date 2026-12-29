@@ -25,7 +25,7 @@ from typing import Any
 from PIL import Image
 
 from korrektor.core.domain.mark_bounds import Box, box_around, boxes_touch
-from korrektor.core.domain.mark_geometry import BoxExtent, LineExtent
+from korrektor.core.domain.mark_geometry import BoxExtent, InkPath, LineExtent
 from korrektor.core.domain.mark_hit import is_hit
 from korrektor.infrastructure.rendering.mark_blend import PageImages, multiplied
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, RenderedMark, render_mark
@@ -36,7 +36,7 @@ from bw_gui.runtime import ui
 HIT_MARGIN_PX = 2.0
 """How far beside a mark's box a click still hits it."""
 RIM_PX = 5.0
-"""How far inside its edge a frame, circle or highlighter is still hit."""
+"""How far inside its edge a frame, circle or highlighter, and how far beside its line a freehand stroke is still hit."""
 
 Point = tuple[float, float]
 
@@ -175,9 +175,10 @@ class MarkLayer:
     def mark_at(self, x: float, y: float) -> str | None:
         """The topmost mark a click at this canvas position means (`mark_hit.is_hit`), or ``None``."""
         for mark_id, shown in reversed(self._shown.items()):
-            style, box = shown.look[0], shown.box
+            (style, scale), box = shown.look, shown.box
             place, size = box.to_local(x, y), (box.width, box.height)
-            if is_hit(style.annotation_type, style.content, place, size, margin=HIT_MARGIN_PX, rim=RIM_PX):
+            stroke = _stroke(style, scale)
+            if is_hit(style.annotation_type, style.content, place, size, margin=HIT_MARGIN_PX, rim=RIM_PX, stroke=stroke):
                 return mark_id
         return None
 
@@ -188,6 +189,14 @@ class MarkLayer:
         self._shown.clear()
 
 
+def _stroke(style: MarkStyle, px_per_pt: float) -> list[Point]:
+    """The points of a freehand stroke in canvas pixels along the mark's box, mirrored if the mark is; else nothing."""
+    if not isinstance(style.geometry, InkPath):
+        return []
+    side = -px_per_pt if style.mirrored else px_per_pt
+    return [(x * side, y * px_per_pt) for x, y in style.geometry.points_pt]
+
+
 def _box(style: MarkStyle, rendered: RenderedMark, px_per_pt: float, centre: Point) -> OrientedBox:
     """The mark's own box; where it has an extent that one, without the transparent margin of the image."""
     width, height = rendered.unturned_px
@@ -195,4 +204,6 @@ def _box(style: MarkStyle, rendered: RenderedMark, px_per_pt: float, centre: Poi
         width = style.geometry.length_pt * px_per_pt
     elif isinstance(style.geometry, BoxExtent):
         width, height = style.geometry.width_pt * px_per_pt, style.geometry.height_pt * px_per_pt
+    elif isinstance(style.geometry, InkPath):  # a level stroke has no height, but a box to be scaled needs one
+        width, height = (max(1.0, side * px_per_pt) for side in style.geometry.size_pt)
     return OrientedBox(*centre, float(width), float(height), style.rotation_deg)

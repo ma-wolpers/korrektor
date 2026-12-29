@@ -161,4 +161,4 @@ def test_a_tiny_shape_is_hit_everywhere_and_a_text_that_reads_like_a_symbol_is_a
 
 def test_the_palette_separates_signs_from_what_is_drawn():
     drawing = {tool.key for tool in MARK_TOOLS if tool.draws}
-    assert drawing == {"arrow_straight", "strike", "wavy", "highlight", "frame", "circle", "underline", "bracket", "text"}
+    assert drawing == {"arrow_straight", "strike", "wavy", "highlight", "frame", "circle", "underline", "bracket", "ink", "text"}

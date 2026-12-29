@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Union
 
 from korrektor.core.domain.mark_kinds import MarkKind
@@ -62,9 +63,40 @@ class InkPath:
 
     points_pt: tuple[Point, ...]
 
+    @property
+    def size_pt(self) -> Point:
+        """Width and height of the points, without the line's width; ``(0, 0)`` for a dot."""
+        if not self.points_pt:
+            return 0.0, 0.0
+        xs, ys = zip(*self.points_pt, strict=True)
+        return max(xs) - min(xs), max(ys) - min(ys)
+
+    def scaled(self, factor: float) -> InkPath:
+        """The same stroke larger or smaller around its middle."""
+        return InkPath(tuple((round(x * factor, 2), round(y * factor, 2)) for x, y in self.points_pt))
+
     def to_dict(self) -> dict[str, Any]:
-        """JSON form."""
-        return {"points_pt": [list(point) for point in self.points_pt]}
+        """JSON form: one text ``"x,y x,y …"`` as in SVG.
+
+        A list would take several lines of the exam file per point; the file is written after every stroke.
+        """
+        return {"points_pt": _points_text(self.points_pt)}
+
+    @classmethod
+    def from_text(cls, text: str) -> InkPath:
+        """Read the points of the JSON form.
+
+        Raises:
+            ValueError: It is not a list of number pairs.
+        """
+        pairs = (pair.split(",") for pair in text.split())
+        return cls(tuple((float(x), float(y)) for x, y in pairs))
+
+
+@lru_cache(maxsize=4096)
+def _points_text(points: tuple[Point, ...]) -> str:
+    """The points as one text; kept, because every save writes all strokes of the exam again."""
+    return " ".join(f"{x},{y}" for x, y in points)
 
 
 MarkGeometry = Union[LineExtent, BoxExtent, InkPath]
@@ -80,7 +112,7 @@ def geometry_from_dict(raw: Any) -> MarkGeometry | None:
         if "width_pt" in raw:
             return BoxExtent(float(raw["width_pt"]), float(raw["height_pt"]))
         if "points_pt" in raw:
-            return InkPath(tuple((float(x), float(y)) for x, y in raw["points_pt"]))
+            return InkPath.from_text(str(raw["points_pt"]))
     except (KeyError, TypeError, ValueError):
         pass
     return None

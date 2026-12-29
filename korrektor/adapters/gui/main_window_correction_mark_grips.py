@@ -4,7 +4,8 @@ The frame and the arithmetic come from bw-gui (``TransformFrame``, ``oriented_bo
 here a changed box becomes a mark's data again:
 
 ==================  =====================================================================
-corner              ``font_size`` (whole mark, proportions stay)
+corner              ``font_size`` (whole mark, proportions stay); of a freehand stroke ``geometry``,
+                    its line width stays
 end of a line       ``geometry`` (length) and ``rotation_deg``; the line width stays
 corner or edge of   ``geometry`` (width and height); the line width stays
 a frame, circle or
@@ -23,7 +24,7 @@ import math
 
 from korrektor.adapters.gui.mark_gesture import Point, TransformMark
 from korrektor.core.domain.annotation_move import move_annotations
-from korrektor.core.domain.mark_geometry import BoxExtent, LineExtent
+from korrektor.core.domain.mark_geometry import BoxExtent, InkPath, LineExtent
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import Resize
 from korrektor.core.domain.mark_tools import MarkTool
@@ -62,6 +63,8 @@ class MainWindowCorrectionMarkGripsMixin:
             self._mark_frame.show(box, end_grips(), rotate=False)
         elif isinstance(annotation.geometry, BoxExtent):
             self._mark_frame.show(box, stretch_grips())
+        elif isinstance(annotation.geometry, InkPath) and len(annotation.geometry.points_pt) < 2:
+            self._mark_frame.show(box, (), rotate=False)  # a dot has only its thickness
         else:
             self._mark_frame.show(box, corner_grips(), flips=annotation.annotation_type != MarkKind.TEXT)
 
@@ -83,6 +86,7 @@ class MainWindowCorrectionMarkGripsMixin:
             grab=(canvas_x, canvas_y),
             box=self._mark_layer.box(annotation.annotation_id),
             font_size=annotation.font_size,
+            geometry=annotation.geometry,
         )
         return True
 
@@ -101,6 +105,7 @@ class MainWindowCorrectionMarkGripsMixin:
             grab=(canvas_x, canvas_y),
             box=OrientedBox(*self._pdf_to_canvas_coords(pending.x, pending.y, segment), 0.0, 0.0),
             font_size=pending.font_size,
+            geometry=pending.geometry,
             pending=pending,
         )
         return True
@@ -129,14 +134,17 @@ class MainWindowCorrectionMarkGripsMixin:
             _pulled_corner(gesture, pointer),
             gesture.grab,
             pointer,
-            least=1.0 if gesture.grip.kind is GripKind.SCALE else MIN_EXTENT_PT * scale,
+            least=_least_px(gesture),
             axis_tolerance_deg=0.0 if free else LINE_SNAP_DEG,
         )
         group = self._sync_group_members(annotation, include_detached=True)
         if gesture.grip.kind is GripKind.ROTATE:
             self._turn_marks(group, box.angle_deg if free else snap_rotation_deg(box.angle_deg))
         else:
-            if gesture.grip.kind is GripKind.SCALE:
+            if gesture.grip.kind is GripKind.SCALE and isinstance(gesture.geometry, InkPath):
+                for mark in group:
+                    mark.geometry = gesture.geometry.scaled(box.width / gesture.box.width)
+            elif gesture.grip.kind is GripKind.SCALE:
                 size = clamp_mark_size(round(gesture.font_size * box.width / gesture.box.width, 1))
                 box = scaled_by(gesture.box, size / gesture.font_size, gesture.grip.h, gesture.grip.v)
                 for mark in group:
@@ -161,6 +169,14 @@ class MainWindowCorrectionMarkGripsMixin:
         """Give all ``marks`` this angle."""
         for mark in marks:
             mark.rotation_deg = wrap_rotation_deg(angle_deg)
+
+
+def _least_px(gesture: TransformMark) -> float:
+    """Smallest extent on the canvas; a symbol's size has its own limits, a stroke that is smaller already stays as it is."""
+    least = MIN_EXTENT_PT * gesture.segment.scale
+    if gesture.grip.kind is not GripKind.SCALE:
+        return least
+    return min(least, max(gesture.box.width, gesture.box.height)) if isinstance(gesture.geometry, InkPath) else 1.0
 
 
 def _pulled_corner(gesture: TransformMark, pointer: Point) -> Grip:

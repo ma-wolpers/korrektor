@@ -99,7 +99,7 @@ def write_remainder(
         FileServiceError: A file could not be read or written.
     """
     points = scores.load_scores(exam=exam)
-    result = anonymize_exam(replace(exam, pdf_annotations=with_current_live_texts(exam, points)[0]))
+    result = anonymize_exam(replace(exam, pdf_annotations=with_current_live_texts(exam, points)[0]), mark_size_pt)
     staged = StagedExam(exam, result, stage, mark_states)
     for done, pair in enumerate(result.persons, start=1):
         staged.write_pdf(pair)

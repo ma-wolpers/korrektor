@@ -187,14 +187,17 @@ class MainWindowCorrectionMarkersTransformMixin:
             font_size=self._default_annotation_font_size,
         )
 
-    def _place_annotation(self, annotation: PdfAnnotation) -> bool:
-        """Add the finished mark to the exam, save it and select it."""
+    def _place_annotation(self, annotation: PdfAnnotation, *, select: bool = True) -> bool:
+        """Add the finished mark to the exam and save it; then it is selected, or nothing is."""
         if self._current_exam is None or self._controller is None:
             return False
         updated = self._controller.place_annotation_immediate(exam=self._current_exam, annotation=annotation)
         if updated is None:
             return False
         self._current_exam = updated
-        self._mark_selection.select(annotation.annotation_id)
+        if select:
+            self._mark_selection.select(annotation.annotation_id)
+        else:
+            self._mark_selection.clear()
         self._render_correction_annotations()
         return True

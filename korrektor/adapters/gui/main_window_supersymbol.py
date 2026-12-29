@@ -12,7 +12,7 @@ from bw_gui.runtime import on_combobox_select, ui, widgets
 from korrektor.adapters.gui.main_window_supersymbol_criterion import MainWindowSupersymbolCriterionMixin
 from korrektor.adapters.gui.main_window_supersymbol_scope import MainWindowSupersymbolScopeMixin
 
-_NEEDS_SYMBOL = "Das Supersymbol setzt ein Symbol, keinen Text. Bitte unter „Markierungen“ eines wählen."
+_NEEDS_SYMBOL = "Das Supersymbol setzt ein Symbol, keinen Text und keinen Freihandstrich. Bitte unter „Markierungen“ eines wählen."
 
 
 class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupersymbolCriterionMixin):

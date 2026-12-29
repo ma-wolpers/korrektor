@@ -1,4 +1,4 @@
-"""Correction marker palette: colour choice and one image button per tool (`mark_tools`: symbols and text).
+"""Correction marker palette: colour choice and one image button per tool (`mark_tools`: symbols, pen and text).
 
 The buttons show the symbols exactly as they will be drawn (``mark_renderer``), in
 the currently chosen marker colour (re-rendered when the colour changes; a coloured
@@ -13,9 +13,9 @@ from __future__ import annotations
 import base64
 import io
 
-
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_MARKS
 from korrektor.core.domain.mark_colors import MARK_COLORS
+from korrektor.core.domain.mark_geometry import InkPath
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_tools import MARK_TOOL_BY_KEY, MARK_TOOLS, MarkTool
 from korrektor.infrastructure.rendering.mark_renderer import MarkStyle, render_mark_image
@@ -33,6 +33,8 @@ PALETTE_ACTIVE_STYLE = "SelectedTile.TButton"
 PALETTE_BUTTON_PADDING = (4, 3)
 ICON_BOX_PX = (30, 22)
 ICON_FONT_PT = 14.0
+_CURSORS = {MarkKind.TEXT: "xterm", MarkKind.INK: "pencil"}
+"""Mouse pointer over the page for tools that write or draw freehand."""
 
 
 def shortcut_display(shortcut: str) -> str:
@@ -42,9 +44,13 @@ def shortcut_display(shortcut: str) -> str:
     return shortcut.upper()
 
 
-def palette_icon_png(content: str, color_hex: str) -> bytes:
-    """The symbol ``content`` rendered and shrunk to fit ``ICON_BOX_PX`` (PNG bytes)."""
-    image = render_mark_image(MarkStyle.of_symbol(content, color_hex, ICON_FONT_PT), 2.0)
+def palette_icon_png(icon: str | InkPath, color_hex: str) -> bytes:
+    """A symbol's content or a sample stroke rendered and shrunk to fit ``ICON_BOX_PX`` (PNG bytes)."""
+    if isinstance(icon, InkPath):
+        style = MarkStyle(MarkKind.INK.value, "", color_hex, ICON_FONT_PT, geometry=icon)
+    else:
+        style = MarkStyle.of_symbol(icon, color_hex, ICON_FONT_PT)
+    image = render_mark_image(style, 2.0)
     image.thumbnail(ICON_BOX_PX)
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
@@ -145,6 +151,6 @@ class MainWindowCorrectionMarkerPaletteMixin:
         self._refresh_correction_cursor()
 
     def _refresh_correction_cursor(self) -> None:
-        """Text cursor over the page while a click there writes text (only Schritt 1 sets marks by click)."""
-        writes = self._mark_tool().kind is MarkKind.TEXT and not self._correction_in_results_step()
-        self._correction_canvas.configure(cursor="xterm" if writes else "")
+        """Text cursor or pencil over the page while a press there writes or draws (only Schritt 1 sets marks by click)."""
+        cursor = "" if self._correction_in_results_step() else _CURSORS.get(self._mark_tool().kind, "")
+        self._correction_canvas.configure(cursor=cursor)

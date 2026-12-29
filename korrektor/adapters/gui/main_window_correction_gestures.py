@@ -8,7 +8,7 @@ undo step.
 
 from __future__ import annotations
 
-from korrektor.adapters.gui.mark_gesture import MoveMark, Point, TransformMark
+from korrektor.adapters.gui.mark_gesture import DrawInk, MoveMark, Point, TransformMark
 from korrektor.core.domain.annotation_move import move_annotations
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import Resize
@@ -66,7 +66,7 @@ class MainWindowCorrectionGesturesMixin:
             return EventResult.HANDLED
 
         annotation_id = self._mark_layer.mark_at(canvas_x, canvas_y)
-        if annotation_id is not None:
+        if annotation_id is not None and not self._pen_draws_over(annotation_id):
             self._begin_correction_annotation_drag(
                 annotation_id, canvas_x, canvas_y, alt_override=self._event_has_alt_modifier(event)
             )
@@ -77,14 +77,19 @@ class MainWindowCorrectionGesturesMixin:
         if self._correction_in_results_step():
             self._apply_results_value_at(canvas_x, canvas_y)
         else:
-            self._use_mark_tool_at(canvas_x, canvas_y)
+            self._use_mark_tool_at(canvas_x, canvas_y, over=annotation_id)
         return EventResult.HANDLED
 
-    def _use_mark_tool_at(self, canvas_x: float, canvas_y: float) -> None:
-        """A press on a free spot in Schritt 1: write a text, start drawing a line or shape, or set a symbol."""
+    def _use_mark_tool_at(self, canvas_x: float, canvas_y: float, *, over: str | None) -> None:
+        """What the current tool does at a press in Schritt 1: write a text, draw a stroke, a line or a shape, or set a symbol.
+
+        ``over`` is the mark that lies there; only the pen gets so far then (`_pen_draws_over`).
+        """
         tool = self._mark_tool()
         if tool.kind is MarkKind.TEXT:
             self._begin_new_text(canvas_x, canvas_y)
+        elif tool.kind is MarkKind.INK:
+            self._begin_ink(canvas_x, canvas_y, over)
         elif tool.resize in _DRAWING_HINTS:
             if self._begin_drawing(canvas_x, canvas_y, tool):
                 self._status_var.set(f"{tool.label}: {_DRAWING_HINTS[tool.resize]}")
@@ -117,7 +122,9 @@ class MainWindowCorrectionGesturesMixin:
         gesture = self._mark_gesture
         if not self._correction_mode_active or self._current_exam is None or gesture is None:
             return None
-        if isinstance(gesture, TransformMark):
+        if isinstance(gesture, DrawInk):
+            self._continue_ink(gesture, self._correction_canvas_point(event))
+        elif isinstance(gesture, TransformMark):
             held = event.modifiers
             free = isinstance(held, KeyModifiers) and held.shift
             self._transform_mark(gesture, self._correction_canvas_point(event), free=free)
@@ -181,6 +188,9 @@ class MainWindowCorrectionGesturesMixin:
         gesture, self._mark_gesture = self._mark_gesture, None
         if not self._correction_mode_active:
             return None
+        if isinstance(gesture, DrawInk):
+            self._end_ink(gesture, lost=event is None)
+            return EventResult.HANDLED
         if isinstance(gesture, TransformMark) and gesture.pending is not None:
             if event is not None:
                 self._place_annotation(gesture.pending)

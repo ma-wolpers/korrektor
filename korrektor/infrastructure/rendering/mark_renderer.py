@@ -23,6 +23,7 @@ it meets the page: by the stamp in the PDF (``mark_stamps``) and by `mark_blend`
 * ``annotation_type == "symbol"``: a catalog symbol (``mark_symbols``) - a glyph in
   Segoe UI Semibold / Segoe UI Symbol (``mark_fonts``) or a drawn shape (``mark_shapes``); unknown content (e.g. the
   removed △) is drawn as plain glyph text, so no stored mark ever disappears.
+* ``annotation_type == "ink"``: a freehand stroke through the points of its geometry.
 * ``annotation_type == "text"``: the comment, set by matplotlib (Segoe UI Semibold / Segoe UI Symbol (``mark_fonts``)).
   Text between unescaped ``$…$`` is matplotlib mathtext (any number of formulas per
   comment, mixed with text; ``\\$`` is a literal dollar), after ``formula_source``
@@ -44,10 +45,10 @@ rotation, mirroring or zoom always yields a new key and no stale image can appea
 2. ``_transformed_png(style, px_per_pt)`` - resized, mirrored, rotated, PNG-encoded,
    ``lru_cache(512)``; ``px_per_pt`` rounded to 0.01.
 
-Shapes with a width and height can be as large as the page; at 600 dpi one image would take
-over 100 MB. So the PDF gets at most `_MAX_SHAPE_PIXELS` of them (`export_px_per_pt`; a frame
-around the whole page still has almost 300 dpi), and the preview draws them only as finely as
-it needs (`_drawing_px_per_pt`).
+Shapes with a width and height and freehand strokes can be as large as the page (`_area_pt`); at
+600 dpi one image would take over 100 MB. So the PDF gets at most `_MAX_SHAPE_PIXELS` of them
+(`export_px_per_pt`; a frame around the whole page still has almost 300 dpi), and the preview
+draws them only as finely as it needs (`_drawing_px_per_pt`).
 
 Texts in the preview: matplotlib needs 0.2 s and more for each new size, too slow while the
 user drags a corner. So the preview scales a text from a few fixed sizes (`_drawn_text_size`,
@@ -69,7 +70,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from korrektor.core.domain.formula_source import mathtext_comment
 from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR, highlight_tint
-from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE, BoxExtent, LineExtent, MarkGeometry, geometry_for, symbol_em_pt
+from korrektor.core.domain.mark_geometry import EM_PER_FONT_SIZE, BoxExtent, InkPath, LineExtent, MarkGeometry, geometry_for, symbol_em_pt
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY, default_rotation_deg, is_highlight
 from korrektor.core.domain.mark_transform import MAX_MARK_SIZE_PT, wrap_rotation_deg
@@ -82,6 +83,7 @@ from korrektor.infrastructure.rendering.mark_shapes import (
     TRANSPARENT,
     crop_to_ink,
     draw_combo,
+    draw_ink,
     stroke_width,
 )
 
@@ -98,7 +100,7 @@ _PADDING_EM = 0.08
 _MEASURING_PX = 200
 """Font size in which `text_line_start` measures letters."""
 _MAX_SHAPE_PIXELS = 8_000_000
-"""Largest image of a shape with its own width and height."""
+"""Largest image of a shape or stroke that can be as large as the page."""
 _SUPERSAMPLING = 3.0
 """How much finer than shown such a shape is drawn for the preview; scaling it down smooths its edges."""
 
@@ -176,12 +178,20 @@ def render_mark(style: MarkStyle, px_per_pt: float) -> RenderedMark:
     return RenderedMark(png=png, width_px=size[0], height_px=size[1], unturned_px=unturned, px_per_pt=scale)
 
 
+def _area_pt(style: MarkStyle) -> float | None:
+    """Area of a mark that can be as large as the page (shape or freehand stroke), at least 1; ``None`` for the others."""
+    if isinstance(style.geometry, BoxExtent):
+        return max(1.0, style.geometry.width_pt * style.geometry.height_pt)
+    if isinstance(style.geometry, InkPath):
+        width, height = style.geometry.size_pt
+        return max(1.0, width * height)
+    return None
+
+
 def export_px_per_pt(style: MarkStyle) -> float:
-    """Resolution of a mark in the PDF: 600 dpi, less only for a shape that would become too large an image."""
-    if not isinstance(style.geometry, BoxExtent):
-        return EXPORT_PX_PER_PT
-    area = max(1.0, style.geometry.width_pt * style.geometry.height_pt)
-    return min(EXPORT_PX_PER_PT, math.sqrt(_MAX_SHAPE_PIXELS / area))
+    """Resolution of a mark in the PDF: 600 dpi, less only for one that would become too large an image."""
+    area = _area_pt(style)
+    return EXPORT_PX_PER_PT if area is None else min(EXPORT_PX_PER_PT, math.sqrt(_MAX_SHAPE_PIXELS / area))
 
 
 def render_for_export(annotation: Any) -> RenderedMark:
@@ -326,7 +336,7 @@ def _base_image(style: MarkStyle) -> Image.Image:
 
 def _drawing_px_per_pt(style: MarkStyle, px_per_pt: float) -> float:
     """Resolution in which a mark is drawn before it is scaled to ``px_per_pt``."""
-    if not isinstance(style.geometry, BoxExtent):
+    if _area_pt(style) is None:
         return EXPORT_PX_PER_PT
     return max(px_per_pt, min(export_px_per_pt(style), _SUPERSAMPLING * px_per_pt))
 
@@ -339,7 +349,7 @@ def _drawn_text_size(style: MarkStyle, px_per_pt: float) -> float:
     return next((size for size in _TEXT_SIZES_PT if size >= needed), style.font_size_pt)
 
 
-def _ink(style: MarkStyle) -> tuple[int, int, int, int]:
+def _paint(style: MarkStyle) -> tuple[int, int, int, int]:
     """The opaque colour a mark is drawn in; for a highlighter its light tint."""
     return _rgba(highlight_tint(style.color_hex) if style.is_highlight else style.color_hex)
 
@@ -358,12 +368,15 @@ def _in_one_colour(image: Image.Image, color: tuple[int, int, int, int]) -> Imag
 
 def _drawn_base(style: MarkStyle, px_per_pt: float) -> Image.Image:
     """Draw the untransformed mark at ``px_per_pt`` (a text always at export resolution)."""
-    content, color = style.content, _ink(style)
+    content, color = style.content, _paint(style)
     if style.annotation_type == MarkKind.TEXT:
         return _text_image(content, color, style.font_size_pt * EM_PER_FONT_SIZE)
     symbol = SYMBOL_BY_CONTENT.get(content)
     em = max(1.0, symbol_em_pt(symbol, style.font_size_pt) * px_per_pt)
     geometry = geometry_for(style.annotation_type, content, style.font_size_pt, style.geometry)
+    if isinstance(geometry, InkPath):
+        points = [(x * px_per_pt, y * px_per_pt) for x, y in geometry.points_pt]
+        return crop_to_ink(draw_ink(points, stroke_width(em), color), _padding(em))
     if isinstance(geometry, BoxExtent):
         width, height = round(geometry.width_pt * px_per_pt), round(geometry.height_pt * px_per_pt)
         return crop_to_ink(BOX_SHAPES[symbol.key](width, height, stroke_width(em), color), _padding(em))
@@ -395,10 +408,10 @@ def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, tuple[i
         image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     unturned = image.size
     image = rotate_ccw(image, wrap_rotation_deg(style.rotation_deg))
-    if isinstance(style.geometry, BoxExtent):
+    if _area_pt(style) is not None:
         # BAUSTELLE(dunkler-saum): all other marks still have a faint dark edge in PDF viewers. The same
         # call would remove it, but their stamps would then differ from those already in the PDFs.
-        image = _in_one_colour(image, _ink(style))
+        image = _in_one_colour(image, _paint(style))
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", compress_level=3)
     return buffer.getvalue(), image.size, unturned

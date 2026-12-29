@@ -136,6 +136,11 @@ class PdfAnnotation:
         """True for a text somebody typed, which may therefore name a person (a value inserted by Korrektor does not)."""
         return self.annotation_type == MarkKind.TEXT and self.live_value is None
 
+    @property
+    def is_handwriting(self) -> bool:
+        """True for a freehand stroke: it may be part of a name too, and unlike in a text nobody can replace it."""
+        return self.annotation_type == MarkKind.INK
+
     def to_dict(self) -> dict[str, Any]:
         """JSON form; the keys added later (geometry, text_paper) only where they say something."""
         extras: dict[str, Any] = {}

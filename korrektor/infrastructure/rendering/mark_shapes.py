@@ -18,6 +18,8 @@ thickness follows the em (A+/A−), never their length:
 Shapes with their own width and height (`BOX_SHAPES`, `BoxExtent`) fill exactly that box, their
 line lies inside it: ``frame``, ``circle`` (an ellipse) and ``highlight`` (filled, no line).
 
+A freehand stroke (`draw_ink`) goes through the points of its mark, with round ends and bends.
+
 All other shapes (`DRAWN_SHAPES`, unrotated, with their size in em):
 
 * ``arrow_curved``   - half-circle arc from left over the top, head pointing down at the right end
@@ -34,7 +36,7 @@ They are about as tall as a glyph (~0.7 em, like ✗).
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -258,6 +260,23 @@ def draw_highlight(width: int, height: int, _line: int, color: Color) -> Image.I
     """Filled area with rounded ends, like the stroke of a highlighter."""
     image, draw, box = _box(width, height)
     draw.rounded_rectangle(box, radius=0.2 * min(width, height), fill=color)
+    return image
+
+
+def draw_ink(points: Sequence[tuple[float, float]], line: int, color: Color) -> Image.Image:
+    """The stroke through ``points`` (pixels, any origin); a single point is a dot, no point an empty image."""
+    if not points:
+        return Image.new("RGBA", (1, 1), TRANSPARENT)
+    radius = line / 2.0
+    left, top = min(x for x, _y in points) - radius - 1, min(y for _x, y in points) - radius - 1
+    places = [(x - left, y - top) for x, y in points]
+    size = max(x for x, _y in places) + radius + 2, max(y for _x, y in places) + radius + 2
+    image = Image.new("RGBA", (math.ceil(size[0]), math.ceil(size[1])), TRANSPARENT)
+    draw = ImageDraw.Draw(image)
+    if len(places) > 1:
+        draw.line(places, fill=color, width=line)
+    for x, y in places:  # Pillow's own joints leave notches at sharp bends
+        draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=color)
     return image
 
 

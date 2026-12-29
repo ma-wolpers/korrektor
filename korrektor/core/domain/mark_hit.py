@@ -2,7 +2,8 @@
 
 Most marks are hit anywhere in their turned box. A shape with its own width and height is hit
 only at its rim: one sets ticks and writes texts *inside* a frame or on a highlighted line,
-and that must not grab the shape.
+and that must not grab the shape. A freehand stroke is hit on and close to its line, not in the
+box around it, which can be as large as the page.
 
 Places are given along the mark's own box, from its middle: ``u`` to the right, ``v`` down.
 
@@ -12,6 +13,9 @@ middle; one that is hardly larger than its rim is hit everywhere.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+from korrektor.core.domain.mark_ink import distance_to_stroke
 from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.mark_symbols import SYMBOL_BY_CONTENT, SYMBOL_BY_KEY, Resize
 
@@ -19,7 +23,14 @@ _ROUND = SYMBOL_BY_KEY["circle"].content
 
 
 def is_hit(
-    kind: str, content: str, place: tuple[float, float], size: tuple[float, float], *, margin: float, rim: float
+    kind: str,
+    content: str,
+    place: tuple[float, float],
+    size: tuple[float, float],
+    *,
+    margin: float,
+    rim: float,
+    stroke: Sequence[tuple[float, float]] = (),
 ) -> bool:
     """True if a click at ``place`` hits the mark.
 
@@ -29,8 +40,11 @@ def is_hit(
         place: ``(u, v)`` of the click, see the module docstring.
         size: Width and height of the unturned mark, in the unit of ``place``.
         margin: How far outside its box a mark is still hit.
-        rim: How far inside its edge a shape is still hit.
+        rim: How far inside its edge a shape, and how far beside its line a stroke is still hit.
+        stroke: The points of a freehand stroke, measured like ``place``.
     """
+    if kind == MarkKind.INK:
+        return distance_to_stroke(place, stroke) <= rim
     symbol = SYMBOL_BY_CONTENT.get(content) if kind == MarkKind.SYMBOL else None
     within = _in_ellipse if symbol is not None and symbol.content == _ROUND else _in_rectangle
     if not within(place, size, margin):

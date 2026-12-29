@@ -14,7 +14,8 @@ from stammbuch.retention import Deferral, RetentionState
 
 from korrektor.core.domain.exam_anonymization import anonymize_exam
 from korrektor.core.domain.exam_retention import ExamOrigin, exam_retentions
-from korrektor.core.domain.models import RegionBox
+from korrektor.core.domain.mark_geometry import InkPath
+from korrektor.core.domain.models import PdfAnnotation, RegionBox
 from korrektor.core.domain.pdf_mark_fingerprint import pdf_fingerprints
 from korrektor.infrastructure.rendering.mark_renderer import mark_size_pt
 from korrektor.infrastructure.repositories import exam_erasure
@@ -60,7 +61,7 @@ def _listed(repositories) -> list:
 
 
 def test_every_region_becomes_a_page_at_the_same_place_for_everybody(repositories, exam_file):
-    result = anonymize_exam(repositories[0].load_exam(exam_file), rng=random.Random(1))
+    result = anonymize_exam(repositories[0].load_exam(exam_file), mark_size_pt, rng=random.Random(1))
     by_old = {pair.source.display_name: pair for pair in result.persons}
 
     assert {name: [(p.source_page, p.page_number) for p in pair.pages] for name, pair in by_old.items()} == {
@@ -74,7 +75,7 @@ def test_every_region_becomes_a_page_at_the_same_place_for_everybody(repositorie
 
 
 def test_marks_move_with_their_region_and_the_margin_goes(repositories, exam_file):
-    result = anonymize_exam(repositories[0].load_exam(exam_file), rng=random.Random(1))
+    result = anonymize_exam(repositories[0].load_exam(exam_file), mark_size_pt, rng=random.Random(1))
 
     assert result.dropped_marks == 1, "die Seitenmarke am unteren Rand liegt in keinem Bereich"
     assert sorted((m.x, m.y, m.page_number, m.page_level) for m in result.exam.pdf_annotations) == [
@@ -87,7 +88,7 @@ def test_marks_move_with_their_region_and_the_margin_goes(repositories, exam_fil
 def test_person_without_any_region_gets_one_blank_page_that_is_not_open(repositories, tmp_path):
     exam = repositories[0].load_exam(build_exam_folder(repositories, tmp_path))
     exam.regions = [region for region in exam.regions if region.student_pdf]
-    result = anonymize_exam(exam, rng=random.Random(1))
+    result = anonymize_exam(exam, mark_size_pt, rng=random.Random(1))
     blank = [pair.person for pair in result.persons if not pair.pages]
 
     assert len(blank) == 2 and all(student.pdf_page_count == 1 for student in blank)
@@ -156,6 +157,44 @@ def test_a_text_reaching_into_a_covered_area_goes_as_a_whole(repositories, exam_
     staged.cover(pair, page, RegionBox(0, 50, 150 - width / 2 + 3, 60 + height / 2))
 
     assert [mark.annotation_id for mark in staged.result.exam.pdf_annotations] == ["fern", "haken"]
+
+
+def _stroke(near: PdfAnnotation, name: str, x: float, y: float, half_width: float = 40.0) -> PdfAnnotation:
+    """A level freehand stroke around ``(x, y)`` on the page of ``near``."""
+    path = InkPath(((-half_width, 0.0), (half_width, 0.0)))
+    return replace(near, annotation_id=name, annotation_type="ink", content="", geometry=path, x=x, y=y, font_size=20.0)
+
+
+def test_a_stroke_on_the_name_field_goes_and_one_beside_it_stays(repositories, exam_file):
+    """Handwriting may be a name and cannot be replaced; on the white of the field it would be readable."""
+    exam = repositories[0].load_exam(exam_file)
+    near = next(mark for mark in exam.pdf_annotations if mark.page_number == 1 and mark.is_free_text)
+    region = next(region for region in exam.regions if region.region_id == near.region_id).box
+    exam.name_region, exam.name_region_page = RegionBox(region.x0 + 100, region.y0 + 50, region.x0 + 200, region.y0 + 70), 1
+    middle = region.y0 + 60
+    exam.pdf_annotations = [
+        _stroke(near, "darauf", region.x0 + 150, middle),
+        _stroke(near, "ragt hinein", region.x0 + 65, middle),  # its middle lies beside the field
+        _stroke(near, "daneben", region.x0 + 50, middle),
+    ]
+
+    result = anonymize_exam(exam, mark_size_pt, rng=random.Random(1))
+
+    assert result.dropped_marks == 2 and [round(mark.x) for mark in result.exam.pdf_annotations] == [50]
+
+
+def test_a_stroke_reaching_into_a_covered_area_goes(repositories, exam_file, erasure):
+    staged = _staged(erasure, exam_file)
+    pair, page = next((pair, page) for pair, page in staged.pages() if pair.source.display_name == "Annika Testmann")
+    near = replace(
+        next(mark for mark in staged.result.exam.pdf_annotations if mark.is_free_text),
+        student_pdf=pair.person.pdf_filename, page_number=page.page_number,
+    )
+    staged.result.exam.pdf_annotations = [_stroke(near, "ragt hinein", 150.0, 60.0), _stroke(near, "daneben", 150.0, 100.0)]
+
+    staged.cover(pair, page, RegionBox(0, 50, 115, 70))
+
+    assert [mark.annotation_id for mark in staged.result.exam.pdf_annotations] == ["daneben"]
 
 
 def test_discarding_changes_nothing(repositories, exam_file, erasure):
