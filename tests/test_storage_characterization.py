@@ -85,6 +85,7 @@ class TestGoldenBytes:
                 "correction_bar_side": None,
                 "correction_bar_pinned": None,
                 "correction_bar_last_used": {},
+                "correction_enter_goes_on": True,
                 "retention": {},
             }
         )

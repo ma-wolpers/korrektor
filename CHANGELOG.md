@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Enter = fertig und weiter.** Enter speichert die Punkte, markiert die Person als fertig und zeigt die nächste, die noch nicht fertig ist. Bisher waren das drei Tasten.
+  - Das gilt im Punktefeld, auf der Seite und in der Abhakeliste. Ohne Punkte bleibst du stehen und die Statuszeile sagt warum.
+  - Sind alle fertig, steht das in der Statuszeile. Strg+Z nimmt Punkte und „Fertig“ zusammen zurück.
+  - Abschalten kannst du es mit „Enter = weiter“ neben „Fertig korrigiert“. Dann speichert Enter nur.
+- **Escape im Punktefeld oder Kommentarfeld verlässt nicht mehr die Korrektur.** Es speichert und verlässt nur das Feld.
 - **Korrektur: Mehrere Schritte auf einmal zurücknehmen.** Lass den Mauszeiger kurz auf „Rückgängig“ in der Werkzeugleiste ruhen oder klicke rechts darauf: Dort stehen die letzten acht Schritte mit Person und Aufgabe. Ein Klick nimmt alles bis einschließlich dieses Schritts zurück. „Wiederholen“ bringt sie einzeln wieder.
 - **Korrektur: Rechtsklick auf eine freie Stelle öffnet alle Zeichen direkt am Mauszeiger.**
   - Was du anklickst, sitzt sofort an der angeklickten Stelle. Dein Werkzeug auf der Leiste bleibt gewählt.

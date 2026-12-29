@@ -17,6 +17,13 @@ from korrektor.infrastructure.repositories.csv_score_export_repository import sc
 from korrektor.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
 
 
+def _score_step_name(*, changed: bool, points: float | None, finishes: bool) -> str:
+    """What the undo step of `save_score_immediate` is called."""
+    if finishes:
+        return "Punkte gesetzt und fertig" if changed else "Als fertig markiert"
+    return "Punkte entfernt" if points is None else "Punkte gesetzt"
+
+
 class UiIntentControllerScoringMixin:
     def save_score_immediate(
         self,
@@ -26,6 +33,7 @@ class UiIntentControllerScoringMixin:
         task_code: str,
         points_text: str,
         max_points_text: str,
+        finish: bool = False,
     ) -> bool:
         """The one write path for points: validate, write the CSV, one undo step if it changed.
 
@@ -39,6 +47,9 @@ class UiIntentControllerScoringMixin:
         ticks are dropped in the **same** undo step (`_record_score_action`),
         so ticks and points never disagree. An unchanged value (e.g. the
         commit on every switch) keeps them.
+
+        ``finish``: if there are points, the person is also marked as finished
+        for this task (a task of the exam), in the same undo step.
         """
         if not task_code.strip():
             messagebox.showinfo("Hinweis", "Bitte zuerst einen Aufgaben-Code eintragen, z. B. A1.")
@@ -63,33 +74,41 @@ class UiIntentControllerScoringMixin:
         score_file, before_csv, after_csv = self._write_score_csv(
             exam=exam, student_id=student_id, task_code=task_code.strip(), points=points, max_points=max_points
         )
-        dropped = False
-        if before_csv != after_csv:
-            code = task_code.strip().upper()
+        code = task_code.strip().upper()
+        changed = before_csv != after_csv
+        dropped = changed and code in exam.expectation_ticks.get(student_id, {})
+        finishes = finish and points is not None and not self.is_person_task_finished(exam=exam, student_id=student_id, task_code=code)
+        if changed or finishes:
             payloads = None
-            if code in exam.expectation_ticks.get(student_id, {}):
+            if dropped or finishes:
                 before_payload = exam.to_dict()
-                del exam.expectation_ticks[student_id][code]
-                if not exam.expectation_ticks[student_id]:
-                    del exam.expectation_ticks[student_id]
+                if dropped:
+                    del exam.expectation_ticks[student_id][code]
+                    if not exam.expectation_ticks[student_id]:
+                        del exam.expectation_ticks[student_id]
+                if finishes:
+                    self._put_finished(exam, [student_id], [code], True)
                 exam_file = self._save_exam_guarded(exam)
                 if exam_file is None:
-                    exam.expectation_ticks = ExamProject.from_dict(before_payload).expectation_ticks
+                    before = ExamProject.from_dict(before_payload)
+                    exam.expectation_ticks, exam.person_task_completions = before.expectation_ticks, before.person_task_completions
                     self._restore_bytes(score_file, before_csv)
                     return False
-                payloads, dropped = (exam_file, before_payload, exam.to_dict()), True
+                payloads = (exam_file, before_payload, exam.to_dict())
             self._record_score_action(
-                description=f"Punkte {'gesetzt' if points is not None else 'entfernt'}",
+                description=_score_step_name(changed=changed, points=points, finishes=finishes),
                 score_file=score_file,
                 csv_snapshots=(before_csv, after_csv),
                 exam_payloads=payloads,
                 place=StepPlace(exam.exam_id, (student_id,), (code,)),
             )
+        if finishes:
+            self.refresh_exam_overview()
         if dropped:
             self._app.set_status(f"Punkte von Hand gespeichert – die Häkchen der Abhakeliste für {task_code.strip().upper()} sind verworfen")
         elif points is not None:
             self._app.set_status("Punkte sofort gespeichert")
-        elif before_csv != after_csv:
+        elif changed:
             self._app.set_status(f"Punkte entfernt: {task_code.strip()} ist wieder unbewertet")
         return True
 

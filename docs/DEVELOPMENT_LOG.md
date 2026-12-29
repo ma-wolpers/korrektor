@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Enter = fertig und weiter (2026-12-29, Schritt 13).** Neu: `main_window_correction_go_on.py`. `save_score_immediate(finish=True)` schreibt Punkte und „Fertig“ als einen Schritt (über die vorhandenen `exam_payloads` von `_record_score_action`); `_put_finished` ist die gemeinsame Stelle für „Fertig“.
+  - Weiter geht es zur nächsten Person, die die Aufgabe hat und nicht fertig ist. So endet die Runde von selbst, statt im Kreis zu laufen.
+  - Die Tasten gelten auch außerhalb des Feldes (`_enter_applies`): Nach dem Setzen von Zeichen liegt der Fokus auf der Seite, in der Abhakeliste gibt es kein bedienbares Punktefeld.
+  - Einstellung `correction_enter_goes_on`, voreingestellt an; Schalter statt Kästchen, weil es die Arbeitsweise ändert (TOGGLE_CONTRACT R8).
+  - Mitbehoben: Escape und Enter der Eingabefelder werden dort verbraucht (`HANDLED`). Escape lief bisher weiter und verließ die Korrektur, obwohl Schritt 2 das ausschließen sollte.
 - **Verlauf im Fach „Rückgängig“ (2026-12-29, Schritt 12).** `undoable_steps` nennt die nächsten Schritte samt Ort, `undo_through(schritt)` nimmt sie bis dorthin zurück. Beide Wege (Strg+Z und Verlauf) laufen durch `_run_until`: ausführen, einmal neu laden, zum Ort des letzten Schritts gehen.
   - Übergeben wird der Schritt selbst, keine Anzahl. Kommt vorher noch eine getippte Punktzahl als Schritt dazu, stimmt das Ziel trotzdem.
   - Die Liste endet vor Schritten außerhalb der offenen Klausur (andere Klausur, Klausur angelegt oder gelöscht). Strg+Z erreicht sie weiterhin einzeln.

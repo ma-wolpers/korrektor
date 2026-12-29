@@ -39,6 +39,14 @@ class UiIntentControllerCompletionMixin:
                 finished.setdefault(item.student_id, set()).add(item.task_code)
         return sum(1 for student_id in student_ids if codes <= finished.get(student_id, set()))
 
+    @staticmethod
+    def _put_finished(exam: ExamProject, student_ids: Sequence[str], codes: Sequence[str], is_finished: bool) -> None:
+        """Set or clear "Fertig" for every pair in the open exam; the caller saves it."""
+        pairs = [(student_id, code) for student_id in student_ids for code in codes]
+        exam.person_task_completions = [item for item in exam.person_task_completions if (item.student_id, item.task_code) not in pairs]
+        if is_finished:
+            exam.person_task_completions.extend(PersonTaskCompletion(student_id=person, task_code=code, is_finished=True) for person, code in pairs)
+
     def set_persons_tasks_finished_immediate(
         self,
         *,
@@ -74,16 +82,7 @@ class UiIntentControllerCompletionMixin:
             return None
 
         before_payload = exam.to_dict()
-        pairs = {(student_id, code) for student_id in target_ids for code in codes}
-        exam.person_task_completions = [
-            item for item in exam.person_task_completions if (item.student_id, item.task_code) not in pairs
-        ]
-        if is_finished:
-            exam.person_task_completions.extend(
-                PersonTaskCompletion(student_id=student_id, task_code=code, is_finished=True)
-                for student_id in target_ids
-                for code in codes
-            )
+        self._put_finished(exam, target_ids, codes, is_finished)
         exam_file = self._save_exam_guarded(exam)
         if exam_file is None:
             return None

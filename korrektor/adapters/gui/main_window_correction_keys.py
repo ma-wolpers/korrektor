@@ -22,6 +22,8 @@ Where each key works (the bindings themselves are declared centrally in
   ``0`` = 10 instead (`_on_checklist_digit`) - no binding of its own. **Ctrl+1-9**
   apply that expectation to every person who is not finished (`_on_checklist_ctrl_digit`,
   same as Ctrl+click on the box); Ctrl+0 stays "Zoom zurücksetzen".
+* **Enter** saves, marks as finished and goes on (`main_window_correction_go_on.py`), in the points
+  field and outside of text fields.
 * **Arrow keys and Entf** belong to the text cursor in the comment field and in a text on the
   page (``_types_free_text``); in every other field of the correction the arrows keep
   navigating (``_arrow_keys_stay_in_field``) and Entf deletes the selected mark.
@@ -29,6 +31,7 @@ Where each key works (the bindings themselves are declared centrally in
 
 from __future__ import annotations
 
+from korrektor.adapters.gui.local_keys import ENTER
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.mark_tools import TOOL_BY_KEY, TOOLS
 
@@ -168,3 +171,5 @@ class MainWindowCorrectionKeysMixin:
         bind(CTRL_SPACE, self._on_ctrl_space_key, binding_id="correction.toggle_finished_all",
              intent=UiIntent.CORRECTION_TOGGLE_FINISHED_ALL,
              **{**common, "applies_when": self._correction_ctrl_space_applies})
+        bind(ENTER, self._on_enter_key, binding_id="correction.finish_and_go_on",
+             intent=UiIntent.CORRECTION_FINISH_AND_GO_ON, **{**common, "applies_when": self._enter_applies})

@@ -38,6 +38,8 @@ class AppRuntimeSettings:
     correction_bar_side: str | None = None
     correction_bar_pinned: str | None = None
     correction_bar_last_used: dict[str, object] = field(default_factory=dict)
+    # Enter in the correction marks as finished and shows the next person (switch "Enter = weiter").
+    correction_enter_goes_on: bool = True
     # Section "Löschfristen" as raw values; keys and defaults live only in stammbuch.retention.
     retention: dict[str, object] = field(default_factory=dict)
 
@@ -178,6 +180,7 @@ class JsonAppSettingsRepository:
             correction_bar_side=raw_panel_key(raw.get("correction_bar_side")),
             correction_bar_pinned=raw_panel_key(raw.get("correction_bar_pinned")),
             correction_bar_last_used=raw_scalars(raw.get("correction_bar_last_used")),
+            correction_enter_goes_on=raw.get("correction_enter_goes_on") is not False,
             retention=raw_scalars(raw.get("retention")),
         )
 
@@ -204,6 +207,7 @@ class JsonAppSettingsRepository:
             "correction_bar_side": raw_panel_key(settings.correction_bar_side),
             "correction_bar_pinned": raw_panel_key(settings.correction_bar_pinned),
             "correction_bar_last_used": raw_scalars(settings.correction_bar_last_used),
+            "correction_enter_goes_on": settings.correction_enter_goes_on,
             "retention": raw_scalars(settings.retention),
         }
         atomic_write_json(self._settings_file, payload)

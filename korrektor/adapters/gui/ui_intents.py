@@ -19,6 +19,7 @@ class UiIntent:
     DETAIL_ACCEPT_PAGE = "detail.accept_page"
     CORRECTION_TOGGLE_FINISHED = "correction.toggle_finished"
     CORRECTION_TOGGLE_FINISHED_ALL = "correction.toggle_finished_all"
+    CORRECTION_FINISH_AND_GO_ON = "correction.finish_and_go_on"
     CORRECTION_SELECT_MARKER_TOOL = "correction.select_marker_tool"
     CORRECTION_DIGIT_TO_POINTS = "correction.digit_to_points"
     CORRECTION_CHECKLIST_ALL = "correction.checklist_all"

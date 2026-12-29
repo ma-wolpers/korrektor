@@ -3,6 +3,8 @@ from __future__ import annotations
 from korrektor.adapters.gui.local_keys import ENTER, ESCAPE, bind_widget_keys
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_GRADE
 from korrektor.core.domain.blattwerk_catalog import parse_points_text, points_text
+
+from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import on_focus_change, ui, widgets
 
 
@@ -82,11 +84,11 @@ class MainWindowCorrectionFormMixin:
         saved = self._controller.load_saved_points(exam=self._current_exam, student_id=student.student_id, task_code=code)
         self._correction_points_var.set(typed_points(saved or ""))
 
-    def _save_current_correction_score(self) -> bool:
+    def _save_current_correction_score(self, *, finish: bool = False) -> bool:
         """Save the points field for the current person and task (Schritt 1 only; Schritt 2 has no points field).
 
         Called on Enter/Escape, on focus loss and before every switch of
-        person, task or step. Not re-entrant (`CommitGuard`): a rejected value
+        person, task or step. ``finish``: points also make the person finished, in the same undo step. Not re-entrant (`CommitGuard`): a rejected value
         shows its message once, although the dialog's focus change fires the
         field's <FocusOut>.
 
@@ -94,9 +96,9 @@ class MainWindowCorrectionFormMixin:
             ``False`` only if the value was rejected (message shown), ``True``
             if saved or there was nothing to save (`CommitGuard` contract).
         """
-        return self._correction_score_guard.run(self._save_current_correction_score_once)
+        return self._correction_score_guard.run(lambda: self._save_current_correction_score_once(finish))
 
-    def _save_current_correction_score_once(self) -> bool:
+    def _save_current_correction_score_once(self, finish: bool) -> bool:
         """One attempt of `_save_current_correction_score` (same return contract, see there)."""
         if not self._correction_mode_active or self._controller is None or self._current_exam is None:
             return True
@@ -118,7 +120,10 @@ class MainWindowCorrectionFormMixin:
             task_code=task_code,
             points_text=self._correction_points_var.get(),
             max_points_text=f"{max_points:g}",
+            finish=finish,
         )
+        if finish:
+            self._apply_detail_labels(self._current_exam)
         self._refresh_correction_completion_controls()
         return saved
 
@@ -158,8 +163,13 @@ class MainWindowCorrectionFormMixin:
         """Save the points field when it loses focus."""
         self._save_current_correction_score()
 
-    def _on_correction_points_commit(self, _event: object) -> None:
-        """Enter/Escape in the points field: save, leave the field unless the value was rejected.
+    def _on_correction_points_escape(self, _event: object) -> EventResult:
+        """Escape in the points field: save and leave it. The key is used up, or it would leave the correction as well."""
+        self._leave_points_field()
+        return EventResult.HANDLED
+
+    def _leave_points_field(self) -> None:
+        """Save, leave the field unless the value was rejected.
 
         After a rejection the focus stays for correcting the value; leaving
         would fire <FocusOut> and repeat the message (see `CommitGuard`).
@@ -167,15 +177,14 @@ class MainWindowCorrectionFormMixin:
         if self._save_current_correction_score():
             self.root.focus_set()
 
-    _on_correction_points_escape = _on_correction_points_commit
-
     def _on_correction_comment_focus_out(self, _event: object) -> None:
         """Save the comment field when it loses focus."""
         self._save_current_correction_comment()
 
-    def _on_correction_comment_commit(self, _event: object) -> None:
+    def _on_correction_comment_commit(self, _event: object) -> EventResult:
         """Enter/Escape in the comment field: save, leave the field unless the comment was rejected."""
         if self._save_current_correction_comment():
             self.root.focus_set()
+        return EventResult.HANDLED
 
     _on_correction_comment_escape = _on_correction_comment_commit
