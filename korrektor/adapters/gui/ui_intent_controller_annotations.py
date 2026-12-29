@@ -177,19 +177,11 @@ class UiIntentControllerAnnotationsMixin:
             exam=exam, annotation_ids=annotation_ids, change=turned, description=f"Ausgerichtet: {counted_marks(len(annotation_ids))}"
         )
 
-    def recolor_annotations_immediate(self, *, exam: ExamProject, annotation_ids: Sequence[str], color_hex: str) -> ExamProject | None:
-        """Give these marks - and their sync groups - the colour ``color_hex``."""
-        return self._change_marks_immediate(
-            exam=exam, annotation_ids=annotation_ids, change=lambda _mark: {"color_hex": color_hex},
-            description=f"Farbe geändert: {counted_marks(len(annotation_ids))}",
-        )
-
-    def paper_texts_immediate(self, *, exam: ExamProject, annotation_ids: Sequence[str], text_paper: bool) -> ExamProject | None:
-        """Lay these texts - and their sync groups - on a light background, or take it away."""
-        return self._change_marks_immediate(
-            exam=exam, annotation_ids=annotation_ids, change=lambda _mark: {"text_paper": text_paper},
-            description=f"Heller Hintergrund {'an' if text_paper else 'aus'}: {counted_marks(len(annotation_ids))}",
-        )
+    def restyle_annotations_immediate(
+        self, *, exam: ExamProject, annotation_ids: Sequence[str], look: MarkStyleChange, description: str
+    ) -> ExamProject | None:
+        """Give these marks - and their sync groups - the same colour, size, font or background."""
+        return self._change_marks_immediate(exam=exam, annotation_ids=annotation_ids, change=lambda _mark: look, description=description)
 
     def set_annotation_text_immediate(
         self, *, exam: ExamProject, annotation_id: str, text: str, shift: tuple[float, float], box: tuple[float, float, float, float]

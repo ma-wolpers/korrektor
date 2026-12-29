@@ -27,6 +27,8 @@ from korrektor.core.domain.mark_symbols import DEFAULT_SYMBOL_KEY
 from korrektor.core.domain.mark_tools import TOOL_BY_KEY, Tool
 from korrektor.core.domain.mark_transform import clamp_mark_size
 from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.text_fonts import STANDARD_TEXT_FONT, offered_text_font
+from korrektor.infrastructure.rendering.mark_fonts import has_text_font
 from bw_gui.contracts.hsm import build_ui_hsm_contract
 from bw_gui.contracts.keybinding import KeybindingRegistry
 from bw_gui.dialogs import ScrollablePopupWindow
@@ -157,6 +159,8 @@ class MainWindowBase(BwBaseWindow):
         settings = self.deps.runtime_settings
         self._default_annotation_color_hex = normalized_mark_color(settings.default_annotation_color)
         self._default_annotation_font_size = clamp_mark_size(settings.default_annotation_pdf_font_size)
+        stored_font = offered_text_font(settings.default_annotation_text_font)
+        self._new_text_font = stored_font if has_text_font(stored_font) else STANDARD_TEXT_FONT
         self._scan_rotation_step_deg = settings.scan_rotation_step_deg
         self._scan_shift_step_cm = settings.scan_shift_step_cm
         self._appearance = dict(settings.appearance)  # raw; normalized by bw-gui on apply
@@ -286,6 +290,7 @@ class MainWindowBase(BwBaseWindow):
         self._mark_color_hex = offered_mark_color(self._default_annotation_color_hex)
         self._new_text_paper = False
         self._text_paper_var = ui.BooleanVar(value=False)
+        self._mark_size_var = ui.StringVar(value="")
         self._correction_sync_info_var = ui.StringVar(value="Keine Markierung ausgewählt")
         self._correction_finished_var = ui.BooleanVar(value=False)
         self._correction_finished_hint_var = ui.StringVar(value="Fertigstatus nicht aktiv")

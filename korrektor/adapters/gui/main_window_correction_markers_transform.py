@@ -54,7 +54,7 @@ class MainWindowCorrectionMarkersTransformMixin:
         )
 
     def _refresh_selection_commands(self) -> None:
-        """Bring the drawer "Auswählen" and the background box in line with the selection (called with every Sync-info refresh).
+        """Bring the drawer "Auswählen", the place "Schrift" and the background box in line with the selection (called with every Sync-info refresh).
 
         Its commands are enabled only while marks are selected and none is being rewritten; those for
         one mark only while exactly one is.
@@ -64,6 +64,7 @@ class MainWindowCorrectionMarkersTransformMixin:
         for command in self._selection_commands_on_bar:
             model.set_enabled(command.item.key, len(marks) == 1 if command.for_one_mark else bool(marks))
         model.set_ticked(SYNC_COMMAND, len(marks) == 1 and bool(marks[0].sync_group_id))
+        self._refresh_font_slot()
         self._tool_bar.refresh()
         self._refresh_text_paper_box()
 
@@ -152,7 +153,7 @@ class MainWindowCorrectionMarkersTransformMixin:
         return annotation is not None and self._add_marks([annotation], "Markierung gesetzt")
 
     def _new_annotation_at(self, canvas_x: float, canvas_y: float, kind: MarkKind, content: str) -> PdfAnnotation | None:
-        """A new mark for a canvas position in the current colour and size, not yet part of the exam; ``None`` beside every region.
+        """A new mark for a canvas position that looks as chosen on the bar, not yet part of the exam; ``None`` beside every region.
 
         The point is clamped into the segment's crop (`clamp_into_box`): a
         click beside a narrow image (same height, but right of it) would
@@ -174,13 +175,11 @@ class MainWindowCorrectionMarkersTransformMixin:
             content,
             student_pdf=student.pdf_filename,
             page_number=segment.page_number,
-            color_hex=self._mark_color_hex,
             x=pdf_pos[0],
             y=pdf_pos[1],
             task_code=task_code or "",
             region_id=segment.region_id,
-            font_size=self._default_annotation_font_size,
-            text_paper=self._new_text_paper and kind is MarkKind.TEXT,
+            **self._new_mark_look(kind),
         )
 
     def _add_marks(self, annotations: list[PdfAnnotation], description: str, *, select: bool = True) -> bool:

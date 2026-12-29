@@ -88,7 +88,7 @@ def _score(controller, exam, student_id: str, points: float, code: str = "1A") -
 def _place(controller, exam, value: LiveValue, student_ids=("alice", "bob"), page_number: int = 1, x: float = 10.0, y: float = 10.0):
     return controller.apply_live_value_immediate(
         exam=exam, value=value, page_number=page_number, student_ids=list(student_ids),
-        color_hex="#d62828", font_size=14.0, x=x, y=y,
+        look={"color_hex": "#d62828", "font_size": 14.0}, x=x, y=y,
     )
 
 

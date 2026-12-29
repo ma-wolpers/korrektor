@@ -8,6 +8,7 @@ from test_correction_segments_tk import _add_marks, _saved_mark, correction  # n
 from tk_test_support import settle
 
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_RESULTS, CORRECTION_STEP_TASKS
+from korrektor.adapters.gui.main_window_correction_look import FONT_SLOT
 from korrektor.adapters.gui.main_window_correction_tool_bar import BAR_SIDES, bar_side
 from korrektor.core.domain.mark_colors import MARK_COLORS
 from korrektor.core.domain.mark_tools import RATING_GROUP, TOOLS
@@ -36,9 +37,10 @@ def _drawer(window, slot: str):
 
 def test_every_tool_and_colour_is_offered_exactly_once(bar):
     offered = [item.key for slot in bar._tool_bar_model.slots for item in slot.items if item.kind is ToolKind.CHOICE]
-    assert sorted(offered) == sorted([*(tool.key for tool in TOOLS), *MARK_COLORS.values()])
+    fonts = [item.key for item in bar._tool_bar_model.slot(FONT_SLOT).items]
+    assert sorted(offered) == sorted([*(tool.key for tool in TOOLS), *MARK_COLORS.values(), *fonts])
     for slot in bar._tool_bar_model.slots:  # and every one of them has a picture
-        if slot.has_drawer:
+        if slot.has_drawer and slot.key != FONT_SLOT:  # the sizes there are numbers
             body = _drawer(bar, slot.key)
             assert all(str(body.tile(item.key).cget("image")) for item in slot.items)
     bar._tool_bar.close_drawer()
@@ -97,12 +99,12 @@ def test_schritt_2_offers_no_tools_and_schritt_1_has_them_back(bar):
     bar._tool_bar_model.pin("arrows")
     bar._switch_correction_step(CORRECTION_STEP_RESULTS)
     settle(bar)
-    assert [slot.key for slot in bar._tool_bar_model.slots] == ["select", "color", "undo", "redo"] and bar._tool_bar._drawers.pinned is None
+    assert [slot.key for slot in bar._tool_bar_model.slots] == ["select", "color", "font", "undo", "redo"] and bar._tool_bar._drawers.pinned is None
     bar._tool_bar.tile("select").invoke()  # no tool there, and no command by accident
     assert bar._tool_bar.open_drawer_slot == "select" and "select" not in {item.key for item in bar._tool_bar_model.slot("select").items}
     bar._switch_correction_step(CORRECTION_STEP_TASKS)
     settle(bar)
-    assert len(bar._tool_bar_model.slots) == 15 and bar._tool_bar_model.is_marked(bar._correction_tool.key) and bar._tool_bar._drawers.pinned is not None
+    assert len(bar._tool_bar_model.slots) == 16 and bar._tool_bar_model.is_marked(bar._correction_tool.key) and bar._tool_bar._drawers.pinned is not None
 
 
 @pytest.mark.parametrize("side", BAR_SIDES.values())

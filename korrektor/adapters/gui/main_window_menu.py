@@ -315,6 +315,7 @@ class MainWindowMenuMixin:
 
         requested_size = payload.get("default_annotation_pdf_font_size", self._default_annotation_font_size)
         self._default_annotation_font_size = clamp_mark_size(requested_size)
+        self._refresh_selection_commands()  # the bar shows the size
         self._scan_rotation_step_deg = clamp_scan_rotation_step(
             payload.get("scan_rotation_step_deg", self._scan_rotation_step_deg)
         )

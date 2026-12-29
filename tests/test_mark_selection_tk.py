@@ -6,7 +6,7 @@ import pytest
 from correction_mouse import ALT, CTRL, SHIFT, Mouse
 from test_correction_segments_tk import _add_marks, _saved_mark, correction  # noqa: F401  (fixture)
 
-from korrektor.adapters.gui.main_window_correction_markers import MainWindowCorrectionMarkersMixin
+from korrektor.adapters.gui.main_window_correction_look import MainWindowCorrectionLookMixin
 from korrektor.core.domain.mark_geometry import BoxExtent
 from korrektor.core.domain.mark_transform import flipped_horizontally, rotated
 from korrektor.core.domain.models import PdfAnnotation
@@ -170,7 +170,7 @@ def test_commands_change_all_of_them_in_one_step(three):
     three._reorient_selected_correction_annotation(flipped_horizontally, mirrors=True)
     assert [_saved_mark(three, name).mirrored for name in "abth"] == [True, False, False, True]
     assert "Texte nicht" in three._status_var.get()
-    MainWindowCorrectionMarkersMixin._choose_mark_color(three, "#1d4ed8")
+    MainWindowCorrectionLookMixin._choose_mark_color(three, "#1d4ed8")
     assert [_saved_mark(three, name).color_hex for name in "abth"] == ["#1d4ed8", "#d62828", "#1d4ed8", "#1d4ed8"]
     assert _steps(three) == 4
     assert three._delete_selected_correction_annotation() and [mark.annotation_id for mark in three._current_exam.pdf_annotations] == ["b", "c"]

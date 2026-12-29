@@ -31,6 +31,13 @@ def mark_picture_png(content: str | InkPath, color_hex: str) -> bytes:
     return _png(image)
 
 
+def letters_png(letters: str, font: str, color_hex: str) -> bytes:
+    """Some letters in a font of ``TEXT_FONTS`` and this colour, shrunk to fit ``PICTURE_BOX_PX``."""
+    image = render_mark_image(MarkStyle(MarkKind.TEXT.value, letters, color_hex, _FONT_PT, text_font=font), 2.0)
+    image.thumbnail(PICTURE_BOX_PX)
+    return _png(image)
+
+
 def swatch_png(color_hex: str) -> bytes:
     """A round spot of this colour, with smooth edges."""
     size = _SWATCH_PX * _SMOOTH

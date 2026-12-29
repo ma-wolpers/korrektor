@@ -74,6 +74,7 @@ class TestGoldenBytes:
                 "exam_index_dir": str(index.resolve()),
                 "default_annotation_color": "#d62828",
                 "default_annotation_pdf_font_size": 14.0,
+                "default_annotation_text_font": "",
                 "scan_rotation_step_deg": 2.0,
                 "scan_shift_step_cm": 0.5,
                 "appearance": {"text_font_family": "Consolas", "text_font_size": 11},

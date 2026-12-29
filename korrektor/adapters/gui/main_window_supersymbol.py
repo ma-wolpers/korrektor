@@ -187,8 +187,7 @@ class MainWindowSupersymbolMixin(MainWindowSupersymbolScopeMixin, MainWindowSupe
             page_number=template.page_number,
             matched_student_ids=self._supersymbol_matched_student_ids,
             content=tool.content,
-            color_hex=self._mark_color_hex,
-            font_size=self._default_annotation_font_size,
+            **self._new_mark_look(MarkKind.SYMBOL),
             x=pdf_pos[0],
             y=pdf_pos[1],
         )

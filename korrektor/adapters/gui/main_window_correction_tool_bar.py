@@ -15,6 +15,7 @@ import base64
 from collections.abc import Callable
 
 from korrektor.adapters.gui.main_window_correction_history import PINNED_ROWS, UNDO_SLOT
+from korrektor.adapters.gui.main_window_correction_look import FONT_SLOT
 from korrektor.adapters.gui.main_window_correction_text_edit import one_line
 from korrektor.adapters.gui.mark_pictures import mark_picture_png, swatch_png
 from korrektor.adapters.gui.tool_bar_command import ToolBarCommand
@@ -115,7 +116,9 @@ class MainWindowCorrectionToolBarMixin:
             "correction_bar_pinned": stored.correction_bar_pinned, "correction_bar_last_used": stored.correction_bar_last_used
         }
         self._selection_commands_on_bar = self._selection_commands()
-        self._tool_bar_commands = {command.item.key: command for command in (*self._selection_commands_on_bar, *self._history_commands())}
+        self._tool_bar_commands = {
+            command.item.key: command for command in (*self._selection_commands_on_bar, *self._font_commands(), *self._history_commands())
+        }
         self._tool_bar_model = ToolBarModel(
             self._tool_bar_slots(with_tools=True),
             ToolBarMemory({slot: str(item) for slot, item in stored.correction_bar_last_used.items()}, stored.correction_bar_pinned),
@@ -123,6 +126,7 @@ class MainWindowCorrectionToolBarMixin:
         self._tool_bar_model.set_hidden((PASTE_SLOT,))
         self._tool_bar_model.select(self._correction_tool.key)
         self._tool_bar_model.select(self._mark_color_hex)
+        self._refresh_font_slot()
         self._tool_bar_pin_area = widgets.Frame(parent, style="Surface.TFrame")
         self._tool_bar = ToolBar(
             parent,
@@ -174,7 +178,8 @@ class MainWindowCorrectionToolBarMixin:
     def _tool_bar_slots(self, *, with_tools: bool) -> tuple[ToolSlot, ...]:
         """Every place on the bar, from top to bottom; without tools those of the signs are there as well, but `_show_tools_on_bar` hides them."""
         paste = ToolSlot(PASTE_SLOT, "Einfügen", own_content=True)
-        return (*_rating_slots(), _select_slot(self._selection_commands_on_bar, with_tool=with_tools), *_group_slots(), _color_slot(), *self._history_slots(), paste)
+        select = _select_slot(self._selection_commands_on_bar, with_tool=with_tools)
+        return (*_rating_slots(), select, *_group_slots(), _color_slot(), self._font_slot(), *self._history_slots(), paste)
 
     def _show_tools_on_bar(self, shown: bool) -> None:
         """Offer the tools (Schritt 1) or hide them (Schritt 2: a click inserts a value there); everything else stays."""
@@ -189,7 +194,10 @@ class MainWindowCorrectionToolBarMixin:
     def _tool_bar_face(self, key: str) -> TileFace:
         """The picture of an item or slot: signs in the current colour, colours as a spot."""
         if key in self._tool_bar_commands:
-            return self._tool_bar_commands[key].face
+            face = self._tool_bar_commands[key].face
+            return face() if callable(face) else face
+        if key == FONT_SLOT:
+            return self._font_slot_face()
         if key == SELECT_TOOL.key:  # also the key of its place
             return TileFace(icon="pointer")
         color = self._mark_color_hex
@@ -208,9 +216,11 @@ class MainWindowCorrectionToolBarMixin:
         return TileFace(image=photo)
 
     def _fill_tool_bar_drawer(self, slot_key: str, area: widgets.Frame, _pinned: bool) -> None:
-        """What a drawer holds besides its tiles: the last steps; what is selected; for texts the ready ones and whether they lie on a light background."""
+        """What a drawer holds besides its tiles: the last steps; what is selected; a field for the size; for texts the ready ones and whether they lie on a light background."""
         if slot_key == UNDO_SLOT:
             self._fill_history_drawer(area)
+        if slot_key == FONT_SLOT:
+            self._fill_font_drawer(area)
         if slot_key == SELECT_SLOT:
             info = widgets.Label(area, textvariable=self._correction_sync_info_var, style="Muted.TLabel")
             info.pack(anchor=ui.W, padx=4, pady=2)

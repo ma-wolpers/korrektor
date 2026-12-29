@@ -203,12 +203,12 @@ def test_orientation_of_a_sync_group_incl_detached_member_is_one_undo_step(tmp_p
     assert _orientations(controller) == {(135.0, True)}
 
 
-def test_recolor_annotations_immediate_is_undoable(tmp_path: Path) -> None:
+def test_restyle_annotations_immediate_is_undoable(tmp_path: Path) -> None:
     controller, exam = _setup(tmp_path)
     exam.pdf_annotations = [_annotation(color_hex="#d62828")]
     controller._deps.exam_repository.save_exam(exam)
 
-    updated = controller.recolor_annotations_immediate(exam=exam, annotation_ids=["ann-1"], color_hex="#2a9d8f")
+    updated = controller.restyle_annotations_immediate(exam=exam, annotation_ids=["ann-1"], look={"color_hex": "#2a9d8f"}, description="Farbe")
     assert updated is not None
     assert updated.pdf_annotations[0].color_hex == "#2a9d8f"
 
@@ -305,7 +305,7 @@ def test_detach_annotation_from_sync_immediate_leaves_other_members_synced(tmp_p
     assert by_id["ann-2"].sync_group_id == "sg-1"
 
     # A style change now only reaches the still-synced member.
-    updated = controller.recolor_annotations_immediate(exam=updated, annotation_ids=["ann-2"], color_hex="#2a9d8f")
+    updated = controller.restyle_annotations_immediate(exam=updated, annotation_ids=["ann-2"], look={"color_hex": "#2a9d8f"}, description="Farbe")
     assert updated is not None
     by_id = {a.annotation_id: a for a in updated.pdf_annotations}
     assert by_id["ann-2"].color_hex == "#2a9d8f"
@@ -380,7 +380,7 @@ def test_several_marks_change_with_their_groups_in_one_step(tmp_path: Path) -> N
 
     exam = controller.resize_annotations_immediate(exam=exam, annotation_ids=chosen, delta=4.0)
     assert [mark.font_size for mark in exam.pdf_annotations] == [24.0, 24.0, 96.0, 30.0]  # each from its own size, within the limits
-    exam = controller.recolor_annotations_immediate(exam=exam, annotation_ids=chosen, color_hex="#2a9d8f")
+    exam = controller.restyle_annotations_immediate(exam=exam, annotation_ids=chosen, look={"color_hex": "#2a9d8f"}, description="Farbe")
     assert [mark.color_hex == "#2a9d8f" for mark in exam.pdf_annotations] == [True, True, True, False]
     exam = controller.delete_annotations_immediate(exam=exam, annotation_ids=chosen, with_groups=True)
     assert [mark.annotation_id for mark in exam.pdf_annotations] == ["ann-4"]
@@ -409,7 +409,7 @@ def test_every_change_is_taken_back_if_saving_fails(tmp_path: Path) -> None:
     attempts = [
         lambda: controller.place_annotations_immediate(exam=exam, annotations=[_annotation(annotation_id="ann-9")]),
         lambda: controller.delete_annotations_immediate(exam=exam, **ids, with_groups=True),
-        lambda: controller.recolor_annotations_immediate(exam=exam, **ids, color_hex="#2a9d8f"),
+        lambda: controller.restyle_annotations_immediate(exam=exam, **ids, look={"color_hex": "#2a9d8f"}, description="Farbe"),
         lambda: controller.reorient_annotations_immediate(exam=exam, **ids, change=lambda _old: Orientation(45.0, True)),
         lambda: controller.set_annotation_text_immediate(exam=exam, annotation_id="ann-1", text="neu", shift=(1.0, 1.0), box=(0, 0, 500, 500)),
         lambda: controller.enable_annotation_sync_immediate(exam=exam, annotation_id="ann-3", other_student_pdfs=["Bob.pdf"]),

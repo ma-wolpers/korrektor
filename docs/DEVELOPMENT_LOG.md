@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Feld „Schrift“ in der Werkzeugleiste (2026-12-29, Schritt 16b).** Neues Mixin `main_window_correction_look.py` für alles, was das Aussehen betrifft; Farbe und „Heller Hintergrund“ sind dorthin umgezogen.
+  - Statt je Eigenschaft eine Controllermethode gibt es eine: `restyle_annotations_immediate(look, description)` ersetzt `recolor_…` und `paper_…`. `apply_live_value_immediate` nimmt ebenso `look` statt Farbe, Größe und Hintergrund einzeln. Was eine neue Markierung bekommt, steht einmal in `_new_mark_look`.
+  - Wer wählt, was die Auswahl schon hat, bekommt keinen leeren Undo-Schritt mehr.
+  - `ToolBarCommand.face` darf eine Funktion sein, weil die Schriftproben die Farbe der Markierungen haben.
+  - Das Zahlenfeld nimmt nur Enter; eine Zahl außerhalb von 8 bis 96 wird mit Grund abgelehnt, nicht still begrenzt. Escape verwirft.
 - **Texte in acht Schriften zeichnen (2026-12-29, Schritt 16a).** Auswählen lässt sich die Schrift erst mit dem nächsten Schritt.
   - Katalog `text_fonts.TEXT_FONTS`, Dateien in `mark_fonts.text_font`. Am Probebild entschieden: alle neuen Schriften fett, Ink Free (hat kein Fett) mit einer Linie von 0,035 em um die Buchstaben. Dünnes Rot geht über Handschrift unter.
   - Altfund: Ein eingetipptes „✓“ kam als Kästchen mit Flugzeug heraus, weil matplotlib je Text nur eine Schrift bekam. Jetzt bekommt es eine Kette (`font_properties`), jedes Zeichen kommt aus der ersten Schrift, die es hat. Neben einer Formel kennt matplotlib keine Kette, dort wird ein fehlendes Zeichen selbst zur Formel (`_lacking_as_formulas`). Die Schriften sind unter eigenen Namen angemeldet, sonst wählt matplotlib nach Fettgrad eine andere Datei derselben Familie.

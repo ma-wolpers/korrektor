@@ -7,6 +7,7 @@ from bw_gui.files import AppPaths, atomic_write_json, ensure_dir, query, read_js
 
 from korrektor.core.domain.mark_colors import DEFAULT_MARK_COLOR, normalized_mark_color
 from korrektor.core.domain.mark_transform import DEFAULT_MARK_SIZE_PT, clamp_mark_size
+from korrektor.core.domain.text_fonts import STANDARD_TEXT_FONT, offered_text_font
 
 
 @dataclass(slots=True, frozen=True)
@@ -14,6 +15,7 @@ class AppRuntimeSettings:
     exam_index_dir: Path
     default_annotation_color: str = DEFAULT_MARK_COLOR
     default_annotation_pdf_font_size: float = DEFAULT_MARK_SIZE_PT
+    default_annotation_text_font: str = STANDARD_TEXT_FONT
     # Scan-Werkstatt: Strg+←/→ step in degrees (product decision: default 2.0, allowed 0.1-45).
     scan_rotation_step_deg: float = 2.0
     # Scan-Werkstatt: Strg+Shift+Pfeile step in cm (product decision: default 0.5, allowed 0.1-5).
@@ -169,6 +171,7 @@ class JsonAppSettingsRepository:
             exam_index_dir=exam_index_dir,
             default_annotation_color=normalized_mark_color(raw.get("default_annotation_color")),
             default_annotation_pdf_font_size=clamp_mark_size(raw.get("default_annotation_pdf_font_size")),
+            default_annotation_text_font=offered_text_font(raw.get("default_annotation_text_font")),
             scan_rotation_step_deg=clamp_scan_rotation_step(raw.get("scan_rotation_step_deg", 2.0)),
             scan_shift_step_cm=clamp_scan_shift_step(raw.get("scan_shift_step_cm", 0.5)),
             appearance=raw_appearance(raw.get("appearance"), raw),
@@ -194,6 +197,7 @@ class JsonAppSettingsRepository:
             "exam_index_dir": str(normalized),
             "default_annotation_color": normalized_mark_color(settings.default_annotation_color),
             "default_annotation_pdf_font_size": clamp_mark_size(settings.default_annotation_pdf_font_size),
+            "default_annotation_text_font": offered_text_font(settings.default_annotation_text_font),
             "scan_rotation_step_deg": clamp_scan_rotation_step(settings.scan_rotation_step_deg),
             "scan_shift_step_cm": clamp_scan_shift_step(settings.scan_shift_step_cm),
             "appearance": raw_appearance(settings.appearance),

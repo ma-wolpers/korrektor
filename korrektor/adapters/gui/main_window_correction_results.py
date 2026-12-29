@@ -16,6 +16,7 @@ from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_RESULTS
 from korrektor.adapters.gui.main_window_constants import RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
 from korrektor.core.domain.annotation_move import clamp_into_box
+from korrektor.core.domain.mark_kinds import MarkKind
 from korrektor.core.domain.model_students import LIVE_GRADE, LIVE_POINTS, LiveValue
 
 from bw_gui.runtime import on_combobox_select, ui, widgets
@@ -114,11 +115,9 @@ class MainWindowCorrectionResultsMixin:
             value=value,
             page_number=segment.page_number,
             student_ids=[student.student_id for student in targets],
-            color_hex=self._mark_color_hex,
-            font_size=self._default_annotation_font_size,
+            look=self._new_mark_look(MarkKind.TEXT),
             x=x,
             y=y,
-            text_paper=self._new_text_paper,
         )
         if updated is None:
             return False

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Schriftart und Größe in der Werkzeugleiste.** Das neue Feld „Aa 14“ zeigt die Größe und öffnet acht Schriftarten, die üblichen Größen und ein Feld für jede andere.
+  - Was du wählst, gilt für alles Neue und für die ausgewählten Markierungen, wie bei der Farbe. Die Schriftart gilt nur für Texte.
+  - Beides bleibt für den nächsten Start erhalten. Die Größe ist dieselbe wie „Standardgröße Markierungen“ in den Einstellungen.
+  - Klausuren aus dieser Version lassen sich mit einem älteren Korrektor nicht mehr öffnen. Aktualisiere beide Rechner.
 - **Zeichen wie ✓ oder ∈ in einem getippten Text erscheinen jetzt richtig.** Bisher stand dort ein Kästchen mit einem fremden Symbol. Eine schon geschriebene PDF wird erst neu geschrieben, wenn du an ihren Markierungen etwas änderst.
 - **Alle Tastenkürzel im Menü „Hilfe → Tastenkürzel“**, getrennt nach Überall, Scan-Werkstatt, Zuschnitt, Korrektur und den Werkzeugen der Korrektur.
 - **Korrektur: Enter = fertig und weiter.** Enter speichert die Punkte, markiert die Person als fertig und zeigt die nächste, die noch nicht fertig ist. Bisher waren das drei Tasten.

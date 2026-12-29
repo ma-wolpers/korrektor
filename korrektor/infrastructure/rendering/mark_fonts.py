@@ -99,6 +99,11 @@ def _text_font_file(key: str) -> str | None:
     return None if name is None else _existing(_WINDOWS_FONTS / name)
 
 
+def has_text_font(key: str) -> bool:
+    """Whether this computer has the font with this key."""
+    return _text_font_file(key) is not None
+
+
 @lru_cache(maxsize=None)
 def text_font(key: str) -> TextFont:
     """The font with this key, or the standard one if it is missing here (loads matplotlib for the last resort)."""
@@ -110,7 +115,7 @@ def text_font(key: str) -> TextFont:
 def missing_text_fonts(marks: Iterable[PdfAnnotation]) -> list[str]:
     """Names of the fonts these marks ask for and this computer does not have, each once."""
     keys = dict.fromkeys(mark.text_font for mark in marks if mark.annotation_type == MarkKind.TEXT)
-    return [text_font_name(key) for key in keys if _text_font_file(key) is None]
+    return [text_font_name(key) for key in keys if not has_text_font(key)]
 
 
 @lru_cache(maxsize=None)
