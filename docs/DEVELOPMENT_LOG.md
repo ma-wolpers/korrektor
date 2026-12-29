@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **Texte mit hellem Hintergrund haben wieder genau ihre Farbe (2026-12-29).** Seit „Kein dunkler Saum mehr“ war `test_the_text_stays_as_it_is…` rot: `_in_one_colour` galt nur ohne Hintergrund, die Buchstaben auf dem Papier behielten die beim Verkleinern leicht verschobene Farbe (219 statt 214). Jetzt wird die Farbe vereinheitlicht, bevor das Papier darunterkommt. `STAMP_FORMAT_VERSION` bleibt: Der Unterschied ist nicht zu sehen und keinen neuen Durchlauf aller PDFs wert. Kein CHANGELOG-Eintrag.
 - **Einzelne Originalseiten und ganze Abgaben zurückholen (2026-12-29, Nutzerwunsch).** Neu: `scan_originals_window.py`, `scan_workshop_session_pages.py` (Lücken und zurückgeholte Seiten, aus `scan_workshop_session.py` herausgezogen), `restore_points.saved_versions`, `PageSource`.
   - Verworfen: die Seite wie beim Nachscan sofort in die PDF zu schreiben. Offene Änderungen aller Personen hätten dann vorher übernommen oder verworfen werden müssen. Als offene Änderung gelten Strg+Z, „Verwerfen“, Umsortieren und die eine Bestätigung ohne eigenen Code.
   - `PdfPagePlan.added_places`: Ohne die Unterscheidung „ersetzt“/„gelöscht“ hätte das Zurücksetzen bei einer Klausur mit einer Person gemeldet, die Seite mit dem gemeinsamen Bereich würde bei allen gelöscht.

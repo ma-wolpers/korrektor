@@ -425,7 +425,7 @@ def _transformed_png(style: MarkStyle, px_per_pt: float) -> tuple[bytes, tuple[i
     if style.mirrored:
         image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     if style.text_paper:
-        image = _on_paper(image)
+        image = _on_paper(_in_one_colour(image, _paint(style)))  # first the colour: scaling makes it uneven
     unturned = image.size
     image = rotate_ccw(image, wrap_rotation_deg(style.rotation_deg))
     image = _with_light_corners(image) if style.text_paper else _in_one_colour(image, _paint(style))
