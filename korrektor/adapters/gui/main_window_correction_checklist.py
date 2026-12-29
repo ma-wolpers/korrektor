@@ -88,7 +88,7 @@ class MainWindowCorrectionChecklistMixin:
     def _on_scoring_mode_switched(self, requested: bool) -> None:
         """Switch "Abhakeliste": save the open fields, store the mode (one undo step), redraw form and horizon.
 
-        Points and comment are committed first (`_commit_points_if_possible`),
+        Points and note are committed first (`_commit_points_if_possible`),
         because the redraw reloads both from storage. The mode switch itself
         lives in the horizon's title row and is not rebuilt by the redraw.
         """

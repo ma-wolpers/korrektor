@@ -81,7 +81,6 @@ class MainWindowBase(BwBaseWindow):
         self._reading_commit_guard = CommitGuard()
         self._points_commit_guard = CommitGuard()
         self._correction_score_guard = CommitGuard()
-        self._correction_comment_guard = CommitGuard()
 
         self._detail_exam_file: Path | None = None
         self._current_exam: ExamProject | None = None
@@ -149,7 +148,6 @@ class MainWindowBase(BwBaseWindow):
         self._correction_task_items: list[tuple[str, float]] = []
         self._correction_task_code: str | None = None
         self._correction_zoom_percent = 100
-        self._correction_comment_entry: widgets.Entry | None = None
         self._correction_tool: Tool = TOOL_BY_KEY[DEFAULT_SYMBOL_KEY]
         self._supersymbol_filter_active = False
         self._supersymbol_matched_student_ids: list[str] = []
@@ -286,7 +284,6 @@ class MainWindowBase(BwBaseWindow):
         self._extra_all_pages_var = ui.BooleanVar(value=False)
         self._correction_zoom_info_var = ui.StringVar(value=zoom_text(self._correction_zoom_percent))
         self._reading_zoom_info_var = ui.StringVar(value=zoom_text(self._reading_zoom_percent))
-        self._correction_comment_var = ui.StringVar(value="")
         self._mark_color_hex = offered_mark_color(self._default_annotation_color_hex)
         self._new_text_paper = False
         self._text_paper_var = ui.BooleanVar(value=False)

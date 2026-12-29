@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from korrektor.adapters.gui.local_keys import ENTER, ESCAPE, bind_widget_keys
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_GRADE
+from korrektor.adapters.gui.task_note_editor import TaskNoteEditor
 from korrektor.core.domain.blattwerk_catalog import parse_points_text, points_text
+from korrektor.core.domain.task_notes import TaskNote
 
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import on_focus_change, ui, widgets
@@ -18,8 +20,8 @@ def typed_points(stored: str) -> str:
 
 
 class MainWindowCorrectionFormMixin:
-    def _build_correction_view_form_points_comment(self) -> None:
-        """Module "Bewerten": points with their maximum, the expectation horizon, the comment (the Fertig row follows)."""
+    def _build_correction_view_form_points(self) -> None:
+        """Module "Bewerten": points with their maximum, the expectation horizon, the note on the task (the Fertig row stands above it)."""
         correction_form = widgets.Frame(self._correction_module(MODULE_GRADE), style="Surface.TFrame")
         correction_form.pack(fill=ui.X)
         correction_form.columnconfigure(1, weight=1)
@@ -50,22 +52,10 @@ class MainWindowCorrectionFormMixin:
 
         self._build_correction_expectations(correction_form)  # row 1: directly below the points field
 
-        widgets.Label(correction_form, text="Kommentar", style="Muted.TLabel").grid(
-            row=2,
-            column=0,
-            sticky=ui.W,
-            padx=(0, 6),
-            pady=4,
+        self._correction_note = TaskNoteEditor(
+            correction_form, store=self._store_task_note, leave=lambda: self.root.focus_set(), hover_help=self._attach_hover_help
         )
-        self._correction_comment_entry = widgets.Entry(correction_form, textvariable=self._correction_comment_var)
-        self._correction_comment_entry.grid(row=2, column=1, columnspan=2, sticky=ui.EW, pady=4)
-        self._attach_hover_help(self._correction_comment_entry, label="Private Notiz, erscheint nicht in der PDF. Text auf der Seite: Werkzeug „Text schreiben“")
-        on_focus_change(self._correction_comment_entry, on_lost=self._on_correction_comment_focus_out)
-        bind_widget_keys(
-            self._correction_comment_entry,
-            ((ENTER, "correction.comment.commit", self._on_correction_comment_commit),
-             (ESCAPE, "correction.comment.escape", self._on_correction_comment_escape)),
-        )
+        self._correction_note.frame.grid(row=3, column=0, columnspan=3, sticky=ui.EW, pady=(10, 0))  # row 2: "Fertig"
 
         self._correction_form_frame = correction_form
 
@@ -127,36 +117,20 @@ class MainWindowCorrectionFormMixin:
         self._refresh_correction_completion_controls()
         return saved
 
-    def _save_current_correction_comment(self) -> bool:
-        """Save the comment field for the current person and task (Schritt 1 only).
+    def _show_task_note(self) -> None:
+        """Show the note on the current task."""
+        code, _max_points = self._selected_correction_task()
+        notes = self._current_exam.task_notes if self._current_exam is not None else {}
+        self._correction_note.show(code, notes.get(code or "", TaskNote()))
 
-        Not re-entrant and with the same return contract as
-        `_save_current_correction_score` (`CommitGuard`).
-        """
-        return self._correction_comment_guard.run(self._save_current_correction_comment_once)
-
-    def _save_current_correction_comment_once(self) -> bool:
-        """One attempt of `_save_current_correction_comment` (``False`` only if rejected)."""
-        if not self._correction_mode_active or self._controller is None or self._current_exam is None:
+    def _store_task_note(self, code: str, note: TaskNote) -> bool:
+        """Store the note on a task, for the field here and the one in the evaluation; ``False`` if that failed."""
+        if self._controller is None or self._current_exam is None:
             return True
-        if self._correction_in_results_step():
-            return True
-        student = self._current_correction_student()
-        if student is None:
-            return True
-        task_code, _max_points = self._selected_correction_task()
-        if task_code is None:
-            return True
-        updated = self._controller.set_task_comment_immediate(
-            exam=self._current_exam,
-            student_id=student.student_id,
-            task_code=task_code,
-            comment_text=self._correction_comment_var.get(),
-        )
+        updated = self._controller.set_task_note_immediate(exam=self._current_exam, task_code=code, note=note)
         if updated is None:
             return False
         self._current_exam = updated
-        self._apply_detail_labels(updated)
         return True
 
     def _on_correction_points_focus_out(self, _event: object) -> None:
@@ -176,15 +150,3 @@ class MainWindowCorrectionFormMixin:
         """
         if self._save_current_correction_score():
             self.root.focus_set()
-
-    def _on_correction_comment_focus_out(self, _event: object) -> None:
-        """Save the comment field when it loses focus."""
-        self._save_current_correction_comment()
-
-    def _on_correction_comment_commit(self, _event: object) -> EventResult:
-        """Enter/Escape in the comment field: save, leave the field unless the comment was rejected."""
-        if self._save_current_correction_comment():
-            self.root.focus_set()
-        return EventResult.HANDLED
-
-    _on_correction_comment_escape = _on_correction_comment_commit

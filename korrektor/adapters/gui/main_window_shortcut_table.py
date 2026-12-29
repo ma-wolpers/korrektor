@@ -64,7 +64,7 @@ class MainWindowShortcutTableMixin:
           explains=(KeyHelp(SCAN_WORKSHOP, group="move"), KeyHelp(CORRECTION, group="main_task")),
           intent=UiIntent.DETAIL_NAVIGATE_CTRL_DOWN, modes=_DETAIL, allow_when_text_input=True)
         # Symbol letters, digits -> points field, Space ("Fertig") and Ctrl+Space ("alle fertig"):
-        # never in the comment field (see `main_window_correction_keys.py`).
+        # never in the note on the task (see `main_window_correction_keys.py`).
         self._register_correction_hotkeys(b)
         b(_k("Ctrl+E"), self._on_ctrl_e_key, binding_id="global.export",
           explains=KeyHelp(EVERYWHERE, "Punkte exportieren"),

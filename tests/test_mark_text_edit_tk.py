@@ -222,9 +222,10 @@ def test_entf_and_arrows_belong_to_the_field_while_typing(correction):
     _add_marks(window, _text())
     window._mark_selection.select("t")
     window._render_correction_annotations()
-    window._correction_comment_entry.focus_force()
+    note = window._correction_note.field.text
+    note.focus_force()
     window.update()
-    if window.root.focus_get() is not window._correction_comment_entry:
+    if window.root.focus_get() is not note:
         pytest.skip("Fenster bekommt keinen Fokus")
     window._on_delete_region_key(None)
     assert window._annotation_by_id("t") is not None

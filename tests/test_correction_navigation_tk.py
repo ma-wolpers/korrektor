@@ -15,13 +15,10 @@ def _pick(dropdown, key) -> None:
 
 
 def _saved(window, student_id: str, code: str) -> tuple[str | None, str | None]:
-    """``(points, comment)`` stored for ``student_id``/``code``."""
+    """``(points, note)`` stored for ``student_id`` and ``code``; the note belongs to the task alone."""
     exam = window._current_exam
-    controller = window._controller
-    return (
-        controller.load_saved_points(exam=exam, student_id=student_id, task_code=code),
-        controller.load_saved_comment(exam=exam, student_id=student_id, task_code=code),
-    )
+    note = exam.task_notes.get(code)
+    return window._controller.load_saved_points(exam=exam, student_id=student_id, task_code=code), note.text if note else None
 
 
 def test_dropdowns_show_start_state(correction):
@@ -36,7 +33,7 @@ def test_task_pick_saves_old_task_and_leaves_new_task_untouched(correction):
     """Regression: the pick used to save the old task's points onto the newly picked task."""
     window = correction
     window._correction_points_var.set("1,5")
-    window._correction_comment_var.set("gut")
+    window._correction_note.field.set("gut")
     _pick(window._correction_task_dropdown, "1B")
 
     assert window._selected_correction_task()[0] == "1B"
@@ -46,19 +43,19 @@ def test_task_pick_saves_old_task_and_leaves_new_task_untouched(correction):
 
     _pick(window._correction_task_dropdown, "1A")
     assert window._correction_points_var.get() == "1,5"
-    assert window._correction_comment_var.get() == "gut"
+    assert window._correction_note.field.get() == "gut"
 
 
-def test_person_pick_saves_old_person_and_loads_new(correction):
+def test_person_pick_saves_old_person_and_the_note_on_the_task_stays(correction):
     window = correction
     window._correction_points_var.set("2")
-    window._correction_comment_var.set("Anna-Kommentar")
+    window._correction_note.field.set("Vorzeichen üben")
     _pick(window._correction_student_dropdown, "ben")
 
     assert window._current_correction_student().student_id == "ben"
-    assert _saved(window, "anna", "1A")[1] == "Anna-Kommentar"
+    assert _saved(window, "anna", "1A") == ("2.00", "Vorzeichen üben")
     assert _saved(window, "ben", "1A")[0] in (None, "")
-    assert window._correction_comment_var.get() == ""
+    assert window._correction_note.field.get() == "Vorzeichen üben"
     assert window._correction_student_dropdown.widget.get() == "Ben (2/2)"
 
 
@@ -97,7 +94,7 @@ def test_rename_during_correction_updates_person_labels(correction):
 @pytest.mark.parametrize("delta", [1, -1])
 def test_main_task_jump_saves_before_switching(correction, delta):
     window = correction
-    window._correction_comment_var.set("vor Sprung")
+    window._correction_note.field.set("vor Sprung")
     window._cycle_correction_main_task(delta)
     assert window._selected_correction_task()[0] == "2A"
     assert _saved(window, "anna", "1A")[1] == "vor Sprung"

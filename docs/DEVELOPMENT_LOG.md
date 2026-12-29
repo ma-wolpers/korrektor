@@ -1,6 +1,10 @@
 # Development Log
 
 ## [Unreleased]
+- **Feld „Zur ganzen Aufgabe“ ersetzt „Kommentar“ (2026-12-29, Schritt 18).** Das alte Feld schrieb eine Notiz je Person und Aufgabe, die nirgends wieder erschien.
+  - `TaskNoteEditor` (`task_note_editor.py`) merkt sich, zu welcher Aufgabe sein Text gehört. Es speichert vor jedem Wechsel selbst dorthin, kein Aufrufer kann ihn der falschen Aufgabe geben. Dasselbe Feld kommt in die Auswertung.
+  - Ein Schreibweg `set_task_note_immediate`; scheitert das Speichern, bleibt die Klausur im Speicher unverändert. `set_task_comment_immediate`, `load_saved_comment` und ihr Schutz gegen doppeltes Speichern sind weg.
+  - Ein Häkchen ohne Text wird erst mit dem Text gespeichert. Enter ist dort eine neue Zeile, Strg+Enter und Escape speichern und verlassen das Feld.
 - **Alte Notizen in der Auswertung lesbar (2026-12-29, Schritt 17).** `ExamProject.task_comments` war außer im Kommentarfeld der Korrektur nirgends zu sehen. Das Feld macht im nächsten Schritt der Notiz zur ganzen Aufgabe Platz, deshalb zeigt die Personenansicht sie vorher an, nur zum Lesen und nur, wenn es welche gibt. Notizen zu gelöschten Aufgaben bleiben gespeichert, erscheinen aber nicht.
 - **Feld „Schrift“ in der Werkzeugleiste (2026-12-29, Schritt 16b).** Neues Mixin `main_window_correction_look.py` für alles, was das Aussehen betrifft; Farbe und „Heller Hintergrund“ sind dorthin umgezogen.
   - Statt je Eigenschaft eine Controllermethode gibt es eine: `restyle_annotations_immediate(look, description)` ersetzt `recolor_…` und `paper_…`. `apply_live_value_immediate` nimmt ebenso `look` statt Farbe, Größe und Hintergrund einzeln. Was eine neue Markierung bekommt, steht einmal in `_new_mark_look`.

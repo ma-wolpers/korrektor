@@ -6,7 +6,7 @@ Where each key works (the bindings themselves are declared centrally in
 * **Tool letters** (``shortcut`` of each of the `TOOLS`; ``t`` vs. Shift+``T`` are
   different keys), **digits**, **Space** ("Fertig korrigiert") and **Ctrl+Space**
   ("Aufgabe: alle als fertig markieren") fire on the canvas, the window and in the
-  points field - never in the comment field or any other text field (the app-level
+  points field - never in the note on the task or any other text field (the app-level
   bindings use ``allow_when_text_input=False``), and never while a native control
   whose own Tk binding uses that key has the focus (``applies_when``): plain Space
   stays with a focused button, switch or combobox; Ctrl+Space only with a focused
@@ -24,7 +24,7 @@ Where each key works (the bindings themselves are declared centrally in
   same as Ctrl+click on the box); Ctrl+0 stays "Zoom zurücksetzen".
 * **Enter** saves, marks as finished and goes on (`main_window_correction_go_on.py`), in the points
   field and outside of text fields.
-* **Arrow keys and Entf** belong to the text cursor in the comment field and in a text on the
+* **Arrow keys and Entf** belong to the text cursor in the note on the task and in a text on the
   page (``_types_free_text``); in every other field of the correction the arrows keep
   navigating (``_arrow_keys_stay_in_field``) and Entf deletes the selected mark.
 """
@@ -86,9 +86,9 @@ class MainWindowCorrectionKeysMixin:
         return not self._correction_keys_active() or self._types_free_text()
 
     def _types_free_text(self) -> bool:
-        """True while the focus is in the comment field or in a text on the page."""
-        focus, field = self.root.focus_get(), self._mark_text_editor.field
-        return focus is self._correction_comment_entry or (field is not None and focus is field.text)
+        """True while the focus is in the note on the task or in a text on the page."""
+        field = self._mark_text_editor.field
+        return self._correction_note.has_focus() or (field is not None and self.root.focus_get() is field.text)
 
     def _on_marker_tool_key(self, tool_key: str):
         """Tool letter: make this the current tool (status line names it)."""

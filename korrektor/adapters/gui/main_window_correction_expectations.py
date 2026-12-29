@@ -89,7 +89,7 @@ def expectation_runs(expectation: Expectation) -> list[TextRun | ImageRun]:
 
 
 class MainWindowCorrectionExpectationsMixin:
-    """Builds and fills the horizon row (grid row 1 of the correction form, between points and comment)."""
+    """Builds and fills the horizon row (grid row 1 of the correction form, below the points)."""
 
     def _build_correction_expectations(self, form) -> None:
         """Create the (hidden) horizon row: title with the "Abhakeliste" switch, key hint, and a read-only doc view sized to its content."""

@@ -5,7 +5,7 @@ correction starts) and the current person is ``self._correction_cursor`` (positi
 ``self._correction_student_indices``). Both dropdowns only *show* this state
 (``NavDropdown``); every move - dropdown pick, ↑/↓, Strg+↑/↓, ←/→, ◄/► beside the person dropdown -
 runs through ``_go_to_correction_task`` or ``_go_to_correction_cursor``, which save the
-points and comment of the *current* task/person first and only then switch.
+points and note of the *current* task/person first and only then switch.
 
 Persons without the current task (`_correction_skipped_students`: page missing in the
 scan) are passed over by ←/→ and by a task change; the person dropdown still offers

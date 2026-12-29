@@ -50,7 +50,7 @@ class MainWindowCorrectionStepsMixin:
         self._switch_correction_step(target)
 
     def _switch_correction_step(self, step: str) -> None:
-        """Change to ``step``: save points/comment of Schritt 1 first, then arrange and render the new step."""
+        """Change to ``step``: save points and note of Schritt 1 first, then arrange and render the new step."""
         if not self._correction_mode_active or step == self._correction_step:
             return
         self._cancel_supersymbol_filter()
@@ -69,7 +69,7 @@ class MainWindowCorrectionStepsMixin:
     def _show_correction_step(self, step: str) -> None:
         """Arrange header dropdowns, form blocks and tools for ``step`` (no rendering, no saving).
 
-        Schritt 1 shows "Aufgabe", the modules "Bewerten" (points/comment) and
+        Schritt 1 shows "Aufgabe", the modules "Bewerten" (points, note) and
         "Supersymbol" and the tools on the bar; Schritt 2 shows "Seite" and the
         module "Ergebnisse eintragen" instead. Colours, undo and the commands
         for selected marks stay on the bar in both steps. Only module visibility changes

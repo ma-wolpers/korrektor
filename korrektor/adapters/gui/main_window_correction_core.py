@@ -139,7 +139,7 @@ class MainWindowCorrectionCoreMixin:
             self._correction_start_task_var.set(codes[0])
 
     def _on_correction_task_switched(self) -> None:
-        """A new current task: drop stale Supersymbol state, reload points/comment, re-render all its regions."""
+        """A new current task: drop stale Supersymbol state, reload points and note, re-render all its regions."""
         self._mark_selection.clear()
         self._cancel_supersymbol_filter()
         self._refresh_supersymbol_scope_choices(self._current_correction_template())
@@ -148,15 +148,15 @@ class MainWindowCorrectionCoreMixin:
         self._refresh_correction_completion_controls()
 
     def _refresh_correction_task_meta(self, *, load_saved_points: bool) -> None:
-        """Show max points and the expectation horizon of the current task and (optionally) the person's saved points and comment."""
+        """Show max points, expectation horizon and note of the current task and (optionally) the person's saved points."""
         self._refresh_correction_expectations()
+        self._show_task_note()
         self._refresh_supersymbol_criterion_choices(prefill=False)  # "Nach" follows mode, catalog, Strg+Z
         task_code, max_points = self._selected_correction_task()
         if task_code is None:
             self._correction_max_points_var.set("")
             if load_saved_points:
                 self._correction_points_var.set("")
-                self._correction_comment_var.set("")
             self._refresh_correction_completion_controls()
             return
 
@@ -167,6 +167,4 @@ class MainWindowCorrectionCoreMixin:
         if student is None:
             return
         self._show_saved_points()
-        existing_comment = self._controller.load_saved_comment(exam=self._current_exam, student_id=student.student_id, task_code=task_code)
-        self._correction_comment_var.set(existing_comment if existing_comment is not None else "")
         self._refresh_correction_completion_controls()

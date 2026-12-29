@@ -12,6 +12,7 @@ from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.score_rules import points_error
 from korrektor.core.domain.step_place import StepPlace
+from korrektor.core.domain.task_notes import TaskNote
 from korrektor.infrastructure.export_service import export_file_through_service
 from korrektor.infrastructure.repositories.csv_score_export_repository import score_export_filename
 from korrektor.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
@@ -198,68 +199,33 @@ class UiIntentControllerScoringMixin:
             return None
         return None
 
-    def load_saved_comment(self, *, exam: ExamProject, student_id: str, task_code: str) -> str | None:
-        normalized_task = task_code.strip().upper()
-        if not normalized_task:
-            return None
-        return exam.task_comments.get(student_id, {}).get(normalized_task)
+    def set_task_note_immediate(self, *, exam: ExamProject, task_code: str, note: TaskNote) -> ExamProject | None:
+        """Store the note on a whole task (a note without text removes it) as one undo step.
 
-    def set_task_comment_immediate(
-        self,
-        *,
-        exam: ExamProject,
-        student_id: str,
-        task_code: str,
-        comment_text: str,
-    ) -> ExamProject | None:
-        normalized_task = task_code.strip().upper()
-        if not normalized_task:
-            messagebox.showerror("Ungültige Eingabe", "Aufgabencode fehlt.")
+        Returns:
+            The saved exam, ``exam`` itself if nothing changed, ``None`` if the task is unknown or
+            saving failed (the user was told; ``exam`` is as before).
+        """
+        if task_code not in self._existing_task_codes(exam):
+            messagebox.showerror("Unbekannte Aufgabe", f"Aufgabe {task_code} existiert nicht.")
             return None
-
-        if student_id not in {student.student_id for student in exam.students}:
-            messagebox.showerror("Ungültige Eingabe", "Unbekannte Person für Aufgabenkommentar.")
-            return None
-
-        valid_tasks = self._existing_task_codes(exam)
-        if normalized_task not in valid_tasks:
-            messagebox.showerror("Unbekannte Aufgabe", f"Aufgabe {normalized_task} existiert nicht.")
-            return None
-
-        normalized_comment = comment_text.strip()
-        current_comment = exam.task_comments.get(student_id, {}).get(normalized_task, "")
-        if current_comment == normalized_comment:
+        earlier = exam.task_notes
+        if earlier.get(task_code, TaskNote()) == note:
             return exam
-
         before_payload = exam.to_dict()
-
-        if normalized_comment:
-            by_student = exam.task_comments.setdefault(student_id, {})
-            by_student[normalized_task] = normalized_comment
-        else:
-            by_student = exam.task_comments.get(student_id)
-            if by_student is not None and normalized_task in by_student:
-                del by_student[normalized_task]
-                if not by_student:
-                    del exam.task_comments[student_id]
-
+        exam.task_notes = {**earlier, task_code: note} if note.text else {code: old for code, old in earlier.items() if code != task_code}
         exam_file = self._save_exam_guarded(exam)
         if exam_file is None:
+            exam.task_notes = earlier
             return None
         updated = self._deps.exam_repository.load_exam(exam_file)
+        done = "Notiz zur Aufgabe " + ("gespeichert" if note.text else "entfernt")
         self._record_exam_payload_action(
-            description=f"Aufgabenkommentar {'gesetzt' if normalized_comment else 'entfernt'}",
-            exam_id=updated.exam_id,
-            before_payload=before_payload,
-            after_payload=updated.to_dict(),
-            place=StepPlace(updated.exam_id, (student_id,), (normalized_task,)),
+            description=done, exam_id=updated.exam_id, before_payload=before_payload, after_payload=updated.to_dict(),
+            place=StepPlace(updated.exam_id, (), (task_code,)),
         )
         self.refresh_exam_overview()
-        self._app.set_status(
-            f"Kommentar gespeichert: {normalized_task}"
-            if normalized_comment
-            else f"Kommentar entfernt: {normalized_task}"
-        )
+        self._app.set_status(f"{done}: {task_code}")
         return updated
 
     def export_scores_for_exam(self, *, exam: ExamProject) -> bool:

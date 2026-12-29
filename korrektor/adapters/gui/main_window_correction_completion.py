@@ -13,14 +13,14 @@ from bw_gui.widgets import FlowFrame, Switch
 
 class MainWindowCorrectionCompletionMixin:
     def _build_correction_view_form_finished_checkboxes(self) -> None:
-        """One row below the comment: "Fertig korrigiert", "Alle fertig", "3/28 fertig" and "Enter = weiter".
+        """One row above the note on the task: "Fertig korrigiert", "Alle fertig", "3/28 fertig" and "Enter = weiter".
 
         A ``FlowFrame`` wraps the row in a narrow column (side-by-side layout). Why
         "Fertig" is still disabled is no longer a permanent line but the second line
         of its tooltip (``_correction_finished_hint_var``, read when it appears).
         """
         row = FlowFrame(self._correction_form_frame, gap_x=12, style="Surface.TFrame")
-        row.grid(row=3, column=0, columnspan=3, sticky=ui.EW, pady=(6, 0))
+        row.grid(row=2, column=0, columnspan=3, sticky=ui.EW, pady=(6, 0))
         self._correction_finished_check = row.add(Switch(
             row,
             text="Fertig korrigiert",

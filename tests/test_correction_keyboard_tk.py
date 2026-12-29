@@ -55,19 +55,19 @@ def test_digit_outside_a_field_starts_a_new_points_value(correction):
     assert window._correction_points_var.get() == "2"
 
 
-def test_nothing_fires_in_the_comment_field(correction, monkeypatch):
+def test_nothing_fires_in_the_note_field(correction, monkeypatch):
     window = correction
     clicks = []
     monkeypatch.setattr(window._correction_finished_check, "invoke", lambda: clicks.append("finished"))
     monkeypatch.setattr(window._correction_finished_all_check, "invoke", lambda: clicks.append("all"))
     window._set_correction_marker_tool("check")
     window._correction_points_var.set("1")
-    comment = window._correction_comment_entry
+    note = window._correction_note.field.text
 
-    assert not _press(comment, "f")
-    assert not _press(comment, "5")
-    assert not press_key(comment, "space", char=" ")
-    assert not press_key(comment, "space", char=" ", state=CONTROL)
+    assert not _press(note, "f")
+    assert not _press(note, "5")
+    assert not press_key(note, "space", char=" ")
+    assert not press_key(note, "space", char=" ", state=CONTROL)
     assert window._correction_tool.key == "check"
     assert window._correction_points_var.get() == "1"
     assert clicks == []
@@ -166,14 +166,17 @@ def test_real_ctrl_space_with_focus_on_the_fertig_switch_toggles_only_all(correc
 
 
 @pytest.mark.parametrize("handler", ["_on_left_key", "_on_right_key", "_on_up_key", "_on_down_key", "_on_ctrl_up_key", "_on_ctrl_down_key"])
-def test_arrows_stay_in_the_comment_field_but_navigate_from_the_points_field(correction, monkeypatch, handler):
+def test_arrows_stay_in_the_note_field_but_navigate_from_the_points_field(correction, monkeypatch, handler):
     window = correction
     start = (window._correction_cursor, window._selected_correction_task()[0])
-    monkeypatch.setattr(window.root, "focus_get", lambda: window._correction_comment_entry)
+    text = window._correction_note.field.text
+    monkeypatch.setattr(window.root, "focus_get", lambda: text)
+    monkeypatch.setattr(text, "focus_get", lambda: text)
     getattr(window, handler)(None)
     assert (window._correction_cursor, window._selected_correction_task()[0]) == start
 
     monkeypatch.setattr(window.root, "focus_get", lambda: window._correction_points_entry)
+    monkeypatch.setattr(text, "focus_get", lambda: window._correction_points_entry)
     getattr(window, handler)(None)
     assert (window._correction_cursor, window._selected_correction_task()[0]) != start
 

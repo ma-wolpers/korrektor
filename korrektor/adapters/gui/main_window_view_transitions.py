@@ -103,8 +103,8 @@ class MainWindowViewTransitionsMixin:
             self._show_correction_notice("")
         if hasattr(self, "_correction_points_var"):
             self._correction_points_var.set("")
-        if hasattr(self, "_correction_comment_var"):
-            self._correction_comment_var.set("")
+        if hasattr(self, "_correction_note"):
+            self._correction_note.discard()
         if hasattr(self, "_correction_finished_var"):
             self._correction_finished_var.set(False)
         if hasattr(self, "_correction_finished_all_var"):

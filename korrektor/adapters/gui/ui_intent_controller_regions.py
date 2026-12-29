@@ -35,7 +35,7 @@ class UiIntentControllerRegionsMixin:
 
     @staticmethod
     def _existing_task_codes(exam: ExamProject) -> set[str]:
-        """Codes of the exam's tasks (comments and scores may only reference these)."""
+        """Codes of the exam's tasks (notes and scores may only reference these)."""
         return {task.code for task in exam.tasks}
 
     def _scored_codes(self, *, exam: ExamProject, codes) -> list[str]:

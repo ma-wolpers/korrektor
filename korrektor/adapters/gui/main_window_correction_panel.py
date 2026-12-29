@@ -2,8 +2,8 @@
 
 Modules (display order) and what has to be visible together:
 
-* ``grade`` "Bewerten" (primary, Schritt 1): points, expectation horizon, comment,
-  "Fertig" - the core of grading, always together.
+* ``grade`` "Bewerten" (primary, Schritt 1): points, expectation horizon,
+  "Fertig", note on the task - the core of grading, always together.
 * ``results`` "Ergebnisse eintragen" (primary, Schritt 2 only).
 * ``supersymbol`` "Supersymbol (Filter)" (Schritt 1 only, collapsed by default).
 

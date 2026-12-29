@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Feld „Zur ganzen Aufgabe“ statt „Kommentar“.** Hier notierst du, wie eine Aufgabe insgesamt lief, zum Beispiel was ihr beim nächsten Mal üben wollt.
+  - Der Text gehört zur Aufgabe und bleibt stehen, wenn du die Person wechselst. Gespeichert wird beim Verlassen des Felds.
+  - Das alte Feld für Notizen zu einer einzelnen Person entfällt. Was du dort schon geschrieben hast, steht in der Auswertung bei dieser Person.
 - **Auswertung: Notizen zu einer Person stehen jetzt in ihrer Ansicht**, unter der Tabelle „Pro Aufgabe“.
 - **Korrektur: Schriftart und Größe in der Werkzeugleiste.** Das neue Feld „Aa 14“ zeigt die Größe und öffnet acht Schriftarten, die üblichen Größen und ein Feld für jede andere.
   - Was du wählst, gilt für alles Neue und für die ausgewählten Markierungen, wie bei der Farbe. Die Schriftart gilt nur für Texte.
@@ -12,7 +15,7 @@
   - Das gilt im Punktefeld, auf der Seite und in der Abhakeliste. Ohne Punkte bleibst du stehen und die Statuszeile sagt warum.
   - Sind alle fertig, steht das in der Statuszeile. Strg+Z nimmt Punkte und „Fertig“ zusammen zurück.
   - Abschalten kannst du es mit „Enter = weiter“ neben „Fertig korrigiert“. Dann speichert Enter nur.
-- **Escape im Punktefeld oder Kommentarfeld verlässt nicht mehr die Korrektur.** Es speichert und verlässt nur das Feld.
+- **Escape im Punktefeld oder Notizfeld verlässt nicht mehr die Korrektur.** Es speichert und verlässt nur das Feld.
 - **Korrektur: Mehrere Schritte auf einmal zurücknehmen.** Lass den Mauszeiger kurz auf „Rückgängig“ in der Werkzeugleiste ruhen oder klicke rechts darauf: Dort stehen die letzten acht Schritte mit Person und Aufgabe. Ein Klick nimmt alles bis einschließlich dieses Schritts zurück. „Wiederholen“ bringt sie einzeln wieder.
 - **Korrektur: Rechtsklick auf eine freie Stelle öffnet alle Zeichen direkt am Mauszeiger.**
   - Was du anklickst, sitzt sofort an der angeklickten Stelle. Dein Werkzeug auf der Leiste bleibt gewählt.
