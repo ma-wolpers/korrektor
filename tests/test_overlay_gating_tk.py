@@ -112,11 +112,11 @@ def scene(root):
             root.update_idletasks()
             # Fokus-Watchdog für die Szene aussetzen (sonst schliesst er das Popup,
             # sobald Testfenster den Fokus zurückholen; wie bw-gui test_menu_popup_placement).
-            suspended = bar._focus_watchdog_suspended()
+            suspended = bar.focus_watchdog_suspended()
             suspended.__enter__()
             bar.open_popup(anchor, (MenuItem(type="command", label="Eins"),), 0, "datei")
             opened.append((bar, anchor, suspended))
-            return bar._popup_stack[0]
+            return bar.open_popups[0]
 
         def tooltip(self):
             label = widgets.Label(root, text="Hover")
