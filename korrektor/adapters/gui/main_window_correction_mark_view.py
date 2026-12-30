@@ -8,6 +8,7 @@ import fitz
 from PIL import Image
 
 from korrektor.adapters.gui.main_window_types import CorrectionSegment
+from korrektor.adapters.gui.pixmap_photo import photo_from_pixmap
 from korrektor.core.domain.live_text import current_live_texts
 from korrektor.core.domain.mark_order import bottom_to_top
 from korrektor.core.domain.models import PdfAnnotation
@@ -50,7 +51,7 @@ class MainWindowCorrectionMarkViewMixin:
     def _show_page_image(self, pixmap: fitz.Pixmap, top: float = 0.0) -> None:
         """Lay a rendered page or crop on the canvas at the left edge; highlighters blend with it (`MarkLayer.pages`)."""
         image = Image.frombytes("L" if pixmap.n == 1 else "RGB", (pixmap.width, pixmap.height), pixmap.samples)
-        photo = ui.PhotoImage(master=self.tk_root, data=pixmap.tobytes("ppm"), format="ppm")
+        photo = photo_from_pixmap(self.tk_root, pixmap)
         self._correction_photos.append(photo)
         self._correction_canvas.create_image(0, top, anchor=ui.NW, image=photo)
         self._mark_layer.pages.add(image, 0, round(top))

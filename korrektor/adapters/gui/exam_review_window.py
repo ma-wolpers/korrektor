@@ -18,6 +18,7 @@ from typing import Any
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.local_keys import PAGE_NEXT_KEY, PAGE_PREV_KEY, bind_popup_table
+from korrektor.adapters.gui.pixmap_photo import photo_from_ppm
 from korrektor.adapters.gui.retention_texts import review_texts
 from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.adapters.gui.ui_intents import UiIntent
@@ -211,7 +212,7 @@ class ExamReview:
         except FileServiceError as error:
             self.hint_var.set(str(error))
             return None
-        return ui.PhotoImage(master=self.preview, data=picture, format="ppm")
+        return photo_from_ppm(self.preview, picture)
 
     # --- Covering -----------------------------------------------------------
 

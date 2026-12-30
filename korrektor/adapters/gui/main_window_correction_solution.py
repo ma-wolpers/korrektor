@@ -32,6 +32,7 @@ from pathlib import Path
 import fitz
 
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_SOLUTION
+from korrektor.adapters.gui.pixmap_photo import photo_from_pixmap
 from korrektor.core.domain.print_layout import LayoutRegion
 from korrektor.infrastructure.repositories.template_copies import stored_solution
 
@@ -93,7 +94,7 @@ class MainWindowCorrectionSolutionMixin:
                 clip = fitz.Rect(region.box.x0, region.box.y0, region.box.x1, region.box.y1).intersect(page.rect)
                 scale = min((width - 1) / clip.width, _MAX_SCALE)  # PyMuPDF rounds the pixmap up: never wider than the canvas
                 pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, alpha=False, annots=False)
-                photo = ui.PhotoImage(master=self.tk_root, data=pixmap.tobytes("ppm"), format="ppm")
+                photo = photo_from_pixmap(self.tk_root, pixmap)
                 self._solution_photos.append(photo)
                 canvas.create_image(0, y, anchor=ui.NW, image=photo)
                 y += pixmap.height + _GAP

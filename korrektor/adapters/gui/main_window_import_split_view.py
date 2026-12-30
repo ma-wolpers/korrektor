@@ -26,6 +26,7 @@ from korrektor.adapters.gui.main_window_import_split_input import (
     SCROLL_UP_KEY,
     UNMARK_KEY,
 )
+from korrektor.adapters.gui.pixmap_photo import photo_from_pixmap
 from korrektor.core.domain.pdf_split_naming import SplitSection, find_other_sections_with_name
 from korrektor.infrastructure.repositories.file_utils import build_pdf_filename_from_name
 from bw_gui.runtime.screen_placement import work_area_for
@@ -233,7 +234,7 @@ class MainWindowImportSplitViewMixin:
             page = session.document.load_page(session.current_page - 1)
             scale = width / max(page.rect.width, 1.0)
             pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-            return ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
+            return photo_from_pixmap(self.tk_root, pix)
         except Exception as exc:
             if view is not None:
                 view.info_var.set(f"Seite {session.current_page} konnte nicht dargestellt werden: {exc}")

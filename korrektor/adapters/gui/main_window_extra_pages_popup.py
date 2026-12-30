@@ -6,6 +6,7 @@ import fitz
 
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.local_keys import PAGE_NEXT_KEY, PAGE_PREV_KEY, bind_popup_table
+from korrektor.adapters.gui.pixmap_photo import photo_from_pixmap
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.page_coverage import single_pages_with_regions
 from korrektor.infrastructure.pdf.student_page import student_page
@@ -194,7 +195,7 @@ class MainWindowExtraPagesPopupMixin:
             page = student_page(document, student, page_number)
             scale = width / max(page.rect.width, 1.0)
             pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-            return ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
+            return photo_from_pixmap(self.tk_root, pix)
         except Exception as exc:
             if self._extra_popup_info_var is not None:
                 self._extra_popup_info_var.set(f"Fehler beim Popup-Rendering: {exc}")

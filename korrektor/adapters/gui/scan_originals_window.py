@@ -17,6 +17,7 @@ from pathlib import Path
 import fitz
 
 from korrektor.adapters.gui.nav_dropdown import NavDropdown
+from korrektor.adapters.gui.pixmap_photo import photo_from_pixmap
 from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.infrastructure.pdf.page_editing import PageEdit, PageSource, render_edited_page, source_transform
 from korrektor.infrastructure.pdf.restore_points import SavedVersion
@@ -137,7 +138,7 @@ class ScanOriginalsWindow:
             width, height = picture.width, picture.height
             for edge in ((0, 0, width, 1), (0, height - 1, width, height), (0, 0, 1, height), (width - 1, 0, width, height)):
                 picture.set_rect(fitz.IRect(*edge), _EDGE)
-            photo = ui.PhotoImage(master=self.pages, data=picture.tobytes("ppm"), format="ppm")
+            photo = photo_from_pixmap(self.pages, picture)
             self._photos.append(photo)
             cell = widgets.Frame(self.pages)
             image = widgets.Label(cell, image=photo)

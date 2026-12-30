@@ -4,6 +4,7 @@ from pathlib import Path
 
 import fitz
 
+from korrektor.adapters.gui.pixmap_photo import photo_from_pixmap
 from korrektor.adapters.gui.scan_workshop_texts import (
     MOVE_PROBLEM_TEXTS,
     NO_SLOT_KEY,
@@ -129,7 +130,7 @@ class MainWindowScanWorkshopViewMixin:
         """Place a page image on the canvas (centred, scroll region, greyed when deleted) and draw the crosshair over it."""
         view, canvas = self._scan_view, self._scan_view.canvas
         canvas_width, _ = self._scan_canvas_inner()
-        view.photo = ui.PhotoImage(master=self.tk_root, data=pix.tobytes("ppm"), format="ppm")
+        view.photo = photo_from_pixmap(self.tk_root, pix)
         left = max(8.0, (canvas_width - pix.width) / 2)
         top = 8.0
         view.image_box = (left, top, float(pix.width), float(pix.height))

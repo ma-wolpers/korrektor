@@ -6,6 +6,7 @@ from typing import Sequence
 
 import fitz
 
+from korrektor.adapters.gui.pixmap_photo import photo_from_pixmap
 from korrektor.core.domain.models import StudentExam
 from korrektor.infrastructure.imaging.page_raster import array_to_pixmap, dark_wins, pixmap_to_array
 from korrektor.infrastructure.pdf.student_page import student_page
@@ -160,7 +161,7 @@ class MainWindowPageRenderMixin:
         """
         self._x_factor = page_rect.width / max(pixmap.width, 1)
         self._y_factor = page_rect.height / max(pixmap.height, 1)
-        self._render_photo = ui.PhotoImage(master=self.tk_root, data=pixmap.tobytes("ppm"), format="ppm")
+        self._render_photo = photo_from_pixmap(self.tk_root, pixmap)
         self._clear_reading_page()
         unzoomed = 100 / self._reading_zoom_percent
         self._reading_canvas.configure(
