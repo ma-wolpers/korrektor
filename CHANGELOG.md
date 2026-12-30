@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Zuschnitt: Jeder Rahmen trägt seinen Namen.** Oben rechts steht jetzt der Name aus der Bereichsliste vor den Aufgaben, zum Beispiel „A · 1A (2 P)“, in beiden Schritten. Ein neuer Rahmen ohne Aufgaben zeigt schon seinen Namen.
 - **Korrektur: Die rechte Spalte ist wieder so breit, wie ihr Inhalt braucht.** Seit die Seite mehr Platz bekommt, wurde unter anderem „Bearbeiten…“ am Erwartungshorizont gestaucht.
 - **Zuschnitt: Bereiche aus der Blattwerk-Klausur.** Im Schulpiloten legt Schritt 1 die Bereiche jetzt selbst an: Jede Aufgabe bekommt den Rahmen, den sie auf der gedruckten Klausur hat. Eine Aufgabe über einen Seitenumbruch bekommt zwei Rahmen.
   - Das geschieht beim Öffnen des Zuschnitts, wenn es noch keine Bereiche gibt. Später geht es mit dem Knopf „Bereiche aus Blattwerk“, mit der Wahl „Fehlende ergänzen“ oder „Alle ersetzen“. Ein Strg+Z nimmt alles zurück.

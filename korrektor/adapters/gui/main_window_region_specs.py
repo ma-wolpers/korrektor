@@ -8,6 +8,30 @@ from korrektor.core.domain.task_spec import TaskSpec, TaskSpecParseResult, expan
 from bw_gui.runtime import ui
 
 
+def area_label(area_codes: list[str]) -> str:
+    """The name(s) of a region or open frame as the teacher reads them (``"A"``, ``"A, B"``), ``""`` without one.
+
+    The one rule for the name: the region list's column "Bereich" and the
+    caption on the frame (`frame_caption`) both show it this way.
+    """
+    return ", ".join(code.strip().upper() for code in area_codes if code.strip())
+
+
+def frame_caption(area_codes: list[str], tasks: str) -> str:
+    """What a frame in the Zuschnitt carries in its corner: its name, then its tasks (``"A · 1A (2 P)"``).
+
+    Args:
+        area_codes: The region's or draft's area codes; their name comes from `area_label`.
+        tasks: The tasks as list and page show them (`_region_caption`, `_draft_caption`), ``""`` while none are
+            typed.
+
+    Returns:
+        Name and tasks joined with ``" · "``; only the one there is when the other is missing; ``""`` for a frame
+        with neither (then nothing is drawn, see `_draw_caption`).
+    """
+    return " · ".join(part for part in (area_label(area_codes), tasks) if part)
+
+
 class MainWindowRegionSpecsMixin:
     """Reine Formatierungs-/Parsing-/Lookup-Helfer für den Region-Editor, ohne geteilten mutable State.
 
@@ -120,6 +144,5 @@ class MainWindowRegionSpecsMixin:
 
     @staticmethod
     def _format_area_label(area_codes: list[str]) -> str:
-        """Display label(s) of a region for lists (``"-"`` if none)."""
-        labels = [code.strip().upper() for code in area_codes if code.strip()]
-        return ", ".join(labels) if labels else "-"
+        """Display label(s) of a region for lists (`area_label`, ``"-"`` if none)."""
+        return area_label(area_codes) or "-"

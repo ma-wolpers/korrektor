@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from korrektor.adapters.gui.main_window_region_specs import frame_caption
 from korrektor.adapters.gui.region_click_band import draw_click_band
 
 from bw_gui.contracts.pointer import DRAG_RESUME_MS
@@ -89,11 +90,13 @@ class MainWindowReadingCanvasMixin:
             coords = self._box_to_canvas((region.box.x0, region.box.y0, region.box.x1, region.box.y1))
             if step2 and not region.student_pdf:
                 self._reading_canvas.create_rectangle(*coords, outline="#9ca3af", dash=(3, 3), width=2, tags=("superseite",))
-                self._draw_caption(coords, f"{self._region_caption(region)} (Superseite)".lstrip(), color="#6b7280", tags=("superseite",))
+                caption = frame_caption(region.assigned_area_codes, self._region_caption(region))
+                self._draw_caption(coords, f"{caption} (Superseite)".lstrip(), color="#6b7280", tags=("superseite",))
                 continue
             is_selected = self._selected_region_kind == "region" and region.region_id == self._selected_region_id
             self._draw_selectable_frame(coords, color="#0b8f59", selected=is_selected, tag=f"region:{region.region_id}")
-            self._draw_caption(coords, self._region_caption(region), color="#0b6b43", tags=("region", f"region:{region.region_id}"))
+            caption = frame_caption(region.assigned_area_codes, self._region_caption(region))
+            self._draw_caption(coords, caption, color="#0b6b43", tags=("region", f"region:{region.region_id}"))
 
         for draft in self._draft_regions.values():
             if draft.page_number != page_number or draft.student_pdf != (student.pdf_filename if step2 else ""):
@@ -101,11 +104,14 @@ class MainWindowReadingCanvasMixin:
             is_selected = self._selected_region_kind == "draft" and draft.draft_id == self._selected_region_id
             coords, tag = self._box_to_canvas(draft.box), f"draft:{draft.draft_id}"
             self._draw_selectable_frame(coords, color="#1f6feb", selected=is_selected, tag=tag, dash=(4, 2))
-            self._draw_caption(coords, self._draft_caption(draft), color="#1f4fa3", tags=("region", tag))
+            self._draw_caption(coords, frame_caption(draft.area_codes, self._draft_caption(draft)), color="#1f4fa3", tags=("region", tag))
         self._keep_move_after_redraw()
 
     def _draw_caption(self, coords, text: str, *, color: str, tags: tuple[str, ...]) -> None:
-        """Tasks of a frame in its upper right corner, where little is written; nothing without tasks.
+        """Name and tasks of a frame (`frame_caption`) in its upper right corner, where little is written.
+
+        Every frame carries its caption, in Schritt 1 and 2, alone and in the
+        Schulpilot; only a frame with neither name nor tasks has none.
 
         ``tags`` are those of the frame, so the caption is clicked and moved
         with it (or not selectable, like the grey Superseiten frames).

@@ -245,7 +245,8 @@ def test_all_pages_switch_walks_superseiten_pages_and_shows_them_grey(step2_wind
     canvas = window._reading_canvas
     captions = [canvas.itemcget(item, "text") for item in canvas.find_withtag("superseite") if canvas.type(item) == "text"]
     shared = [region for region in window._current_exam.regions if not region.student_pdf and region.page_number == 2]
-    assert captions == [f"{window._region_caption(region)} (Superseite)" for region in shared] and shared[0].task_codes[0] in captions[0]
+    assert captions == [f"{region.assigned_area_codes[0].upper()} · {window._region_caption(region)} (Superseite)" for region in shared]
+    assert shared[0].task_codes[0] in captions[0]
     assert "Superseite" in window._reading_info_var.get()
     assert str(window._unscored_switch.cget("state")) == "disabled"
     window._on_extra_all_pages_switch(False)

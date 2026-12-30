@@ -14,6 +14,7 @@ import pytest
 from PIL import Image
 
 from korrektor.adapters.gui import main_window_auto_zuschnitt as auto
+from korrektor.adapters.gui.main_window_region_specs import frame_caption
 from korrektor.core.domain.mark_samples import MarkSample
 from korrektor.core.domain.mark_sequence import MarkEvidence
 from korrektor.core.domain.mark_suggestions import ReadPage
@@ -236,21 +237,37 @@ def _page_captions(window) -> set[str]:
     return {canvas.itemcget(item, "text") for item in canvas.find_withtag("region") if canvas.type(item) == "text"}
 
 
+def _named(window, text: str) -> str:
+    """The caption of the open frame with these tasks on Anna's first page: its own name, then the tasks."""
+    return f"{_draft(window, 'Anna.pdf', 1, text).area_codes[0]} · {text}"
+
+
 def test_a_frame_keeps_its_caption_when_it_is_saved(window):
+    """Every frame carries its name and tasks, open or saved, and the name is the list's "Bereich" (2.10)."""
     _recognise(window)
-    assert _page_captions(window) == {"2A", "2B"}
+    named = {_named(window, "2A"), _named(window, "2B")}
+    assert _page_captions(window) == named
 
     draft = _draft(window, "Anna.pdf", 1, "2A")
     window._save_drafts([(draft, window._read_draft(draft)[0])])
     settle(window)
     (region,) = window._current_exam.regions
-    assert _page_captions(window) == {window._region_caption(region), "2B"}
-    listed = {window._regions_tree.item(row, "values")[1] for row in window._regions_tree.get_children()}
+    assert _page_captions(window) == {frame_caption(region.assigned_area_codes, window._region_caption(region)), _named(window, "2B")}
+    rows = [window._regions_tree.item(row, "values") for row in window._regions_tree.get_children()]
+    listed = {f"{area.rstrip('*')} · {tasks}" for area, tasks, _page in rows}  # an open frame is "A*" in the list
     assert listed == _page_captions(window)
 
     window._controller.undo()
     settle(window)
-    assert _page_captions(window) == {"2A", "2B"}
+    assert _page_captions(window) == named
+
+
+def test_the_caption_is_name_then_tasks_and_one_alone_when_the_other_is_missing():
+    assert frame_caption(["a"], "1A (2 P)") == "A · 1A (2 P)"
+    assert frame_caption(["A", "b"], "1A") == "A, B · 1A"
+    assert frame_caption(["C"], "") == "C"  # a new frame without tasks still says which one it is
+    assert frame_caption([" "], "2A ?") == "2A ?"
+    assert frame_caption([], "") == ""
 
 
 def test_a_cancelled_task_list_starts_nothing(window, monkeypatch):
