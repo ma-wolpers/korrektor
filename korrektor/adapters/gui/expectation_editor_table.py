@@ -12,7 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from korrektor.adapters.gui.local_keys import ACCEPT, FIELD_NEXT, FIELD_PREVIOUS, bind_widget_keys
-from korrektor.core.domain.blattwerk_edit_contract import KindChoice
+from korrektor.core.domain.catalog_edit import KindChoice
 from korrektor.core.domain.expectation_draft import DraftRow, path_letters
 from korrektor.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, SHARED
 

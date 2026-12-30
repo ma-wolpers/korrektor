@@ -1,7 +1,7 @@
 """Draft of the expectation editor: typed rows -> checked expectations and their sum (pure, no GUI).
 
 The window holds one `DraftRow` per line, everything as typed. `check_rows`
-turns them into the wanted list for Blattwerk (`blattwerk_edit_contract`) and
+turns them into the wanted list for Blattwerk (`catalog_edit`) and
 says what is still wrong, so "Speichern" can be locked with the reason beside
 it. The sum uses the Abhakeliste's own rule (`expectation_scoring`).
 Blattwerk checks everything again when saving and has the last word.
@@ -20,8 +20,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
-from korrektor.core.domain.blattwerk_catalog import parse_points_text, points_text
-from korrektor.core.domain.blattwerk_edit_contract import EditItem, RawExpectation
+from korrektor.core.domain.grading_catalog import parse_points_text, points_text
+from korrektor.core.domain.catalog_edit import EditItem, RawExpectation
 from korrektor.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, SHARED, role_of
 from korrektor.core.domain.expectation_scoring import full_points, sum_problem
 

@@ -9,7 +9,7 @@ gets a bw-gui `CountBox` instead: the box shows how often it applies, up to
 mode, so a `Switch`) and a hint line names the digit keys of the mode.
 
 GRENZE: expectations on task level of a task with subtasks (``target=task``,
-`BlattwerkCatalog.notes_for`) are shown as text below every subtask, never
+`GradingCatalog.notes_for`) are shown as text below every subtask, never
 with a box - they belong to no single code, so they cannot be scored.
 
 Shown only when the exam has a linked Blattwerk exam whose catalog knows the
@@ -29,7 +29,7 @@ from functools import partial
 from typing import NamedTuple
 
 from korrektor.adapters.gui.expectation_editor import ExpectationEditor
-from korrektor.core.domain.blattwerk_catalog import CatalogTask, Expectation, points_text
+from korrektor.core.domain.grading_catalog import CatalogTask, Expectation, points_text
 from korrektor.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, HorizonItem, HorizonSection, horizon_sections
 from korrektor.core.domain.expectation_scoring import is_counted, max_count
 from korrektor.core.domain.models import SCORING_CHECKLIST
@@ -43,7 +43,7 @@ _EMPTY_TEXT = "Noch keine Erwartungen."
 
 
 class ExpectationBox(NamedTuple):
-    """One embedded box, keyed by the shown number: manifest index (what is stored), the widget and its variable.
+    """One embedded box, keyed by the shown number: catalog index (what is stored), the widget and its variable.
 
     ``counted``: a deduction per mistake - the widget is a `CountBox` with an
     ``IntVar`` (how often), otherwise a `Checkbox` with a ``BooleanVar``.
@@ -105,7 +105,8 @@ class MainWindowCorrectionExpectationsMixin:
         )
         self._scoring_mode_switch.pack(side=ui.RIGHT)
         self._edit_expectations_button = widgets.Button(title_row, text="Bearbeiten…", command=self._open_expectation_editor, takefocus=False)
-        self._edit_expectations_button.pack(side=ui.RIGHT, padx=(0, 8))
+        if self.deps.catalog_source is not None:  # editing the `.kbw` only with a source (Schulpilot, `CatalogSource`)
+            self._edit_expectations_button.pack(side=ui.RIGHT, padx=(0, 8))
         self._attach_hover_help(self._edit_expectations_button, label="Text und Punkte der Erwartungen in der Blattwerk-Klausur ändern")
         self._attach_hover_help(self._scoring_mode_switch, label="Punkte aus abgehakten Erwartungen berechnen (gilt für die ganze Klausur)")
         self._expectation_hint_var = ui.StringVar(value="")
@@ -123,15 +124,15 @@ class MainWindowCorrectionExpectationsMixin:
     def _current_catalog_task(self) -> CatalogTask | None:
         """Catalog entry of the current correction task, or ``None`` (no link, code unknown, no task)."""
         exam = self._current_exam
-        if exam is None or exam.blattwerk is None:
+        if exam is None or exam.catalog_link is None:
             return None
         code, _max = self._selected_correction_task()
-        return exam.blattwerk.catalog.task(code) if code else None
+        return exam.catalog_link.catalog.task(code) if code else None
 
     def _refresh_correction_expectations(self) -> None:
         """Show the horizon of the current task, or hide the row when there is none."""
         task = self._current_catalog_task()
-        notes = self._current_exam.blattwerk.catalog.notes_for(task.code) if task is not None else ()
+        notes = self._current_exam.catalog_link.catalog.notes_for(task.code) if task is not None else ()
         if task is None:
             self._clear_expectation_boxes()
             self._expectation_frame.grid_remove()
@@ -186,7 +187,7 @@ class MainWindowCorrectionExpectationsMixin:
         exam, version = started
         if exam is not self._current_exam:
             self.refresh_exam_content_in_place()
-        entry = exam.blattwerk.catalog.task(task.code)
+        entry = exam.catalog_link.catalog.task(task.code)
         if entry is None:
             self.set_status(f"{task.code} steht nicht mehr in der Blattwerk-Klausur")
             return

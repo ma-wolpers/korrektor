@@ -19,8 +19,8 @@ from korrektor.adapters.gui.expectation_editor_table import ExpectationTable
 from korrektor.adapters.gui.local_keys import ACCEPT, bind_popup_table
 from korrektor.adapters.gui.ui_intent_controller_expectation_edit import ExpectationSaveResult
 from korrektor.adapters.gui.ui_intents import UiIntent
-from korrektor.core.domain.blattwerk_catalog import CatalogTask, points_text
-from korrektor.core.domain.blattwerk_edit_contract import EditView, TargetEdit
+from korrektor.core.domain.grading_catalog import CatalogTask, points_text
+from korrektor.core.domain.catalog_edit import EditView, TargetEdit
 from korrektor.core.domain.expectation_draft import DraftCheck, cap_text_of, check_notes, check_rows, is_changed, rows_of
 from korrektor.core.domain.expectation_horizon import OPTIONS
 

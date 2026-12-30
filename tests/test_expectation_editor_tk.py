@@ -15,10 +15,10 @@ from tk_test_support import build_pdf, settle
 from korrektor.adapters.gui import dialog_services
 from korrektor.adapters.gui.expectation_editor import ExpectationEditor
 from korrektor.adapters.gui.ui_intent_controller_expectation_edit import ExpectationSaveResult
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, catalog_from_manifest
-from korrektor.core.domain.blattwerk_edit_contract import EditView, KindChoice, RawExpectation
-from tests.blattwerk_fixtures import manifest
-from tests.fake_blattwerk_edit import FakeBlattwerk, kbw_bytes
+from korrektor.core.domain.grading_catalog import CatalogLink, catalog_from_dict
+from korrektor.core.domain.catalog_edit import EditRefused, EditView, KindChoice, RawExpectation
+from tests.catalog_fixtures import catalog_data
+from tests.fake_catalog_source import FakeCatalogSource, kbw_bytes, with_source
 
 CTRL = 0x4
 
@@ -48,18 +48,19 @@ class _Session:
 def session(korrektor_window, tmp_path, monkeypatch):
     """1A bis 2A; 1A, 1B stehen in der `.kbw`; Anna hat in 1A beide Erwartungen abgehakt."""
     window = korrektor_window
-    fake = FakeBlattwerk(monkeypatch)
+    shared_deps = window._controller._deps
+    fake = with_source(window._controller, FakeCatalogSource())
     folder = tmp_path / "exam"
     folder.mkdir()
     build_pdf(folder / "Anna.pdf", 2, "Anna")
     build_pdf(folder / "Ben.pdf", 1, "Ben")
-    raw = manifest()
+    raw = catalog_data()
     raw["tasks"][2]["expectations"] = []
     raw["tasks"][2].update(code="2A", subtask="a")
     kbw = tmp_path / "probe.kbw"
     kbw.write_bytes(kbw_bytes(raw))
     exam = _exam(folder)
-    exam.blattwerk = BlattwerkLink(str(kbw), "t", raw)
+    exam.catalog_link = CatalogLink(str(kbw), "t", raw)
     exam.expectation_ticks = {"anna": {"1A": [0, 1]}}
     window._controller._write_scores_csv(exam=exam, entries=[("anna", "1A", 2.0, 2.0)])
     exam_file = window.deps.exam_repository.save_exam(exam)
@@ -77,6 +78,7 @@ def session(korrektor_window, tmp_path, monkeypatch):
     window._expectation_editor = None
     window._stop_correction_mode(silent=True)
     window._return_to_overview()
+    window._controller._deps = shared_deps
     window.update()
 
 
@@ -148,7 +150,7 @@ def test_deleting_a_ticked_expectation_asks_and_updates_the_points_field(session
 
 def test_a_refusal_names_the_line_and_keeps_the_input(session):
     editor = session.open()
-    session.fake.refusal = {"code": "EE004", "message": "geht nicht", "target": {"code": "1A", "notes": False}, "position": 1}
+    session.fake.refusal = EditRefused("geht nicht", ("1A", False), 1)
     editor.table.lines[1].text.set("1. Nummer")
     editor.save()
     assert editor.problem_var.get() == "Zeile 2: geht nicht" and editor.table.lines[1].text.get() == "1. Nummer" and not _locked(editor)
@@ -217,11 +219,11 @@ def _bare_editor(window) -> ExpectationEditor:
     """Das Fenster ohne geöffnete Klausur: 1B der synthetischen Klausur, Speichern ohne Wirkung."""
     entries = [
         RawExpectation(e["plain"], Decimal(e["points"]), path=e["path"], kind=e["kind"])
-        for e in manifest()["tasks"][1]["expectations"]
+        for e in catalog_data()["tasks"][1]["expectations"]
     ]
-    view = EditView("d", manifest(), (KindChoice("formales", "Formales", "", False),), {("1B", False): tuple(entries), ("1", True): (RawExpectation("Hinweis"),)}, False)
+    view = EditView("d", catalog_data(), (KindChoice("formales", "Formales", "", False),), {("1B", False): tuple(entries), ("1", True): (RawExpectation("Hinweis"),)}, False)
     return ExpectationEditor(
-        window.root, theme_key=window._tooltip_theme_key, task=catalog_from_manifest(manifest()).task("1B"), view=view,
+        window.root, theme_key=window._tooltip_theme_key, task=catalog_from_dict(catalog_data()).task("1B"), view=view,
         save=lambda _edits: ExpectationSaveResult(), on_saved=lambda: None,
         key_context={"hsm_contract": window._hsm_contract, "on_dispatch": window._record_laufkern_intent_dispatch},
     )

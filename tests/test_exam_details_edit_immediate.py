@@ -9,7 +9,7 @@ from stammbuch.course_key import CourseKey
 
 from korrektor.adapters.bootstrap.wiring import build_gui_dependencies
 from korrektor.adapters.gui import dialog_services
-from korrektor.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
+from korrektor.adapters.gui.catalog_link_reader import CatalogLinkReader
 from korrektor.adapters.gui.exam_details_form import (
     FOLDER_EXISTS_TEXT,
     ask_exam_details_with_folder,
@@ -19,7 +19,9 @@ from korrektor.adapters.gui.exam_details_form import (
 )
 from korrektor.adapters.gui.ui_intent_controller import UiIntentController
 from korrektor.core.domain.exam_details import ExamDetails
-from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
+from korrektor.core.domain.grading_catalog import CatalogLink
+from tests.catalog_fixtures import catalog_data
+from tests.fake_catalog_source import FakeCatalogSource
 
 
 class _FakeApp:
@@ -102,7 +104,7 @@ def test_a_course_replaces_class_and_subject_and_one_undo_brings_them_back(tmp_p
 
 
 def test_the_form_reads_course_and_kind_and_rejects_half_a_course(tmp_path):
-    reader = BlattwerkLinkReader(BlattwerkBridge(tmp_path))
+    reader = CatalogLinkReader(FakeCatalogSource())
     fields = {field.key: field for field in exam_detail_fields(ExamDetails("Mathe", course=CourseKey.parse("Mat gr6 26-2")), reader)}
 
     assert fields["course"].initial == "Mat gr6 26-2" and fields["kind"].initial == "regular"
@@ -111,6 +113,20 @@ def test_the_form_reads_course_and_kind_and_rejects_half_a_course(tmp_path):
 
     values = {key: field.initial for key, field in fields.items()} | {"course": " Inf ma1 27-1 ", "kind": "final", "subject": "alt"}
     assert details_from_values(values) == ExamDetails("Mathe", course=CourseKey.parse("Inf ma1 27-1"), is_final_exam=True)
+
+
+def test_without_a_source_the_form_has_no_blattwerk_field_and_keeps_the_link():
+    """Korrektor on its own (no `CatalogSource`): no field, and editing the details never drops a stored catalog."""
+    kept = CatalogLink("C:/weg/probe.kbw", "t", catalog_data())
+    reader = CatalogLinkReader(None, keep=kept)
+    details = ExamDetails("Mathe", catalog_path=kept.source)
+    fields = {field.key: field for field in exam_detail_fields(details, reader)}
+
+    assert not reader.can_link and "blattwerk" not in fields
+    values = {key: field.initial for key, field in fields.items()}
+    assert details_from_values(values, catalog_path=details.catalog_path) == details
+    assert reader.link_for(details.catalog_path) is kept
+    assert details_from_values(values).catalog_path == ""  # a new exam without the field has no link
 
 
 def test_unchanged_details_save_nothing(tmp_path, errors):
@@ -172,7 +188,7 @@ def test_edit_form_asks_everything_at_once_and_rejects_a_taken_folder(tmp_path, 
     form.answers = [[{"name": "Mathe 10a", "folder": " Mathe 10a "}]]
     monkeypatch.setattr(dialog_services.formdialog, "askform", _askform)
 
-    details, folder_name = ask_exam_details_with_folder("Klausurdaten bearbeiten", ExamDetails("Mathe"), folder, BlattwerkLinkReader(BlattwerkBridge(tmp_path)))
+    details, folder_name = ask_exam_details_with_folder("Klausurdaten bearbeiten", ExamDetails("Mathe"), folder, CatalogLinkReader(FakeCatalogSource()))
 
     assert seen["keys"] == ["name", "course", "school_class", "subject", "kind", "blattwerk", "folder"]
     assert seen["taken"] == ("folder", FOLDER_EXISTS_TEXT) and seen["case_only"] is None

@@ -13,7 +13,7 @@ only if ticking every positive expectation gives exactly the task's points
 ``2a:3`` against 2 P in Blattwerk, switches it off). Otherwise the points
 field stays the way to score that task, with a hint naming the reason.
 
-Ticks are stored as `Expectation.index` (manifest position), never as the
+Ticks are stored as `Expectation.index` (catalog position), never as the
 display number (`expectation_horizon`). A list may hold an index **several
 times**: a counted deduction (`is_counted`, Blattwerk's "Abzug je Fehler") is
 subtracted once per occurrence; every other expectation counts at most once.
@@ -26,7 +26,7 @@ from collections import Counter
 from collections.abc import Iterable
 from decimal import Decimal
 
-from korrektor.core.domain.blattwerk_catalog import CatalogTask, Expectation, points_text
+from korrektor.core.domain.grading_catalog import CatalogTask, Expectation, points_text
 from korrektor.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, role_of
 
 _EPSILON = Decimal("0.000001")

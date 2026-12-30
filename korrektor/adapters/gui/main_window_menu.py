@@ -134,10 +134,18 @@ class MainWindowMenuMixin:
         return (undo_item, redo_item)
 
     def _menu_items_exam(self):
-        """Menü "Klausur": actions on the open exam (the former Namenmodus lives here as a window)."""
+        """Menü "Klausur": actions on the open exam (the former Namenmodus lives here as a window).
+
+        "Aus Blattwerk neu einlesen" only with a catalog source (Schulpilot, `CatalogSource`).
+        """
+        reload_items = (
+            (SharedMenuItem(type="command", label="Aus Blattwerk neu einlesen", command=self._menu_reload_blattwerk),)
+            if self.deps.catalog_source is not None
+            else ()
+        )
         return (
             SharedMenuItem(type="command", label="Klausurdaten bearbeiten…", command=self._menu_edit_exam_details),
-            SharedMenuItem(type="command", label="Aus Blattwerk neu einlesen", command=self._menu_reload_blattwerk),
+            *reload_items,
             SharedMenuItem(type="command", label="Namen erfassen & umbenennen…", command=self.open_naming_window),
             SharedMenuItem(type="command", label="Noten aus CSV einlesen…", command=self._import_course_grades),
             SharedMenuItem(type="separator"),

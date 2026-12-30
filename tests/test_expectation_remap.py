@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from korrektor.core.domain.blattwerk_catalog import Expectation, TextRun
+from korrektor.core.domain.grading_catalog import Expectation, TextRun
 from korrektor.core.domain.expectation_remap import auto_pairs, questions_for, remap_ticks, suggest, text_key
 
 

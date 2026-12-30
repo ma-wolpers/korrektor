@@ -25,7 +25,7 @@ from korrektor.adapters.gui.main_window_constants import (
     SUPERSYMBOL_POINTS_CRITERION_LABEL,
     SUPERSYMBOL_TICK_STATE_BY_LABEL,
 )
-from korrektor.core.domain.blattwerk_catalog import Expectation
+from korrektor.core.domain.grading_catalog import Expectation
 from korrektor.core.domain.expectation_horizon import numbered
 from korrektor.core.domain.expectation_scoring import is_counted
 from korrektor.core.domain.score_filter import FilterOperator, compute_student_value, tick_count_values

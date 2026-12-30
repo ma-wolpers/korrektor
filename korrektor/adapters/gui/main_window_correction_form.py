@@ -3,7 +3,7 @@ from __future__ import annotations
 from korrektor.adapters.gui.local_keys import ENTER, ESCAPE, bind_widget_keys
 from korrektor.adapters.gui.main_window_correction_panel import MODULE_GRADE
 from korrektor.adapters.gui.task_note_editor import TaskNoteEditor
-from korrektor.core.domain.blattwerk_catalog import parse_points_text, points_text
+from korrektor.core.domain.grading_catalog import parse_points_text, points_text
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.core.domain.task_notes import TaskNote, names_for_class
 

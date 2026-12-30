@@ -177,7 +177,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_record_score_action",
         "_save_exam_with_tick_scores",
         "_write_exam_with_tick_scores",
-        "_take_new_manifest",
+        "_take_new_catalog",
         "_swap_pdfs_and_save",
         "_record_roster_change",
         "delete_selected_exam",
@@ -200,7 +200,7 @@ def _check_undo_redo_contracts(errors: list[str]) -> None:
         "_record_score_action",
         "_save_exam_with_tick_scores",
         "_write_exam_with_tick_scores",
-        "_take_new_manifest",
+        "_take_new_catalog",
         "_swap_pdfs_and_save",
         "_record_roster_change",
     }

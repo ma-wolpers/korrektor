@@ -8,6 +8,7 @@ from bw_gui.files import query
 from bw_gui.runtime import AppShellConfig
 from korrektor.adapters.undo import UndoHistory
 from korrektor.core.domain.progress import ProgressCalculator
+from korrektor.core.ports.catalog_source import CatalogSource
 from korrektor.core.ports.repositories import MarkSampleRepository
 from korrektor.core.usecases.create_exam_usecase import CreateExamUseCase
 from korrektor.core.usecases.submissions_usecase import AddSubmissionsUseCase, DeleteSubmissionsUseCase
@@ -19,7 +20,6 @@ from korrektor.core.usecases.list_exams_usecase import ListExamsUseCase
 from korrektor.core.usecases.load_exam_usecase import LoadExamUseCase
 from korrektor.core.usecases.save_score_usecase import SaveScoreUseCase
 from korrektor.core.usecases.set_reading_complete_usecase import SetReadingCompleteUseCase
-from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkBridge
 from korrektor.infrastructure.pdf.own_rewrites import OwnRewrites
 from korrektor.infrastructure.repositories.csv_score_export_repository import CsvScoreExportRepository
 from korrektor.infrastructure.repositories.csv_score_repository import CsvScoreRepository
@@ -63,14 +63,23 @@ class GuiDependencies:
     own_rewrites: OwnRewrites
     app_info: AppInfo
     shell_config: AppShellConfig
-    blattwerk: BlattwerkBridge
     exam_storage_notice: str | None = None
+    # Source of grading catalogs (Blattwerk through Schulpilot's bridge); None = Korrektor on its own:
+    # no linking, re-reading or editing of a `.kbw` (`core/ports/catalog_source`).
+    catalog_source: CatalogSource | None = None
 
 
 AppDependencies = GuiDependencies
 
 
-def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
+def build_gui_dependencies(base_dir: Path, *, catalog_source: CatalogSource | None = None) -> GuiDependencies:
+    """Build every dependency of the window from the program folder ``base_dir``.
+
+    Args:
+        base_dir: Korrektor's program folder (portable data, default exam index).
+        catalog_source: The source of grading catalogs handed in by a host (Schulpilot);
+            ``None`` when Korrektor runs on its own.
+    """
     default_index_root = query.real_path(base_dir / ".korrektor_index")
     settings_repository = JsonAppSettingsRepository(
         app_name=APP_INFO.appdata_folder,
@@ -122,6 +131,6 @@ def build_gui_dependencies(base_dir: Path) -> GuiDependencies:
             min_width=980,
             min_height=640,
         ),
-        blattwerk=BlattwerkBridge(base_dir),
         exam_storage_notice=exam_storage_notice,
+        catalog_source=catalog_source,
     )

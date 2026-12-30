@@ -93,7 +93,10 @@ def _shared_window(tmp_path_factory):
         from korrektor.adapters.gui.main_window import MainWindow
         from korrektor.adapters.gui.ui_intent_controller import UiIntentController
 
-        deps = build_gui_dependencies(base_dir=base / "base")
+        from tests.fake_catalog_source import FakeCatalogSource
+
+        # with a source, as in Schulpilot: every Blattwerk control exists (tests swap in their own)
+        deps = build_gui_dependencies(base_dir=base / "base", catalog_source=FakeCatalogSource())
         main_window = MainWindow(deps=deps)
     assert str(deps.exam_repository.index_root).startswith(str(base))
     main_window.set_controller(UiIntentController(app=main_window, deps=deps))

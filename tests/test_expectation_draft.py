@@ -7,24 +7,14 @@ from decimal import Decimal as D
 import pytest
 
 from korrektor.adapters.gui.blattwerk_texts import edit_consequences_text, edited_status
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError, catalog_from_manifest, parse_points_text, points_text
-from korrektor.core.domain.blattwerk_edit_contract import (
-    EDIT_SCHEMA,
-    EditItem,
-    EditRefused,
-    RawExpectation,
-    TargetEdit,
-    edit_request,
-    edited_from_answer,
-    known_pairs,
-    view_from_answer,
-)
-from korrektor.core.domain.blattwerk_sync import apply_catalog, catalog_changes, tick_scores
+from korrektor.core.domain.grading_catalog import CatalogLink, catalog_from_dict, parse_points_text, points_text
+from korrektor.core.domain.catalog_edit import EditItem, RawExpectation, TargetEdit, known_pairs
+from korrektor.core.domain.catalog_sync import apply_catalog, catalog_changes, tick_scores
 from korrektor.core.domain.expectation_draft import DraftRow, cap_text_of, check_notes, check_rows, is_changed, path_letters, rows_of
 from korrektor.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, SHARED
 from korrektor.core.domain.model_students import PersonTaskCompletion
 from korrektor.core.domain.models import ExamProject, TaskDefinition
-from tests.blattwerk_fixtures import manifest
+from tests.catalog_fixtures import catalog_data
 
 ENTRIES = (
     RawExpectation("Klares Urteil", D(1), kind="entscheidung"),
@@ -96,38 +86,10 @@ def test_notes_change_only_their_text():
     assert check_notes([DraftRow(" ")], ()).row == 0
 
 
-def _answer(**fields) -> dict:
-    return {"schema": EDIT_SCHEMA, "version": 1, "errors": [], **fields}
-
-
-def test_view_and_request_keep_exact_values():
-    entry = {"text": "Weg *eins*", "points": "0.5", "path": "a", "cap": None, "kind": "formales"}
-    view = view_from_answer(_answer(
-        digest="abc", manifest={}, backup=True, kinds=[{"key": "lernhilfe", "label": "Lernhilfe", "symbol": "x", "deduction_only": True}],
-        targets=[{"code": "1B", "notes": False, "entries": [entry]}],
-    ))
-    [raw] = view.targets[("1B", False)]
-    assert raw == RawExpectation("Weg *eins*", D("0.5"), "a", None, "formales") and view.backup and view.kinds[0].deduction_only
-    assert edit_request(view, [TargetEdit("1B", False, (EditItem(0, raw),))]) == {
-        "digest": "abc", "edits": [{"code": "1B", "notes": False, "items": [{"index": 0, **entry}]}]}
-
-
-def test_errors_and_foreign_versions_are_reported():
-    refused = _answer(errors=[{"code": "EE004", "message": "geht nicht", "target": {"code": "1B", "notes": False}, "position": 2}])
-    with pytest.raises(EditRefused, match="geht nicht") as caught:
-        edited_from_answer(refused)
-    assert (caught.value.target, caught.value.position) == (("1B", False), 2)
-    with pytest.raises(CatalogError, match="geht nicht"):
-        view_from_answer(refused)
-    for answer in ({"schema": "x"}, {**_answer(), "version": 2}, None):
-        with pytest.raises(CatalogError):
-            view_from_answer(answer)
-
-
 def _ticked_exam() -> ExamProject:
     exam = ExamProject(
         "e", "Probe", "C:/x", "t", "t", 1, tasks=[TaskDefinition("1B", "1B", 3.0)],
-        expectation_ticks={"anna": {"1B": [0, 1, 4, 4]}, "ben": {"1B": [1]}}, blattwerk=BlattwerkLink("k.kbw", "t", manifest()),
+        expectation_ticks={"anna": {"1B": [0, 1, 4, 4]}, "ben": {"1B": [1]}}, catalog_link=CatalogLink("k.kbw", "t", catalog_data()),
     )
     exam.person_task_completions = [PersonTaskCompletion("anna", "1B"), PersonTaskCompletion("ben", "1B")]
     return exam
@@ -135,7 +97,7 @@ def _ticked_exam() -> ExamProject:
 
 def _edited(keep, change=None) -> tuple[dict, dict]:
     """``(new manifest, known pairs)``: 1B keeps the expectations ``keep`` (old indices), ``change`` edits the new list."""
-    raw = manifest()
+    raw = catalog_data()
     old = raw["tasks"][1]["expectations"]
     new = [dict(old[index], index=position) for position, index in enumerate(keep)]
     if change is not None:
@@ -147,18 +109,18 @@ def _edited(keep, change=None) -> tuple[dict, dict]:
 
 def test_ticks_follow_a_rewritten_expectation_without_a_question():
     raw, pairs = _edited([0, 1, 2, 3, 4], lambda items: items[0].update(plain="Völlig anderer Wortlaut"))
-    changes = catalog_changes(_ticked_exam(), catalog_from_manifest(raw), {}, pairs)
+    changes = catalog_changes(_ticked_exam(), catalog_from_dict(raw), {}, pairs)
     assert not changes.questions and not changes.lost and not changes.dropped
-    result = apply_catalog(_ticked_exam(), BlattwerkLink("k.kbw", "t", raw), changes, take_points=False)
+    result = apply_catalog(_ticked_exam(), CatalogLink("k.kbw", "t", raw), changes, take_points=False)
     assert result.expectation_ticks == _ticked_exam().expectation_ticks and all(item.is_finished for item in result.person_task_completions)
 
 
 def test_a_deleted_ticked_expectation_is_named_and_reopens_only_who_had_it():
     raw, pairs = _edited([1, 2, 3, 4], lambda items: items[0].update(points="3"))
     exam, scores = _ticked_exam(), {"anna": {"1B": 2.0}, "ben": {"1B": 2.0}}
-    changes = catalog_changes(exam, catalog_from_manifest(raw), scores, pairs)
+    changes = catalog_changes(exam, catalog_from_dict(raw), scores, pairs)
     assert [(item.code, item.old.plain, item.ticked_by) for item in changes.lost] == [("1B", "Klares Urteil", 1)] and not changes.is_empty
-    result = apply_catalog(exam, BlattwerkLink("k.kbw", "t", raw), changes, take_points=False)
+    result = apply_catalog(exam, CatalogLink("k.kbw", "t", raw), changes, take_points=False)
     assert result.expectation_ticks == {"anna": {"1B": [0, 3, 3]}, "ben": {"1B": [0]}}
     assert [item.is_finished for item in result.person_task_completions] == [False, True]
     text = edit_consequences_text(changes, tick_scores(result, {**scores}), scores, {"anna": "Anna", "ben": "Ben"})
@@ -172,19 +134,19 @@ def test_an_expectation_that_loses_its_points_loses_its_ticks():
         items[2].update(points="2")
 
     raw, pairs = _edited([0, 1, 2, 3, 4], change)
-    changes = catalog_changes(_ticked_exam(), catalog_from_manifest(raw), {}, pairs)
+    changes = catalog_changes(_ticked_exam(), catalog_from_dict(raw), {}, pairs)
     assert [item.old.index for item in changes.lost] == [0] and changes.pairs["1B"] == {1: 1, 2: 2, 3: 3, 4: 4}
 
 
 def test_a_task_without_any_points_left_drops_all_ticks_but_keeps_the_points():
     raw, pairs = _edited([])
-    changes = catalog_changes(_ticked_exam(), catalog_from_manifest(raw), {}, pairs)
+    changes = catalog_changes(_ticked_exam(), catalog_from_dict(raw), {}, pairs)
     assert changes.dropped == ("1B",) and "alle Häkchen" in edit_consequences_text(changes, [], {}, {})
 
 
 def test_nothing_to_ask_without_consequences_and_a_status_that_names_hints():
     raw, pairs = _edited([0, 1, 2, 3, 4])
-    assert edit_consequences_text(catalog_changes(_ticked_exam(), catalog_from_manifest(raw), {}, pairs), [], {}, {}) == ""
+    assert edit_consequences_text(catalog_changes(_ticked_exam(), catalog_from_dict(raw), {}, pairs), [], {}, {}) == ""
     assert edited_status("1B", 2, ("nur ein Weg",), "kein Platz") == (
         "Erwartungshorizont 1B gespeichert – 2 Bewertung(en) aus den Häkchen neu berechnet – "
         "Sicherungskopie fehlgeschlagen: kein Platz – Hinweis aus Blattwerk: nur ein Weg")

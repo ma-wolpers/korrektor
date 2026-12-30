@@ -1,6 +1,6 @@
 """Re-reading a Blattwerk exam: which old expectation is which new one, so ticks survive (pure, no GUI).
 
-Ticks are stored as `Expectation.index` (manifest position, `expectation_scoring`).
+Ticks are stored as `Expectation.index` (catalog position, `expectation_scoring`).
 A re-read `.kbw` may reorder, reword, add or remove expectations, so an old index
 can mean another expectation afterwards. Per code this module builds the mapping
 old index -> new index:
@@ -27,7 +27,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-from korrektor.core.domain.blattwerk_catalog import Expectation
+from korrektor.core.domain.grading_catalog import Expectation
 from korrektor.core.domain.expectation_scoring import is_counted, max_count, with_count
 
 SIMILARITY_THRESHOLD = 0.6
@@ -39,7 +39,7 @@ class RemapQuestion:
     """One ticked old expectation of ``code`` without a word-identical new partner.
 
     ``candidates``: the new expectations (with points) no old one is paired with
-    automatically, in manifest order. ``suggestion``: index of the proposed
+    automatically, in catalog order. ``suggestion``: index of the proposed
     candidate or ``None`` (= "new / replaced"). ``ticked_by``: how many people
     have it ticked.
     """

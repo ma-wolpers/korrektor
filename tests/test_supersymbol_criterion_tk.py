@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from blattwerk_fixtures import manifest
+from catalog_fixtures import catalog_data
 from test_correction_expectations_tk import _close, _open_linked, _with_deductions
 from tk_test_support import settle
 
@@ -18,7 +18,7 @@ _LABELS = ("Punkte", "1. Schleife: wiederhole fortlaufend", "2. Bedingung genann
 def checklist(korrektor_window, tmp_path, monkeypatch):
     """1A (2 P) with two boxes, "je Fehler" (counted, number 3) and a Lernhilfe (number 4); Anna and Ben."""
     monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
-    _open_linked(korrektor_window, tmp_path, _with_deductions(manifest()))
+    _open_linked(korrektor_window, tmp_path, _with_deductions(catalog_data()))
     yield korrektor_window
     _close(korrektor_window)
 

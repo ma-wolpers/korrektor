@@ -1,15 +1,15 @@
 """Blattwerk addon in the controller: link, unlink and re-read a Blattwerk exam - never silently, always undoable.
 
-`_exam_with_blattwerk` is the one decision step for a new catalog (first
+`_exam_with_catalog` is the one decision step for a new catalog (first
 link from the exam form and "Aus Blattwerk neu einlesen"): it compares
-(`blattwerk_sync.catalog_changes`), asks which new expectation a ticked old
+(`catalog_sync.catalog_changes`), asks which new expectation a ticked old
 one is (`blattwerk_remap_form.ask_remap`, only when a ticked expectation is
 no longer word-identical), shows what changes and lets the user choose
 whether the exam's points follow Blattwerk. Removing the link with ticks
 present asks first.
 
 Saving: after a new catalog the points follow the moved ticks
-(`blattwerk_sync.tick_scores`), so the exam and the score CSV are saved as
+(`catalog_sync.tick_scores`), so the exam and the score CSV are saved as
 **one** undo step - `_save_exam_with_tick_scores` here, or the folder-move
 step of `edit_exam_details_immediate`.
 """
@@ -19,14 +19,14 @@ from __future__ import annotations
 from pathlib import Path
 
 from korrektor.adapters.gui import blattwerk_texts as texts
-from korrektor.adapters.gui.blattwerk_link_reader import read_link
+from korrektor.adapters.gui.catalog_link_reader import read_link
 from korrektor.adapters.gui.blattwerk_remap_form import ask_remap
 from korrektor.adapters.gui.dialog_services import choicedialog, messagebox
 from korrektor.adapters.undo import StepPart
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError
-from korrektor.core.domain.blattwerk_sync import apply_catalog, catalog_changes, tick_scores, unlink, with_answers
+from korrektor.core.domain.grading_catalog import CatalogLink, CatalogError
+from korrektor.core.domain.catalog_sync import apply_catalog, catalog_changes, tick_scores, unlink, with_answers
 from korrektor.core.domain.models import ExamProject
-from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkUnavailable
+from korrektor.core.ports.catalog_source import CatalogSourceError
 from bw_gui.files import query
 from bw_gui.dialogs import ChoiceOption
 
@@ -36,15 +36,15 @@ _TAKE, _KEEP, _APPLY = "take", "keep", "apply"
 class UiIntentControllerBlattwerkMixin:
     """Link/unlink/re-read the Blattwerk exam of an exam (see module docstring)."""
 
-    def _exam_with_blattwerk(self, exam: ExamProject, link: BlattwerkLink | None, *, title: str) -> ExamProject | None:
+    def _exam_with_catalog(self, exam: ExamProject, link: CatalogLink | None, *, title: str) -> ExamProject | None:
         """``exam`` with ``link`` (``None`` = remove) after the user's decisions; ``None`` = cancelled, nothing changes.
 
-        Unchanged link (same source, same manifest) returns ``exam`` itself.
+        Unchanged link (same source, same catalog data) returns ``exam`` itself.
         Order: the mapping questions first (their answers decide what the
         overview says about ticks), then the overview with the points choice.
         Cancelling either dialog cancels everything.
         """
-        current = exam.blattwerk
+        current = exam.catalog_link
         if link is None:
             if current is None:
                 return exam
@@ -52,7 +52,7 @@ class UiIntentControllerBlattwerkMixin:
             if tick_count and not messagebox.askyesno(title, texts.unlink_text(tick_count)):
                 return None
             return unlink(exam)
-        if current is not None and current.source == link.source and current.manifest == link.manifest:
+        if current is not None and current.source == link.source and current.catalog_data == link.catalog_data:
             return exam
         changes = catalog_changes(exam, link.catalog, self._deps.score_repository.load_scores(exam=exam))
         if changes.questions:
@@ -144,40 +144,44 @@ class UiIntentControllerBlattwerkMixin:
     def reload_blattwerk_immediate(self, *, exam: ExamProject) -> ExamProject | None:
         """"Aus Blattwerk neu einlesen": read the linked `.kbw` again, decide the changes, save as one undo step.
 
-        Returns the saved exam, or ``None`` if there is no link, the file
-        cannot be read (message shown), nothing changed or the user cancelled.
+        Returns the saved exam, or ``None`` if there is no source (Korrektor on its own:
+        the menu item is hidden then), no link, the file cannot be read (message shown),
+        nothing changed or the user cancelled.
         Moved ticks keep their points in step (`_save_exam_with_tick_scores`).
         """
+        catalog_source = self._deps.catalog_source
+        if catalog_source is None:
+            return None
         source = self._linked_kbw(exam, title=texts.RELOAD_TITLE)
         if source is None:
             return None
         try:
-            link = read_link(source, self._deps.blattwerk)
-        except (BlattwerkUnavailable, CatalogError) as exc:
+            link = read_link(source, catalog_source)
+        except (CatalogSourceError, CatalogError) as exc:
             messagebox.showerror(texts.RELOAD_TITLE, str(exc))
             return None
-        if link.manifest == exam.blattwerk.manifest:
+        if link.catalog_data == exam.catalog_link.catalog_data:
             self._app.set_status(texts.UNCHANGED_TEXT)
             return None
-        return self._take_new_manifest(exam, link)
+        return self._take_new_catalog(exam, link)
 
     def _linked_kbw(self, exam: ExamProject, *, title: str) -> str | None:
         """Path of the linked `.kbw`, or ``None`` with a message if there is no link or the file is missing."""
-        if exam.blattwerk is None:
+        if exam.catalog_link is None:
             messagebox.showinfo(title, texts.NO_LINK_TEXT)
             return None
-        source = exam.blattwerk.source
+        source = exam.catalog_link.source
         if not query.is_file(source):
             messagebox.showerror(title, f"Die Blattwerk-Klausur fehlt:\n{source}\n\nEinen anderen Pfad wählst du unter Klausur → Klausurdaten bearbeiten….")
             return None
         return source
 
-    def _take_new_manifest(self, exam: ExamProject, link: BlattwerkLink) -> ExamProject | None:
+    def _take_new_catalog(self, exam: ExamProject, link: CatalogLink) -> ExamProject | None:
         """Decide and save the changes of the re-read file ``link`` as one undo step; ``None`` if cancelled or not saved.
 
         Shared by "Aus Blattwerk neu einlesen" and the start of editing a file that changed meanwhile.
         """
-        changed = self._exam_with_blattwerk(exam, link, title=texts.RELOAD_TITLE)
+        changed = self._exam_with_catalog(exam, link, title=texts.RELOAD_TITLE)
         if changed is None:
             return None
         saved = self._save_exam_with_tick_scores(changed, before_payload=exam.to_dict(), description="Aus Blattwerk neu eingelesen")

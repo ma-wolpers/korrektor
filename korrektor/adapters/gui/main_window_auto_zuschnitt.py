@@ -56,7 +56,7 @@ class MainWindowAutoZuschnittMixin:
         if not open_pages(self._current_exam):
             messagebox.showinfo(_TITLE, "Es gibt keine offenen Seiten: Jede trägt schon einen Bereich oder ist ohne Bewertung.")
             return
-        if self._current_exam.blattwerk is None and not self._ask_task_plan():
+        if self._current_exam.catalog_link is None and not self._ask_task_plan():
             return
         self._learn_from_open_exam()  # this run profits from what was confirmed after the last one
         self._auto_run = SlicedRun(

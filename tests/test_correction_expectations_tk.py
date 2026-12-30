@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import pytest
-from blattwerk_fixtures import manifest
+from catalog_fixtures import catalog_data
 from test_correction_segments_tk import _exam
 from tk_test_support import build_pdf, settle
 
 from korrektor.adapters.gui import dialog_services
 from korrektor.adapters.gui.main_window_correction_checklist import CHECKLIST_KEYS_HINT
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
+from korrektor.core.domain.grading_catalog import CatalogLink
 from bw_gui.testing.keys import press_key
 from bw_gui.widgets import Checkbox, CountBox, Switch
 
@@ -21,7 +21,7 @@ def _open_linked(window, tmp_path, catalog: dict) -> None:
     build_pdf(folder / "Anna.pdf", 2, "Anna")
     build_pdf(folder / "Ben.pdf", 1, "Ben")
     exam = _exam(folder)
-    exam.blattwerk = BlattwerkLink("probe.kbw", "t", catalog)
+    exam.catalog_link = CatalogLink("probe.kbw", "t", catalog)
     exam_file = window.deps.exam_repository.save_exam(exam)
     window.open_exam_detail(window.deps.exam_repository.load_exam(exam_file), exam_file)
     window._start_correction_mode()
@@ -38,7 +38,7 @@ def _close(window) -> None:
 def linked_correction(korrektor_window, tmp_path, monkeypatch):
     """Tasks 1A, 1B, 2A; the catalog knows 1A and 1B (2A is not in the `.kbw`)."""
     monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
-    _open_linked(korrektor_window, tmp_path, manifest())
+    _open_linked(korrektor_window, tmp_path, catalog_data())
     yield korrektor_window
     _close(korrektor_window)
 
@@ -46,7 +46,7 @@ def linked_correction(korrektor_window, tmp_path, monkeypatch):
 def test_a_long_abhakeliste_is_shown_whole_without_its_own_scrolling(korrektor_window, tmp_path, monkeypatch):
     """Regression: the view counted text lines, so taller switches were cut off and it scrolled."""
     monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
-    catalog = manifest()
+    catalog = catalog_data()
     first = catalog["tasks"][0]
     template = first["expectations"][1]
     first["expectations"] = [
@@ -103,7 +103,7 @@ def test_horizon_follows_the_task_and_hides_for_codes_outside_the_kbw(linked_cor
 def test_formulas_are_pictures_and_unsupported_ones_stay_readable(korrektor_window, tmp_path, monkeypatch):
     """``kind="math"`` of the manifest: ``$`` and ``$$`` set in the line, in both modes; a matrix keeps its source."""
     monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
-    catalog = manifest()
+    catalog = catalog_data()
     matrix = r"$$\begin{pmatrix}1\\2\end{pmatrix}$$"
     first, second = catalog["tasks"][0]["expectations"]
     for expectation, sources in ((first, ("$x^2$", r"$$\frac{6}{10}$$")), (second, (matrix,))):
@@ -250,7 +250,7 @@ def test_a_deduction_per_mistake_counts_up_to_the_whole_task_and_wraps(korrektor
     """Digit 3 counts the deduction (+1 each, Ctrl too), wraps after 4; Shift+click counts back; the Lernhilfe stays a tick."""
     monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
     window = korrektor_window
-    _open_linked(window, tmp_path, _with_deductions(manifest()))
+    _open_linked(window, tmp_path, _with_deductions(catalog_data()))
     try:
         window._scoring_mode_switch.invoke()
         settle(window)

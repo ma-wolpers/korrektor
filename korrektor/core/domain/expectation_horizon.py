@@ -13,7 +13,7 @@ place that reads them:
 `horizon_sections` orders them shared -> paths (by letter) -> options ->
 deductions and numbers every expectation with points 1, 2, 3 … in that
 display order. The number is what the user sees and presses (digit keys in
-the Abhakeliste); the stored tick is ``Expectation.index``, the manifest's
+the Abhakeliste); the stored tick is ``Expectation.index``, the catalog's
 stable position, so a different display order never changes saved ticks.
 Expectations without points (notes) are shown without a number.
 """
@@ -24,7 +24,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 
-from korrektor.core.domain.blattwerk_catalog import Expectation
+from korrektor.core.domain.grading_catalog import Expectation
 
 SHARED = "shared"
 PATH = "path"
@@ -66,7 +66,7 @@ def role_of(expectation: Expectation) -> str:
 def horizon_sections(expectations: Iterable[Expectation]) -> list[HorizonSection]:
     """Group ``expectations`` into display sections and number those with points (see module docs).
 
-    Within a section the manifest order is kept; empty sections are left
+    Within a section the catalog order is kept; empty sections are left
     out. Several caps among the options (Blattwerk reports that as an
     error) count with the largest, as in Blattwerk.
     """

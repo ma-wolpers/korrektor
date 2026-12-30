@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from blattwerk_fixtures import manifest
+from catalog_fixtures import catalog_data
 
-from korrektor.core.domain.blattwerk_catalog import Expectation, catalog_from_manifest, points_text
+from korrektor.core.domain.grading_catalog import Expectation, catalog_from_dict, points_text
 from korrektor.core.domain.expectation_horizon import DEDUCTIONS, OPTIONS, PATH, SHARED, horizon_sections, numbered, role_of
 
 
 def _catalog():
-    return catalog_from_manifest(manifest())
+    return catalog_from_dict(catalog_data())
 
 
 def test_roles_follow_blattwerks_precedence():
@@ -35,9 +35,9 @@ def test_sections_order_shared_paths_options_deductions_and_number_in_display_or
 
 
 def test_notes_without_points_get_no_number_and_numbers_stay_dense():
-    raw = manifest()
+    raw = catalog_data()
     raw["tasks"][0]["expectations"].insert(0, {**raw["tasks"][0]["expectations"][0], "index": 9, "points": None, "plain": "Hinweis"})
-    task = catalog_from_manifest(raw).task("1A")
+    task = catalog_from_dict(raw).task("1A")
     items = [(item.number, item.expectation.index) for section in horizon_sections(task.expectations) for item in section.items]
     assert items == [(None, 9), (1, 0), (2, 1)]
     assert {number: expectation.index for number, expectation in numbered(task.expectations).items()} == {1: 0, 2: 1}

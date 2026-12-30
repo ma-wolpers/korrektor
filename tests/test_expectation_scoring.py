@@ -6,18 +6,18 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
-from blattwerk_fixtures import manifest
+from catalog_fixtures import catalog_data
 from test_upsert_region_immediate import _reload, _setup, dialogs  # noqa: F401 - fixture
 
 from korrektor.adapters.gui import ui_intent_controller_checklist as checklist_module
 from korrektor.adapters.gui.ui_intent_controller_checklist import BulkTickResult
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, catalog_from_manifest
+from korrektor.core.domain.grading_catalog import CatalogLink, catalog_from_dict
 from korrektor.core.domain.expectation_scoring import awarded, checklist_problem, is_counted, max_count, with_count
 from korrektor.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, StudentExam, TaskDefinition
 
 
 def _task(code):
-    return catalog_from_manifest(manifest()).task(code)
+    return catalog_from_dict(catalog_data()).task(code)
 
 
 def test_shared_plus_best_path_minus_deduction_clamped():
@@ -52,11 +52,11 @@ def test_options_count_up_to_their_cap():
 def test_contract_check_names_why_the_list_is_off():
     assert checklist_problem(_task("1B"), 3.0) is None
     assert checklist_problem(_task("1B"), 4.0) == "1B hat in dieser Klausur 4 P, in Blattwerk 3 P."
-    raw = manifest()
+    raw = catalog_data()
     raw["tasks"][0]["points"] = "3"
-    assert "ergeben 2 P, die Aufgabe hat 3 P" in checklist_problem(catalog_from_manifest(raw).task("1A"), 3.0)
+    assert "ergeben 2 P, die Aufgabe hat 3 P" in checklist_problem(catalog_from_dict(raw).task("1A"), 3.0)
     raw["tasks"][0]["expectations"] = []
-    assert checklist_problem(catalog_from_manifest(raw).task("1A"), 3.0) == "Für 1A gibt es keine Erwartungen mit Punkten."
+    assert checklist_problem(catalog_from_dict(raw).task("1A"), 3.0) == "Für 1A gibt es keine Erwartungen mit Punkten."
 
 
 @pytest.fixture
@@ -65,7 +65,7 @@ def linked(tmp_path, dialogs):  # noqa: F811
     controller, exam = _setup(tmp_path)
     exam.tasks = [TaskDefinition(code="1A", name="1A", max_points=2.0), TaskDefinition(code="1B", name="1B", max_points=3.0)]
     exam.regions[0].task_codes = ["1A", "1B"]
-    exam.blattwerk = BlattwerkLink("probe.kbw", "t", manifest())
+    exam.catalog_link = CatalogLink("probe.kbw", "t", catalog_data())
     controller._deps.exam_repository.save_exam(exam)
     return controller, _reload(controller)
 

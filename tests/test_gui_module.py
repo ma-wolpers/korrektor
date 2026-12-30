@@ -42,6 +42,10 @@ def test_korrektor_builds_into_a_module_host(tmp_path):
             assert window._tooltip_theme_key == host.theme_key  # the host's theme, not Korrektor's own default
             sections = [section.key for section in window._build_settings_dialog_spec().sections]
             assert "display" not in sections  # the text font belongs to the whole window (invariant 5)
+            # built without a catalog source (as the standalone start): no linking, re-reading or editing of a .kbw
+            assert "Aus Blattwerk neu einlesen" not in [item.label for item in window._menu_items_exam()]
+            assert window._edit_expectations_button.winfo_manager() == ""
+            assert window.deps.catalog_source is None
             # invariant 11: ttk theme, shared styles, scaling, text font, handlers and icon stay the host's
             assert changed_window_wide_state(before, window_wide_state(host.tk_root)) == []
         finally:

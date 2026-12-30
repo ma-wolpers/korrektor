@@ -34,7 +34,7 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from korrektor.core.domain.blattwerk_catalog import BlattwerkCatalog, BlattwerkLink, Expectation
+from korrektor.core.domain.grading_catalog import GradingCatalog, CatalogLink, Expectation
 from korrektor.core.domain.expectation_remap import RemapQuestion, auto_pairs, questions_for, remap_ticks
 from korrektor.core.domain.expectation_scoring import awarded, checklist_problem
 from korrektor.core.domain.models import ExamProject
@@ -109,7 +109,7 @@ class CatalogChanges:
 
 def catalog_changes(
     exam: ExamProject,
-    new: BlattwerkCatalog,
+    new: GradingCatalog,
     scores: dict[str, dict[str, float]],
     known_pairs: Mapping[str, Mapping[int, int]] | None = None,
 ) -> CatalogChanges:
@@ -117,7 +117,7 @@ def catalog_changes(
 
     ``scores``: recorded points ``{student_id: {code: points}}`` (score
     repository), used for ``over_max``. ``known_pairs``: code -> old index ->
-    new index where the assignment is known (`blattwerk_edit_contract.known_pairs`);
+    new index where the assignment is known (`catalog_edit.known_pairs`);
     it replaces `auto_pairs` and the questions for these codes.
     """
     changed, missing, over_max = [], [], []
@@ -141,9 +141,9 @@ def catalog_changes(
     return replace(ticks, changed=tuple(changed), over_max=tuple(over_max), missing=tuple(missing))
 
 
-def _tick_changes(exam: ExamProject, new: BlattwerkCatalog, known_pairs: Mapping[str, Mapping[int, int]]) -> CatalogChanges:
+def _tick_changes(exam: ExamProject, new: GradingCatalog, known_pairs: Mapping[str, Mapping[int, int]]) -> CatalogChanges:
     """What happens to the ticks of every ticked code: only ``dropped``, ``pairs``, ``questions`` and ``removed`` are set."""
-    old = exam.blattwerk.catalog if exam.blattwerk is not None else None
+    old = exam.catalog_link.catalog if exam.catalog_link is not None else None
     ticked_by: dict[str, Counter[int]] = {}
     for codes in exam.expectation_ticks.values():
         for code, ticks in codes.items():
@@ -174,7 +174,7 @@ def with_answers(changes: CatalogChanges, answers: Mapping[tuple[str, int], int 
     return replace(changes, answers=dict(answers))
 
 
-def apply_catalog(exam: ExamProject, link: BlattwerkLink, changes: CatalogChanges, *, take_points: bool) -> ExamProject:
+def apply_catalog(exam: ExamProject, link: CatalogLink, changes: CatalogChanges, *, take_points: bool) -> ExamProject:
     """A copy of ``exam`` with ``link``: points/bonus taken over if ``take_points``, ticks moved or dropped.
 
     A typed task list goes: with a catalog that is the one source of the planned tasks.
@@ -186,7 +186,7 @@ def apply_catalog(exam: ExamProject, link: BlattwerkLink, changes: CatalogChange
     ones now differ from the ticks.
     """
     result = ExamProject.from_dict(exam.to_dict())
-    result.blattwerk = link
+    result.catalog_link = link
     result.task_plan = []
     if take_points:
         by_code = {change.code: change for change in changes.changed}
@@ -224,7 +224,7 @@ def tick_scores(exam: ExamProject, scores: Mapping[str, Mapping[str, float]]) ->
     score with this exam's points (`checklist_problem`) are left alone.
     """
     tasks = {task.code: task for task in exam.tasks}
-    catalog = exam.blattwerk.catalog if exam.blattwerk is not None else None
+    catalog = exam.catalog_link.catalog if exam.catalog_link is not None else None
     result = []
     for student, codes in sorted(exam.expectation_ticks.items()):
         for code, ticks in sorted(codes.items()):
@@ -241,5 +241,5 @@ def tick_scores(exam: ExamProject, scores: Mapping[str, Mapping[str, float]]) ->
 def unlink(exam: ExamProject) -> ExamProject:
     """A copy of ``exam`` without Blattwerk exam; ticks are dropped too (they only mean something with a catalog)."""
     result = ExamProject.from_dict(exam.to_dict())
-    result.blattwerk, result.expectation_ticks = None, {}
+    result.catalog_link, result.expectation_ticks = None, {}
     return result

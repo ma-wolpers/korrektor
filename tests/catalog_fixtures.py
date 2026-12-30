@@ -57,7 +57,7 @@ def _expectation(index, plain, points, *, path=None, cap=None, deduction=False, 
 
 
 _MANIFEST = {
-    "schema": "blattwerk.exam-manifest",
+    "schema": "korrektor.grading-catalog",
     "version": 1,
     "title": "Probeklausur",
     "subject": "Informatik",
@@ -92,6 +92,6 @@ _MANIFEST = {
 }
 
 
-def manifest() -> dict:
-    """A fresh copy of the synthetic manifest (what Blattwerk returns for `KBW`)."""
+def catalog_data() -> dict:
+    """A fresh copy of the synthetic catalog (what the bridge makes of Blattwerk's answer for `KBW`)."""
     return deepcopy(_MANIFEST)

@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Entfernt: Blattwerk-Klausuren hinterlegen, neu einlesen und ihre Erwartungen bearbeiten geht nur noch im Schulpiloten** (deine Entscheidungen vom 24. und 29.12.).
+  - Startest du den Korrektor allein, fehlen das Feld „Blattwerk-Klausur“, „Klausur → Aus Blattwerk neu einlesen“ und „Bearbeiten…“ am Erwartungshorizont.
+  - Eine schon hinterlegte Blattwerk-Klausur bleibt: Punkte, Erwartungshorizont und Abhakeliste arbeiten allein weiter, und „Klausurdaten bearbeiten“ entfernt sie nicht.
+  - Der Korrektor braucht dafür kein Blattwerk mehr als Nachbarordner.
+  - Klausuren aus dieser Version lassen sich mit einem älteren Korrektor nicht mehr öffnen. Aktualisiere beide Rechner.
 - **Auswertung: Notiz zur ganzen Aufgabe lesen, ändern und der Klasse zeigen.**
   - Die Aufgabenansicht der Auswertung zeigt dieselbe Notiz wie die Korrektur, du kannst sie dort auch schreiben.
   - Mit dem Kästchen „für die Klasse“ steht der Text auch auf der Feedbackseite, unter den Tabellen. Voreingestellt ist es aus. Alle lesen denselben Text, außer bei Aufgaben, die in ihrem Scan fehlen.

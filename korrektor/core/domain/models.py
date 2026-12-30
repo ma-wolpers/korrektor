@@ -8,7 +8,7 @@ from typing import Any
 from stammbuch.course_key import CourseKey
 from stammbuch.subjects import subject_name_for_short
 
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
+from korrektor.core.domain.grading_catalog import CatalogLink
 from korrektor.core.domain.course_grades import CourseGrades
 from korrektor.core.domain.grading_scale import GradingScaleSnapshot
 from korrektor.core.domain.model_regions import (  # noqa: F401 - re-exported, stable import path
@@ -24,7 +24,7 @@ from korrektor.core.domain.task_notes import TaskNote, notes_from_dict, notes_to
 
 # Exam data schema written by this version (7 = notes on whole tasks, font of a text); older files
 # are upgraded by `schema_migration.migrate_schema`.
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
@@ -110,8 +110,8 @@ class ExamProject:
     # Freitext nur ohne Kurs (`ExamDetails.stripped`); gelesen wird über `class_label`/`subject_label`.
     school_class: str = ""
     subject: str = ""
-    # Hinterlegte Blattwerk-Klausur (.kbw) mit Manifest-Schnappschuss; None = ohne Blattwerk.
-    blattwerk: BlattwerkLink | None = None
+    # Hinterlegte Klausurdatei (.kbw) mit Schnappschuss ihres Bewertungskatalogs; None = ohne.
+    catalog_link: CatalogLink | None = None
     # Abhakeliste: student_id -> task_code -> abgehakte Erwartungs-Indizes (sortiert). Fehlt der
     # Eintrag, ist die Teilaufgabe per Abhakeliste unbewertet; eine leere Liste = bewusst 0 Punkte.
     expectation_ticks: dict[str, dict[str, list[int]]] = field(default_factory=dict)
@@ -174,7 +174,7 @@ class ExamProject:
             "is_anonymized": self.is_anonymized,
             "school_class": self.school_class,
             "subject": self.subject,
-            "blattwerk": self.blattwerk.to_dict() if self.blattwerk is not None else None,
+            "catalog_link": self.catalog_link.to_dict() if self.catalog_link is not None else None,
             "expectation_ticks": _normalized_ticks(self.expectation_ticks),
             "scoring_mode": self.scoring_mode,
             "course_grades": self.course_grades.to_dict() if self.course_grades is not None else None,
@@ -253,7 +253,7 @@ class ExamProject:
             is_anonymized=bool(raw.get("is_anonymized", False)),
             school_class=str(raw.get("school_class", "")).strip(),
             subject=str(raw.get("subject", "")).strip(),
-            blattwerk=BlattwerkLink.from_dict(raw.get("blattwerk")),
+            catalog_link=CatalogLink.from_dict(raw.get("catalog_link")),
             expectation_ticks=_normalized_ticks(raw.get("expectation_ticks")),
             scoring_mode=SCORING_CHECKLIST if raw.get("scoring_mode") == SCORING_CHECKLIST else SCORING_POINTS,
             course_grades=CourseGrades.from_dict(raw.get("course_grades")),

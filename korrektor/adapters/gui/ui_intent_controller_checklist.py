@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.core.domain.blattwerk_catalog import CatalogTask, points_text
+from korrektor.core.domain.grading_catalog import CatalogTask, points_text
 from korrektor.core.domain.expectation_scoring import awarded, checklist_problem, is_counted, max_count, with_count
 from korrektor.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, ExamProject, TaskDefinition
 from korrektor.core.domain.step_place import StepPlace
@@ -61,7 +61,7 @@ class UiIntentControllerChecklistMixin:
         return updated
 
     def toggle_expectation_immediate(self, *, exam: ExamProject, student_id: str, task_code: str, index: int) -> ExamProject | None:
-        """Tick or untick expectation ``index`` (manifest index) of ``task_code`` for one person; one undo step.
+        """Tick or untick expectation ``index`` (catalog index) of ``task_code`` for one person; one undo step.
 
         Recomputes the person's points from all ticks and writes them to the
         score CSV (an emptied list stays as a deliberate 0 - "unscored" is
@@ -163,7 +163,7 @@ class UiIntentControllerChecklistMixin:
         """
         code = task_code.strip().upper()
         task = next((item for item in exam.tasks if item.code == code), None)
-        entry = exam.blattwerk.catalog.task(code) if exam.blattwerk is not None else None
+        entry = exam.catalog_link.catalog.task(code) if exam.catalog_link is not None else None
         known = {student.student_id for student in exam.students}
         if task is None or entry is None or not student_ids or any(student_id not in known for student_id in student_ids):
             messagebox.showerror("Abhakeliste", f"{code} lässt sich hier nicht abhaken (Aufgabe oder Person unbekannt).")

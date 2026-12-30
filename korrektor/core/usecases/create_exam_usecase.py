@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from stammbuch.course_key import CourseKey
 
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
+from korrektor.core.domain.grading_catalog import CatalogLink
 from korrektor.core.domain.models import ExamProject, utc_now_iso
 from korrektor.core.domain.submission_roster import build_student, standard_page_count_for
 from korrektor.core.ports.repositories import ExamRepository, PdfScanRepository
@@ -33,7 +33,7 @@ class CreateExamUseCase:
         school_class: str = "",
         subject: str = "",
         display_name_by_filename: Mapping[str, str] | None = None,
-        blattwerk: BlattwerkLink | None = None,
+        catalog_link: CatalogLink | None = None,
         course: CourseKey | None = None,
         is_final_exam: bool = False,
     ) -> CreateExamResult:
@@ -51,8 +51,8 @@ class CreateExamUseCase:
                 an entry keep the previous rule: display name = file stem.
                 ``student_id`` is always derived from the file stem, so the
                 folder flow behaves exactly as before.
-            blattwerk: Optional linked Blattwerk exam (already read and checked,
-                `BlattwerkLinkReader`); a new exam has no tasks, so nothing needs comparing.
+            catalog_link: Optional linked Blattwerk exam (already read and checked,
+                `CatalogLinkReader`); a new exam has no tasks, so nothing needs comparing.
             course: Optional course the exam belongs to; replaces class and subject.
             is_final_exam: Whether the exam is kept longer (final examination).
 
@@ -96,7 +96,7 @@ class CreateExamUseCase:
             is_reading_complete=False,
             school_class=school_class.strip(),
             subject=subject.strip(),
-            blattwerk=blattwerk,
+            catalog_link=catalog_link,
             course=course,
             is_final_exam=is_final_exam,
         )

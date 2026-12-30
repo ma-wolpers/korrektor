@@ -99,7 +99,7 @@ def _v5(content: str, **values):
 def test_v5_strike_through_becomes_a_turned_line(rotation, mirrored, angle):
     raw = migrate_schema(_v5("sym:strike", rotation_deg=rotation, mirrored=mirrored))
     mark = raw["pdf_annotations"][0]
-    assert raw["schema_version"] == 7
+    assert raw["schema_version"] == 8
     assert (mark["rotation_deg"], mark["mirrored"]) == (angle, False)
     assert mark["geometry"]["length_pt"] == pytest.approx(math.hypot(2, 0.75) * 20 * 96 / 72, rel=1e-3)
 

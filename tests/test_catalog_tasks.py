@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from blattwerk_fixtures import manifest
+from catalog_fixtures import catalog_data
 from test_upsert_region_immediate import _reload, _setup, dialogs  # noqa: F401 - fixture
 
 from korrektor.adapters.gui import blattwerk_texts
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
-from korrektor.core.domain.blattwerk_sync import apply_catalog, catalog_changes
+from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_sync import apply_catalog, catalog_changes
 from korrektor.core.domain.catalog_tasks import (
     CatalogDeviation,
     catalog_deviations,
@@ -32,7 +32,7 @@ def _exam(*tasks: TaskDefinition, linked: bool = True) -> ExamProject:
         updated_at="t",
         standard_page_count=1,
         tasks=list(tasks),
-        blattwerk=BlattwerkLink("probe.kbw", "t", manifest()) if linked else None,
+        catalog_link=CatalogLink("probe.kbw", "t", catalog_data()) if linked else None,
     )
 
 
@@ -57,10 +57,10 @@ def test_points_come_from_the_catalog_only_for_codes_the_exam_does_not_have():
 
 
 def test_catalog_without_points_leaves_the_reference_unknown():
-    raw = manifest()
+    raw = catalog_data()
     raw["tasks"][1]["points"] = None
     exam = _exam()
-    exam.blattwerk = BlattwerkLink("probe.kbw", "t", raw)
+    exam.catalog_link = CatalogLink("probe.kbw", "t", raw)
     assert with_planned_points(exam, [TaskSpec("1B", None)]) == [TaskSpec("1B", None)]
 
 
@@ -88,7 +88,7 @@ def test_checklist_groups_catalog_tasks_then_the_exams_other_tasks():
 
 def test_saving_a_region_takes_catalog_points_and_reports_deviations(tmp_path, dialogs):  # noqa: F811
     controller, exam = _setup(tmp_path)
-    exam.blattwerk = BlattwerkLink("probe.kbw", "t", manifest())
+    exam.catalog_link = CatalogLink("probe.kbw", "t", catalog_data())
     controller._deps.exam_repository.save_exam(exam)
     exam = _reload(controller)
 
@@ -119,6 +119,6 @@ def test_a_linked_blattwerk_exam_replaces_the_typed_list():
 
     unlinked = _exam(linked=False)
     unlinked.task_plan = [PlannedTask("9", 1.0)]
-    link = exam.blattwerk
+    link = exam.catalog_link
     linked = apply_catalog(unlinked, link, catalog_changes(unlinked, link.catalog, {}), take_points=False)
     assert linked.task_plan == [] and unlinked.task_plan == [PlannedTask("9", 1.0)]

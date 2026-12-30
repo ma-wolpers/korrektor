@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from korrektor.adapters.gui.listing_texts import bullet_listing
-from korrektor.core.domain.blattwerk_catalog import Expectation, points_text
-from korrektor.core.domain.blattwerk_sync import CatalogChanges
+from korrektor.core.domain.grading_catalog import Expectation, points_text
+from korrektor.core.domain.catalog_sync import CatalogChanges
 from korrektor.core.domain.catalog_tasks import CatalogDeviation
 
 RELOAD_TITLE = "Aus Blattwerk neu einlesen"

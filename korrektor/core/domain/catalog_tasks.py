@@ -1,7 +1,7 @@
 """Zuschnitt with a known task list: references resolve from it (pure, no GUI).
 
 `planned_tasks` is the one source of what the exam is known to consist of: the
-catalog of the linked Blattwerk exam (`ExamProject.blattwerk`), else the list
+catalog of the linked Blattwerk exam (`ExamProject.catalog_link`), else the list
 the user typed (`ExamProject.task_plan`). It never creates tasks by itself - a
 task still comes into being when a region names it (tasks without a region are
 pruned, `task_regions.prune_orphan_tasks`). It only fills what the user leaves
@@ -20,7 +20,7 @@ out:
   (hint below the checklist and in the status line).
 
 Existing tasks keep their own points here; differences between them and a
-re-read catalog are handled by "Aus Blattwerk neu einlesen" (`blattwerk_sync`).
+re-read catalog are handled by "Aus Blattwerk neu einlesen" (`catalog_sync`).
 """
 
 from __future__ import annotations
@@ -48,10 +48,10 @@ class PlannedEntry:
 
 def planned_tasks(exam: ExamProject) -> list[PlannedEntry]:
     """The tasks the exam is known to have, in sheet order: Blattwerk's catalog, else the typed list, else nothing."""
-    if exam.blattwerk is not None:
+    if exam.catalog_link is not None:
         return [
             PlannedEntry(item.code, None if item.points is None else float(item.points), item.bonus, item.task, item.task_title)
-            for item in exam.blattwerk.catalog.tasks
+            for item in exam.catalog_link.catalog.tasks
         ]
     return [PlannedEntry(item.code, item.points, item.bonus, main_task_of(item.code), "") for item in exam.task_plan]
 
@@ -114,9 +114,9 @@ def with_planned_points(exam: ExamProject, specs: Iterable[TaskSpec]) -> list[Ta
 
 def catalog_deviations(exam: ExamProject, specs: Iterable[TaskSpec]) -> list[CatalogDeviation]:
     """Entries with explicit points that differ from the catalog in points or bonus marker (input order)."""
-    if exam.blattwerk is None:
+    if exam.catalog_link is None:
         return []
-    catalog = exam.blattwerk.catalog
+    catalog = exam.catalog_link.catalog
     found = []
     for spec in specs:
         entry = catalog.task(spec.code) if spec.points is not None else None

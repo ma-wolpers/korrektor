@@ -1,11 +1,11 @@
 """Mapping dialog of the Blattwerk addon: which new expectation is a ticked old one (or none)?
 
 One `formdialog.askform` for all questions of a re-read catalog
-(`blattwerk_sync.CatalogChanges.questions`): a section per code, a row per
+(`catalog_sync.CatalogChanges.questions`): a section per code, a row per
 ticked old expectation, a read-only list "new / replaced" + the code's free
 new expectations (display number from `expectation_horizon.numbered`),
 preselected with the suggestion. A new expectation chosen twice within one
-code is refused inline. The answers go to `blattwerk_sync.with_answers`.
+code is refused inline. The answers go to `catalog_sync.with_answers`.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 
 from korrektor.adapters.gui import blattwerk_texts as texts
 from korrektor.adapters.gui.dialog_services import formdialog
-from korrektor.core.domain.blattwerk_catalog import BlattwerkCatalog
+from korrektor.core.domain.grading_catalog import GradingCatalog
 from korrektor.core.domain.expectation_horizon import numbered
 from korrektor.core.domain.expectation_remap import RemapQuestion
 from bw_gui.dialogs import ChoiceOption, FormField, FormSection
@@ -26,7 +26,7 @@ def _key(question: RemapQuestion) -> str:
     return f"{question.code}|{question.old.index}"
 
 
-def remap_sections(questions: Sequence[RemapQuestion], catalog: BlattwerkCatalog) -> list[FormSection]:
+def remap_sections(questions: Sequence[RemapQuestion], catalog: GradingCatalog) -> list[FormSection]:
     """The form: one section per code (in question order), one choice field per question.
 
     ``catalog`` is the new catalog; it gives the display numbers of the candidates.
@@ -59,7 +59,7 @@ def twice_problem(values: Mapping[str, str]) -> tuple[str, str] | None:
     return None
 
 
-def ask_remap(title: str, questions: Sequence[RemapQuestion], catalog: BlattwerkCatalog) -> dict[tuple[str, int], int | None] | None:
+def ask_remap(title: str, questions: Sequence[RemapQuestion], catalog: GradingCatalog) -> dict[tuple[str, int], int | None] | None:
     """Ask all ``questions`` in one form; ``{(code, old index): new index or None}``, or ``None`` if cancelled."""
     values = formdialog.askform(title, remap_sections(questions, catalog), intro=texts.REMAP_INTRO, validate=twice_problem)
     if values is None:

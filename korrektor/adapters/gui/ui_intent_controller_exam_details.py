@@ -8,8 +8,8 @@ from bw_gui.files import FileServiceError
 
 from korrektor.adapters.gui import blattwerk_texts
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
-from korrektor.core.domain.blattwerk_sync import tick_scores
+from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_sync import tick_scores
 from korrektor.core.domain.exam_details import ExamDetails
 from korrektor.core.domain.models import ExamProject
 from korrektor.infrastructure.repositories.csv_score_repository import SCORES_FILENAME
@@ -30,7 +30,7 @@ class UiIntentControllerExamDetailsMixin:
     """
 
     def edit_exam_details_immediate(
-        self, *, exam: ExamProject, details: ExamDetails, folder_name: str, blattwerk: BlattwerkLink | None = None
+        self, *, exam: ExamProject, details: ExamDetails, folder_name: str, catalog_link: CatalogLink | None = None
     ) -> ExamProject | None:
         """Save new details and, if ``folder_name`` differs, rename the exam folder; ``None`` = failed or unchanged.
 
@@ -38,9 +38,9 @@ class UiIntentControllerExamDetailsMixin:
         with `folder_name_problem`); an existing other folder of that name is
         refused here again (`move_exam_folder`).
 
-        Blattwerk-Klausur: if ``details.blattwerk_source`` differs from the
-        linked one, ``blattwerk`` is the newly read link (``None`` = removed);
-        the changes are shown and decided in `_exam_with_blattwerk` (cancel =
+        Blattwerk-Klausur: if ``details.catalog_path`` differs from the
+        linked one, ``catalog_link`` is the newly read link (``None`` = removed);
+        the changes are shown and decided in `_exam_with_catalog` (cancel =
         nothing is saved) and saved in the same undo step as the other details.
         """
         details = details.stripped()
@@ -52,8 +52,8 @@ class UiIntentControllerExamDetailsMixin:
             return None
         before_payload = exam.to_dict()
         changed = details.applied_to(exam)
-        if details.blattwerk_source != ExamDetails.of(exam).blattwerk_source:
-            changed = self._exam_with_blattwerk(changed, blattwerk, title=blattwerk_texts.LINK_TITLE)
+        if details.catalog_path != ExamDetails.of(exam).catalog_path:
+            changed = self._exam_with_catalog(changed, catalog_link, title=blattwerk_texts.LINK_TITLE)
             if changed is None:
                 return None
         if moves:

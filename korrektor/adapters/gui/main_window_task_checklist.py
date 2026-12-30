@@ -99,7 +99,7 @@ class MainWindowTaskChecklistMixin:
         """
         self._place_task_checklist()
         exam = self._current_exam
-        title = _OWN_TEXT if exam is None or not planned_tasks(exam) else _PLAN_TEXT if exam.blattwerk is None else _CATALOG_TEXT
+        title = _OWN_TEXT if exam is None or not planned_tasks(exam) else _PLAN_TEXT if exam.catalog_link is None else _CATALOG_TEXT
         groups = tuple(checklist_groups(exam)) if exam is not None else ()
         shape = (title, groups)
         if shape == self._task_checklist_shape:

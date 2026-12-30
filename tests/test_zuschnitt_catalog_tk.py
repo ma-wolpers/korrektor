@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import pytest
-from blattwerk_fixtures import manifest
+from catalog_fixtures import catalog_data
 from tk_test_support import build_pdf, draw_box, settle
 
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink
+from korrektor.core.domain.grading_catalog import CatalogLink
 from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
 
 
@@ -27,7 +27,7 @@ def catalog_window(korrektor_window, tmp_path):
         updated_at=now,
         standard_page_count=2,
         students=[StudentExam(student_id=n.lower(), display_name=n, pdf_filename=f"{n}.pdf", pdf_page_count=2) for n in ("Anna", "Ben")],
-        blattwerk=BlattwerkLink("probe.kbw", now, manifest()),
+        catalog_link=CatalogLink("probe.kbw", now, catalog_data()),
     )
     exam_file = window.deps.exam_repository.save_exam(exam)
     window.open_exam_detail(window.deps.exam_repository.load_exam(exam_file), exam_file)
@@ -82,7 +82,7 @@ def test_checklist_shows_all_tasks_and_survives_region_and_page_changes(catalog_
     settle(window)
     assert window._task_check_boxes == boxes  # same widgets: nothing rebuilt, nothing jumps
 
-    window._current_exam.blattwerk = None  # offered tasks change (no catalog, no saved tasks) -> rebuilt
+    window._current_exam.catalog_link = None  # offered tasks change (no catalog, no saved tasks) -> rebuilt
     window._refresh_task_checklist()
     assert window._task_check_boxes == {}
 
@@ -90,7 +90,7 @@ def test_checklist_shows_all_tasks_and_survives_region_and_page_changes(catalog_
 def test_step1_without_catalog_keeps_its_plain_layout(catalog_window):
     window = catalog_window
     exam = window._current_exam
-    exam.blattwerk = None
+    exam.catalog_link = None
     window._refresh_region_editor()
     settle(window)
     assert window._task_checklist_frame.winfo_manager() == ""

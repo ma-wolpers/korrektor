@@ -31,7 +31,7 @@ from __future__ import annotations
 from typing import Callable
 
 from korrektor.adapters.gui.ui_intent_controller_checklist import BulkTickResult
-from korrektor.core.domain.blattwerk_catalog import CatalogTask
+from korrektor.core.domain.grading_catalog import CatalogTask
 from korrektor.core.domain.expectation_scoring import checklist_problem
 from korrektor.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, ExamProject
 

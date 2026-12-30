@@ -1,12 +1,13 @@
 """Edit expectations in the controller: open the `.kbw`, save the change - one undo step, nothing overwritten.
 
 The expectations live in the `.kbw` alone; the exam holds a snapshot of
-its manifest. So an edit goes through Blattwerk and comes back like a re-read
-exam (`blattwerk_sync`), only that the editor knows which expectation is which:
+its catalog. So an edit goes through the catalog source (`CatalogSource`, only in
+Schulpilot; without one there is no "Bearbeiten…") and comes back like a re-read
+exam (`catalog_sync`), only that the editor knows which expectation is which:
 
 1. `start_expectation_edit`: read the file. If it differs from the snapshot,
    re-reading it is offered first; without that there is no editing.
-2. `save_expectations_immediate`: Blattwerk computes the new text and manifest
+2. `save_expectations_immediate`: the source computes the new text and catalog
    or names what is wrong (shown in the window, the input stays). Ticks and
    scores that would change are named and confirmed **before** saving.
 3. Then the `.kbw`, the exam and the score CSV are written as one step. The
@@ -32,26 +33,17 @@ from bw_gui.files import FileServiceError, read_bytes
 from korrektor.adapters.gui import blattwerk_texts as texts
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.undo import StepPart
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, CatalogError, catalog_from_manifest
-from korrektor.core.domain.blattwerk_edit_contract import (
-    EditedKbw,
-    EditRefused,
-    EditView,
-    TargetEdit,
-    edit_request,
-    edited_from_answer,
-    known_pairs,
-    view_from_answer,
-)
-from korrektor.core.domain.blattwerk_sync import apply_catalog, catalog_changes, tick_scores
+from korrektor.core.domain.grading_catalog import CatalogLink, CatalogError, catalog_from_dict
+from korrektor.core.domain.catalog_edit import EditedKbw, EditRefused, EditView, TargetEdit, known_pairs
+from korrektor.core.domain.catalog_sync import apply_catalog, catalog_changes, tick_scores
 from korrektor.core.domain.models import ExamProject, utc_now_iso
-from korrektor.infrastructure.blattwerk.blattwerk_bridge import BlattwerkUnavailable
+from korrektor.core.ports.catalog_source import CatalogSource, CatalogSourceError
 from korrektor.infrastructure.blattwerk.kbw_file import KbwChangedError, replace_kbw, require_kbw_content
 
 
 @dataclass(frozen=True, slots=True)
 class KbwVersion:
-    """The version of a `.kbw` being edited: its exact bytes and Blattwerk's editing view of them."""
+    """The version of a `.kbw` being edited: its exact bytes and the source's editing view of them."""
 
     path: Path
     content: bytes
@@ -78,25 +70,29 @@ class UiIntentControllerExpectationEditMixin:
         """Read the linked `.kbw` for editing; ``None`` if that is not possible (message shown) or was declined.
 
         Returns the exam to edit, which is a re-read and saved one if the file
-        had changed since it was last read.
+        had changed since it was last read. Without a source (Korrektor on its own,
+        the button is hidden then) nothing happens.
         """
+        catalog_source = self._deps.catalog_source
+        if catalog_source is None:
+            return None
         source = self._linked_kbw(exam, title=texts.EDIT_TITLE)
         if source is None:
             return None
         try:
             content = read_bytes(source)
-            view = view_from_answer(self._deps.blattwerk.read_expectations(source))
-            catalog_from_manifest(view.manifest)
-        except (BlattwerkUnavailable, CatalogError, FileServiceError) as exc:
+            view = catalog_source.read_expectations(source)
+            catalog_from_dict(view.catalog_data)
+        except (CatalogSourceError, CatalogError, FileServiceError) as exc:
             messagebox.showerror(texts.EDIT_TITLE, str(exc))
             return None
         if hashlib.sha256(content).hexdigest() != view.digest:
             messagebox.showerror(texts.EDIT_TITLE, texts.EDIT_BUSY_TEXT)
             return None
-        if view.manifest != exam.blattwerk.manifest:
+        if view.catalog_data != exam.catalog_link.catalog_data:
             if not messagebox.askyesno(texts.EDIT_TITLE, texts.EDIT_STALE_TEXT):
                 return None
-            reread = self._take_new_manifest(exam, BlattwerkLink(source, utc_now_iso(), view.manifest))
+            reread = self._take_new_catalog(exam, CatalogLink(source, utc_now_iso(), view.catalog_data))
             if reread is None:
                 return None
             exam = reread
@@ -115,14 +111,14 @@ class UiIntentControllerExpectationEditMixin:
         """
         try:
             require_kbw_content(version.path, version.content)
-            edited = edited_from_answer(self._deps.blattwerk.edit_expectations(version.path, edit_request(version.view, edits)))
-            link = BlattwerkLink(exam.blattwerk.source, utc_now_iso(), edited.manifest)
+            edited = self._editing_source().edit_expectations(str(version.path), version.view, edits)
+            link = CatalogLink(exam.catalog_link.source, utc_now_iso(), edited.catalog_data)
             catalog = link.catalog
         except EditRefused as refusal:
             return ExpectationSaveResult(problem=str(refusal), target=refusal.target, position=refusal.position)
         except KbwChangedError:
             return ExpectationSaveResult(problem=texts.EDIT_CHANGED_TEXT)
-        except (BlattwerkUnavailable, CatalogError, FileServiceError) as exc:
+        except (CatalogSourceError, CatalogError, FileServiceError) as exc:
             return ExpectationSaveResult(problem=str(exc))
         scores = self._deps.score_repository.load_scores(exam=exam)
         changes = catalog_changes(exam, catalog, scores, known_pairs(edits))
@@ -148,17 +144,24 @@ class UiIntentControllerExpectationEditMixin:
         return ExpectationSaveResult(exam=updated)
 
     def _backup_kbw(self, version: KbwVersion) -> str | None:
-        """Blattwerk's backup copy, if its setting asks for one; a failure is returned as text, saving goes on.
+        """The source's backup copy, if its setting asks for one; a failure is returned as text, saving goes on.
 
         Same rule as in Blattwerk's own editor (bw-gui Entscheidung 45).
         """
         if not version.view.backup:
             return None
         try:
-            self._deps.blattwerk.backup(version.path)
-        except BlattwerkUnavailable as exc:
+            self._editing_source().backup(str(version.path))
+        except CatalogSourceError as exc:
             return str(exc)
         return None
+
+    def _editing_source(self) -> CatalogSource:
+        """The source an edit was started with (`start_expectation_edit` returns nothing without one)."""
+        source = self._deps.catalog_source
+        if source is None:
+            raise CatalogSourceError("Erwartungen lassen sich nur im Schulpiloten bearbeiten.")
+        return source
 
 
 def _kbw_step(version: KbwVersion, edited: EditedKbw) -> StepPart:

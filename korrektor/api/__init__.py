@@ -12,10 +12,41 @@ Rules, enforced by ``tests/test_public_api.py``:
   never the other way round, so Korrektor keeps running on its own;
 * a name is added here only when a Schulpilot bridge needs it (Stufe 2: the
   grading catalog), each with a docstring stating its contract.
+
+Names (Schulpilot Stufe 2, bridge Blattwerk → Korrektor):
+
+* the port the bridge implements, `CatalogSource` with `CatalogSourceError`
+  (contract in ``korrektor/core/ports/catalog_source.py``), handed to
+  ``korrektor.gui_module.build_window(..., catalog_source=...)``;
+* the catalog it delivers: ``CATALOG_SCHEMA``/``CATALOG_VERSION`` and the field list in
+  ``korrektor/core/domain/grading_catalog.py``; `catalog_from_dict` is the one parser
+  (the bridge's contract tests check their output with it, `CatalogError`);
+* the values of editing expectations (``korrektor/core/domain/catalog_edit.py``):
+  `EditView`, `KindChoice`, `RawExpectation`, `TargetEdit`, `EditItem`, `EditedKbw`,
+  `EditRefused`.
 """
 
 from __future__ import annotations
 
 from korrektor.app_info import APP_INFO, AppInfo
+from korrektor.core.domain.catalog_edit import EditedKbw, EditItem, EditRefused, EditView, KindChoice, RawExpectation, TargetEdit
+from korrektor.core.domain.grading_catalog import CATALOG_SCHEMA, CATALOG_VERSION, CatalogError, catalog_from_dict
+from korrektor.core.ports.catalog_source import CatalogSource, CatalogSourceError
 
-__all__ = ["APP_INFO", "AppInfo"]
+__all__ = [
+    "APP_INFO",
+    "AppInfo",
+    "CATALOG_SCHEMA",
+    "CATALOG_VERSION",
+    "CatalogError",
+    "CatalogSource",
+    "CatalogSourceError",
+    "EditItem",
+    "EditRefused",
+    "EditView",
+    "EditedKbw",
+    "KindChoice",
+    "RawExpectation",
+    "TargetEdit",
+    "catalog_from_dict",
+]

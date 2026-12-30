@@ -7,9 +7,12 @@ exam), the PDF import (one section per exam, all in one window) and
 "Klausurdaten bearbeiten" (plus the folder field there).
 
 The optional "Blattwerk-Klausur" field (path with "Durchsuchen…") is checked
-by a `BlattwerkLinkReader` (one per form): an unusable `.kbw` is reported
+by a `CatalogLinkReader` (one per form): an unusable `.kbw` is reported
 below the field and the form stays open; after OK the caller takes the
-link that was read from the same reader (`reader.link_for(details.blattwerk_source)`).
+link that was read from the same reader (`reader.link_for(details.catalog_path)`).
+Without a catalog source (Korrektor started on its own, `CatalogLinkReader.can_link`)
+the field is left out and the path of the edited exam stays as it was, so its stored
+catalog keeps working.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ from pathlib import Path
 
 from stammbuch.course_key import CourseKey
 
-from korrektor.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
+from korrektor.adapters.gui.catalog_link_reader import CatalogLinkReader
 from korrektor.adapters.gui.dialog_services import formdialog
 from korrektor.adapters.gui.import_split_texts import group_name_problem_text
 from korrektor.core.domain.exam_details import ExamDetails
@@ -55,42 +58,50 @@ def _course_problem(text: str) -> str | None:
     return None
 
 
-def exam_detail_fields(details: ExamDetails, reader: BlattwerkLinkReader, *, key_prefix: str = "") -> list[FormField]:
+def exam_detail_fields(details: ExamDetails, reader: CatalogLinkReader, *, key_prefix: str = "") -> list[FormField]:
     """Name (required), Kurs, Klasse, Fach, Art and Blattwerk-Klausur as form fields, prefilled from ``details``.
 
     ``key_prefix`` keeps the keys unique when several exams share one form
     (e.g. ``"0."`` / ``"1."``); read the answers back with `details_from_values`.
-    ``reader`` checks and reads the Blattwerk path (see module docstring).
+    ``reader`` checks and reads the Blattwerk path (see module docstring); without a
+    source the field is left out.
     """
-    return [
+    fields = [
         FormField(f"{key_prefix}{_NAME}", "Name", details.name, validate=_require_name),
         FormField(f"{key_prefix}{_COURSE}", "Kurs (optional)", str(details.course or ""), validate=_course_problem),
         FormField(f"{key_prefix}{_CLASS}", "Klasse (nur ohne Kurs)", details.school_class),
         FormField(f"{key_prefix}{_SUBJECT}", "Fach (nur ohne Kurs)", details.subject),
         FormField(f"{key_prefix}{_KIND}", "Art", _FINAL if details.is_final_exam else _REGULAR, choices=_KINDS),
-        FormField(f"{key_prefix}{_BLATTWERK}", BLATTWERK_FIELD_LABEL, details.blattwerk_source, validate=reader.problem, browse=_KBW_BROWSE),
     ]
+    if reader.can_link:
+        fields.append(FormField(f"{key_prefix}{_BLATTWERK}", BLATTWERK_FIELD_LABEL, details.catalog_path, validate=reader.problem, browse=_KBW_BROWSE))
+    return fields
 
 
-def details_from_values(values: Mapping[str, str], *, key_prefix: str = "") -> ExamDetails:
-    """The stripped `ExamDetails` of a form answer built with `exam_detail_fields`."""
+def details_from_values(values: Mapping[str, str], *, key_prefix: str = "", catalog_path: str = "") -> ExamDetails:
+    """The stripped `ExamDetails` of a form answer built with `exam_detail_fields`.
+
+    ``catalog_path``: the path when the form had no Blattwerk field (no source): the
+    prefill, so an edited exam keeps its link.
+    """
     course = values[f"{key_prefix}{_COURSE}"].strip()
     return ExamDetails(
         values[f"{key_prefix}{_NAME}"], values[f"{key_prefix}{_CLASS}"], values[f"{key_prefix}{_SUBJECT}"],
-        values[f"{key_prefix}{_BLATTWERK}"], CourseKey.parse(course) if course else None, values[f"{key_prefix}{_KIND}"] == _FINAL,
+        values.get(f"{key_prefix}{_BLATTWERK}", catalog_path), CourseKey.parse(course) if course else None,
+        values[f"{key_prefix}{_KIND}"] == _FINAL,
     ).stripped()
 
 
 def ask_exam_details(
-    title: str, details: ExamDetails, reader: BlattwerkLinkReader, *, parent: object | None = None
+    title: str, details: ExamDetails, reader: CatalogLinkReader, *, parent: object | None = None
 ) -> ExamDetails | None:
     """Ask the details of one exam in one window; ``None`` when cancelled."""
     values = formdialog.askform(title, [FormSection(None, exam_detail_fields(details, reader))], parent=parent)
-    return None if values is None else details_from_values(values)
+    return None if values is None else details_from_values(values, catalog_path=details.catalog_path)
 
 
 def ask_many_exam_details(
-    title: str, exams: Sequence[tuple[str, ExamDetails]], reader: BlattwerkLinkReader, *, parent: object | None = None
+    title: str, exams: Sequence[tuple[str, ExamDetails]], reader: CatalogLinkReader, *, parent: object | None = None
 ) -> list[ExamDetails] | None:
     """Ask the details of several exams in one window (one section per exam); ``None`` when cancelled.
 
@@ -105,7 +116,10 @@ def ask_many_exam_details(
     values = formdialog.askform(title, sections, parent=parent)
     if values is None:
         return None
-    return [details_from_values(values, key_prefix=prefix) for prefix in prefixes]
+    return [
+        details_from_values(values, key_prefix=prefix, catalog_path=details.catalog_path)
+        for prefix, (_heading, details) in zip(prefixes, exams)
+    ]
 
 
 FOLDER_EXISTS_TEXT = "Einen Ordner mit diesem Namen gibt es dort schon."
@@ -123,7 +137,7 @@ def folder_name_problem(text: str) -> str | None:
 
 
 def ask_exam_details_with_folder(
-    title: str, details: ExamDetails, folder: Path, reader: BlattwerkLinkReader, *, parent: object | None = None
+    title: str, details: ExamDetails, folder: Path, reader: CatalogLinkReader, *, parent: object | None = None
 ) -> tuple[ExamDetails, str] | None:
     """"Klausurdaten bearbeiten": the details and the folder name in one window; ``None`` when cancelled.
 
@@ -142,5 +156,5 @@ def ask_exam_details_with_folder(
     values = formdialog.askform(title, [FormSection(None, fields)], validate=_target_taken, parent=parent)
     if values is None:
         return None
-    return details_from_values(values), values[_FOLDER].strip()
+    return details_from_values(values, catalog_path=details.catalog_path), values[_FOLDER].strip()
 

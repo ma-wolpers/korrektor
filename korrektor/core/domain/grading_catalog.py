@@ -1,21 +1,40 @@
-"""Blattwerk-Katalog: Aufgaben, Punkte und Erwartungen einer hinterlegten Blattwerk-Klausur (`.kbw`), pure.
+"""Bewertungskatalog: Aufgaben, Punkte und Erwartungen einer hinterlegten Klausurdatei (heute `.kbw`), pure.
 
-Blattwerk (Nachbar-Repo) ist die einzige Quelle für Nummerierung, Punkte und
-Erwartungen; es liefert sie als versioniertes JSON ("Klausur-Manifest",
-Vertrag in Blattwerk `blattwerk/core/exam_manifest.py`), gelesen von
-`infrastructure/blattwerk/blattwerk_bridge.py`. Dieses Modul prüft den
+Der Katalog ist der eigene, eingefrorene Vertrag des Korrektors
+(``korrektor.grading-catalog`` v1). Woher er kommt, weiß dieses Modul nicht: Eine
+Quelle hinter der Andockstelle `core/ports/catalog_source.CatalogSource` liefert ihn
+(heute Blattwerk über die Brücke des Schulpiloten, die einzige Übersetzung
+Klausur-Manifest → Katalog). Allein gestartet gibt es keine Quelle; ein in der
+Klausurdatei gespeicherter Katalog arbeitet trotzdem weiter. Dieses Modul prüft den
 Vertrag und macht daraus unveränderliche Werte; es berechnet nichts nach.
+
+Felder von v1 (genau der Aufbau, den der Korrektor bis Schema 7 als rohes
+Blattwerk-Manifest gespeichert hat; Zahlen als exakte Dezimal-Zeichenketten):
+
+* ``schema``, ``version``, ``title``, ``subject``;
+* ``errors``: Liste ``{code, message, line}`` - blockierende Fehler der Klausurdatei,
+  ein Katalog mit Fehlern ist nicht benutzbar (`CatalogError`);
+* ``tasks``: je bewertbarem Code ``{code, task, subtask, task_title, points, bonus,
+  afb, part, expectations, expectations_max}``, optional ``scoring`` (Ankreuz-Wertung,
+  noch ungelesen);
+* ``task_expectations``: ``{task, expectations}`` - Hinweise auf Ebene einer Aufgabe
+  mit Teilaufgaben, nie bewertet;
+* Erwartung: ``{index, label, runs, plain, points, path, cap, deduction, kind,
+  kind_symbol, kind_label}``, ``runs`` als ``{text, bold, italic, kind}``.
+
+Unbekannte Felder werden ignoriert: Neue Felder kommen ohne Versionssprung hinzu, eine
+neue Bedeutung bekannter Felder braucht Version 2.
 
 Der Katalog ist **keine Aufgabenliste**: `ExamProject.tasks` entsteht weiter
 nur im Zuschnitt (Aufgaben ohne Bereich werden entfernt,
 `task_regions.prune_orphan_tasks`). Der Katalog liefert dort Punkte, Bonus und
 Namen für Verweise ohne Punkte und in der Korrektur den Erwartungshorizont.
 
-Geändert werden Erwartungen nur in der `.kbw`, durch Blattwerk selbst
-(`blattwerk_edit_contract`); danach kommt der neue Katalog wie beim Neu-Einlesen herein.
+Geändert werden Erwartungen nur in der Klausurdatei, durch die Quelle selbst
+(`catalog_edit`); danach kommt der neue Katalog wie beim Neu-Einlesen herein.
 
-`BlattwerkLink` wird mit dem *rohen* Manifest in der Klausurdatei gespeichert
-(exakt, versioniert), damit die Klausur ohne Blattwerk und ohne die `.kbw`
+`CatalogLink` wird mit den *rohen* Katalogdaten in der Klausurdatei gespeichert
+(exakt, versioniert), damit die Klausur ohne Quelle und ohne die `.kbw`
 benutzbar bleibt; geändert wird er nur bewusst ("Neu einlesen", "Bearbeiten…").
 """
 
@@ -25,12 +44,12 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-MANIFEST_SCHEMA = "blattwerk.exam-manifest"
-SUPPORTED_VERSION = 1
+CATALOG_SCHEMA = "korrektor.grading-catalog"
+CATALOG_VERSION = 1
 
 
 class CatalogError(ValueError):
-    """The manifest cannot be used (wrong schema/version, blocking errors in the `.kbw`); German message."""
+    """The catalog cannot be used (wrong schema/version, blocking errors in the exam file); German message."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,7 +110,7 @@ class CatalogTask:
 
 
 @dataclass(frozen=True, slots=True)
-class BlattwerkCatalog:
+class GradingCatalog:
     """All codes of one exam, in sheet order, plus task-level notes of tasks with subtasks."""
 
     title: str
@@ -109,7 +128,7 @@ class BlattwerkCatalog:
         return [item.code for item in self.tasks if item.task == number.strip()]
 
     def notes_for(self, code: str) -> tuple[Expectation, ...]:
-        """Task-level expectations shown with ``code`` (only text, never scored; see module docs of the manifest)."""
+        """Task-level expectations shown with ``code`` (only text, never scored; ``task_expectations`` in the module docstring)."""
         entry = self.task(code)
         return self.task_notes.get(entry.task, ()) if entry is not None else ()
 
@@ -138,28 +157,36 @@ def parse_points_text(text: str) -> Decimal | None:
     return value
 
 
-def catalog_from_manifest(manifest: Any) -> BlattwerkCatalog:
-    """Check the manifest contract and build the catalog.
+def catalog_from_dict(data: Any) -> GradingCatalog:
+    """Check the catalog contract (module docstring) and build the catalog.
+
+    The one parser of catalog data: stored links, a source's fresh read and an editing
+    view all go through here, so a source can never hand in something the Korrektor
+    would read differently later.
+
+    GRENZE(katalog-quelle): the messages name Blattwerk, the only source so far (the
+    texts of the whole addon do, `blattwerk_texts`); a second kind of source would need
+    its name in the catalog.
 
     Raises:
-        CatalogError: not a manifest, an unsupported version, or blocking
-            errors of the `.kbw` (their messages are listed).
+        CatalogError: not a catalog, an unsupported version, or blocking
+            errors of the exam file (their messages are listed).
     """
-    if not isinstance(manifest, dict) or manifest.get("schema") != MANIFEST_SCHEMA:
-        raise CatalogError("Die Antwort von Blattwerk ist kein Klausur-Manifest.")
-    if manifest.get("version") != SUPPORTED_VERSION:
+    if not isinstance(data, dict) or data.get("schema") != CATALOG_SCHEMA:
+        raise CatalogError("Die Klausurdaten sind kein Bewertungskatalog des Korrektors.")
+    if data.get("version") != CATALOG_VERSION:
         raise CatalogError(
-            f"Blattwerk liefert das Klausur-Manifest in Version {manifest.get('version')!r}, "
-            f"dieser Korrektor versteht Version {SUPPORTED_VERSION}. Bitte Korrektor und Blattwerk auf denselben Stand bringen."
+            f"Der Bewertungskatalog hat Version {data.get('version')!r}, dieser Korrektor versteht Version "
+            f"{CATALOG_VERSION}. Bitte Korrektor, Schulpilot und Blattwerk auf denselben Stand bringen."
         )
-    errors = [error for error in manifest.get("errors") or [] if isinstance(error, dict)]
+    errors = [error for error in data.get("errors") or [] if isinstance(error, dict)]
     if errors:
         lines = [f"- {error.get('code', '')}: {error.get('message', '')}" for error in errors[:5]]
         more = f"\n- … und {len(errors) - 5} weitere" if len(errors) > 5 else ""
         raise CatalogError("Die Blattwerk-Klausur hat Fehler (bitte in Blattwerk beheben):\n" + "\n".join(lines) + more)
-    tasks = tuple(_task(raw) for raw in manifest.get("tasks") or [])
-    notes = {str(raw.get("task")): _expectations(raw.get("expectations")) for raw in manifest.get("task_expectations") or []}
-    return BlattwerkCatalog(str(manifest.get("title") or ""), str(manifest.get("subject") or ""), tasks, notes)
+    tasks = tuple(_task(raw) for raw in data.get("tasks") or [])
+    notes = {str(raw.get("task")): _expectations(raw.get("expectations")) for raw in data.get("task_expectations") or []}
+    return GradingCatalog(str(data.get("title") or ""), str(data.get("subject") or ""), tasks, notes)
 
 
 def _task(raw: dict) -> CatalogTask:
@@ -201,7 +228,7 @@ def _expectations(raw_items: Any) -> tuple[Expectation, ...]:
 
 
 def decimal_or_none(raw: Any) -> Decimal | None:
-    """Exact decimal from the manifest's strings; anything else is ``None``."""
+    """Exact decimal from the catalog's strings; anything else is ``None``."""
     if raw is None or isinstance(raw, bool):
         return None
     try:
@@ -211,30 +238,36 @@ def decimal_or_none(raw: Any) -> Decimal | None:
 
 
 @dataclass(slots=True)
-class BlattwerkLink:
-    """The `.kbw` behind an exam: where it was read from, when, and the raw manifest (stored in the exam file).
+class CatalogLink:
+    """The exam file (`.kbw`) behind an exam: where it was read from, when, and the raw catalog (stored in the exam file).
 
-    ``source`` is the absolute path as chosen; ``read_at`` an ISO time stamp.
-    The catalog is parsed from the stored manifest on first use.
+    ``source`` is the absolute path as chosen; ``read_at`` an ISO time stamp;
+    ``catalog_data`` the catalog exactly as the source delivered it (module docstring),
+    so comparing two links compares what the source said. The catalog is parsed from
+    it on first use. Stored under the exam's key ``catalog_link`` as
+    ``{"source", "read_at", "catalog"}`` (schema 8; before, ``blattwerk`` with
+    ``manifest``, `schema_migration.migrate_v7_catalog`).
     """
 
     source: str
     read_at: str
-    manifest: dict[str, Any]
-    _catalog: BlattwerkCatalog | None = field(default=None, repr=False, compare=False)
+    catalog_data: dict[str, Any]
+    _catalog: GradingCatalog | None = field(default=None, repr=False, compare=False)
 
     @property
-    def catalog(self) -> BlattwerkCatalog:
+    def catalog(self) -> GradingCatalog:
+        """The parsed catalog (`catalog_from_dict`, raises `CatalogError` for unusable data)."""
         if self._catalog is None:
-            self._catalog = catalog_from_manifest(self.manifest)
+            self._catalog = catalog_from_dict(self.catalog_data)
         return self._catalog
 
     def to_dict(self) -> dict[str, Any]:
-        return {"source": self.source, "read_at": self.read_at, "manifest": self.manifest}
+        """The stored form (see the class docstring)."""
+        return {"source": self.source, "read_at": self.read_at, "catalog": self.catalog_data}
 
     @classmethod
-    def from_dict(cls, raw: Any) -> BlattwerkLink | None:
+    def from_dict(cls, raw: Any) -> CatalogLink | None:
         """The stored link, or ``None`` for a missing/foreign value (the exam then simply has no `.kbw`)."""
-        if not isinstance(raw, dict) or not isinstance(raw.get("manifest"), dict):
+        if not isinstance(raw, dict) or not isinstance(raw.get("catalog"), dict):
             return None
-        return cls(str(raw.get("source", "")).strip(), str(raw.get("read_at", "")).strip(), raw["manifest"])
+        return cls(str(raw.get("source", "")).strip(), str(raw.get("read_at", "")).strip(), raw["catalog"])

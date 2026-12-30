@@ -11,18 +11,14 @@ from bw_gui.files import FileLockedError
 
 from korrektor.adapters.gui import blattwerk_texts as texts
 from korrektor.adapters.gui import dialog_services
-from korrektor.core.domain.blattwerk_catalog import BlattwerkLink, catalog_from_manifest
-from korrektor.core.domain.blattwerk_edit_contract import EditItem, RawExpectation, TargetEdit
+from korrektor.core.domain.catalog_edit import EditItem, EditRefused, RawExpectation, TargetEdit
+from korrektor.core.domain.grading_catalog import CatalogLink
 from korrektor.core.domain.exam_details import ExamDetails
 from korrektor.core.domain.model_students import PersonTaskCompletion
 from korrektor.core.domain.models import RegionAssignment, RegionBox, TaskDefinition
-from korrektor.infrastructure.blattwerk import blattwerk_bridge
-from korrektor.infrastructure.blattwerk.blattwerk_bridge import TOO_OLD_TEXT, BlattwerkBridge, BlattwerkUnavailable, find_blattwerk
-from tests.blattwerk_fixtures import KBW, manifest
-from tests.fake_blattwerk_edit import FakeBlattwerk, kbw_bytes
+from tests.catalog_fixtures import catalog_data
+from tests.fake_catalog_source import FakeCatalogSource, kbw_bytes, with_source
 from tests.test_exam_details_edit_immediate import _setup
-
-_KORREKTOR_ROOT = Path(__file__).resolve().parents[1]
 
 
 @dataclass
@@ -33,7 +29,7 @@ class _Case:
     app: object
     exam: object
     kbw: Path
-    fake: FakeBlattwerk | None
+    fake: FakeCatalogSource
     questions: list[str]
     messages: list[str]
     student: str = ""
@@ -57,16 +53,15 @@ class _Case:
         return self.controller.save_expectations_immediate(exam=exam, version=version, edits=[TargetEdit("1B", False, tuple(wanted))], name="1B")
 
 
-def _case(tmp_path: Path, monkeypatch, content: bytes, fake: FakeBlattwerk | None) -> _Case:
-    """Die Klausur aufbauen; ohne ``fake`` antwortet das echte Blattwerk neben dem Korrektor."""
+def _case(tmp_path: Path, monkeypatch, content: bytes, fake: FakeCatalogSource) -> _Case:
+    """Die Klausur aufbauen; ``fake`` ist die Katalogquelle der Steuerung."""
     controller, app, exam = _setup(tmp_path)
-    if fake is None:
-        controller._deps = replace(controller._deps, blattwerk=BlattwerkBridge(_KORREKTOR_ROOT))
+    with_source(controller, fake)
     kbw = tmp_path / "probe.kbw"
     kbw.write_bytes(content)
-    raw = controller._deps.blattwerk.read_manifest(kbw)
+    raw = fake.read_catalog(str(kbw))
     linked = controller.edit_exam_details_immediate(
-        exam=exam, details=ExamDetails("Mathe", blattwerk_source=str(kbw)), folder_name="Mathe alt", blattwerk=BlattwerkLink(str(kbw), "t", raw))
+        exam=exam, details=ExamDetails("Mathe", catalog_path=str(kbw)), folder_name="Mathe alt", catalog_link=CatalogLink(str(kbw), "t", raw))
     linked.tasks = [TaskDefinition("1B", "1B", 3.0)]
     linked.regions = [RegionAssignment("r1", "", 1, RegionBox(0, 0, 50, 50), ["1B"], ["A"])]
     student = linked.students[0].student_id
@@ -85,7 +80,7 @@ def _case(tmp_path: Path, monkeypatch, content: bytes, fake: FakeBlattwerk | Non
 
 @pytest.fixture
 def case(tmp_path, monkeypatch) -> _Case:
-    return _case(tmp_path, monkeypatch, kbw_bytes(), FakeBlattwerk(monkeypatch))
+    return _case(tmp_path, monkeypatch, kbw_bytes(), FakeCatalogSource())
 
 
 def _reword(items):
@@ -102,13 +97,13 @@ def test_a_new_wording_is_saved_without_a_question_and_undone_in_one_step(case):
     result = case.save(_reword)
     after = case.files()
     assert result.exam is not None and case.questions == [] and case.messages == []
-    assert result.exam.blattwerk.catalog.task("1B").expectations[0].plain == "Neuer Wortlaut"
+    assert result.exam.catalog_link.catalog.task("1B").expectations[0].plain == "Neuer Wortlaut"
     assert result.exam.expectation_ticks == case.exam.expectation_ticks and case.scores() == {case.student: {"1B": 3.0}}
     assert before[0] != after[0] and "Neuer Wortlaut".encode() in after[0]
     assert case.app.statuses[-1] == "Erwartungshorizont 1B gespeichert" and case.controller.undo_label() == "Erwartungshorizont bearbeitet: 1B"
-    assert case.controller.undo() and case.kbw.read_bytes() == before[0] and case.saved().blattwerk.manifest == manifest()
+    assert case.controller.undo() and case.kbw.read_bytes() == before[0] and case.saved().catalog_link.catalog_data == catalog_data()
     assert case.controller.redo() and case.kbw.read_bytes() == after[0]
-    assert case.saved().blattwerk.catalog.task("1B").expectations[0].plain == "Neuer Wortlaut"
+    assert case.saved().catalog_link.catalog.task("1B").expectations[0].plain == "Neuer Wortlaut"
 
 
 def test_deleting_a_ticked_expectation_asks_first_and_moves_the_scores_along(case):
@@ -131,7 +126,7 @@ def test_declining_the_question_writes_nothing(case):
 
 def test_a_refusal_comes_back_with_its_row_and_writes_nothing(case):
     before = case.files()
-    case.fake.refusal = {"code": "EE004", "message": "geht nicht", "target": {"code": "1B", "notes": False}, "position": 1}
+    case.fake.refusal = EditRefused("geht nicht", ("1B", False), 1)
     result = case.save(_reword)
     assert (result.problem, result.target, result.position) == ("geht nicht", ("1B", False), 1) and case.files() == before
 
@@ -173,7 +168,7 @@ def test_a_failed_save_puts_every_file_back(case, monkeypatch, failing):
     assert "gesperrt" in result.problem and case.controller.undo_label() == label
     now = case.files()
     assert (now[0], now[2]) == (before[0], before[2])
-    assert case.saved().blattwerk.manifest == manifest() and case.saved().expectation_ticks == case.exam.expectation_ticks
+    assert case.saved().catalog_link.catalog_data == catalog_data() and case.saved().expectation_ticks == case.exam.expectation_ticks
 
 
 def test_an_undo_that_fails_half_way_leaves_the_kbw_as_it_was(case, monkeypatch):
@@ -190,14 +185,14 @@ def test_an_undo_that_fails_half_way_leaves_the_kbw_as_it_was(case, monkeypatch)
 
 
 def test_a_changed_file_is_read_again_first_or_not_edited_at_all(case):
-    raw = manifest()
+    raw = catalog_data()
     raw["tasks"][0]["expectations"][1]["plain"] = "In Blattwerk geändert"
     case.kbw.write_bytes(kbw_bytes(raw))
     case.answer = False
     assert case.controller.start_expectation_edit(exam=case.exam) is None and case.questions == [texts.EDIT_STALE_TEXT]
     case.answer = True
     exam, version = case.controller.start_expectation_edit(exam=case.exam)
-    assert exam.blattwerk.manifest == raw == version.view.manifest and case.saved().blattwerk.manifest == raw
+    assert exam.catalog_link.catalog_data == raw == version.view.catalog_data and case.saved().catalog_link.catalog_data == raw
 
 
 def test_the_backup_follows_blattwerks_setting_and_never_stops_saving(case):
@@ -216,40 +211,15 @@ def test_the_backup_follows_blattwerks_setting_and_never_stops_saving(case):
 def test_missing_link_file_and_answer_are_named(case, monkeypatch):
     case.kbw.unlink()
     assert case.controller.start_expectation_edit(exam=case.exam) is None and "fehlt" in case.messages[-1]
-    unlinked = replace(case.exam, blattwerk=None)
+    unlinked = replace(case.exam, catalog_link=None)
     assert case.controller.start_expectation_edit(exam=unlinked) is None and case.messages[-1] == texts.NO_LINK_TEXT
 
 
-def test_an_older_blattwerk_is_named_as_such(tmp_path):
-    cli = tmp_path / "blattwerk" / "blattwerk" / "cli"
-    cli.mkdir(parents=True)
-    (cli / "exam_manifest_cli.py").write_text("", encoding="utf-8")
-    with pytest.raises(BlattwerkUnavailable, match="aktualisieren"):
-        BlattwerkBridge(tmp_path / "korrektor").read_expectations("x.kbw")
-    assert "aktualisieren" in TOO_OLD_TEXT
 
 
-_REAL = find_blattwerk(_KORREKTOR_ROOT)
-
-
-@pytest.mark.skipif(_REAL is None or blattwerk_bridge.blattwerk_python(_REAL) is None, reason="Blattwerk nicht als Nachbar-Repo vorhanden")
-def test_contract_with_the_real_blattwerk(tmp_path, monkeypatch):
-    """Vertragstest: Öffnen, Ändern, Ablehnen und Zurücknehmen mit dem echten Blattwerk an der synthetischen Klausur.
-
-    `conftest._isolated_appdata` gilt auch für den Unterprozess: Blattwerk sieht nie die echten Einstellungen.
-    """
-    source = KBW.replace("\n", "\r\n").encode("utf-8")
-    case = _case(tmp_path, monkeypatch, source, None)
-
-    def edit(items):
-        return [replace(items[0], raw=replace(items[0].raw, text="Urteil *neu*")), *items[1:], EditItem(None, RawExpectation("Rechnung falsch", D(-1)))]
-
-    result = case.save(edit)
-    expected = source.replace(b"Klares Urteil (1P En)", b"Urteil *neu* (1P En)").replace("(−0,5P Fo)\r\n".encode(), "(−0,5P Fo)\r\nRechnung falsch (−1P)\r\n".encode())
-    assert result.problem is None and case.kbw.read_bytes() == expected
-    assert [item.plain for item in result.exam.blattwerk.catalog.task("1B").expectations][::5] == ["Urteil neu", "Rechnung falsch"]
-    catalog_from_manifest(result.exam.blattwerk.manifest)
-    case.exam = result.exam
-    refused = case.save(lambda items: items[1:])
-    assert refused.exam is None and "2" in refused.problem and "3" in refused.problem and case.kbw.read_bytes() == expected
-    assert case.controller.undo() and case.kbw.read_bytes() == source
+def test_without_a_source_nothing_is_read_or_asked(case):
+    """Korrektor on its own: editing and re-reading do nothing (their button and menu item are hidden)."""
+    case.controller._deps = replace(case.controller._deps, catalog_source=None)
+    assert case.controller.start_expectation_edit(exam=case.exam) is None
+    assert case.controller.reload_blattwerk_immediate(exam=case.exam) is None
+    assert (case.messages, case.questions, case.fake.reads) == ([], [], [str(case.kbw)])  # only the read of the setup

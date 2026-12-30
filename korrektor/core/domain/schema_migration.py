@@ -1,9 +1,12 @@
-"""Exam data schema v1 -> ... -> v7 on the raw JSON dict (pure, idempotent).
+"""Exam data schema v1 -> ... -> v8 on the raw JSON dict (pure, idempotent).
 
 `migrate_schema` is the one entry point; every step writes the version it
 produces (a literal, not `SCHEMA_VERSION`), so the steps chain.
 
-v7 adds ``task_notes`` (a note on a whole task) and ``pdf_annotations[*].text_font``; as with
+v8 makes the linked exam file source-neutral (`migrate_v7_catalog`): the key ``blattwerk``
+with Blattwerk's raw ``manifest`` becomes ``catalog_link`` with ``catalog``, a
+``korrektor.grading-catalog`` v1, whose fields are exactly the manifest's (only the
+``schema`` name changes). v7 adds ``task_notes`` (a note on a whole task) and ``pdf_annotations[*].text_font``; as with
 v3 to v5 only the version changes. v6 gives marks an extent (``pdf_annotations[*].geometry``) and allows any angle
 (`migrate_v5_marks`): lines get the length they had, the slanted strike-through becomes
 a straight line that is turned. v5 adds ``course``, ``is_final_exam`` and ``students[*].person_id``, v4
@@ -62,6 +65,32 @@ def migrate_schema(raw: dict[str, Any]) -> dict[str, Any]:
     raw = migrate_v5_marks(raw)
     if raw.get("schema_version") == 6:
         raw["schema_version"] = 7
+    return migrate_v7_catalog(raw)
+
+
+_V7_MANIFEST_SCHEMA = "blattwerk.exam-manifest"
+"""Schema name of the Blattwerk manifest stored up to v7 (a literal: the contract of that time)."""
+
+
+def migrate_v7_catalog(raw: dict[str, Any]) -> dict[str, Any]:
+    """Upgrade ``raw`` from schema v7 to v8 in place and return it (any other version stays untouched).
+
+    Only names change: ``blattwerk`` → ``catalog_link``, its ``manifest`` → ``catalog``,
+    and the manifest's ``schema`` → ``korrektor.grading-catalog`` (v1 has exactly its
+    fields, `grading_catalog`). A foreign value (not a dict, no manifest, another
+    schema) is carried over as it is: `CatalogLink.from_dict` and `catalog_from_dict`
+    judge it as before, nothing is guessed.
+    """
+    if raw.get("schema_version") != 7:
+        return raw
+    link = raw.pop("blattwerk", None)
+    if isinstance(link, dict) and "manifest" in link:
+        link = {**{key: value for key, value in link.items() if key != "manifest"}, "catalog": link["manifest"]}
+        catalog = link["catalog"]
+        if isinstance(catalog, dict) and catalog.get("schema") == _V7_MANIFEST_SCHEMA:
+            catalog["schema"] = "korrektor.grading-catalog"
+    raw["catalog_link"] = link
+    raw["schema_version"] = 8
     return raw
 
 

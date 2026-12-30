@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from korrektor.adapters.gui.blattwerk_link_reader import BlattwerkLinkReader
+from korrektor.adapters.gui.catalog_link_reader import CatalogLinkReader
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.gui.exam_details_form import ask_exam_details_with_folder
 from korrektor.core.domain.exam_details import ExamDetails
@@ -51,11 +51,11 @@ class MainWindowExamDetailsMixin:
         exam = self._exam_for_menu_action()
         if exam is None:
             return
-        reader = BlattwerkLinkReader(self.deps.blattwerk, keep=exam.blattwerk)
+        reader = CatalogLinkReader(self.deps.catalog_source, keep=exam.catalog_link)
         answer = ask_exam_details_with_folder("Klausurdaten bearbeiten", ExamDetails.of(exam), Path(exam.folder_path), reader)
         if answer is None:
             return
         details, folder_name = answer
-        link = reader.link_for(details.blattwerk_source)
-        if self._controller.edit_exam_details_immediate(exam=exam, details=details, folder_name=folder_name, blattwerk=link) is not None:
+        link = reader.link_for(details.catalog_path)
+        if self._controller.edit_exam_details_immediate(exam=exam, details=details, folder_name=folder_name, catalog_link=link) is not None:
             self.refresh_exam_content_in_place()
