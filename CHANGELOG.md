@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Kreuze lesen.** Hat die Blattwerk-Klausur Ankreuzaufgaben, liest der Knopf „Kreuze lesen“ (neben dem Schrittschalter) die Kreuze aller Abgaben und trägt die Punkte ein, so wie in Blattwerk mit `scoring=` angegeben (je richtiges Kreuz, ein falsches zieht ab, oder alles oder nichts).
+  - Ein Strg+Z nimmt alles zurück. „Fertig“ setzt du weiter selbst, und wer schon „fertig“ ist, bleibt unverändert.
+  - Ist ein Kästchen unklar (zum Beispiel ausgemalt oder nur halb getroffen), trägt der Korrektor für diese Aufgabe nichts ein und sagt dir, wo du selbst schauen solltest.
+  - Stehen schon andere Punkte da, fragt er einmal für alle, ob er sie ersetzen soll.
+  - Vorher braucht es die Auto-Justierung „Mit Blattwerk-Klausur“; liegt eine Seite nicht auf dem Druck, liest er dort nichts.
 - **Korrektur: Die Lösung steht neben der Abgabe.** Im Schulpiloten zeigt das neue Modul „Lösung“ in der rechten Spalte den Ausschnitt der gedruckten Blattwerk-Lösung zur gewählten Aufgabe. Es erscheint, sobald die Lösung exportiert und eingelesen ist; ist sie veraltet, bleibt es weg.
 - **Korrektur: `+` gibt volle Punkte, `-` gibt 0 Punkte** für die gezeigte Aufgabe, gespeichert sofort, ein Strg+Z nimmt es zurück. „Fertig“ setzt du weiter selbst. Mit Abhakeliste kommen die Punkte aus den Häkchen.
 - **Zuschnitt: Jeder Rahmen trägt seinen Namen.** Oben rechts steht jetzt der Name aus der Bereichsliste vor den Aufgaben, zum Beispiel „A · 1A (2 P)“, in beiden Schritten. Ein neuer Rahmen ohne Aufgaben zeigt schon seinen Namen.

@@ -48,14 +48,15 @@ def rasterize_page(document: fitz.Document, page_number: int, scale: float) -> n
     return pixmap_to_array(pixmap)
 
 
-def rasterize_darkest(page: fitz.Page, scale: float) -> np.ndarray:
+def rasterize_darkest(page: fitz.Page, scale: float, clip: fitz.Rect | None = None) -> np.ndarray:
     """``page`` as it is seen, ``scale`` px per point: each pixel takes its darkest colour channel and annotations (Korrektor's marks) are left out.
 
     Every pen is dark in at least one channel, while gray mixes a light blue
     or green stroke with the paper. Basis of reading handwriting
-    (`writing_ink`).
+    (`writing_ink`) and the crosses in check boxes (`checkbox_detection`, with
+    ``clip``: only that rectangle of the page, in points).
     """
-    pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csRGB, alpha=False, annots=False)
+    pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csRGB, clip=clip, alpha=False, annots=False)
     rows = np.frombuffer(pixmap.samples, dtype=np.uint8).reshape(pixmap.height, pixmap.stride)
     return rows[:, : pixmap.width * pixmap.n].reshape(pixmap.height, pixmap.width, pixmap.n).min(axis=2)
 

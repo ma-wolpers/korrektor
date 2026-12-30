@@ -15,8 +15,8 @@ Blattwerk-Manifest gespeichert hat; Zahlen als exakte Dezimal-Zeichenketten):
 * ``errors``: Liste ``{code, message, line}`` - blockierende Fehler der Klausurdatei,
   ein Katalog mit Fehlern ist nicht benutzbar (`CatalogError`);
 * ``tasks``: je bewertbarem Code ``{code, task, subtask, task_title, points, bonus,
-  afb, part, expectations, expectations_max}``, optional ``scoring`` (Ankreuz-Wertung,
-  noch ungelesen);
+  afb, part, expectations, expectations_max}``, optional ``scoring`` (Ankreuz-Wertung
+  ``all_or_nothing``/``per_box``/``per_box_penalty``, gewertet in `checkbox_scoring`);
 * ``task_expectations``: ``{task, expectations}`` - Hinweise auf Ebene einer Aufgabe
   mit Teilaufgaben, nie bewertet;
 * Erwartung: ``{index, label, runs, plain, points, path, cap, deduction, kind,
@@ -107,6 +107,8 @@ class CatalogTask:
     part: str | None
     expectations: tuple[Expectation, ...]
     expectations_max: Decimal | None
+    scoring: str | None = None
+    """How the source wants the check boxes of this code scored (raw key, `checkbox_scoring.SCORINGS`); ``None`` = none."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,6 +203,7 @@ def _task(raw: dict) -> CatalogTask:
         part=raw.get("part") or None,
         expectations=_expectations(raw.get("expectations")),
         expectations_max=decimal_or_none(raw.get("expectations_max")),
+        scoring=str(raw["scoring"]).strip() if raw.get("scoring") else None,
     )
 
 

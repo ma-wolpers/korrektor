@@ -49,6 +49,7 @@ from korrektor.adapters.gui.main_window_correction_checklist import MainWindowCo
 from korrektor.adapters.gui.main_window_correction_expectations import MainWindowCorrectionExpectationsMixin
 from korrektor.adapters.gui.main_window_correction_panel import MainWindowCorrectionPanelMixin
 from korrektor.adapters.gui.main_window_correction_solution import MainWindowCorrectionSolutionMixin
+from korrektor.adapters.gui.main_window_checkbox_reading import MainWindowCheckboxReadingMixin
 from korrektor.adapters.gui.main_window_correction_form import MainWindowCorrectionFormMixin
 from korrektor.adapters.gui.main_window_correction_keys import MainWindowCorrectionKeysMixin
 from korrektor.adapters.gui.main_window_naming import MainWindowNamingMixin
@@ -150,6 +151,7 @@ class MainWindow(
     MainWindowCorrectionExpectationsMixin,
     MainWindowCorrectionPanelMixin,
     MainWindowCorrectionSolutionMixin,
+    MainWindowCheckboxReadingMixin,
     MainWindowCorrectionChecklistMixin,
     MainWindowCorrectionKeysMixin,
     MainWindowNamingMixin,

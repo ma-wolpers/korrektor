@@ -42,6 +42,7 @@ class MainWindowCorrectionCoreMixin:
             "(geschieht sonst von selbst nach 3 s Ruhe)",
         )
         self._build_correction_step_button(row)
+        self._build_checkbox_reading_button()
         row.add(self._build_zoom_controls(row, self._correction_zoom_info_var))
 
     def _show_correction_notice(self, text: str) -> None:

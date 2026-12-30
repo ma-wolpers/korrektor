@@ -84,9 +84,7 @@ class UiIntentControllerScoringMixin:
             if dropped or finishes:
                 before_payload = exam.to_dict()
                 if dropped:
-                    del exam.expectation_ticks[student_id][code]
-                    if not exam.expectation_ticks[student_id]:
-                        del exam.expectation_ticks[student_id]
+                    self._drop_ticks(exam, [(student_id, code)])
                 if finishes:
                     self._put_finished(exam, [student_id], [code], True)
                 exam_file = self._save_exam_guarded(exam)
@@ -112,6 +110,24 @@ class UiIntentControllerScoringMixin:
         elif changed:
             self._app.set_status(f"Punkte entfernt: {task_code.strip()} ist wieder unbewertet")
         return True
+
+    @staticmethod
+    def _drop_ticks(exam: ExamProject, pairs: list[tuple[str, str]]) -> bool:
+        """Remove the Abhakeliste ticks of these ``(student_id, code)`` pairs in place; ``True`` if any were there.
+
+        The one rule "points from elsewhere win over the ticks" (typed by hand,
+        `save_score_immediate`; read from check boxes, `set_read_points_immediate`).
+        The caller saves the exam in the same undo step as the points.
+        """
+        dropped = False
+        for student_id, code in pairs:
+            ticks = exam.expectation_ticks.get(student_id, {})
+            if code in ticks:
+                del ticks[code]
+                dropped = True
+                if not ticks:
+                    del exam.expectation_ticks[student_id]
+        return dropped
 
     @staticmethod
     def _score_file(exam: ExamProject) -> Path:

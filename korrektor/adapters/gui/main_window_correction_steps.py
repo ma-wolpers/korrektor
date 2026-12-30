@@ -31,10 +31,18 @@ class MainWindowCorrectionStepsMixin:
     """State and widget arrangement of the two correction steps."""
 
     def _build_correction_step_button(self, parent: FlowFrame) -> None:
-        """The step switch in the header; it names the other step, so it also says which one is shown."""
-        self._correction_step_button = parent.add(
-            widgets.Button(parent, text=_BUTTON_TEXTS[CORRECTION_STEP_TASKS], style="TButton", command=self._toggle_correction_step)
+        """The step switch in the header; it names the other step, so it also says which one is shown.
+
+        It sits in a frame of its own (`_correction_step_frame`), which also holds
+        "Kreuze lesen" while that applies (`main_window_checkbox_reading.py`): a
+        `FlowFrame` places every child it has, so a button that comes and goes
+        lives inside one that stays.
+        """
+        self._correction_step_frame = parent.add(widgets.Frame(parent, style="Surface.TFrame"))
+        self._correction_step_button = widgets.Button(
+            self._correction_step_frame, text=_BUTTON_TEXTS[CORRECTION_STEP_TASKS], style="TButton", command=self._toggle_correction_step
         )
+        self._correction_step_button.pack(side=ui.LEFT)
         self._attach_hover_help(
             self._correction_step_button,
             label="Zwischen Schritt 1 (Aufgaben bewerten) und Schritt 2 (Note, Prozent und Punkte frei auf den Seiten eintragen) wechseln",

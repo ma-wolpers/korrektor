@@ -36,6 +36,7 @@ from korrektor.adapters.gui.ui_intent_controller_scan_workshop import UiIntentCo
 from korrektor.adapters.gui.ui_intent_controller_regions import UiIntentControllerRegionsMixin
 from korrektor.adapters.gui.ui_intent_controller_scoring import UiIntentControllerScoringMixin
 from korrektor.adapters.gui.ui_intent_controller_superposition import UiIntentControllerSuperpositionMixin
+from korrektor.adapters.gui.ui_intent_controller_checkboxes import UiIntentControllerCheckboxesMixin
 from korrektor.adapters.gui.ui_intent_controller_supersymbol import UiIntentControllerSupersymbolMixin
 from korrektor.adapters.gui.ui_intent_controller_student_result import UiIntentControllerStudentResultMixin
 from korrektor.adapters.gui.ui_intent_controller_student_result_pdf_export import UiIntentControllerStudentResultPdfExportMixin
@@ -47,6 +48,7 @@ class UiIntentController(
     UiIntentControllerBatchExportMixin,
     UiIntentControllerBlattwerkMixin,
     UiIntentControllerChecklistMixin,
+    UiIntentControllerCheckboxesMixin,
     UiIntentControllerExpectationEditMixin,
     UiIntentControllerGradingScaleMixin,
     UiIntentControllerGradingScaleTransferMixin,

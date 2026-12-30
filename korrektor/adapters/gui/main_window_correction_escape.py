@@ -17,7 +17,9 @@ class MainWindowCorrectionEscapeMixin:
     """The steps Escape goes through in the correction view."""
 
     def _escape_in_correction(self) -> None:
-        """Do the first that applies: deselect, end the Supersymbol preview, leave the correction."""
+        """Do the first that applies: stop "Kreuze lesen", deselect, end the Supersymbol preview, leave the correction."""
+        if self._cancel_checkbox_reading():
+            return
         if self._mark_selection.ids:
             self._mark_selection.clear()
             self._render_correction_annotations()

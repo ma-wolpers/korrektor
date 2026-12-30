@@ -158,6 +158,7 @@ class MainWindowCorrectionSegmentsMixin:
         the current step; so does the module "Lösung" (`_refresh_solution_view`).
         """
         self._refresh_solution_view()
+        self._refresh_checkbox_reading_button()
         if self._correction_in_results_step():
             self._render_results_page()
             return
@@ -199,7 +200,7 @@ class MainWindowCorrectionSegmentsMixin:
             self._color_correction_notes()
             self._correction_canvas.configure(scrollregion=(0, 0, width, y))
             self._render_correction_annotations()
-            self._show_correction_notice(missing_text)
+            self._show_correction_notice(" · ".join(text for text in (missing_text, self._checkbox_notice()) if text))
         except Exception as exc:
             self._clear_correction_canvas()
             self._show_correction_notice(f"Fehler beim Zeichnen der Seite: {exc}")

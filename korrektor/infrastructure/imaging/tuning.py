@@ -224,3 +224,31 @@ MARK_INDENT_PRICE = 0.23
 MARK_LOWEST_PLACE_ODDS = -5.6
 MARK_BEHIND_ODDS = -2.25
 """Log odds of the place alone: at the left edge, from this indent on (writing sizes) falling to the lowest value, behind writing."""
+
+# -- Ankreuzfelder (checkbox_detection, Schulpilot Stufe 2.12) -------------------------------
+
+CHECKBOX_SCALE = 4.0
+"""Pixels per point a check box is read at (288 dpi; finer than any scan, so nothing of the scan is lost)."""
+
+CHECKBOX_DARK = 150
+"""Gray value (of 255, darkest pen channel) below which a pixel is ink, on the scan and on the printed template."""
+
+CHECKBOX_MARGIN_PT = 2.5
+"""A cross reaches beyond its box: ink is looked for this far around the printed box."""
+
+CHECKBOX_SEARCH_PT = 3.0
+"""Each box looks for its printed border this far around where the layout has it (rest of the alignment, paper)."""
+
+CHECKBOX_FOUND_MIN = 0.8
+"""Share of the printed border that must lie on scan ink at the best place; less: the page does not lie on the print."""
+
+CHECKBOX_PRINT_TOLERANCE_PT = 0.5
+"""Ink this close to the found print is the print (border, neighbouring labels), not a cross."""
+
+CHECKBOX_EMPTY_MAX = 0.04
+CHECKBOX_CHECKED_MIN = 0.10
+"""Extra ink as a share of the box area: at most empty, from this on ticked; in between is unclear."""
+
+CHECKBOX_FILLED_MIN = 0.75
+"""Share of the inside of the border that is ink, from which a box is filled in: in many classes that means
+"corrected", so it is unclear, never ticked."""
