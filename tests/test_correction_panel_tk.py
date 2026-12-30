@@ -1,6 +1,6 @@
 """Real-Tk check of the correction column as a module panel (synthetic exam, shared `korrektor_window`).
 
-Default arrangement, the steps hiding what they do not use, a layout change
+No choice of layout, the steps hiding what they do not use, collapsed modules
 stored in the (temporary) settings and the ◄/► buttons beside the person dropdown.
 """
 
@@ -15,12 +15,12 @@ from tk_test_support import settle
 from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_RESULTS, CORRECTION_STEP_TASKS
 from korrektor.adapters.gui.main_window_correction_panel import panel_state_from_settings
 from korrektor.infrastructure.repositories.json_app_settings_repository import AppRuntimeSettings
-from bw_gui.widgets import LAYOUT_COLUMNS, LAYOUT_STACK, ModulePanelState
+from bw_gui.widgets import LAYOUT_STACK, ModulePanelState
 
 
 @pytest.fixture
 def panel(correction):
-    """The correction view's module panel; its arrangement is reset afterwards (the window is shared)."""
+    """The correction view's module panel; what is collapsed is reset afterwards (the window is shared)."""
     window = correction
     yield window, window._correction_panel
     window._correction_panel.set_state(ModulePanelState(LAYOUT_STACK, frozenset({"supersymbol"})))
@@ -33,11 +33,11 @@ def _mapped(window, *keys) -> list[bool]:
 def test_without_stored_values_the_column_is_stacked_with_the_supersymbol_collapsed():
     default = panel_state_from_settings(AppRuntimeSettings(exam_index_dir=Path(".")))
     assert default == ModulePanelState(LAYOUT_STACK, frozenset({"supersymbol"}))
-    stored = AppRuntimeSettings(exam_index_dir=Path("."), correction_panel_layout="gitter", correction_panel_collapsed=())
+    stored = AppRuntimeSettings(exam_index_dir=Path("."), correction_panel_collapsed=())
     assert panel_state_from_settings(stored) == ModulePanelState(LAYOUT_STACK, frozenset())
 
 
-def test_steps_show_their_modules_and_the_layout_change_is_stored(panel):
+def test_steps_show_their_modules_and_what_is_collapsed_is_stored(panel):
     window, column = panel
     assert _mapped(window, "grade", "supersymbol", "results") == [True, True, False]
     assert column.module("supersymbol").collapsed is True
@@ -49,9 +49,16 @@ def test_steps_show_their_modules_and_the_layout_change_is_stored(panel):
     settle(window)
     assert _mapped(window, "grade", "results") == [True, False]
 
-    column.select_layout(LAYOUT_COLUMNS)
-    stored = window.deps.settings_repository.load()
-    assert stored.correction_panel_layout == LAYOUT_COLUMNS and stored.correction_panel_collapsed == ("supersymbol",)
+    column.module("supersymbol").toggle()  # like a click on its title
+    settle(window)
+    assert window.deps.settings_repository.load().correction_panel_collapsed == ()
+    assert _mapped(window, "grade", "supersymbol") == [True, True] and not column.module("supersymbol").collapsed
+
+
+def test_the_column_offers_no_layouts_and_starts_with_its_first_module(panel):
+    window, column = panel
+    assert column.top_row.winfo_height() <= 1
+    assert column.module("grade").winfo_rooty() - column.winfo_rooty() < 12
 
 
 @pytest.mark.parametrize(("width", "one_row"), [(980, False), (1180, True)])

@@ -5,6 +5,8 @@
   - Eingetippte Punkte neben dem Schritt (bei 0,5 zum Beispiel 0,75) speichert der Korrektor nicht und sagt dir, warum.
   - Die volle Punktzahl einer Aufgabe geht immer, und schon gespeicherte Punkte bleiben gültig.
   - „Kreuze lesen“ trägt bei einer Aufgabe, deren Anteil je Kreuz nicht auf den Schritt passt (2 P auf 3 richtige Kästchen = 0,67 P), für niemanden etwas ein, sondern nennt sie dir. Gerundet wird nie.
+- **Korrektur: Die drei Knöpfe zum Anordnen der rechten Spalte entfallen.** Seit die Zeichen in der Leiste neben dem Scan sitzen, stehen dort nur noch „Bewerten“, „Supersymbol (Filter)“ und bei gedruckter Lösung die „Lösung“, immer untereinander. Auf- und Zuklappen geht weiter und wird gemerkt.
+- **Mehrzeilige Textfelder haben denselben Rahmen wie die übrigen Felder**, nicht mehr den dunklen alten Rand.
 - **Korrektur: Kreuze lesen.** Hat die Blattwerk-Klausur Ankreuzaufgaben, liest der Knopf „Kreuze lesen“ (neben dem Schrittschalter) die Kreuze aller Abgaben und trägt die Punkte ein, so wie in Blattwerk mit `scoring=` angegeben (je richtiges Kreuz, ein falsches zieht ab, oder alles oder nichts).
   - Ein Strg+Z nimmt alles zurück. „Fertig“ setzt du weiter selbst, und wer schon „fertig“ ist, bleibt unverändert.
   - Ist ein Kästchen unklar (zum Beispiel ausgemalt oder nur halb getroffen), trägt der Korrektor für diese Aufgabe nichts ein und sagt dir, wo du selbst schauen solltest.
@@ -39,7 +41,7 @@
   - Steht ein Name aus der Klausur im Text für die Klasse, sagt der Korrektor es dir.
   - Passt der Text nicht auf die Seite, erfährst du es vor dem Export. Es wird nichts abgeschnitten.
 - **Feedbackseite: Bei mehr als 20 Aufgaben überdeckt das Diagramm die Tabelle nicht mehr.**
-- **Korrektur: Feld „Zur ganzen Aufgabe“ statt „Kommentar“.** Hier notierst du, wie eine Aufgabe insgesamt lief, zum Beispiel was ihr beim nächsten Mal üben wollt.
+- **Korrektur: Feld „Notiz zur ganzen Aufgabe“ statt „Kommentar“.** Hier notierst du, wie eine Aufgabe insgesamt lief, zum Beispiel was ihr beim nächsten Mal üben wollt.
   - Der Text gehört zur Aufgabe und bleibt stehen, wenn du die Person wechselst. Gespeichert wird beim Verlassen des Felds.
   - Das alte Feld für Notizen zu einer einzelnen Person entfällt. Was du dort schon geschrieben hast, steht in der Auswertung bei dieser Person.
 - **Auswertung: Notizen zu einer Person stehen jetzt in ihrer Ansicht**, unter der Tabelle „Pro Aufgabe“.

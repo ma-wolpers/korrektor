@@ -88,17 +88,15 @@ def test_correction_panel_arrangement_round_trips_and_survives_other_saves(tmp_p
     repository = JsonAppSettingsRepository(app_name="korrektor-test", base_dir=base_dir, default_exam_index_dir=base_dir / ".idx")
     repository.save(AppRuntimeSettings(exam_index_dir=tmp_path / "index-a", default_annotation_color="#ff4fa3"))
 
-    repository.change(correction_panel_layout="tabs", correction_panel_collapsed=("marks", "supersymbol"), correction_panel_tab="selection")
+    repository.change(correction_panel_collapsed=("grade", "supersymbol"))
     repository.change(correction_bar_side="left", correction_bar_pinned="arrows", correction_bar_last_used={"arrows": "swap_h"})
     repository.change(exam_index_dir=tmp_path / "index-b")
     settings = repository.load()
-    assert (settings.correction_panel_layout, settings.correction_panel_collapsed, settings.correction_panel_tab) == (
-        "tabs", ("marks", "supersymbol"), "selection",
-    )
+    assert settings.correction_panel_collapsed == ("grade", "supersymbol")
     assert (settings.correction_bar_side, settings.correction_bar_pinned, settings.correction_bar_last_used) == ("left", "arrows", {"arrows": "swap_h"})
     assert settings.default_annotation_color == "#ff4fa3"
 
     fresh = JsonAppSettingsRepository(app_name="korrektor-test2", base_dir=base_dir, default_exam_index_dir=base_dir / ".idx")
     fresh.save(AppRuntimeSettings(exam_index_dir=tmp_path / "index-c"))
     loaded = fresh.load()
-    assert (loaded.correction_panel_layout, loaded.correction_panel_collapsed, loaded.correction_panel_tab) == (None, None, None)
+    assert loaded.correction_panel_collapsed is None

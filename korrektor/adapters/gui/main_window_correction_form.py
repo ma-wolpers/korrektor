@@ -54,7 +54,8 @@ class MainWindowCorrectionFormMixin:
         self._build_correction_expectations(correction_form)  # row 1: directly below the points field
 
         self._correction_note = TaskNoteEditor(
-            correction_form, store=self._store_task_note, leave=lambda: self.root.focus_set(), hover_help=self._attach_hover_help
+            correction_form, store=self._store_task_note, leave=lambda: self.root.focus_set(), hover_help=self._attach_hover_help,
+            style="Surface.TFrame",
         )
         self._correction_note.frame.grid(row=3, column=0, columnspan=3, sticky=ui.EW, pady=(10, 0))  # row 2: "Fertig"
 

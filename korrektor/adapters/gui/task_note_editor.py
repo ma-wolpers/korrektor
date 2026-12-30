@@ -1,4 +1,4 @@
-"""The field "Zur ganzen Aufgabe": one note on a whole task, the same in the correction and in the evaluation.
+"""The field "Notiz zur ganzen Aufgabe": one note on a whole task, the same in the correction and in the evaluation.
 
 The editor knows which task its text belongs to. Saving therefore never asks what is shown at that
 moment, and showing another task stores the old text first; no caller can write it to the wrong task.
@@ -18,6 +18,8 @@ from bw_gui.runtime import on_focus_change, ui, widgets
 from bw_gui.widgets import Checkbox, WrappedTextField
 
 _LINES = 3
+_REQUEST_CHARS = 20
+"""The field asks for little and fills what it gets: the correction's column is as wide as its content asks for."""
 
 
 class TaskNoteEditor:
@@ -26,7 +28,7 @@ class TaskNoteEditor:
     It saves when the text loses the focus, with Ctrl+Enter or Escape, and with a click on the box.
     """
 
-    def __init__(self, parent: Any, *, store: Callable[[str, TaskNote], bool], leave: Callable[[], object], hover_help: Callable[..., object]) -> None:
+    def __init__(self, parent: Any, *, store: Callable[[str, TaskNote], bool], leave: Callable[[], object], hover_help: Callable[..., object], style: str = "TFrame") -> None:
         """Build the empty field.
 
         Args:
@@ -34,6 +36,7 @@ class TaskNoteEditor:
             store: Stores the note of a task as one undo step; ``False`` if that failed (the user was told).
             leave: Takes the focus out of the field after Ctrl+Enter or Escape.
             hover_help: Attaches a tooltip (``_attach_hover_help`` of the window).
+            style: Frame style of the surface it stands on, so that it is no box of its own there.
         """
         self._store = store
         self._leave = leave
@@ -41,11 +44,12 @@ class TaskNoteEditor:
         self._code: str | None = None
         self._saved = TaskNote()
         self._for_class_var = ui.BooleanVar(value=False)
-        self.frame = widgets.Frame(parent, style="Surface.TFrame")
-        title = widgets.Label(self.frame, text="Zur ganzen Aufgabe", style="Muted.TLabel")
+        self.frame = widgets.Frame(parent, style=style)
+        title = widgets.Label(self.frame, text="Notiz zur ganzen Aufgabe", style="Muted.TLabel")
         title.pack(anchor=ui.W)
         hover_help(title, label="Notiz für dich zu dieser Aufgabe, nicht zu einer Person. Du findest sie in der Korrektur und in der Auswertung")
         self.field = WrappedTextField(self.frame, height=_LINES)
+        self.field.text.configure(width=_REQUEST_CHARS)
         self.field.pack(fill=ui.X, pady=(2, 0))
         self.for_class_box = Checkbox(self.frame, text="für die Klasse", variable=self._for_class_var, on_select=lambda _on: self.save())
         self.for_class_box.pack(anchor=ui.W, pady=(2, 0))

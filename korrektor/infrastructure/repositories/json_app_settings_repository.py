@@ -30,11 +30,9 @@ class AppRuntimeSettings:
     # bw-gui (bw_gui.dialogs.export_settings), the GUI layer normalizes.
     export_open_after: bool | None = None
     export_locked_target_policy: str | None = None
-    # Arrangement of the correction panel (bw-gui ModulePanel) as raw values; None = never
+    # Collapsed modules of the correction panel (bw-gui ModulePanel) as raw keys; None = never
     # stored (the GUI then uses its defaults). Meaning and fallbacks live in the GUI layer.
-    correction_panel_layout: str | None = None
     correction_panel_collapsed: tuple[str, ...] | None = None
-    correction_panel_tab: str | None = None
     # Tool bar beside the exam page: its side, the pinned drawer, and the sign each group shows.
     # Raw values as well, None/empty = never stored.
     correction_bar_side: str | None = None
@@ -189,9 +187,7 @@ class JsonAppSettingsRepository:
             appearance=raw_appearance(raw.get("appearance"), raw),
             export_open_after=raw_export_open_after(raw.get("export_open_after")),
             export_locked_target_policy=raw_export_locked_target_policy(raw.get("export_locked_target_policy")),
-            correction_panel_layout=raw_panel_key(raw.get("correction_panel_layout")),
             correction_panel_collapsed=raw_panel_keys(raw.get("correction_panel_collapsed")),
-            correction_panel_tab=raw_panel_key(raw.get("correction_panel_tab")),
             correction_bar_side=raw_panel_key(raw.get("correction_bar_side")),
             correction_bar_pinned=raw_panel_key(raw.get("correction_bar_pinned")),
             correction_bar_last_used=raw_scalars(raw.get("correction_bar_last_used")),
@@ -216,11 +212,9 @@ class JsonAppSettingsRepository:
             "appearance": raw_appearance(settings.appearance),
             "export_open_after": raw_export_open_after(settings.export_open_after),
             "export_locked_target_policy": raw_export_locked_target_policy(settings.export_locked_target_policy),
-            "correction_panel_layout": raw_panel_key(settings.correction_panel_layout),
             "correction_panel_collapsed": (
                 list(settings.correction_panel_collapsed) if settings.correction_panel_collapsed is not None else None
             ),
-            "correction_panel_tab": raw_panel_key(settings.correction_panel_tab),
             "correction_bar_side": raw_panel_key(settings.correction_bar_side),
             "correction_bar_pinned": raw_panel_key(settings.correction_bar_pinned),
             "correction_bar_last_used": raw_scalars(settings.correction_bar_last_used),

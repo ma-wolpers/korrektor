@@ -1,4 +1,4 @@
-"""The field "Zur ganzen Aufgabe" in the correction (real Tk, synthetic exam)."""
+"""The field "Notiz zur ganzen Aufgabe" in the correction (real Tk, synthetic exam)."""
 
 from __future__ import annotations
 

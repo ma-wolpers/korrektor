@@ -19,7 +19,7 @@ class MainWindowCorrectionMarkersMixin:
 
         correction_canvas_panel = widgets.Frame(correction_split, style="Surface.TFrame", padding=(0, 0, 8, 0))
         # The right column is a bw-gui ModulePanel (`main_window_correction_panel.py`):
-        # modules the user arranges below each other, side by side or as tabs; the
+        # modules below each other that the user can collapse; the
         # whole column scrolls (one ScrollableFrame inside), modules never on their own.
         # Every form builder targets its module's content (`_correction_module`).
         correction_split.add(correction_canvas_panel, weight=1)  # the scan gets all free width ...
