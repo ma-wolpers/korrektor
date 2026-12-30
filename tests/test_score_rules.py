@@ -93,6 +93,37 @@ def test_empty_field_without_a_stored_value_writes_nothing(tmp_path, errors):
     assert controller._deps.undo_history.peek_undo() is None and not errors
 
 
+def test_typed_points_off_the_point_step_are_rejected_full_points_always_fit(tmp_path, errors):
+    """User decision 2026-12-30: no less than the smallest step (default 0,5); the full points of a task always go."""
+    controller, exam = _setup(tmp_path)
+    assert not _save(controller, exam, "0,75")
+    assert errors[-1].startswith("0,75 P geht nicht: Punkte gehen in Schritten von 0,5 P (Aufgabe 2A).")
+    assert controller.load_saved_points(exam=exam, student_id="anna", task_code="2A") is None
+    assert _save(controller, exam, "1,5")
+    exam.tasks.append(TaskDefinition("2B", "2B", 2.25))
+    assert _save(controller, exam, "2,25", code="2B")  # the full points, though off the step
+    assert not _save(controller, exam, "1,25", code="2B")
+
+
+def test_a_stored_value_off_the_step_passes_unchanged_so_switching_never_nags(tmp_path, errors):
+    """The commit on every task/person switch writes the unchanged field (points from before the setting)."""
+    controller, exam = _setup(tmp_path)
+    controller._write_score_csv(exam=exam, student_id="anna", task_code="2A", points=0.75, max_points=4.0)
+    assert _save(controller, exam, "0,75") and not errors
+    assert not _save(controller, exam, "1,25")
+
+
+def test_an_unreadable_point_step_is_reported_never_silently_the_default(tmp_path, errors, monkeypatch):
+    controller, exam = _setup(tmp_path)
+
+    def unreadable():
+        raise ValueError("Der kleinste Punkteschritt ist nicht lesbar: '0,3'.")
+
+    monkeypatch.setattr(controller._app, "point_step", unreadable, raising=False)
+    assert not _save(controller, exam, "1,5")
+    assert "nicht lesbar" in errors[-1] and "Einstellungen → Bewertung" in errors[-1]
+
+
 def test_emptied_field_makes_the_task_unscored_again_with_undo_and_redo(tmp_path, errors):
     controller, exam = _setup(tmp_path)
     exam.tasks.append(TaskDefinition("2B", "2B", 3.0))

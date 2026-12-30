@@ -10,7 +10,7 @@ from korrektor.adapters.gui.dialog_services import filedialog, messagebox
 from korrektor.adapters.gui.export_feedback import show_export_result
 from korrektor.adapters.undo import StepPart
 from korrektor.core.domain.models import ExamProject
-from korrektor.core.domain.score_rules import points_error
+from korrektor.core.domain.score_rules import points_error, step_error
 from korrektor.core.domain.step_place import StepPlace
 from korrektor.core.domain.task_notes import TaskNote, texts_for_class
 from korrektor.infrastructure.export_service import export_file_through_service
@@ -41,7 +41,8 @@ class UiIntentControllerScoringMixin:
         An **empty** points field means "unscored": a stored value is deleted (undoable),
         and if none is stored nothing happens - it is never saved as 0 (rule "unscored is
         never a silent 0"; this runs on every task/person switch of the correction).
-        Otherwise the points must lie between 0 and the task's maximum (`points_error`).
+        Otherwise the points must lie between 0 and the task's maximum (`points_error`)
+        and, when they change, on the user's smallest point step (`_step_problem`).
 
         Points typed by hand win over the Abhakeliste (user decision): if the
         value really changed and the person has ticks for this task, the
@@ -67,7 +68,9 @@ class UiIntentControllerScoringMixin:
             # The task's own maximum is authoritative; the passed max only stands in for a
             # code that is not (yet) a task of the exam (the free-form points form).
             task = next((item for item in exam.tasks if item.code == task_code.strip().upper()), None)
-            problem = points_error(points, task.max_points if task is not None else max_points, task_code.strip().upper())
+            limit = task.max_points if task is not None else max_points
+            code = task_code.strip().upper()
+            problem = points_error(points, limit, code) or self._step_problem(exam, student_id, code, points, limit)
             if problem is not None:
                 messagebox.showerror("Punkte nicht gespeichert", problem)
                 return False
@@ -133,6 +136,23 @@ class UiIntentControllerScoringMixin:
     def _score_file(exam: ExamProject) -> Path:
         """The score CSV of ``exam`` (may not exist yet)."""
         return Path(exam.folder_path) / SCORES_FILENAME
+
+    def _step_problem(self, exam: ExamProject, student_id: str, code: str, points: float, max_points: float) -> str | None:
+        """Why typed ``points`` miss the smallest point step (`step_error`), or ``None``.
+
+        A value that is stored already passes: the commit on every task/person switch
+        writes the unchanged field, and points from before the setting (or read and
+        ticked ones) must not turn into an error on every switch. An unreadable stored
+        step is a problem too, never silently the default (`MainWindowPointStepMixin.point_step`).
+        """
+        try:
+            problem = step_error(points, self._app.point_step(), max_points, code)
+        except ValueError as error:
+            problem = f"{error} Bitte unter Einstellungen → Bewertung einen Schritt wählen."
+        if problem is None:
+            return None
+        before = self._deps.score_repository.load_scores(exam=exam).get(student_id, {}).get(code)
+        return None if before is not None and abs(before - points) < 1e-9 else problem
 
     def _write_score_csv(
         self, *, exam: ExamProject, student_id: str, task_code: str, points: float | None, max_points: float

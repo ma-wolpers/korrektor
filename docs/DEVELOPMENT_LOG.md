@@ -1,6 +1,15 @@
 # Development Log
 
 ## [Unreleased]
+- **Kleinster Punkteschritt (2026-12-30, Nutzerentscheidungen).**
+  - Aus der Rundungsfrage zu „Kreuze lesen“: Der Nutzer vergibt nie weniger als 0,5 P und gestaltet Aufgaben so, dass der Anteil passt. Andere Nutzer wählen anders. Darum gibt es keine Rundung, sondern eine Einstellung je Nutzer plus eine Prüfung.
+  - Regel, Stufen und Standard kommen aus `stammbuch.point_step`. Die Formel der Ankreuz-Wertung zog nach `stammbuch.checkbox_scoring`, weil Blattwerk denselben Anteil schon beim Schreiben prüft. Hier bleibt nur das Zählen (`code_points`, `correct_count`).
+  - Passungs-Checks:
+    1. Geprüft wird nur ein **geänderter** eingetippter Wert. `save_score_immediate` läuft bei jedem Wechsel, und ein Wert von vor der Einstellung darf nicht bei jedem Wechsel zur Fehlermeldung werden.
+    2. Die volle Punktzahl passt immer (`fits_task`), sonst wäre eine Aufgabe mit 2,25 P bei Schritt 0,5 nicht voll wertbar.
+    3. Ein unlesbarer Rohwert wird nicht still zum Standard (Muster Löschfristen), sondern meldet sich beim Speichern.
+    4. Abhakeliste und gelesene Kreuze sind ausgenommen bzw. je Aufgabe geprüft. Der Plan nennt einen unpassenden Anteil **einmal** (`off_step`) statt je Person.
+  - Die Abfrage `MainWindow.point_step()` ist öffentlich wie `set_status`. Der Abschnitt steht als eigenes Mixin daneben, weil `main_window_menu.py` schon groß ist.
 - **Kreuze lesen (2026-12-30, Schulpilot Stufe 2.12, Korrektor-Teil).**
   - Neu rein `checkbox_scoring` (Formel nach Nutzerentscheidung, Rundung 0,01 wie die Punktedatei), `checkbox_reading` (Plan); `checkbox_detection` (Infrastruktur); Controller-Mixin `ui_intent_controller_checkboxes`; GUI `main_window_checkbox_reading`, Texte `checkbox_reading_texts`. `CatalogTask.scoring` wird jetzt gelesen.
   - Passungs-Checks: (1) „Zu prüfen“ ohne neuen gespeicherten Zustand (Schema-Sprung, veraltet nach jeder Handkorrektur): unbewertet + nicht fertig erreicht die normale Enter-Runde ohnehin; die Hinweiszeile gilt nur bis zum Neustart (GRENZE). (2) Die Regel „Punkte von anderswo verwerfen Häkchen“ stand nur inline in `save_score_immediate`; jetzt `_drop_ticks` für beide. (3) Die Graukanal-Rasterung hatte `page_raster.rasterize_darkest` schon; sie bekam `clip`, statt sie zu kopieren. (4) Knopf neben dem Schrittschalter in einem gemeinsamen Rahmen: ein leerer Halter im `FlowFrame` hätte eine Lücke gelassen (Kopfzeilen-Test schlug an).

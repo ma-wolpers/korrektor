@@ -262,6 +262,7 @@ class MainWindowMenuMixin:
                         ),
                     ),
                 ),
+                self._point_step_section(),
                 *self._appearance_sections(),
                 self._export_settings_section(),
                 *self._retention_sections(),
@@ -293,6 +294,7 @@ class MainWindowMenuMixin:
             "scan_shift_step_cm": f"{self._scan_shift_step_cm:g}",
             "runtime_offline": bool(self._shortcut_debug_offline_var.get()),
             **self._appearance_dialog_values(),
+            **self._point_step_dialog_values(),
             **self._export_settings_dialog_values(),
             **self._retention_dialog_values(),
         }
@@ -329,6 +331,7 @@ class MainWindowMenuMixin:
         )
         self._scan_shift_step_cm = clamp_scan_shift_step(payload.get("scan_shift_step_cm", self._scan_shift_step_cm))
         self._take_appearance_from_payload(payload)
+        self._take_point_step_from_payload(payload)
         self._take_export_settings_from_payload(payload)
         self._take_retention_from_payload(payload)
 
@@ -348,6 +351,7 @@ class MainWindowMenuMixin:
                     export_open_after=self._export_open_after,
                     export_locked_target_policy=self._export_locked_target_policy,
                     retention=dict(self._retention),
+                    point_step=self._point_step_raw,
                 )
             )
             self._default_annotation_color_hex = normalized_mark_color(persisted_settings.default_annotation_color)

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Einstellungen: Kleinster Punkteschritt.** Im neuen Abschnitt „Bewertung“ wählst du, in welchen Schritten du Punkte vergibst: 0,1, 0,25, 0,5 oder 1. Der Standard ist 0,5, auch wenn du nie etwas gewählt hast.
+  - Eingetippte Punkte neben dem Schritt (bei 0,5 zum Beispiel 0,75) speichert der Korrektor nicht und sagt dir, warum.
+  - Die volle Punktzahl einer Aufgabe geht immer, und schon gespeicherte Punkte bleiben gültig.
+  - „Kreuze lesen“ trägt bei einer Aufgabe, deren Anteil je Kreuz nicht auf den Schritt passt (2 P auf 3 richtige Kästchen = 0,67 P), für niemanden etwas ein, sondern nennt sie dir. Gerundet wird nie.
 - **Korrektur: Kreuze lesen.** Hat die Blattwerk-Klausur Ankreuzaufgaben, liest der Knopf „Kreuze lesen“ (neben dem Schrittschalter) die Kreuze aller Abgaben und trägt die Punkte ein, so wie in Blattwerk mit `scoring=` angegeben (je richtiges Kreuz, ein falsches zieht ab, oder alles oder nichts).
   - Ein Strg+Z nimmt alles zurück. „Fertig“ setzt du weiter selbst, und wer schon „fertig“ ist, bleibt unverändert.
   - Ist ein Kästchen unklar (zum Beispiel ausgemalt oder nur halb getroffen), trägt der Korrektor für diese Aufgabe nichts ein und sagt dir, wo du selbst schauen solltest.

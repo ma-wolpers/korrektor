@@ -44,6 +44,18 @@ class AppRuntimeSettings:
     correction_enter_goes_on: bool = True
     # Section "Löschfristen" as raw values; keys and defaults live only in stammbuch.retention.
     retention: dict[str, object] = field(default_factory=dict)
+    # Smallest point step as the raw text ("0.5"); None = never chosen. Steps, default and
+    # reading live only in stammbuch.point_step, the GUI layer reads it.
+    point_step: str | None = None
+
+
+def raw_text(value: object) -> str | None:
+    """A stored raw text (type check only, the meaning is judged elsewhere); numbers are kept as their text, anything else is ``None``."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return str(value)
+    return value if isinstance(value, str) and value.strip() else None
 
 
 def raw_panel_key(value: object) -> str | None:
@@ -185,6 +197,7 @@ class JsonAppSettingsRepository:
             correction_bar_last_used=raw_scalars(raw.get("correction_bar_last_used")),
             correction_enter_goes_on=raw.get("correction_enter_goes_on") is not False,
             retention=raw_scalars(raw.get("retention")),
+            point_step=raw_text(raw.get("point_step")),
         )
 
     def save(self, settings: AppRuntimeSettings) -> AppRuntimeSettings:
@@ -213,6 +226,7 @@ class JsonAppSettingsRepository:
             "correction_bar_last_used": raw_scalars(settings.correction_bar_last_used),
             "correction_enter_goes_on": settings.correction_enter_goes_on,
             "retention": raw_scalars(settings.retention),
+            "point_step": raw_text(settings.point_step),
         }
         atomic_write_json(self._settings_file, payload)
         return replace(

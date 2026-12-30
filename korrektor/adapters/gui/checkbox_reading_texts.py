@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from decimal import Decimal
 
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.core.domain.checkbox_reading import ReadPlan
 from korrektor.core.domain.grading_catalog import points_text
+from stammbuch.point_step import step_text
 
 TITLE = "Kreuze lesen"
 
@@ -31,8 +33,11 @@ def reading_status(written: int, plan: ReadPlan) -> str:
     return f"{TITLE}: {written} Punktwert(e) übernommen, {unclear} zu prüfen – „Fertig“ setzt du selbst"
 
 
-def reading_message(plan: ReadPlan, names: Mapping[str, str]) -> str:
-    """What the teacher should look at after reading; ``""`` when there is nothing (the status line is enough)."""
+def reading_message(plan: ReadPlan, names: Mapping[str, str], step: Decimal) -> str:
+    """What the teacher should look at after reading; ``""`` when there is nothing (the status line is enough).
+
+    ``step`` is the user's point step, named when a code's share does not fit it.
+    """
     parts = []
 
     def per_person(title: str, items: Mapping[str, list], text=str) -> None:
@@ -45,6 +50,15 @@ def reading_message(plan: ReadPlan, names: Mapping[str, str]) -> str:
     per_person("Seite fehlt im Scan:", plan.missing_pages, lambda page: f"Seite {page}")
     per_person("Schon „fertig“, nicht verändert:", plan.finished)
     per_person("Gewählter Wahlteil:", plan.chosen_parts)
+    if plan.off_step:
+        lines = [
+            f"{code}: {points_text(points)} P auf {count} richtige Kästchen = {points_text(round(points / count, 2))} P je Kreuz"
+            for code, points, count in plan.off_step
+        ]
+        parts.append(
+            f"Passt nicht zum kleinsten Punkteschritt {step_text(step)} P, nichts eingetragen "
+            f"(Punkte in Blattwerk anpassen oder selbst werten):\n{bullet_listing(lines)}"
+        )
     if plan.not_cut:
         parts.append(f"Noch ohne Bereich im Zuschnitt: {', '.join(plan.not_cut)}")
     if plan.unknown_scoring:

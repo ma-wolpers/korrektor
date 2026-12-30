@@ -164,6 +164,7 @@ class MainWindowBase(BwBaseWindow):
         self._scan_shift_step_cm = settings.scan_shift_step_cm
         self._appearance = dict(settings.appearance)  # raw; normalized by bw-gui on apply
         self._retention = dict(settings.retention)  # raw; read by stammbuch
+        self._point_step_raw = settings.point_step  # raw; read by stammbuch (main_window_point_step)
         self._export_open_after = settings.export_open_after  # raw; normalized by bw-gui on apply
         self._export_locked_target_policy = settings.export_locked_target_policy
         self._mark_selection = MarkSelection()

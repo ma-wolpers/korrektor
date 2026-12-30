@@ -152,7 +152,8 @@ class MainWindowCheckboxReadingMixin:
         exam = self._current_exam
         states, missing = outcome
         stored = self.deps.score_repository.load_scores(exam=exam)
-        plan = plan_read_points(exam, exam.catalog_link.catalog, fields, states, missing, stored)
+        step = self.point_step()
+        plan = plan_read_points(exam, exam.catalog_link.catalog, fields, states, missing, stored, step)
         names = {student.student_id: student.display_name for student in exam.students}
         entries = list(plan.new)
         if plan.hand:
@@ -169,5 +170,5 @@ class MainWindowCheckboxReadingMixin:
         self._refresh_correction_completion_controls()
         self._render_correction_preview()
         self._status_var.set(reading_status(len(entries), plan))
-        if message := reading_message(plan, names):
+        if message := reading_message(plan, names, step):
             messagebox.showinfo(TITLE, message)

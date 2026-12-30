@@ -88,6 +88,7 @@ class TestGoldenBytes:
                 "correction_bar_last_used": {},
                 "correction_enter_goes_on": True,
                 "retention": {},
+                "point_step": None,
             }
         )
         assert sorted(p.name for p in settings_file.parent.iterdir()) == ["settings.json"]

@@ -9,13 +9,12 @@ import fitz
 import pytest
 from PIL import ImageDraw
 
+from stammbuch.checkbox_scoring import ALL_OR_NOTHING, PER_BOX, PER_BOX_PENALTY
+
 from korrektor.core.domain.checkbox_scoring import (
-    ALL_OR_NOTHING,
     KIND_CHOICE,
     CHECKED,
     EMPTY,
-    PER_BOX,
-    PER_BOX_PENALTY,
     UNCLEAR,
     AnswerField,
     answer_fields_of,
@@ -30,6 +29,8 @@ from tests.scan_fixtures import image_pdf, render_gray, scan_image
 
 _DPI = 200
 """A usual class scan."""
+_HALF = Decimal("0.5")
+"""The default point step."""
 
 
 def _box(option: int, correct: bool, *, code: str = "3A", group: int = 0) -> AnswerField:
@@ -204,12 +205,26 @@ def test_the_plan_writes_new_asks_for_hand_points_names_unclear_and_leaves_finis
         "cem": {f.key: CHECKED for f in fields},
     }
     stored = {"anna": {"1B": 0.0}, "ben": {"1B": 0.5}}
-    plan = plan_read_points(exam, exam.catalog_link.catalog, fields, states, {"ben": [2]}, stored)
+    plan = plan_read_points(exam, exam.catalog_link.catalog, fields, states, {"ben": [2]}, stored, _HALF)
     assert plan.new == (("anna", "1A", Decimal("2.00")), ("cem", "1B", Decimal("1")))
     assert plan.same == 1  # Anna's 1B: nothing ticked = 0, as stored
     assert plan.hand == (("ben", "1B", Decimal("1"), 0.5),)  # never replaced without asking
     assert plan.unclear == {"ben": ["1A"]} and plan.finished == {"cem": ["1A"]}
     assert plan.not_cut == ("2",) and plan.missing_pages == {"ben": [2]} and plan.chosen_parts == {"anna": ["B"], "cem": ["B"]}
+    assert plan.off_step == ()
+
+
+def test_a_share_off_the_point_step_writes_nothing_for_anyone_and_is_named_once():
+    """1A: 2 P on three correct boxes = 0,67 P per box, the step is 0,5 (user decision 2026-12-30: never rounded)."""
+    from korrektor.core.domain.checkbox_reading import plan_read_points
+
+    exam, fields = _plan_exam()
+    fields = [_box(option, option != 3, code="1A") if f.code == "1A" else f for option, f in enumerate(fields)]
+    states = {sid: {f.key: CHECKED for f in fields} for sid in ("anna", "ben")}
+    plan = plan_read_points(exam, exam.catalog_link.catalog, fields, states, {}, {}, _HALF)
+    assert plan.off_step == (("1A", Decimal("2"), 3),)
+    assert all(code != "1A" for _sid, code, _points in plan.new) and plan.unclear == {}
+    assert plan_read_points(exam, exam.catalog_link.catalog, fields, states, {}, {}, Decimal("0.1")).off_step == (("1A", Decimal("2"), 3),)
 
 
 def test_the_texts_name_people_and_say_nothing_when_all_went_well():
@@ -217,9 +232,11 @@ def test_the_texts_name_people_and_say_nothing_when_all_went_well():
     from korrektor.core.domain.checkbox_reading import ReadPlan
 
     names = {"a": "Anna", "b": "Ben"}
-    assert reading_message(ReadPlan(), names) == ""
+    assert reading_message(ReadPlan(), names, _HALF) == ""
     plan = ReadPlan(hand=(("b", "1A", Decimal("2"), 1.5),), unclear={"a": ["1B", "2"]}, missing_pages={"b": [2]}, chosen_parts={"a": ["B"]})
     assert "• Ben 1A: 1,5 → 2 P" in hand_points_question(plan, names)
-    message = reading_message(plan, names)
+    message = reading_message(plan, names, _HALF)
     assert "• Anna: 1B, 2" in message and "• Ben: Seite 2" in message and "Gewählter Wahlteil:\n• Anna: B" in message
     assert reading_status(3, plan) == "Kreuze lesen: 3 Punktwert(e) übernommen, 2 zu prüfen – „Fertig“ setzt du selbst"
+    off = reading_message(ReadPlan(off_step=(("1A", Decimal("2"), 3),)), names, _HALF)
+    assert "kleinsten Punkteschritt 0,5 P" in off and "• 1A: 2 P auf 3 richtige Kästchen = 0,67 P je Kreuz" in off

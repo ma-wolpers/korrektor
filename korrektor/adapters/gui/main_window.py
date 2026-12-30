@@ -115,6 +115,7 @@ from korrektor.adapters.gui.main_window_retention import MainWindowRetentionMixi
 from korrektor.adapters.gui.main_window_submissions import MainWindowSubmissionsMixin
 from korrektor.adapters.gui.main_window_menu import MainWindowMenuMixin
 from korrektor.adapters.gui.main_window_export_settings import MainWindowExportSettingsMixin
+from korrektor.adapters.gui.main_window_point_step import MainWindowPointStepMixin
 from korrektor.adapters.gui.main_window_appearance import MainWindowAppearanceMixin
 from korrektor.adapters.gui.main_window_overview import MainWindowOverviewMixin
 from korrektor.adapters.gui.main_window_view_state import MainWindowViewStateMixin
@@ -215,6 +216,7 @@ class MainWindow(
     MainWindowMenuMixin,
     MainWindowAppearanceMixin,
     MainWindowExportSettingsMixin,
+    MainWindowPointStepMixin,
     MainWindowExamDetailsMixin,
     MainWindowSubmissionsMixin,
     MainWindowRetentionMixin,

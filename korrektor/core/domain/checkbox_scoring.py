@@ -4,22 +4,13 @@ The source measures every check box when it exports the exam and hands them over
 in the layout (`print_layout.PrintLayout.answer_fields`, raw); `answer_fields_of`
 turns them into `AnswerField` values. Reading the scans (`infrastructure/imaging/
 checkbox_detection`) says per box `CHECKED`, `EMPTY` or `UNCLEAR`; `code_points`
-turns the boxes of one code into points by the code's ``scoring`` (catalog,
-`CatalogTask.scoring`). The formula lives only here (Blattwerk knows only the key and
-its label).
+counts the boxes of one code and scores them by the code's ``scoring`` (catalog,
+`CatalogTask.scoring`). Keys and formula are shared with Blattwerk and live in
+`stammbuch.checkbox_scoring` (one share = points ÷ correct boxes; user decision
+2026-12-30); here only the counting.
 
-Formula (user decision 2026-12-30): one share = the points of the (sub)task ÷ the
-number of its correct boxes.
-
-* ``per_box`` ("je richtiges Kreuz"): every ticked correct box gives one share.
-* ``per_box_penalty`` ("ein falsches zieht ab", the default): as ``per_box``, and every
-  ticked wrong box takes one share off; never below 0.
-* ``all_or_nothing`` ("alles oder nichts"): full points only if exactly the correct
-  boxes are ticked, else 0.
-
-Points are rounded to the hundredth the score file keeps (half up), never above the
-maximum. Any `UNCLEAR` box of the code means no points at all: an unclear box is
-never guessed, the teacher looks (`code_points` returns ``None``).
+Any `UNCLEAR` box of the code means no points at all: an unclear box is never guessed,
+the teacher looks (`code_points` returns ``None``).
 
 The box of the part choice ("Diesen Wahlteil wähle ich.", kind `KIND_CHOICE`) has no
 code and no correct answer; reading it only says which part was chosen.
@@ -29,11 +20,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Any
 
 from korrektor.core.domain.model_regions import RegionBox
 from korrektor.core.domain.print_layout import LayoutError, PrintLayout
+from stammbuch.checkbox_scoring import DEFAULT_SCORING, SCORINGS, checkbox_points
 
 CHECKED = "checked"
 EMPTY = "empty"
@@ -41,15 +33,6 @@ UNCLEAR = "unclear"
 BOX_STATES = (CHECKED, EMPTY, UNCLEAR)
 
 KIND_CHOICE = "choice"
-
-ALL_OR_NOTHING = "all_or_nothing"
-PER_BOX = "per_box"
-PER_BOX_PENALTY = "per_box_penalty"
-SCORINGS = (ALL_OR_NOTHING, PER_BOX, PER_BOX_PENALTY)
-DEFAULT_SCORING = PER_BOX_PENALTY
-"""Blattwerk's default too; the manifest names the effective key, this only stands in for an older catalog without one."""
-
-_HUNDREDTH = Decimal("0.01")
 
 FieldKey = tuple[int, int, int]
 """``(block, group, option)``: one box, unique within an exam."""
@@ -109,14 +92,17 @@ def fields_by_code(fields: Sequence[AnswerField]) -> dict[str, tuple[AnswerField
 
 
 def scoring_key(raw: str | None) -> str | None:
-    """The scoring of a catalog entry: its key, `DEFAULT_SCORING` without one, ``None`` for an unknown key (code is not read)."""
+    """The scoring of a catalog entry: its key, `DEFAULT_SCORING` without one, ``None`` for an unknown key (code is not read).
+
+    The manifest names the effective key; the default only stands in for an older catalog without one.
+    """
     if raw is None:
         return DEFAULT_SCORING
     return raw if raw in SCORINGS else None
 
 
 def code_points(scoring: str, max_points: Decimal, fields: Sequence[AnswerField], states: Mapping[FieldKey, str]) -> Decimal | None:
-    """Points of one code from the states of its boxes (formula in the module docstring).
+    """Points of one code from the states of its boxes (formula: `stammbuch.checkbox_points`).
 
     Args:
         scoring: One of `SCORINGS`.
@@ -133,16 +119,16 @@ def code_points(scoring: str, max_points: Decimal, fields: Sequence[AnswerField]
     if scoring not in SCORINGS:
         raise ValueError(f"unknown scoring: {scoring!r}")
     seen = [states.get(item.key, UNCLEAR) for item in fields]
-    correct = [item for item in fields if item.correct]
-    if UNCLEAR in seen or not correct:
+    if UNCLEAR in seen:
         return None
-    ticked = {item.key for item, state in zip(fields, seen) if state == CHECKED}
-    right = sum(1 for item in correct if item.key in ticked)
-    if scoring == ALL_OR_NOTHING:
-        return max_points if ticked == {item.key for item in correct} else Decimal(0)
-    wrong = len(ticked) - right if scoring == PER_BOX_PENALTY else 0
-    raw = max_points * (right - wrong) / len(correct)
-    return min(max(raw, Decimal(0)), max_points).quantize(_HUNDREDTH, rounding=ROUND_HALF_UP)
+    ticked = [item for item, state in zip(fields, seen) if state == CHECKED]
+    right = sum(1 for item in ticked if item.correct)
+    return checkbox_points(scoring, max_points, correct_count(fields), right, len(ticked) - right)
+
+
+def correct_count(fields: Sequence[AnswerField]) -> int:
+    """How many boxes of a code are correct (the divisor of the share, `stammbuch.box_share`)."""
+    return sum(1 for item in fields if item.correct)
 
 
 def _field(raw: Mapping[str, Any], page_count: int) -> AnswerField:
