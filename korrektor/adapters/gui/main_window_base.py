@@ -11,7 +11,7 @@ from korrektor.infrastructure.imaging.mark_reader import ReadPlaces
 from korrektor.infrastructure.imaging.mark_reading_run import Place
 from korrektor.infrastructure.pdf.pdf_document_cache import PdfDocumentCache
 from korrektor.infrastructure.rendering.matplotlib_loader import matplotlib_kit
-from korrektor.adapters.gui.main_window_constants import CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
+from korrektor.adapters.gui.main_window_constants import APP_ASSETS, CORRECTION_STEP_TASKS, RESULTS_KIND_BY_LABEL, SUPERPOSITION_WHOLE_EXAM_LABEL
 from korrektor.adapters.gui.main_window_correction_markers_clipboard import CopiedMark
 from korrektor.adapters.gui.main_window_region_gestures import DrawGesture, MoveGesture
 from korrektor.adapters.gui.main_window_appearance import KORREKTOR_DEFAULT_THEME
@@ -265,6 +265,7 @@ class MainWindowBase(BwBaseWindow):
             min_width=_min_width,
             min_height=_min_height,
             on_close=self._on_close_requested,  # open drafts first, then the PDF flush
+            icon=APP_ASSETS.path_for_library("app.ico"),
         )
 
     def build_menu(self) -> list:

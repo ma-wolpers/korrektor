@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Eigenes Programmsymbol:** ein Haken mit Korrektur-Kringel, in der Titelleiste, in der Taskleiste und bei Alt+Tab. Der Korrektor erscheint in der Taskleiste jetzt als eigenes Programm statt als Python; ein angeheftetes Symbol einmal lösen und neu anheften.
 - **Einstellungen: Kleinster Punkteschritt.** Im neuen Abschnitt „Bewertung“ wählst du, in welchen Schritten du Punkte vergibst: 0,1, 0,25, 0,5 oder 1. Der Standard ist 0,5, auch wenn du nie etwas gewählt hast.
   - Eingetippte Punkte neben dem Schritt (bei 0,5 zum Beispiel 0,75) speichert der Korrektor nicht und sagt dir, warum.
   - Die volle Punktzahl einer Aufgabe geht immer, und schon gespeicherte Punkte bleiben gültig.

@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+from bw_gui.files import AssetRoot
+
 from korrektor.core.domain.grading_scale import SCALE_TYPE_POINTS_0_15, SCALE_TYPE_SCHOOL_1_6
 from korrektor.core.domain.model_students import LIVE_GRADE, LIVE_PERCENT, LIVE_POINTS
 from korrektor.core.domain.score_filter import FilterOperator
+
+APP_ASSETS = AssetRoot(__file__, "../../../assets")
+"""Bundled program files in the repo folder ``assets`` (read only): the program symbol ``app.ico``,
+handed to ``BwBaseWindow(icon=...)``; embedded in Schulpilot bw-gui shows the host's symbol instead."""
 
 
 SUPERSYMBOL_OPERATOR_BY_LABEL: dict[str, FilterOperator] = {

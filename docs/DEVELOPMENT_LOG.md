@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **Programmsymbol über bw-gui (2026-12-30, Nutzerentscheidung aus drei Entwurfsrunden).** Neues `assets/app.ico` (weiß, 16-256 px), Ort `main_window_constants.APP_ASSETS`, übergeben per `BwBaseWindow(icon=...)` (bw-gui `runtime/window_icon`; eingebettet im Schulpilot zeigt bw-gui das Symbol des Hosts). `APP_INFO.app_user_model_id` = `Korrektor.Desktop`, gesetzt nur im Standalone-Einstieg `app.run` per `configure_process_identity`, nie in `gui_module` (bw-gui Invariante 4). Test `test_app_icon.py`.
 - **Seitenbilder über einen Helfer (2026-12-30, Altfund, Nutzerfreigabe „Ja, zusammenführen“).** Zehn Stellen in `adapters/gui` wiederholten `ui.PhotoImage(master=…, data=pix.tobytes("ppm"), format="ppm")`. Jetzt kennt nur `pixmap_photo` die PPM-Übergabe: `photo_from_pixmap(master, pixmap)` für gerenderte Seiten, `photo_from_ppm(master, data)` für fertige Bytes (Rückblick-Bogen aus `review_sheet.draw_sheet`). `master` ist Pflichtargument, damit bleibt `test_photoimage_master` auch für künftige Aufrufer erfüllt. Das Modul importiert kein PyMuPDF (ein Pixmap ist alles mit `tobytes("ppm")`). Kein CHANGELOG-Eintrag.
 - **Kleinster Punkteschritt (2026-12-30, Nutzerentscheidungen).**
   - Aus der Rundungsfrage zu „Kreuze lesen“: Der Nutzer vergibt nie weniger als 0,5 P und gestaltet Aufgaben so, dass der Anteil passt. Andere Nutzer wählen anders. Darum gibt es keine Rundung, sondern eine Einstellung je Nutzer plus eine Prüfung.
