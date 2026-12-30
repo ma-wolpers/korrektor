@@ -18,8 +18,11 @@ Steps (page rules in `core/domain/scan_page_order.py`, page work in
    itself upside down - all of them turn by 180°;
    pages no print can turn are turned by their handwriting (`writing_direction.py`);
 4. order per person (domain rules), with a gap for every page that is missing;
-5. align: per Grundseite onto the template page, or - without template -
-   onto the median of all its pages (handwriting drops out), in points.
+5. align: per Grundseite onto the template page with the printer's scale
+   (`scan_pages.fit_scale`: the template is the printed exam, so its size is
+   the right one), or - without template - onto the median of all its pages
+   (handwriting drops out), shift only, in points. GRENZE: without a template
+   a scaled print stays scaled; nothing there says which size is right.
 """
 
 from __future__ import annotations
@@ -43,11 +46,9 @@ from korrektor.core.domain.scan_page_order import (
 from korrektor.infrastructure.imaging import tuning
 from korrektor.infrastructure.imaging.analysis_progress import Progress
 from korrektor.infrastructure.imaging.grundseiten_discovery import discover_references
-from korrektor.infrastructure.imaging.page_content import is_blank
-from korrektor.infrastructure.imaging.page_raster import rasterize_page
 from korrektor.infrastructure.imaging.print_check import confirm_print, print_pattern
+from korrektor.infrastructure.imaging.print_scale import fit_scale
 from korrektor.infrastructure.imaging.scan_pages import (
-    SCALE,
     Reference,
     ScannedPage,
     common_part,
@@ -59,6 +60,7 @@ from korrektor.infrastructure.imaging.scan_pages import (
     shift_to,
     turn_by_writing,
 )
+from korrektor.infrastructure.imaging.template_alignment import template_pages
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 from korrektor.infrastructure.pdf.pdf_io import open_pdf
 from korrektor.infrastructure.pdf.pdf_sources import close_quietly
@@ -92,13 +94,15 @@ class AutoResult:
 
     ``slot_count`` Grundseiten were found, in the template or in the
     submissions. ``unsure_neighbours`` are pairs of Grundseiten numbers whose
-    order the submissions do not prove (never with a template).
+    order the submissions do not prove (never with a template). ``scales``:
+    the printer scale corrected per scaled page (only with a template).
     """
 
     plans: dict[str, AutoPagePlan] = field(default_factory=dict)
     slot_count: int = 0
     used_template: bool = False
     unsure_neighbours: list[tuple[int, int]] = field(default_factory=list)
+    scales: list[float] = field(default_factory=list)
 
 
 def _thresholds(with_template: bool) -> MatchThresholds:
@@ -116,22 +120,8 @@ def _thresholds(with_template: bool) -> MatchThresholds:
 
 
 def _template_references(template: Path) -> list[Reference]:
-    """Every template page as a straight Grundseite, except white ones.
-
-    White scans are deleted, so a white template page (an empty back side)
-    would be reported as missing for everyone.
-    """
-    document = open_pdf(template)
-    try:
-        references = []
-        for number in range(1, document.page_count + 1):
-            rect = document.load_page(number - 1).rect
-            raster = rasterize_page(document, number, SCALE)
-            if not is_blank(raster):
-                references.append(Reference(raster, rect.width > rect.height))
-        return references
-    finally:
-        close_quietly(document)
+    """Every Grundseite of the template (`template_alignment.template_pages`: white pages are none) as a straight reference."""
+    return [Reference(page.raster, page.landscape) for page in template_pages(template)]
 
 
 def _fix_upside_down_slots(pages: Sequence[ScannedPage], slot_of: dict[tuple[str, int], int], references: list[Reference]) -> None:
@@ -165,15 +155,15 @@ def _turn_loose_pages(pages: Sequence[ScannedPage], slot_of: dict[tuple[str, int
             yield progress
 
 
-def _edit(page: ScannedPage, rotation: float, offset: tuple[float, float] = (0.0, 0.0), *, deleted: bool = False) -> PageEdit:
-    """The `PageEdit` for a page; corrections below `MIN_ROTATION_DEG`/`MIN_SHIFT_MM` are dropped (page stays a 1:1 copy)."""
+def _edit(page: ScannedPage, rotation: float, offset: tuple[float, float] = (0.0, 0.0), scale: float = 1.0) -> PageEdit:
+    """The `PageEdit` for a page; corrections below `MIN_ROTATION_DEG`/`MIN_SHIFT_MM` are dropped (`fit_scale` drops small scales)."""
     rotation = normalize_rotation(rotation)
     if abs(rotation) < tuning.MIN_ROTATION_DEG:
         rotation = 0.0
     x, y = offset
     if (x * x + y * y) ** 0.5 < tuning.MIN_SHIFT_MM * _MM:
         x = y = 0.0
-    return PageEdit(rotation_deg=round(rotation, 2), deleted=deleted, offset_x_pt=round(x, 2), offset_y_pt=round(y, 2))
+    return PageEdit(rotation_deg=round(rotation, 2), offset_x_pt=round(x, 2), offset_y_pt=round(y, 2), scale=scale)
 
 
 def _read_pages(sources: Sequence[tuple[str, Path]], units: int) -> Generator[Progress, None, dict[str, list[ScannedPage]]]:
@@ -239,22 +229,24 @@ def run_auto_adjust(sources: Sequence[tuple[str, Path]], *, template: Path | Non
     result = AutoResult(slot_count=len(references), used_template=template is not None)
     if template is None:
         result.unsure_neighbours = [(number_of[first], number_of[second]) for first, second in unsure_neighbours(maps, slot_order)]
-    offsets = yield from _align(every_page, slot_of, references, template is None, done, whole)
+    placements = yield from _align(every_page, slot_of, references, template is None, done, whole)
+    result.scales = [scale for scale, _offset in placements.values() if scale != 1.0]
     for pdf, scanned in pages.items():
         findings = [PageFinding(p.page, p.blank, (pdf, p.page) not in slot_of and empty_grid(p), p.scores, turned_by_writing=p.turned_by_writing) for p in scanned]
-        result.plans[pdf] = _auto_plan(scanned, plan_page_order(findings, assignments[pdf], slot_order), offsets, number_of)
+        result.plans[pdf] = _auto_plan(scanned, plan_page_order(findings, assignments[pdf], slot_order), placements, number_of)
     return result
 
 
 def _align(
     pages: list[ScannedPage], slot_of: dict[tuple[str, int], int], references: list[Reference], median: bool, done: int, whole: int
-) -> Generator[Progress, None, dict[tuple[str, int], tuple[float, float]]]:
-    """Offsets (points) of every matched page onto its Grundseite; without template against what all its pages have in common.
+) -> Generator[Progress, None, dict[tuple[str, int], tuple[float, tuple[float, float]]]]:
+    """``(scale, offset)`` of every matched page onto its Grundseite: onto the template page with the printer's scale,
+    without template shift only, against what all its pages have in common.
 
     Yields after every page of both passes (the median pass included), so no
     single step blocks the UI for long.
     """
-    offsets: dict[tuple[str, int], tuple[float, float]] = {}
+    placements: dict[tuple[str, int], tuple[float, tuple[float, float]]] = {}
     for slot, reference in enumerate(references):
         members = [page for page in pages if slot_of.get((page.pdf, page.page)) == slot]
         target = reference.raster
@@ -265,19 +257,20 @@ def _align(
                 yield Progress(min(done, whole), whole, "Ausrichten")
             target = common_part(members, first, target.shape)
         for page in members:
-            offsets[(page.pdf, page.page)] = shift_to(target, page)
+            placements[(page.pdf, page.page)] = (1.0, shift_to(target, page)) if median else fit_scale(target, page)
             page.drop_views(keep_chosen=False)
             done += 1
             yield Progress(min(done, whole), whole, "Ausrichten")
-    return offsets
+    return placements
 
 
 def _auto_plan(
-    scanned: list[ScannedPage], plan: StudentPagePlan, offsets: dict[tuple[str, int], tuple[float, float]], number_of: dict[int, int]
+    scanned: list[ScannedPage], plan: StudentPagePlan, placements: dict[tuple[str, int], tuple[float, tuple[float, float]]],
+    number_of: dict[int, int],
 ) -> AutoPagePlan:
-    """Domain plan + measured angles/offsets -> edits in the Scan-Werkstatt page model.
+    """Domain plan + measured angles/scales/offsets -> edits in the Scan-Werkstatt page model.
 
-    Matched pages: deskew + quarter turn + offset. Pages without Grundseite:
+    Matched pages: deskew + quarter turn + scale + offset. Pages without Grundseite:
     deskew, and 180° if the writing is upside down (never 90°: a landscape
     Zusatzblatt may be meant that way). White pages:
     deleted, otherwise untouched. Slots become Grundseiten numbers (``number_of``).
@@ -288,7 +281,8 @@ def _auto_plan(
         if page.page in plan.deleted:
             edit = PageEdit(deleted=True)
         elif page.page in plan.slot_of:
-            edit = _edit(page, page.skew + page.quarter, offsets.get(key, (0.0, 0.0)))
+            scale, offset = placements.get(key, (1.0, (0.0, 0.0)))
+            edit = _edit(page, page.skew + page.quarter, offset, scale)
         else:
             edit = _edit(page, page.skew + page.quarter)
         if edit != PageEdit():

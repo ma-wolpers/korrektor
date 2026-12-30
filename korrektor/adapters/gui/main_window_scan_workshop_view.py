@@ -11,6 +11,7 @@ from korrektor.adapters.gui.scan_workshop_texts import (
     format_cm,
     missing_page_text,
     page_row,
+    scale_text,
     slot_assigned_text,
     slot_choices,
     slot_scope_text,
@@ -219,6 +220,8 @@ class MainWindowScanWorkshopViewMixin:
             info += f" · {slot_scope_text(slot, len(session.target_edits()))}"
         if edit.is_shifted:
             info += f" · Verschiebung {edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f} cm"
+        if edit.is_scaled:
+            info += f" · {scale_text(edit)}"
         if edit.deleted:
             info += " · wird gelöscht"
         if session.is_current_locked():

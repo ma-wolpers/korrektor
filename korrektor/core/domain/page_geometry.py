@@ -1,4 +1,4 @@
-"""Pure page geometry of the Scan-Werkstatt: rotation around the page center (no PDF library).
+"""Pure page geometry of the Scan-Werkstatt: rotation and scale around the page center (no PDF library).
 
 Coordinates are PDF points of the *visible* page, origin top-left, y down -
 the convention of `PdfAnnotation.x/y` and the extra-page boxes. Rotation
@@ -34,10 +34,16 @@ class PageTransform:
 
     The edited page keeps the source size (width/height swapped after an odd
     number of quarter turns); the content is rotated clockwise by
-    ``rotation_deg`` around the page center at scale 1:1 and then shifted by
-    ``offset_x``/``offset_y`` points (in coordinates of the edited page,
-    positive = right/down). Content pushed over the edge is clipped,
+    ``rotation_deg`` and scaled by ``scale`` around the page center and then
+    shifted by ``offset_x``/``offset_y`` points (in coordinates of the edited
+    page, positive = right/down). Content pushed over the edge is clipped,
     uncovered areas stay white.
+
+    ``scale`` is 1.0 except where a scan is laid onto the printed exam it was
+    printed from (Auto-Justierung "Mit Blattwerk-Klausur"): printers shrink a
+    page ("an Seite anpassen") by a few per cent, so the scan's content is
+    enlarged back by the inverse factor. Marks keep their size, only their
+    anchors move (`map_point`).
     """
 
     source_width: float
@@ -45,6 +51,7 @@ class PageTransform:
     rotation_deg: float
     offset_x: float = 0.0
     offset_y: float = 0.0
+    scale: float = 1.0
 
     @property
     def target_size(self) -> tuple[float, float]:
@@ -59,12 +66,12 @@ class PageTransform:
         The one formula of the edit geometry: `map_point` (marks, boxes) and
         the raster transformation of the Scan-Werkstatt analysis and
         Superseite overlay (`infrastructure/imaging/page_raster.py`) all use
-        it, so they can never disagree. Rotation clockwise positive around
-        the source center, the center lands on the target center, then the
-        shift (points, right/down positive) is added.
+        it, so they can never disagree. Rotation clockwise positive and the
+        scale around the source center, the center lands on the target center,
+        then the shift (points, right/down positive) is added.
         """
         rad = math.radians(self.rotation_deg)
-        cos, sin = math.cos(rad), math.sin(rad)
+        cos, sin = math.cos(rad) * self.scale, math.sin(rad) * self.scale
         center_x, center_y = self.source_width / 2, self.source_height / 2
         target_width, target_height = self.target_size
         return (
@@ -82,10 +89,10 @@ class PageTransform:
         return a * x + b * y + c, d * x + e * y + f
 
     def bounding_box_of_rotated_source(self) -> tuple[float, float, float, float]:
-        """Rectangle (on the edited page) the rotated source page occupies - centered, then shifted; used for drawing."""
+        """Rectangle (on the edited page) the rotated and scaled source page occupies - centered, then shifted; used for drawing."""
         rad = math.radians(self.rotation_deg)
-        width = self.source_width * abs(math.cos(rad)) + self.source_height * abs(math.sin(rad))
-        height = self.source_width * abs(math.sin(rad)) + self.source_height * abs(math.cos(rad))
+        width = (self.source_width * abs(math.cos(rad)) + self.source_height * abs(math.sin(rad))) * self.scale
+        height = (self.source_width * abs(math.sin(rad)) + self.source_height * abs(math.cos(rad))) * self.scale
         target_width, target_height = self.target_size
         return (
             target_width / 2 - width / 2 + self.offset_x,

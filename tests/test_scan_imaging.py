@@ -32,7 +32,7 @@ def test_affine_is_the_map_point_formula():
     assert PageTransform(100.0, 200.0, 90.0).map_point(50.0, 0.0) == pytest.approx((200.0, 50.0))
 
 
-@pytest.mark.parametrize("edit", [PageEdit(rotation_deg=3.0), PageEdit(rotation_deg=-2.0, offset_x_pt=20.0, offset_y_pt=-15.0), PageEdit(rotation_deg=180.0), PageEdit(rotation_deg=90.0, offset_x_pt=10.0)])
+@pytest.mark.parametrize("edit", [PageEdit(rotation_deg=3.0), PageEdit(rotation_deg=-2.0, offset_x_pt=20.0, offset_y_pt=-15.0), PageEdit(rotation_deg=180.0), PageEdit(rotation_deg=90.0, offset_x_pt=10.0), PageEdit(rotation_deg=1.5, offset_x_pt=-6.0, scale=1.04), PageEdit(scale=0.97)])
 def test_transform_raster_matches_the_written_page(tmp_path: Path, edit: PageEdit):
     """The overlay raster puts the content where `render_edited_page` (= the written PDF) puts it."""
     source = fitz.open(template_pdf(tmp_path / "t.pdf", pages=2))

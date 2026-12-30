@@ -24,7 +24,25 @@ from pathlib import Path
 from bw_gui.files import FileServiceError, OnExisting, copy_file, delete_file, query, read_bytes
 
 from korrektor.core.domain.catalog_link import CatalogLink
+from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.validation import TemplateCopyError
+
+
+def stored_template(exam: ExamProject) -> Path | None:
+    """The exam's copy of its printed exam, if regions can be placed from its layout; else ``None``.
+
+    The one rule for "Mit Blattwerk-Klausur" (Auto-Justierung) and "Bereiche aus
+    Blattwerk" (Zuschnitt): the layout is usable (`PrintLayout.is_usable`: status ok,
+    a copy name) and the copy lies in the exam folder. An outdated or missing
+    layout never counts - its boxes no longer describe the print. A folder moved
+    without its ``.korrektor_vorlage`` simply has none.
+    """
+    link = exam.catalog_link
+    layout = link.layout if link is not None else None
+    if layout is None or not layout.is_usable:
+        return None
+    path = Path(exam.folder_path) / layout.template
+    return path if query.is_file(path) else None
 
 def store_template_copies(folder: Path, link: CatalogLink | None) -> CatalogLink | None:
     """Copy every pending template of ``link`` into ``folder``; the link without pending copies.

@@ -42,7 +42,7 @@ class MainWindowDispatchMixin:
                 return
 
             if self._reading_active or self._extra_mode_active:
-                if not self._cancel_auto_zuschnitt():
+                if not self._cancel_auto_zuschnitt() and not self._cancel_template_regions():
                     self._leave_reading_view()
                 return
 

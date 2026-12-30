@@ -23,23 +23,36 @@ from korrektor.infrastructure.pdf.pdf_sources import close_quietly
 
 @dataclass(frozen=True)
 class PageEdit:
-    """Edit of one *original* page (keyed by its original number): rotation, deletion and shift, independent.
+    """Edit of one *original* page (keyed by its original number): rotation, scale, deletion and shift, independent.
 
-    ``rotation_deg`` clockwise around the page center; ``offset_x_pt``/
-    ``offset_y_pt`` shift the (rotated) content in points on the edited page,
-    positive = right/down; ``deleted`` drops the page. The default instance
-    means "unchanged".
+    ``rotation_deg`` clockwise around the page center; ``scale`` enlarges
+    (> 1) or shrinks the content around the center (only the Auto-Justierung
+    with the printed Blattwerk exam sets it, `PageTransform`); ``offset_x_pt``/
+    ``offset_y_pt`` shift the (rotated, scaled) content in points on the
+    edited page, positive = right/down; ``deleted`` drops the page. The
+    default instance means "unchanged".
     """
 
     rotation_deg: float = 0.0
     deleted: bool = False
     offset_x_pt: float = 0.0
     offset_y_pt: float = 0.0
+    scale: float = 1.0
 
     @property
     def is_shifted(self) -> bool:
         """True if the content is moved."""
         return abs(self.offset_x_pt) > 1e-9 or abs(self.offset_y_pt) > 1e-9
+
+    @property
+    def is_scaled(self) -> bool:
+        """True if the content is enlarged or shrunk."""
+        return abs(self.scale - 1.0) > 1e-9
+
+    @property
+    def changes_geometry(self) -> bool:
+        """True if the content is turned, scaled or shifted (what the Scan-Werkstatt lists as "geändert")."""
+        return bool(self.rotation_deg) or self.is_shifted or self.is_scaled
 
 
 @dataclass(frozen=True)
@@ -52,7 +65,7 @@ class PageSource:
 
 def edit_transform(width: float, height: float, edit: PageEdit) -> PageTransform:
     """`PageTransform` of a visible source page of ``width``×``height`` points under ``edit`` (the one place this is built)."""
-    return PageTransform(float(width), float(height), normalize_rotation(edit.rotation_deg), edit.offset_x_pt, edit.offset_y_pt)
+    return PageTransform(float(width), float(height), normalize_rotation(edit.rotation_deg), edit.offset_x_pt, edit.offset_y_pt, edit.scale)
 
 
 def source_transform(source: fitz.Document, page_number: int, edit: PageEdit) -> PageTransform:
@@ -64,11 +77,12 @@ def source_transform(source: fitz.Document, page_number: int, edit: PageEdit) ->
 def _append_edited_page(target: fitz.Document, source: fitz.Document, page_number: int, edit: PageEdit) -> None:
     """Append original page ``page_number`` (1-based) of ``source`` to ``target`` as edited.
 
-    Pages neither rotated nor shifted are copied as they are (``/Rotate``
-    kept, annotations dropped). Otherwise a new page of the target size
-    shows the visible source content rotated clockwise around the center at
-    scale 1:1 (`show_pdf_page` rotates counter-clockwise, hence the sign)
-    and shifted by the offset; what lies outside the page is clipped.
+    Pages neither rotated, scaled nor shifted are copied as they are
+    (``/Rotate`` kept, annotations dropped). Otherwise a new page of the
+    target size shows the visible source content rotated clockwise around the
+    center (`show_pdf_page` rotates counter-clockwise, hence the sign), scaled
+    by ``edit.scale`` (the drawing box is that much larger or smaller) and
+    shifted by the offset; what lies outside the page is clipped.
 
     `show_pdf_page` does not support a source page carrying ``/Rotate``
     (scanners often store pages that way): it draws the unrotated content
@@ -77,7 +91,7 @@ def _append_edited_page(target: fitz.Document, source: fitz.Document, page_numbe
     drawn from an upright copy (`_upright_copy`) that looks identical.
     """
     rotation = normalize_rotation(edit.rotation_deg)
-    if rotation == 0.0 and not edit.is_shifted:
+    if rotation == 0.0 and not edit.is_shifted and not edit.is_scaled:
         target.insert_pdf(source, from_page=page_number - 1, to_page=page_number - 1, links=False, annots=False, widgets=False)
         return
     transform = source_transform(source, page_number, edit)

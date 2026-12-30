@@ -122,7 +122,43 @@ sheets, harder on purpose: about 80 % found, at most 1 % wrongly turned.
 
 MIN_ROTATION_DEG = 0.05
 MIN_SHIFT_MM = 0.3
+MIN_SCALE_CHANGE = 0.002
 """Smaller corrections are dropped: the page then stays an untouched 1:1 copy instead of being rebuilt."""
+
+PRINT_SCALE_MIN = 0.90
+PRINT_SCALE_MAX = 1.03
+PRINT_SCALE_STEP = 0.01
+PRINT_SCALE_REFINE_STEPS = 8
+"""Printer scales searched when a scan is laid onto the printed exam (`scan_pages.fit_scale`).
+
+"An Seite anpassen" shrinks by 3-6 %, some copiers enlarge a little. Spike 2.8
+(2026-12-30, synthetic exam, noise, handwriting strokes, up to 0.4° uncorrected
+rotation): scale found to ±0.0025, regions off by at most 3.5 pt (shift only:
+7-31 pt at 94-97 %), 0.35 s per page at `ANALYSIS_DPI`. The best coarse step is
+refined in ``PRINT_SCALE_REFINE_STEPS`` between its neighbours, then by a parabola.
+"""
+
+PRINT_SCALE_TILES = (4, 3)
+PRINT_SCALE_TILE_ROUNDS = 2
+PRINT_SCALE_TILE_MIN_INK = 0.3
+PRINT_SCALE_TILE_MAX_PX = 6.0
+PRINT_SCALE_TILE_OUTLIER_PX = 1.0
+PRINT_SCALE_MIN_TILES = 4
+PRINT_SCALE_MIN_SPREAD = 0.4
+"""Direct measurement after the search (`print_scale.residual_scale`): tile grid (rows, columns), rounds, least
+windowed ink of a tile (mean, 0-255 scale) to trust its shift (footer text suffices, empty writing space does
+not), largest believable tile shift and largest misfit of a tile before it is dropped (analysis pixels; the
+search already put the scale within about 1 %, i.e. a few pixels at the corners), least tiles, least spread of
+the tiles as a fraction of the page height.
+"""
+
+ON_PRINT_MAX_SKEW_DEG = 0.3
+ON_PRINT_MAX_SHIFT_PT = 4.0
+ON_PRINT_MAX_SCALE = 0.005
+"""When an edited page lies on the printed exam (`template_alignment.lies_on_print`): straight, shifted at most
+about 1.4 mm, at most 0.5 % too large or small (about 2 pt at the page edge). Regions are whole task areas,
+so this is generous; a page outside it was not laid onto the print.
+"""
 
 MARK_DPI = 150
 """Resolution for reading task marks on own paper: a handwritten digit is about 25-45 px high."""

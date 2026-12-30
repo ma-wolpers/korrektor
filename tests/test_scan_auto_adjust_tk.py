@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import shutil
 import time
+from dataclasses import replace
+from pathlib import Path
 
 import fitz
 import pytest
 from tk_test_support import settle
 
 from korrektor.adapters.gui import dialog_services
+from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.core.domain.print_layout import STATUS_OK, PrintLayout
+from korrektor.infrastructure.repositories.template_copies import stored_template
+from tests.catalog_fixtures import catalog_data
 from tests.scan_fixtures import blank_image, image_pdf, render_gray, scan_image, scribble, template_pdf
 
 
@@ -97,3 +104,25 @@ def test_auto_correction_with_template_and_cancel(auto_window):
     assert window._scan_session.states["a.pdf"].order == [3, 4, 1, 2]
     assert [window._scan_session.slot_number("a.pdf", page) for page in (3, 4, 1, 2)] == [1, 2, 3, None]
     assert "aus der Vorlage" in infos[-1]
+
+
+def test_with_a_stored_blattwerk_exam_its_copy_is_offered_first_and_used_without_a_file_dialog(auto_window):
+    window, template, infos, monkeypatch = auto_window
+    name = ".korrektor_vorlage/0123456789abcdef/vorlage.pdf"
+    copy = Path(window._current_exam.folder_path) / name
+    copy.parent.mkdir(parents=True)
+    shutil.copyfile(template, copy)
+    layout = PrintLayout(STATUS_OK, pages=((595.0, 842.0),) * 3, template=name)
+    window._current_exam = replace(window._current_exam, catalog_link=CatalogLink("k.kbw", "t", catalog_data(), layout))
+    offered: list[list[str]] = []
+    monkeypatch.setattr(
+        dialog_services.choicedialog, "askchoice", lambda _title, _text, options, **_k: offered.append([o.key for o in options]) or "blattwerk"
+    )
+    monkeypatch.setattr(dialog_services.filedialog, "askopenfilename", lambda **_k: pytest.fail("no file dialog for the stored copy"))
+    window._start_scan_auto_adjust()
+    _wait_until_done(window)
+    assert offered == [["blattwerk", "template", "none"]]
+    assert window._scan_session.states["a.pdf"].order == [3, 4, 1, 2] and "aus der Vorlage" in infos[-1]
+
+    window._current_exam = replace(window._current_exam, catalog_link=CatalogLink("k.kbw", "t", catalog_data(), replace(layout, status="outdated")))
+    assert stored_template(window._current_exam) is None  # an outdated layout never aligns onto a stale print

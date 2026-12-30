@@ -103,6 +103,7 @@ from korrektor.adapters.gui.main_window_region_specs import MainWindowRegionSpec
 from korrektor.adapters.gui.zuschnitt_drafts import MainWindowZuschnittDraftsMixin
 from korrektor.adapters.gui.zuschnitt_suggestions import MainWindowZuschnittSuggestionsMixin
 from korrektor.adapters.gui.main_window_auto_zuschnitt import MainWindowAutoZuschnittMixin
+from korrektor.adapters.gui.main_window_template_regions import MainWindowTemplateRegionsMixin
 from korrektor.adapters.gui.main_window_mark_learning import MainWindowMarkLearningMixin
 from korrektor.adapters.gui.main_window_shortcuts_debug import MainWindowShortcutsDebugMixin
 from korrektor.adapters.gui.main_window_shortcuts import MainWindowShortcutsMixin
@@ -202,6 +203,7 @@ class MainWindow(
     MainWindowZuschnittDraftsMixin,
     MainWindowZuschnittSuggestionsMixin,
     MainWindowAutoZuschnittMixin,
+    MainWindowTemplateRegionsMixin,
     MainWindowMarkLearningMixin,
     MainWindowShortcutsDebugMixin,
     MainWindowShortcutTableMixin,

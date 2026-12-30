@@ -10,7 +10,9 @@ Zuschnitt boxes):
   layout decides, not the letters - handwriting lowers the score a little
   but rarely changes the winner.
 - `align_shift`: phase correlation on the full analysis rasters with a Hann
-  window, peak refined by a parabola per axis (sub-pixel).
+  window, peak refined by a parabola per axis (sub-pixel). `align` also
+  returns the peak height: how well the two fit at that shift, which lets a
+  caller compare candidate scales (`scan_pages.fit_scale`).
 
 Shifts are returned as the displacement of the *moving* content relative to
 the reference, in pixels, right/down positive; the correcting
@@ -112,6 +114,12 @@ def similarity(reference: Signature, moving: Signature) -> float:
 
 def align_shift(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float]:
     """Displacement ``(dx, dy)`` in pixels of ``moving``'s content relative to ``reference`` (rasters of equal shape)."""
+    dx, dy, _ = align(reference, moving)
+    return dx, dy
+
+
+def align(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float, float]:
+    """`align_shift` plus the height of the phase-correlation peak (higher = the contents fit better at that shift)."""
     if reference.shape != moving.shape:
         raise ValueError("align_shift: Raster unterschiedlicher Größe")
     window = np.outer(np.hanning(reference.shape[0]), np.hanning(reference.shape[1])).astype(np.float32)
@@ -119,5 +127,4 @@ def align_shift(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float
     moving_ink = (255.0 - moving.astype(np.float32)) * window
     cross = np.fft.rfft2(moving_ink) * np.conj(np.fft.rfft2(reference_ink))
     surface = np.fft.irfft2(cross / (np.abs(cross) + 1e-6), s=reference.shape)
-    dx, dy, _ = _peak(surface, max_shift(reference.shape))
-    return dx, dy
+    return _peak(surface, max_shift(reference.shape))

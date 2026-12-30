@@ -67,6 +67,16 @@ def format_cm(points: float) -> str:
     return f"{round(points / POINTS_PER_CM, 2) + 0.0:g}".replace(".", ",")
 
 
+def scale_text(edit: PageEdit) -> str:
+    """The scale of a page as the Scan-Werkstatt shows it, e.g. "Größe 103 %"; "" when unscaled.
+
+    Only the Auto-Justierung with the printed Blattwerk exam scales a page
+    (it enlarges a shrunk print back to the template's size); there is no
+    field for it, so this text is the only place the user sees it.
+    """
+    return f"Größe {edit.scale * 100:.0f} %" if edit.is_scaled else ""
+
+
 def page_row(
     position: int, original: MissingPage | int | str, edit: PageEdit, slot: int | None, note: str, *, from_backup: bool = False
 ) -> tuple[object, ...]:
@@ -81,10 +91,10 @@ def page_row(
     """
     if isinstance(original, MissingPage):
         return (position, "–", "" if slot is None else slot, "", "", "gelöscht" if edit.deleted else "fehlt im Scan")
-    state = "gelöscht" if edit.deleted else ("geändert" if edit.rotation_deg or edit.is_shifted else "")
+    state = "gelöscht" if edit.deleted else ("geändert" if edit.changes_geometry else "")
     hint = "" if edit.deleted and note == NOTE_BLANK else note
     shift = f"{edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f}" if edit.is_shifted else ""
-    status = " · ".join(part for part in ("aus Original" if from_backup else "", state, hint) if part)
+    status = " · ".join(part for part in ("aus Original" if from_backup else "", state, scale_text(edit), hint) if part)
     return (position, original, "" if slot is None else slot, f"{edit.rotation_deg:g}°", shift, status)
 
 
@@ -147,7 +157,7 @@ def superpage_row(
     deleted and changed pages and the review hints, e.g. "2 fehlen · 1 unsicher".
     """
     deleted = sum(edit.deleted for edit in edits)
-    changed = sum(not edit.deleted and bool(edit.rotation_deg or edit.is_shifted) for edit in edits)
+    changed = sum(not edit.deleted and edit.changes_geometry for edit in edits)
     hints: dict[str, int] = {}
     for note, edit in zip(notes, edits):
         if note and not (edit.deleted and note == NOTE_BLANK):

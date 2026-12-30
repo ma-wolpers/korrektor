@@ -72,6 +72,7 @@ class MainWindowBase(BwBaseWindow):
         self._draft_regions: dict[str, DraftRegion] = {}
         # "Aufgaben erkennen": the running analysis, what it read per PDF and page, and what each person's texts were derived from.
         self._auto_run: SlicedRun | None = None
+        self._template_regions_run: SlicedRun | None = None
         self._learn_run: SlicedRun | None = None  # "aus bisherigen Klausuren lernen", goes on in any view
         self._learn_progress = ""
         self._read_pages: dict[Place, ReadPlaces] = {}

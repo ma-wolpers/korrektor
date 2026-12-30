@@ -67,6 +67,7 @@ class MainWindowReadingMixin:
             on_change=lambda _on: self._on_superpage_toggle(),
         )
         self._superpage_toggle.pack(side=ui.RIGHT)
+        self._build_template_regions_button(self._reading_toolbar)
         self._attach_hover_help(
             self._superpage_toggle,
             label="Alle PDFs der aktuellen Seite als dunkle Superposition anzeigen",
@@ -91,6 +92,7 @@ class MainWindowReadingMixin:
         self._refresh_region_editor()
         self._render_current_reading_page()
         self._status_var.set("Zuschnitt aktiv" + (f" - {UNEVEN_PAGES_HINT}" if uneven_page_counts(self._current_exam.students) else ""))
+        self._offer_template_regions_on_start()
 
     def _change_reading_page(self, delta: int) -> None:
         """↑/↓ and "▲ Seite"/"Seite ▼" in Schritt 1: previous/next page (no wrap-around).

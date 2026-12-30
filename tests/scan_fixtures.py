@@ -119,6 +119,17 @@ def write_lines(image: Image.Image, seed: int, *, lines: int = 18, left: float =
     return image
 
 
+def shrunk_print(image: Image.Image, scale: float) -> Image.Image:
+    """Simulate a printer that scales the page ("an Seite anpassen"): content ``scale`` times as large around the center.
+
+    The paper keeps its size; what the shrink leaves free stays white.
+    """
+    centre_x, centre_y = image.size[0] / 2, image.size[1] / 2
+    inverse = 1.0 / scale
+    coefficients = (inverse, 0, centre_x - centre_x * inverse, 0, inverse, centre_y - centre_y * inverse)
+    return image.transform(image.size, Image.Transform.AFFINE, coefficients, resample=Image.Resampling.BILINEAR, fillcolor=255)
+
+
 def scan_image(
     image: Image.Image, *, tilt_deg: float = 0.0, shift_mm: tuple[float, float] = (0.0, 0.0), upside_down: bool = False, dpi: int = SCAN_DPI
 ) -> Image.Image:

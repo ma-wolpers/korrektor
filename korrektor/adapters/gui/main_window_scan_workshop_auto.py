@@ -17,6 +17,7 @@ from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.infrastructure.imaging.analysis_progress import Progress
 from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, run_auto_adjust
+from korrektor.infrastructure.repositories.template_copies import stored_template
 from bw_gui.dialogs import ChoiceOption
 
 _MAX_LISTED = 10
@@ -51,17 +52,22 @@ class MainWindowScanWorkshopAutoMixin:
             text += " Das gilt auch für zurückgeholte Originalseiten: Übernimm sie vorher, wenn du sie behalten willst."
         if session.locked:
             text += "\n\nGesperrt sind und unverändert bleiben:\n" + bullet_listing(session.lock_lines())
-        choice = choicedialog.askchoice(
-            "Auto-Justierung",
-            text,
-            (
-                ChoiceOption("template", "Mit Vorlage-PDF…", "Danach wählst du die leere Klausur-PDF."),
-                ChoiceOption("none", "Ohne Vorlage", "Grundseiten und Reihenfolge aus den Abgaben selbst."),
-            ),
+        stored = stored_template(self._current_exam)
+        options = (
+            ChoiceOption("template", "Mit Vorlage-PDF…", "Danach wählst du die leere Klausur-PDF."),
+            ChoiceOption("none", "Ohne Vorlage", "Grundseiten und Reihenfolge aus den Abgaben selbst."),
         )
+        if stored is not None:
+            blattwerk = ChoiceOption(
+                "blattwerk",
+                "Mit Blattwerk-Klausur",
+                "Die gesicherte gedruckte Klausur ist die Vorlage; auch ein verkleinerter Druck wird auf ihre Größe gebracht.",
+            )
+            options = (blattwerk, *options)
+        choice = choicedialog.askchoice("Auto-Justierung", text, options)
         if choice is None:
             return
-        template = None
+        template = stored if choice == "blattwerk" else None
         if choice == "template":
             raw = filedialog.askopenfilename(
                 title="Vorlage-PDF wählen (leere Klausur)",
@@ -130,6 +136,11 @@ def scan_auto_summary(result: AutoResult, display_names: dict[str, str], review_
         f"{len(plans)} Person(en) bearbeitet, {result.slot_count} Grundseite(n) aus {source}.",
         f"{deleted} weiße Seite(n) zum Löschen vorgemerkt, {turned} Seite(n) gewendet.",
     ]
+    if result.scales:
+        printed = [1.0 / scale for scale in result.scales]
+        low, high = f"{min(printed) * 100:.0f} %", f"{max(printed) * 100:.0f} %"
+        span = low if low == high else f"{low} bis {high}"
+        lines.append(f"{len(printed)} Seite(n) waren mit {span} Größe gedruckt und sind auf Vorlagengröße gebracht.")
     if review_count:
         lines.append(f"{review_count} Seite(n) bitte prüfen (Spalte „Status“: unsicher, gewendet?, doppelt?, keine Grundseite, vermutlich leer).")
     missing = [f"{display_names.get(pdf, pdf)}: GS {', '.join(map(str, plan.missing_slots))}" for pdf, plan in plans.items() if plan.missing_slots]

@@ -1,8 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **Zuschnitt: Bereiche aus der Blattwerk-Klausur.** Im Schulpiloten legt Schritt 1 die Bereiche jetzt selbst an: Jede Aufgabe bekommt den Rahmen, den sie auf der gedruckten Klausur hat. Eine Aufgabe über einen Seitenumbruch bekommt zwei Rahmen.
+  - Das geschieht beim Öffnen des Zuschnitts, wenn es noch keine Bereiche gibt. Später geht es mit dem Knopf „Bereiche aus Blattwerk“, mit der Wahl „Fehlende ergänzen“ oder „Alle ersetzen“. Ein Strg+Z nimmt alles zurück.
+  - Vorher prüft der Korrektor, ob die Scans auf der gedruckten Klausur liegen. Wenn nicht, legt er nichts an und sagt dir, dass zuerst die Auto-Justierung „Mit Blattwerk-Klausur“ dran ist. Liegen einzelne Seiten daneben, nennt er die Personen.
+  - Bei „Alle ersetzen“ behält ein Bereich mit derselben Aufgabe auf derselben Seite seine Markierungen.
+- **Scan-Werkstatt: Auto-Justierung „Mit Blattwerk-Klausur“.** Ist im Schulpiloten eine Blattwerk-Klausur hinterlegt, steht diese Wahl vorn: Die Auto-Justierung richtet die Abgaben ohne Dateiauswahl nach der gesicherten gedruckten Klausur aus.
+  - Dabei gleicht sie auch einen verkleinerten Druck aus („An Seite anpassen“, etwa 94-97 %). Die Seiten haben danach genau die Größe der Vorlage, damit die Aufgabenbereiche später auf der Schreibzeile liegen.
+  - Die Zusammenfassung nennt, wie viele Seiten mit welcher Größe gedruckt waren. In der Seitenliste steht dann zum Beispiel „geändert · Größe 104 %“.
+  - „Mit Vorlage-PDF…“ gleicht die Größe ebenso aus. Ohne Vorlage bleibt sie, wie sie ist.
 - **Im Schulpiloten: Der Korrektor merkt sich, wo die Aufgaben auf der gedruckten Blattwerk-Klausur stehen.**
-  - Beim Hinterlegen und Neu-Einlesen legt er eine Kopie der leeren Klausur (und der Lösung, falls exportiert) im Klausurordner ab, im versteckten Ordner `.korrektor_vorlage`. Noch nutzt er beides nicht; der automatische Zuschnitt nach der Blattwerk-Klausur folgt.
+  - Beim Hinterlegen und Neu-Einlesen legt er eine Kopie der leeren Klausur (und der Lösung, falls exportiert) im Klausurordner ab, im versteckten Ordner `.korrektor_vorlage`. Die Auto-Justierung richtet die Abgaben nach dieser Kopie aus, und der Zuschnitt legt danach die Bereiche an (siehe oben).
   - Fehlt das PDF der Klausur oder ist es älter als die `.kbw`, übernimmt er Punkte und Erwartungen trotzdem und sagt dir einmal Bescheid. „In Blattwerk öffnen“ zeigt die Klausur dann im Blattwerk-Modul. Nach dem Export holst du die Lage mit „Klausur → Aus Blattwerk neu einlesen“.
   - Hat sich das PDF zwischen Einlesen und Speichern geändert, speichert er nichts und bittet dich, neu einzulesen.
   - Beim Löschen einer Klausur verschwinden die Kopien mit; eine Klausur ohne Personen behält die Lösung.

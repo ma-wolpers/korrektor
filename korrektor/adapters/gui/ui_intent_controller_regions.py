@@ -138,20 +138,33 @@ class UiIntentControllerRegionsMixin:
         return self.upsert_regions_immediate(exam=exam, edits=[edit], beside=beside, action=action)
 
     def upsert_regions_immediate(
-        self, *, exam: ExamProject, edits: Sequence[RegionEdit], beside: StepPart | None = None, action: str = "gespeichert"
+        self,
+        *,
+        exam: ExamProject,
+        edits: Sequence[RegionEdit],
+        beside: StepPart | None = None,
+        action: str = "gespeichert",
+        remove: Sequence[str] = (),
     ) -> ExamProject | None:
         """Create or change several regions as one step: all or none, one question, one undo step.
 
-        Each edit is checked against the exam as the edits before it leave it
-        (class docstring for the order), so a task created by the first may be
-        named without points by the second. ``None`` = rejected or declined.
+        ``remove`` names regions taken out first, in the same step ("Bereiche aus
+        Blattwerk → Alle ersetzen"); their marks go as with `delete_region_immediate`,
+        and their tasks only if no edit names them again. Each edit is then
+        checked against the exam as the edits before it leave it (class
+        docstring for the order), so a task created by the first may be named
+        without points by the second. ``None`` = rejected or declined.
         """
+        removed = self._removed_regions(exam, remove)
+        if removed is None:
+            return None
+        start = removed[-1].exam if removed else exam
         results: list[RegionEditResult] = []
         notes: list[str] = []
         changed: list[tuple[str, float, float]] = []
         bonus_changed: list[tuple[str, bool, bool]] = []
         for edit in edits:
-            before = results[-1].exam if results else exam
+            before = results[-1].exam if results else start
             checked = self._checked_region_edit(before, edit)
             if checked is None:
                 return None
@@ -160,24 +173,39 @@ class UiIntentControllerRegionsMixin:
             notes += [note] if note else []
             changed += plan.changed
             bonus_changed += plan.bonus_changed
-        if not results:
+        if not results and not removed:
             return exam
         labels = [next(r.assigned_area_codes[0] for r in result.exam.regions if r.region_id == result.region_id) for result in results]
         what = "Bereich" if len(labels) == 1 else f"{len(labels)} Bereiche"
+        description = f"{what} {action}: {', '.join(labels)}" if labels else f"Bereiche {action}"
+        if removed:
+            description += f" · {len(removed)} entfernt"
+        steps = [*removed, *results]
         merged = replace(
-            results[-1],
-            removed_marks=tuple(mark for result in results for mark in result.removed_marks),
-            pruned_tasks=tuple(code for result in results for code in result.pruned_tasks),
+            steps[-1],
+            removed_marks=tuple(mark for result in steps for mark in result.removed_marks),
+            pruned_tasks=tuple(code for result in steps for code in result.pruned_tasks if not _named_again(code, steps[-1].exam)),
             stranded_marks=tuple(mark for result in results for mark in result.stranded_marks),
         )
         return self._save_region_edit(
             exam,
             merged,
-            description=f"{what} {action}: {', '.join(labels)}",
+            description=description,
             note="; ".join(notes),
             task_text=self._task_change_text(exam=exam, plan=TaskChangePlan((), tuple(changed), (), tuple(bonus_changed))),
             beside=beside,
         )
+
+    def _removed_regions(self, exam: ExamProject, region_ids: Sequence[str]) -> list[RegionEditResult] | None:
+        """`apply_region_delete` for each of ``region_ids`` in turn (the start of `upsert_regions_immediate`); ``None`` = refused (message shown)."""
+        removed: list[RegionEditResult] = []
+        for region_id in region_ids:
+            try:
+                removed.append(apply_region_delete(removed[-1].exam if removed else exam, region_id))
+            except ExamStructureError as exc:
+                messagebox.showerror("Bereich nicht gelöscht", str(exc))
+                return None
+        return removed
 
     def _checked_region_edit(self, exam: ExamProject, edit: RegionEdit) -> tuple[RegionEditResult, TaskChangePlan, str] | None:
         """All checks of one edit and the edit itself on a copy: result, task changes, status note; ``None`` = rejected (message shown)."""
@@ -372,3 +400,7 @@ class UiIntentControllerRegionsMixin:
         self.refresh_exam_overview()
         self._app.set_status("Namensbereich gespeichert")
         return updated
+
+def _named_again(code: str, exam: ExamProject) -> bool:
+    """Whether ``code`` is a task of ``exam`` again (removed with a region, named by a later edit: not pruned)."""
+    return any(task.code == code for task in exam.tasks)
