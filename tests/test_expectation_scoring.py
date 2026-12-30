@@ -11,7 +11,8 @@ from test_upsert_region_immediate import _reload, _setup, dialogs  # noqa: F401 
 
 from korrektor.adapters.gui import ui_intent_controller_checklist as checklist_module
 from korrektor.adapters.gui.ui_intent_controller_checklist import BulkTickResult
-from korrektor.core.domain.grading_catalog import CatalogLink, catalog_from_dict
+from korrektor.core.domain.catalog_link import CatalogLink
+from korrektor.core.domain.grading_catalog import catalog_from_dict
 from korrektor.core.domain.expectation_scoring import awarded, checklist_problem, is_counted, max_count, with_count
 from korrektor.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, StudentExam, TaskDefinition
 

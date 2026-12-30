@@ -29,6 +29,10 @@ EDIT_CHANGED_TEXT = (
     "Eigene Texte bei Bedarf kopieren, dann das Fenster schließen und neu öffnen."
 )
 EDIT_BUSY_TEXT = "Die Blattwerk-Klausur wird gerade geändert. Bitte noch einmal versuchen."
+LAYOUT_TITLE = "Lage der Aufgaben fehlt"
+LAYOUT_OPEN_LABEL = "In Blattwerk öffnen"
+LAYOUT_OPEN_DETAIL = "Die Klausur erscheint im Blattwerk-Modul; dort als PDF exportieren."
+LAYOUT_LATER_LABEL = "Später"
 _LIST_LIMIT = 8
 _TEXT_LIMIT = 90
 
@@ -160,6 +164,14 @@ def deviations_text(deviations: list[CatalogDeviation]) -> str:
         kbw = f"{points_text(float(item.catalog_points))} P{' Bonus' if item.catalog_bonus else ''}"
         parts.append(f"{item.code} {own} (kbw {kbw})")
     return "Anders als in Blattwerk: " + ", ".join(parts)
+
+
+def layout_notice_text(message: str) -> str:
+    """The notice after linking or re-reading when the printed exam's layout is missing or outdated; ``message`` from the source."""
+    return (
+        "Punkte und Erwartungen sind übernommen. Wo die Aufgaben auf dem Blatt stehen, weiß der Korrektor noch nicht:\n\n"
+        f"{message}\n\nNach dem Export: Klausur → {RELOAD_TITLE}."
+    )
 
 
 def unlink_text(tick_count: int) -> str:

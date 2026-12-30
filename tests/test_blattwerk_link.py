@@ -9,7 +9,8 @@ import pytest
 from korrektor.adapters.gui import dialog_services
 from korrektor.adapters.gui import ui_intent_controller_blattwerk as controller_blattwerk
 from korrektor.adapters.gui.catalog_link_reader import MISSING_TEXT, WRONG_TYPE_TEXT, CatalogLinkReader
-from korrektor.core.domain.grading_catalog import CatalogLink, catalog_from_dict
+from korrektor.core.domain.catalog_link import CatalogLink
+from korrektor.core.domain.grading_catalog import catalog_from_dict
 from korrektor.core.domain.catalog_sync import apply_catalog, catalog_changes, tick_scores, unlink, with_answers
 from korrektor.core.domain.exam_details import ExamDetails
 from korrektor.core.domain.model_students import PersonTaskCompletion

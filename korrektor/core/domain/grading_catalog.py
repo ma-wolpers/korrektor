@@ -33,7 +33,7 @@ Namen für Verweise ohne Punkte und in der Korrektur den Erwartungshorizont.
 Geändert werden Erwartungen nur in der Klausurdatei, durch die Quelle selbst
 (`catalog_edit`); danach kommt der neue Katalog wie beim Neu-Einlesen herein.
 
-`CatalogLink` wird mit den *rohen* Katalogdaten in der Klausurdatei gespeichert
+`catalog_link.CatalogLink` wird mit den *rohen* Katalogdaten in der Klausurdatei gespeichert
 (exakt, versioniert), damit die Klausur ohne Quelle und ohne die `.kbw`
 benutzbar bleibt; geändert wird er nur bewusst ("Neu einlesen", "Bearbeiten…").
 """
@@ -235,39 +235,3 @@ def decimal_or_none(raw: Any) -> Decimal | None:
         return Decimal(str(raw))
     except InvalidOperation:
         return None
-
-
-@dataclass(slots=True)
-class CatalogLink:
-    """The exam file (`.kbw`) behind an exam: where it was read from, when, and the raw catalog (stored in the exam file).
-
-    ``source`` is the absolute path as chosen; ``read_at`` an ISO time stamp;
-    ``catalog_data`` the catalog exactly as the source delivered it (module docstring),
-    so comparing two links compares what the source said. The catalog is parsed from
-    it on first use. Stored under the exam's key ``catalog_link`` as
-    ``{"source", "read_at", "catalog"}`` (schema 8; before, ``blattwerk`` with
-    ``manifest``, `schema_migration.migrate_v7_catalog`).
-    """
-
-    source: str
-    read_at: str
-    catalog_data: dict[str, Any]
-    _catalog: GradingCatalog | None = field(default=None, repr=False, compare=False)
-
-    @property
-    def catalog(self) -> GradingCatalog:
-        """The parsed catalog (`catalog_from_dict`, raises `CatalogError` for unusable data)."""
-        if self._catalog is None:
-            self._catalog = catalog_from_dict(self.catalog_data)
-        return self._catalog
-
-    def to_dict(self) -> dict[str, Any]:
-        """The stored form (see the class docstring)."""
-        return {"source": self.source, "read_at": self.read_at, "catalog": self.catalog_data}
-
-    @classmethod
-    def from_dict(cls, raw: Any) -> CatalogLink | None:
-        """The stored link, or ``None`` for a missing/foreign value (the exam then simply has no `.kbw`)."""
-        if not isinstance(raw, dict) or not isinstance(raw.get("catalog"), dict):
-            return None
-        return cls(str(raw.get("source", "")).strip(), str(raw.get("read_at", "")).strip(), raw["catalog"])

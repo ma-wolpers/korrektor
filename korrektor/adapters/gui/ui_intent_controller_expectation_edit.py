@@ -33,7 +33,8 @@ from bw_gui.files import FileServiceError, read_bytes
 from korrektor.adapters.gui import blattwerk_texts as texts
 from korrektor.adapters.gui.dialog_services import messagebox
 from korrektor.adapters.undo import StepPart
-from korrektor.core.domain.grading_catalog import CatalogLink, CatalogError, catalog_from_dict
+from korrektor.adapters.gui.catalog_link_reader import read_link
+from korrektor.core.domain.grading_catalog import CatalogError, catalog_from_dict
 from korrektor.core.domain.catalog_edit import EditedKbw, EditRefused, EditView, TargetEdit, known_pairs
 from korrektor.core.domain.catalog_sync import apply_catalog, catalog_changes, tick_scores
 from korrektor.core.domain.models import ExamProject, utc_now_iso
@@ -92,7 +93,12 @@ class UiIntentControllerExpectationEditMixin:
         if view.catalog_data != exam.catalog_link.catalog_data:
             if not messagebox.askyesno(texts.EDIT_TITLE, texts.EDIT_STALE_TEXT):
                 return None
-            reread = self._take_new_catalog(exam, CatalogLink(source, utc_now_iso(), view.catalog_data))
+            try:
+                fresh = read_link(source, catalog_source)
+            except (CatalogSourceError, CatalogError) as exc:
+                messagebox.showerror(texts.EDIT_TITLE, str(exc))
+                return None
+            reread = self._take_new_catalog(exam, fresh)
             if reread is None:
                 return None
             exam = reread
@@ -112,7 +118,7 @@ class UiIntentControllerExpectationEditMixin:
         try:
             require_kbw_content(version.path, version.content)
             edited = self._editing_source().edit_expectations(str(version.path), version.view, edits)
-            link = CatalogLink(exam.catalog_link.source, utc_now_iso(), edited.catalog_data)
+            link = exam.catalog_link.with_catalog(edited.catalog_data, utc_now_iso())
             catalog = link.catalog
         except EditRefused as refusal:
             return ExpectationSaveResult(problem=str(refusal), target=refusal.target, position=refusal.position)

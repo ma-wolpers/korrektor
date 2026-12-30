@@ -6,7 +6,7 @@ import pytest
 from catalog_fixtures import catalog_data
 from tk_test_support import build_pdf, draw_box, settle
 
-from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
 
 

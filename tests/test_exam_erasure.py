@@ -10,9 +10,12 @@ import fitz
 import pytest
 from anonymization_fixtures import DUE, EXPORT_FILE, FOREIGN_FILE, POLICY, build_exam_folder, results_without_names, traces
 from bw_gui.files import FileServiceError
+from catalog_fixtures import catalog_data
 from stammbuch.retention import Deferral, RetentionState
 
+from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.core.domain.exam_anonymization import anonymize_exam
+from korrektor.core.domain.print_layout import TEMPLATE_DIR_NAME, layout_from_dict
 from korrektor.core.domain.exam_retention import ExamOrigin, exam_retentions
 from korrektor.core.domain.mark_geometry import InkPath
 from korrektor.core.domain.models import PdfAnnotation, RegionBox
@@ -234,6 +237,36 @@ def test_erase_leaves_only_foreign_files(repositories, exam_file, erasure):
     assert erasure.erase(exam_file) == [FOREIGN_FILE]
     assert [path.name for path in exam_file.parent.iterdir()] == [FOREIGN_FILE]
     assert _listed(repositories) == []
+
+
+def _with_templates(repositories, exam_file) -> Path:
+    """Link the exam to a printed exam and solution whose copies lie in ``.korrektor_vorlage`` (no person in them)."""
+    exams = repositories[0]
+    exam = exams.load_exam(exam_file)
+    task = layout_from_dict({"status": "ok", "pages": [{"width": 595.3, "height": 841.9}]}, template=".korrektor_vorlage/aaaa/vorlage.pdf")
+    solution = replace(task, template=".korrektor_vorlage/bbbb/loesung.pdf")
+    for layout in (task, solution):
+        copy = exam_file.parent / layout.template
+        copy.parent.mkdir(parents=True)
+        copy.write_bytes(b"%PDF leere Klausur")
+    exam.catalog_link = CatalogLink("C:/blattwerk/KA 1.kbw", "t", catalog_data(), task, solution)
+    exams.save_exam(exam)
+    return exam_file.parent / TEMPLATE_DIR_NAME
+
+
+def test_the_exam_without_persons_keeps_the_template_copies_and_the_solution_layout(repositories, exam_file, erasure):
+    templates = _with_templates(repositories, exam_file)
+    assert erasure.confirm(_staged(erasure, exam_file)) == [FOREIGN_FILE]  # the copies are Korrektor's own, not unknown
+    [exam] = _listed(repositories)
+    assert exam.catalog_link.layout is None, "die neuen Seiten sind selbst die Bereiche"
+    assert exam.catalog_link.solution_layout.template == ".korrektor_vorlage/bbbb/loesung.pdf"
+    assert (exam_file.parent / exam.catalog_link.solution_layout.template).is_file() and templates.is_dir()
+
+
+def test_erase_takes_the_template_copies_along(repositories, exam_file, erasure):
+    templates = _with_templates(repositories, exam_file)
+    assert erasure.erase(exam_file) == [FOREIGN_FILE]
+    assert not templates.exists()
 
 
 @pytest.mark.parametrize("keeps", [True, False])

@@ -34,7 +34,8 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from korrektor.core.domain.grading_catalog import GradingCatalog, CatalogLink, Expectation
+from korrektor.core.domain.catalog_link import CatalogLink
+from korrektor.core.domain.grading_catalog import GradingCatalog, Expectation
 from korrektor.core.domain.expectation_remap import RemapQuestion, auto_pairs, questions_for, remap_ticks
 from korrektor.core.domain.expectation_scoring import awarded, checklist_problem
 from korrektor.core.domain.models import ExamProject

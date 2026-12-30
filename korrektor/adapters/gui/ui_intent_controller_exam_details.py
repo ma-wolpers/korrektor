@@ -8,7 +8,7 @@ from bw_gui.files import FileServiceError
 
 from korrektor.adapters.gui import blattwerk_texts
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.core.domain.catalog_sync import tick_scores
 from korrektor.core.domain.exam_details import ExamDetails
 from korrektor.core.domain.models import ExamProject
@@ -42,6 +42,8 @@ class UiIntentControllerExamDetailsMixin:
         linked one, ``catalog_link`` is the newly read link (``None`` = removed);
         the changes are shown and decided in `_exam_with_catalog` (cancel =
         nothing is saved) and saved in the same undo step as the other details.
+        A new link with a missing or outdated layout gets its notice after saving
+        (`_report_layout`).
         """
         details = details.stripped()
         old_folder = Path(exam.folder_path)
@@ -52,18 +54,23 @@ class UiIntentControllerExamDetailsMixin:
             return None
         before_payload = exam.to_dict()
         changed = details.applied_to(exam)
+        new_link = catalog_link if details.catalog_path != ExamDetails.of(exam).catalog_path else None
         if details.catalog_path != ExamDetails.of(exam).catalog_path:
             changed = self._exam_with_catalog(changed, catalog_link, title=blattwerk_texts.LINK_TITLE)
             if changed is None:
                 return None
         if moves:
-            return self._move_exam_folder_with_details(changed, old_folder, new_folder, before_payload)
+            moved = self._move_exam_folder_with_details(changed, old_folder, new_folder, before_payload)
+            if moved is not None:
+                self._report_layout(new_link)
+            return moved
         saved = self._save_exam_with_tick_scores(changed, before_payload=before_payload, description=f"Klausurdaten geändert: {changed.exam_name}")
         if saved is None:
             return None
         updated, _rescored = saved
         self.refresh_exam_overview()
         self._app.set_status(f"Klausurdaten gespeichert: {updated.exam_name}")
+        self._report_layout(new_link)
         return updated
 
     def _move_exam_folder_with_details(

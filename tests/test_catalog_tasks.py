@@ -8,7 +8,7 @@ from catalog_fixtures import catalog_data
 from test_upsert_region_immediate import _reload, _setup, dialogs  # noqa: F401 - fixture
 
 from korrektor.adapters.gui import blattwerk_texts
-from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.core.domain.catalog_sync import apply_catalog, catalog_changes
 from korrektor.core.domain.catalog_tasks import (
     CatalogDeviation,

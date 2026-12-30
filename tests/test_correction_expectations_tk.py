@@ -9,7 +9,7 @@ from tk_test_support import build_pdf, settle
 
 from korrektor.adapters.gui import dialog_services
 from korrektor.adapters.gui.main_window_correction_checklist import CHECKLIST_KEYS_HINT
-from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_link import CatalogLink
 from bw_gui.testing.keys import press_key
 from bw_gui.widgets import Checkbox, CountBox, Switch
 

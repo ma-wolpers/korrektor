@@ -8,7 +8,7 @@ from typing import Any
 from stammbuch.course_key import CourseKey
 from stammbuch.subjects import subject_name_for_short
 
-from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.core.domain.course_grades import CourseGrades
 from korrektor.core.domain.grading_scale import GradingScaleSnapshot
 from korrektor.core.domain.model_regions import (  # noqa: F401 - re-exported, stable import path

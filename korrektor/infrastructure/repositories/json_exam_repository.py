@@ -27,6 +27,7 @@ from korrektor.infrastructure.repositories.legacy_exam_migration import LegacyMi
 from korrektor.core.domain.live_mark_migration import detach_live_marks
 from korrektor.core.domain.schema_migration import migrate_schema
 from korrektor.infrastructure.repositories.legacy_migration import migrate_legacy_area_code_references
+from korrektor.infrastructure.repositories.template_copies import store_template_copies
 
 EXAM_DATA_FILENAME = "korrektor_klausur.json"
 
@@ -172,7 +173,9 @@ class JsonExamRepository(ExamRepository):
         if the file on disk has a different ``updated_at`` than this in-memory
         copy was loaded with, someone else saved meanwhile (e.g. another PC
         via a synced folder) and `ExamConflictError` is raised before
-        anything is written.
+        anything is written. Template contract: pending template copies of a new
+        catalog link are made first (`template_copies.store_template_copies`); if one
+        fails, `TemplateCopyError` is raised and nothing is written either.
         """
         target = self.exam_file_for(exam)
         on_disk_updated_at = self._read_on_disk_updated_at(target)
@@ -184,6 +187,7 @@ class JsonExamRepository(ExamRepository):
                 "und neu öffnen, um den aktuellen Stand zu laden, und die eigene Änderung danach "
                 "erneut vornehmen."
             )
+        exam.catalog_link = store_template_copies(target.parent, exam.catalog_link)
         previous_updated_at = exam.updated_at
         exam.updated_at = utc_now_iso()
         exam.folder_path = str(target.parent)

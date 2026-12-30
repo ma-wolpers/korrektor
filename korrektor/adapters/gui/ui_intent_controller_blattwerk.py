@@ -6,7 +6,8 @@ link from the exam form and "Aus Blattwerk neu einlesen"): it compares
 one is (`blattwerk_remap_form.ask_remap`, only when a ticked expectation is
 no longer word-identical), shows what changes and lets the user choose
 whether the exam's points follow Blattwerk. Removing the link with ticks
-present asks first.
+present asks first. A link whose printed layout is missing or outdated gets
+**one** notice after saving (`_report_layout`), with the jump to the source.
 
 Saving: after a new catalog the points follow the moved ticks
 (`catalog_sync.tick_scores`), so the exam and the score CSV are saved as
@@ -23,14 +24,16 @@ from korrektor.adapters.gui.catalog_link_reader import read_link
 from korrektor.adapters.gui.blattwerk_remap_form import ask_remap
 from korrektor.adapters.gui.dialog_services import choicedialog, messagebox
 from korrektor.adapters.undo import StepPart
-from korrektor.core.domain.grading_catalog import CatalogLink, CatalogError
+from korrektor.core.domain.catalog_link import CatalogLink
+from korrektor.core.domain.grading_catalog import CatalogError
 from korrektor.core.domain.catalog_sync import apply_catalog, catalog_changes, tick_scores, unlink, with_answers
 from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.print_layout import STATUS_OK
 from korrektor.core.ports.catalog_source import CatalogSourceError
 from bw_gui.files import query
 from bw_gui.dialogs import ChoiceOption
 
-_TAKE, _KEEP, _APPLY = "take", "keep", "apply"
+_TAKE, _KEEP, _APPLY, _OPEN, _LATER = "take", "keep", "apply", "open", "later"
 
 
 class UiIntentControllerBlattwerkMixin:
@@ -39,7 +42,9 @@ class UiIntentControllerBlattwerkMixin:
     def _exam_with_catalog(self, exam: ExamProject, link: CatalogLink | None, *, title: str) -> ExamProject | None:
         """``exam`` with ``link`` (``None`` = remove) after the user's decisions; ``None`` = cancelled, nothing changes.
 
-        Unchanged link (same source, same catalog data) returns ``exam`` itself.
+        Unchanged link (same source, catalog and layouts, `CatalogLink.reads_the_same_as`)
+        returns ``exam`` itself; a link that differs only in its layout is taken without
+        a question (nothing about the grading changes).
         Order: the mapping questions first (their answers decide what the
         overview says about ticks), then the overview with the points choice.
         Cancelling either dialog cancels everything.
@@ -52,7 +57,7 @@ class UiIntentControllerBlattwerkMixin:
             if tick_count and not messagebox.askyesno(title, texts.unlink_text(tick_count)):
                 return None
             return unlink(exam)
-        if current is not None and current.source == link.source and current.catalog_data == link.catalog_data:
+        if link.reads_the_same_as(current):
             return exam
         changes = catalog_changes(exam, link.catalog, self._deps.score_repository.load_scores(exam=exam))
         if changes.questions:
@@ -160,10 +165,29 @@ class UiIntentControllerBlattwerkMixin:
         except (CatalogSourceError, CatalogError) as exc:
             messagebox.showerror(texts.RELOAD_TITLE, str(exc))
             return None
-        if link.catalog_data == exam.catalog_link.catalog_data:
+        if link.reads_the_same_as(exam.catalog_link):
             self._app.set_status(texts.UNCHANGED_TEXT)
+            self._report_layout(link)
             return None
         return self._take_new_catalog(exam, link)
+
+    def _report_layout(self, link: CatalogLink | None) -> None:
+        """At most one notice after linking or re-reading: the printed exam's layout is missing or outdated.
+
+        Silent when the source gave no layout or it is fine. "In Blattwerk öffnen" asks
+        the source to show the file (`CatalogSource.open_source`) only after the dialog
+        has closed (port contract: never under a modal dialog).
+        """
+        layout = link.layout if link is not None else None
+        catalog_source = self._deps.catalog_source
+        if layout is None or layout.status == STATUS_OK or catalog_source is None:
+            return
+        options = (
+            ChoiceOption(_OPEN, texts.LAYOUT_OPEN_LABEL, texts.LAYOUT_OPEN_DETAIL, emphasized=True),
+            ChoiceOption(_LATER, texts.LAYOUT_LATER_LABEL),
+        )
+        if choicedialog.askchoice(texts.LAYOUT_TITLE, texts.layout_notice_text(layout.message), options) == _OPEN:
+            catalog_source.open_source(link.source)
 
     def _linked_kbw(self, exam: ExamProject, *, title: str) -> str | None:
         """Path of the linked `.kbw`, or ``None`` with a message if there is no link or the file is missing."""
@@ -189,4 +213,5 @@ class UiIntentControllerBlattwerkMixin:
             return None
         updated, rescored = saved
         self._app.set_status(texts.reloaded_status(Path(link.source).name, rescored))
+        self._report_layout(link)
         return updated

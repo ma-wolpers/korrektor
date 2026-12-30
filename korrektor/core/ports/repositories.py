@@ -31,6 +31,15 @@ class ExamRepository(Protocol):
         ...
 
     def save_exam(self, exam: ExamProject) -> Path:
+        """Write ``exam`` into its folder atomically and register it; the exam file's path.
+
+        Pending template copies of a new catalog link (`CatalogLink.template_sources`) are
+        made first. Nothing is written when saving is refused.
+
+        Raises:
+            ExamConflictError: The file changed on disk since ``exam`` was loaded.
+            TemplateCopyError: A template copy failed or its PDF changed since it was read.
+        """
         ...
 
     def delete_exam(self, exam_file: Path) -> None:

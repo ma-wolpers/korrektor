@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from stammbuch.course_key import CourseKey
 
-from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.core.domain.models import ExamProject, utc_now_iso
 from korrektor.core.domain.submission_roster import build_student, standard_page_count_for
 from korrektor.core.ports.repositories import ExamRepository, PdfScanRepository

@@ -16,6 +16,11 @@ Files Korrektor did not create itself stay and are named to the user
 (result of `confirm` and `erase`): the scan of the whole class may be among them, but so may
 anything else.
 
+The template copies (``.korrektor_vorlage/``, the printed exam and solution from the
+catalog source, `print_layout`) hold no person. They are Korrektor's own: `erase`
+deletes them with everything else, a remainder (`confirm`) keeps them, because the
+exam without persons still shows the solution from there. Neither names them as unknown.
+
 GRENZE: Copies elsewhere (exports, synchronisation, other computers) are out of
 reach; the dialog names them. The folder keeps its name.
 """
@@ -40,6 +45,7 @@ from bw_gui.files import (
 )
 
 from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.print_layout import TEMPLATE_DIR_NAME
 from korrektor.infrastructure.pdf.pdf_replacement import BACKUP_DIR_NAME
 from korrektor.infrastructure.repositories.csv_score_export_repository import score_export_filename
 from korrektor.infrastructure.repositories.csv_score_repository import SCORES_FILENAME, CsvScoreRepository
@@ -149,7 +155,8 @@ class ExamErasure:
         """Write the marker, carry it out and return the files that are neither ``new`` nor deleted."""
         atomic_write_json(exam.folder / STAGE_DIRNAME / MARKER_FILENAME, asdict(marker))
         self._finish(exam.folder, marker)
-        return sorted(entry.path.name for entry in list_entries(exam.folder) if entry.path.name not in new)
+        known = {*new, TEMPLATE_DIR_NAME}
+        return sorted(entry.path.name for entry in list_entries(exam.folder) if entry.path.name not in known)
 
     def _finish(self, folder: Path, marker: _Marker) -> None:
         """Carry out ``marker``; what is already done does not matter."""
@@ -161,6 +168,8 @@ class ExamErasure:
         for name in marker.files:
             delete_file(folder / name, missing_ok=True)
         delete_tree(folder / BACKUP_DIR_NAME, missing_ok=True)
+        if not marker.new_exam_id:
+            delete_tree(folder / TEMPLATE_DIR_NAME, missing_ok=True)
         old_copies = [*find_files(folder, f"{EXAM_DATA_FILENAME}{MIGRATED_SUFFIX}*"), *find_files(self._exams.index_root, f"{marker.exam_id}.json*")]
         for path in old_copies:
             delete_file(path, missing_ok=True)

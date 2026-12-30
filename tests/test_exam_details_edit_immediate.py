@@ -19,7 +19,7 @@ from korrektor.adapters.gui.exam_details_form import (
 )
 from korrektor.adapters.gui.ui_intent_controller import UiIntentController
 from korrektor.core.domain.exam_details import ExamDetails
-from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_link import CatalogLink
 from tests.catalog_fixtures import catalog_data
 from tests.fake_catalog_source import FakeCatalogSource
 

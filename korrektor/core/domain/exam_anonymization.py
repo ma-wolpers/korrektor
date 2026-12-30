@@ -21,6 +21,10 @@ page; its text stays complete in the exam file.
 
 GRENZE: The link to the `.kbw` stays, because the Erwartungshorizont is read
 from it; its path may contain the name of the learning group, never a person.
+The layout of the printed exam goes (`CatalogLink.without_layout`): the new pages are
+the regions themselves, so the old page positions mean nothing any more. The
+solution's layout stays (it describes the solution PDF, a copy of which stays in
+``.korrektor_vorlage/`` with the empty exam - no person in either).
 
 GRENZE: Scrambled is not anonymous for sure - handwriting can be recognised,
 and names the exam does not know (nicknames, neighbours) are not replaced. The
@@ -154,6 +158,7 @@ def anonymize_exam(exam: ExamProject, size_of: SizeOf, *, rng: random.Random | N
         school_class="",
         subject=exam.subject_label,
         course_grades=None,
+        catalog_link=exam.catalog_link.without_layout() if exam.catalog_link is not None else None,
         is_anonymized=True,
     )
     return AnonymizedExam(result, persons, masking.replaced, dropped)

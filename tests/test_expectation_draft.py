@@ -7,7 +7,8 @@ from decimal import Decimal as D
 import pytest
 
 from korrektor.adapters.gui.blattwerk_texts import edit_consequences_text, edited_status
-from korrektor.core.domain.grading_catalog import CatalogLink, catalog_from_dict, parse_points_text, points_text
+from korrektor.core.domain.catalog_link import CatalogLink
+from korrektor.core.domain.grading_catalog import catalog_from_dict, parse_points_text, points_text
 from korrektor.core.domain.catalog_edit import EditItem, RawExpectation, TargetEdit, known_pairs
 from korrektor.core.domain.catalog_sync import apply_catalog, catalog_changes, tick_scores
 from korrektor.core.domain.expectation_draft import DraftRow, cap_text_of, check_notes, check_rows, is_changed, path_letters, rows_of

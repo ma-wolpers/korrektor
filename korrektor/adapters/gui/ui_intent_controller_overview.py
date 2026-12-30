@@ -6,7 +6,7 @@ from pathlib import Path
 from korrektor.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
 from korrektor.adapters.gui.catalog_link_reader import CatalogLinkReader
 from korrektor.adapters.gui.exam_details_form import ask_exam_details, ask_many_exam_details
-from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.adapters.gui.import_split_session import SplitExamFolder
 from korrektor.core.domain.exam_details import ExamDetails
 from korrektor.adapters.gui.view_models import ExamOverviewRow
@@ -170,11 +170,14 @@ class UiIntentControllerOverviewMixin:
         The same for every new exam, split from a Sammel-PDF or made from a
         folder of single PDFs: pages are sorted and straightened before the
         Zuschnitt. An adopted exam (`_adopt_existing_exam`) already has its
-        data and opens in the Klausuransicht instead.
+        data and opens in the Klausuransicht instead. A linked Blattwerk exam whose
+        layout is missing or outdated gets its notice here, once per creation (several
+        exams split from one Sammel-PDF share the `.kbw`, `_report_layout`).
         """
         self.refresh_exam_overview()
         self._app.open_exam_detail(result.exam, result.exam_file)
         self._app.start_scan_workshop_for_current_exam()
+        self._report_layout(result.exam.catalog_link)
 
     def _create_exam_with_history(
         self,

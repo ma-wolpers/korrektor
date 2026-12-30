@@ -15,7 +15,8 @@ from tk_test_support import build_pdf, settle
 from korrektor.adapters.gui import dialog_services
 from korrektor.adapters.gui.expectation_editor import ExpectationEditor
 from korrektor.adapters.gui.ui_intent_controller_expectation_edit import ExpectationSaveResult
-from korrektor.core.domain.grading_catalog import CatalogLink, catalog_from_dict
+from korrektor.core.domain.catalog_link import CatalogLink
+from korrektor.core.domain.grading_catalog import catalog_from_dict
 from korrektor.core.domain.catalog_edit import EditRefused, EditView, KindChoice, RawExpectation
 from tests.catalog_fixtures import catalog_data
 from tests.fake_catalog_source import FakeCatalogSource, kbw_bytes, with_source

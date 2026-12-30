@@ -12,7 +12,7 @@ from bw_gui.files import FileLockedError
 from korrektor.adapters.gui import blattwerk_texts as texts
 from korrektor.adapters.gui import dialog_services
 from korrektor.core.domain.catalog_edit import EditItem, EditRefused, RawExpectation, TargetEdit
-from korrektor.core.domain.grading_catalog import CatalogLink
+from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.core.domain.exam_details import ExamDetails
 from korrektor.core.domain.model_students import PersonTaskCompletion
 from korrektor.core.domain.models import RegionAssignment, RegionBox, TaskDefinition
@@ -59,7 +59,7 @@ def _case(tmp_path: Path, monkeypatch, content: bytes, fake: FakeCatalogSource) 
     with_source(controller, fake)
     kbw = tmp_path / "probe.kbw"
     kbw.write_bytes(content)
-    raw = fake.read_catalog(str(kbw))
+    raw = fake.read_catalog(str(kbw)).catalog
     linked = controller.edit_exam_details_immediate(
         exam=exam, details=ExamDetails("Mathe", catalog_path=str(kbw)), folder_name="Mathe alt", catalog_link=CatalogLink(str(kbw), "t", raw))
     linked.tasks = [TaskDefinition("1B", "1B", 3.0)]

@@ -4,6 +4,15 @@ from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.task_regions import region_label
 
 
+class TemplateCopyError(Exception):
+    """Raised by `ExamRepository.save_exam` when a template PDF of a new catalog link could not be copied.
+
+    Saving stops before the exam file is written, so it stays as it was (no exam names
+    a copy that is not there). German message for the user: what failed and what to do
+    (`infrastructure/repositories/template_copies`).
+    """
+
+
 class ExamConflictError(Exception):
     """Raised by `ExamRepository.save_exam` when the on-disk file changed since `exam` was loaded.
 

@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Im Schulpiloten: Der Korrektor merkt sich, wo die Aufgaben auf der gedruckten Blattwerk-Klausur stehen.**
+  - Beim Hinterlegen und Neu-Einlesen legt er eine Kopie der leeren Klausur (und der Lösung, falls exportiert) im Klausurordner ab, im versteckten Ordner `.korrektor_vorlage`. Noch nutzt er beides nicht; der automatische Zuschnitt nach der Blattwerk-Klausur folgt.
+  - Fehlt das PDF der Klausur oder ist es älter als die `.kbw`, übernimmt er Punkte und Erwartungen trotzdem und sagt dir einmal Bescheid. „In Blattwerk öffnen“ zeigt die Klausur dann im Blattwerk-Modul. Nach dem Export holst du die Lage mit „Klausur → Aus Blattwerk neu einlesen“.
+  - Hat sich das PDF zwischen Einlesen und Speichern geändert, speichert er nichts und bittet dich, neu einzulesen.
+  - Beim Löschen einer Klausur verschwinden die Kopien mit; eine Klausur ohne Personen behält die Lösung.
 - **Entfernt: Blattwerk-Klausuren hinterlegen, neu einlesen und ihre Erwartungen bearbeiten geht nur noch im Schulpiloten** (deine Entscheidungen vom 24. und 29.12.).
   - Startest du den Korrektor allein, fehlen das Feld „Blattwerk-Klausur“, „Klausur → Aus Blattwerk neu einlesen“ und „Bearbeiten…“ am Erwartungshorizont.
   - Eine schon hinterlegte Blattwerk-Klausur bleibt: Punkte, Erwartungshorizont und Abhakeliste arbeiten allein weiter, und „Klausurdaten bearbeiten“ entfernt sie nicht.

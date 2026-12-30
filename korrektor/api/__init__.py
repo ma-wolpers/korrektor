@@ -15,9 +15,13 @@ Rules, enforced by ``tests/test_public_api.py``:
 
 Names (Schulpilot Stufe 2, bridge Blattwerk → Korrektor):
 
-* the port the bridge implements, `CatalogSource` with `CatalogSourceError`
-  (contract in ``korrektor/core/ports/catalog_source.py``), handed to
+* the port the bridge implements, `CatalogSource` with `CatalogSourceError` and its
+  reading `CatalogRead` (contract in ``korrektor/core/ports/catalog_source.py``), handed to
   ``korrektor.gui_module.build_window(..., catalog_source=...)``;
+* the layout format of a reading (``korrektor/core/domain/print_layout.py``): the
+  version keys ``VARIANT_TASK``/``VARIANT_SOLUTION``, the statuses ``STATUS_OK``,
+  ``STATUS_MISSING``, ``STATUS_OUTDATED``, and `layout_from_dict` as the one parser
+  (`LayoutError`);
 * the catalog it delivers: ``CATALOG_SCHEMA``/``CATALOG_VERSION`` and the field list in
   ``korrektor/core/domain/grading_catalog.py``; `catalog_from_dict` is the one parser
   (the bridge's contract tests check their output with it, `CatalogError`);
@@ -31,7 +35,16 @@ from __future__ import annotations
 from korrektor.app_info import APP_INFO, AppInfo
 from korrektor.core.domain.catalog_edit import EditedKbw, EditItem, EditRefused, EditView, KindChoice, RawExpectation, TargetEdit
 from korrektor.core.domain.grading_catalog import CATALOG_SCHEMA, CATALOG_VERSION, CatalogError, catalog_from_dict
-from korrektor.core.ports.catalog_source import CatalogSource, CatalogSourceError
+from korrektor.core.domain.print_layout import (
+    STATUS_MISSING,
+    STATUS_OK,
+    STATUS_OUTDATED,
+    VARIANT_SOLUTION,
+    VARIANT_TASK,
+    LayoutError,
+    layout_from_dict,
+)
+from korrektor.core.ports.catalog_source import CatalogRead, CatalogSource, CatalogSourceError
 
 __all__ = [
     "APP_INFO",
@@ -39,6 +52,7 @@ __all__ = [
     "CATALOG_SCHEMA",
     "CATALOG_VERSION",
     "CatalogError",
+    "CatalogRead",
     "CatalogSource",
     "CatalogSourceError",
     "EditItem",
@@ -46,7 +60,14 @@ __all__ = [
     "EditView",
     "EditedKbw",
     "KindChoice",
+    "LayoutError",
     "RawExpectation",
+    "STATUS_MISSING",
+    "STATUS_OK",
+    "STATUS_OUTDATED",
     "TargetEdit",
+    "VARIANT_SOLUTION",
+    "VARIANT_TASK",
     "catalog_from_dict",
+    "layout_from_dict",
 ]

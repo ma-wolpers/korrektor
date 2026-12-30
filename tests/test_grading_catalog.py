@@ -8,7 +8,8 @@ from decimal import Decimal
 
 import pytest
 
-from korrektor.core.domain.grading_catalog import CatalogError, CatalogLink, catalog_from_dict
+from korrektor.core.domain.catalog_link import CatalogLink
+from korrektor.core.domain.grading_catalog import CatalogError, catalog_from_dict
 from korrektor.core.domain.models import SCHEMA_VERSION, SCORING_CHECKLIST, ExamProject
 from korrektor.core.domain.schema_migration import migrate_schema
 from tests.catalog_fixtures import catalog_data
