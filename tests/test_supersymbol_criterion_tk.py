@@ -16,9 +16,14 @@ _LABELS = ("Punkte", "1. Schleife: wiederhole fortlaufend", "2. Bedingung genann
 
 @pytest.fixture
 def checklist(korrektor_window, tmp_path, monkeypatch):
-    """1A (2 P) with two boxes, "je Fehler" (counted, number 3) and a Lernhilfe (number 4); Anna and Ben."""
+    """1A (2 P) with two boxes, "je Fehler" (counted, number 3) and a Lernhilfe (number 4); Anna and Ben.
+
+    The chosen tool belongs to the window and outlives an exam on purpose; the Supersymbol only places symbols,
+    so the check tool is chosen here instead of relying on what an earlier test left (e.g. the text tool).
+    """
     monkeypatch.setattr(dialog_services.messagebox, "showinfo", lambda *a, **k: None)
     _open_linked(korrektor_window, tmp_path, _with_deductions(catalog_data()))
+    korrektor_window._set_correction_marker_tool("check")
     yield korrektor_window
     _close(korrektor_window)
 

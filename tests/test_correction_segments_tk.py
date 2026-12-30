@@ -91,9 +91,24 @@ def test_task_with_two_regions_shows_two_segments_and_a_click_lands_in_the_click
     assert [s.region_id for s in window._correction_segments] == ["sup"]
 
 
-def test_at_100_percent_a_crop_fills_the_canvas_and_a_narrow_one_stays_readable(correction):
-    window = correction
+@pytest.fixture
+def below_the_cap(correction):
+    """The scan narrowed to 900 px, so the 360 pt crop fills it below `MAX_FIT_SCALE` (it takes all free width otherwise).
+
+    The window is shared by every test: the divider goes back afterwards.
+    """
+    before = correction._correction_split.sashpos(0)
+    correction._correction_split.sashpos(0, 900)
+    settle(correction, 350)
+    yield correction
+    correction._correction_split.sashpos(0, before)
+    settle(correction, 350)
+
+
+def test_at_100_percent_a_crop_fills_the_canvas_and_a_narrow_one_stays_readable(below_the_cap):
+    window = below_the_cap
     width = window._correction_canvas.winfo_width()
+    assert width * 1.0 / 360 < MAX_FIT_SCALE
     assert window._correction_drawn_width == width > 1
     assert [segment.scale * (segment.clip_box[2] - segment.clip_box[0]) for segment in window._correction_segments] == pytest.approx([width] * 2, abs=1)
     window._change_correction_zoom(10)
@@ -102,8 +117,8 @@ def test_at_100_percent_a_crop_fills_the_canvas_and_a_narrow_one_stays_readable(
     assert window._correction_scale(20.0) == MAX_FIT_SCALE
 
 
-def test_another_width_draws_the_page_anew_after_a_rest_but_not_during_a_drag(correction, monkeypatch):
-    window, canvas = correction, correction._correction_canvas
+def test_another_width_draws_the_page_anew_after_a_rest_but_not_during_a_drag(below_the_cap, monkeypatch):
+    window, canvas = below_the_cap, below_the_cap._correction_canvas
     assert window._place_annotation_from_canvas(canvas_x=50.0, canvas_y=80.0, kind=MarkKind.SYMBOL, content="✓")
     mark, drawn = window._current_exam.pdf_annotations[-1], []
     before = window._correction_segments[0].scale

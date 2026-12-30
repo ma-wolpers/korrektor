@@ -24,6 +24,7 @@ class MainWindowCorrectionMarkersMixin:
         # Every form builder targets its module's content (`_correction_module`).
         correction_split.add(correction_canvas_panel, weight=1)  # the scan gets all free width ...
         correction_split.add(self._build_correction_panel(correction_split), weight=0)  # ... the column what it needs
+        on_resize(self._correction_panel.scroll.content, lambda _event: self._keep_correction_column_wide_enough())
 
         self._correction_canvas = ui.Canvas(correction_canvas_panel, width=520, height=360)
         theme_canvas(self._correction_canvas, self._tooltip_theme_key)
@@ -47,3 +48,24 @@ class MainWindowCorrectionMarkersMixin:
             on_double=self._on_correction_canvas_double,
         )
         bind_click(self._correction_canvas, self._on_correction_canvas_menu, button=Button.SECONDARY)
+
+    def _keep_correction_column_wide_enough(self) -> None:
+        """Never let the right column be narrower than its content asks: move the divider by the shortfall.
+
+        A ttk pane of weight 0 keeps the width of its first layout and does not
+        follow a larger request later (spike 2026-12-30), and the column's
+        `ScrollableFrame` fills the width it is given instead of asking for its
+        content's. The content is built after that first layout and changes with
+        task and person (title row with "Bearbeiten…" and the switch, the
+        checklist), so without this it was squeezed. Runs whenever the content
+        changes size; a column dragged wider than needed stays as it is, the
+        scan keeps the rest.
+        """
+        panel = self._correction_panel
+        scroll = panel.scroll
+        if panel.winfo_width() <= 1 or scroll.canvas.winfo_width() <= 1:
+            return
+        needed = scroll.content.winfo_reqwidth() + (panel.winfo_width() - scroll.canvas.winfo_width())
+        shortfall = needed - panel.winfo_width()
+        if shortfall > 0:
+            self._correction_split.sashpos(0, max(0, self._correction_split.sashpos(0) - shortfall))

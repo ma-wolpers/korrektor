@@ -53,11 +53,21 @@ def _usable(window) -> list[bool]:
 
 
 def test_ticks_set_one_below_the_other_never_hit_the_arrows_of_the_last_one(correction):  # noqa: F811
-    """Line by line downwards at the usual line heights: every click sets a tick and leaves the last one as it was."""
+    """Line by line downwards at the usual line heights: every click sets a tick and leaves the last one as it was.
+
+    Places in page points, so the claim holds at every width of the scan (a
+    wider scan draws page and ticks larger alike). Lines 10.5-14 pt apart
+    (3.7-5 mm, squared paper is 5 mm): a tick of 14 pt is about 16 pt high, so
+    a click less than half of that below it lands on the tick and selects it,
+    as a click on a mark should. (Until the scan got the free width this test
+    clicked 8.5 pt below the first tick and passed by one pixel.)
+    """
     correction._set_correction_marker_tool("check")
     before, mouse = len(correction._current_exam.pdf_annotations), Mouse(correction)
-    for line, place in enumerate(((150, 60), (162, 84), (150, 112), (138, 145), (152, 180), (140, 220)), start=1):
-        mouse.click(place)
+    segment = correction._correction_segments[0]
+    points = ((93.2, 54.2), (97.5, 64.7), (93.2, 76.2), (88.9, 88.7), (93.9, 101.7), (89.7, 115.7))
+    for line, (x, y) in enumerate(points, start=1):
+        mouse.click(tuple(round(value) for value in correction._pdf_to_canvas_coords(x, y, segment)))
         marks = correction._current_exam.pdf_annotations[before:]
         assert len(marks) == line and not any(mark.mirrored or mark.rotation_deg for mark in marks)
 

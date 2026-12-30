@@ -214,9 +214,10 @@ def test_a_failed_save_puts_the_mark_back(correction, monkeypatch):
     monkeypatch.setattr(dialog_services.messagebox, "showerror", lambda *a, **k: None)
     monkeypatch.setattr(window.deps.exam_repository, "save_exam", lambda _exam: (_ for _ in ()).throw(OSError("voll")))
     grip = window._mark_frame.places[Grip(GripKind.SCALE, 1, 1)]
+    shown = window._mark_layer.box("m")
     mouse.drag(grip, _moved(grip, 60, 60))
     assert window._annotation_by_id("m").font_size == 20.0
-    assert window._mark_layer.box("m").width < 60
+    assert window._mark_layer.box("m") == shown  # drawn as before the drag, not as dragged
 
 
 def test_leaving_the_correction_while_dragging_saves_what_is_shown(correction):
