@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Die Lösung steht neben der Abgabe.** Im Schulpiloten zeigt das neue Modul „Lösung“ in der rechten Spalte den Ausschnitt der gedruckten Blattwerk-Lösung zur gewählten Aufgabe. Es erscheint, sobald die Lösung exportiert und eingelesen ist; ist sie veraltet, bleibt es weg.
+- **Korrektur: `+` gibt volle Punkte, `-` gibt 0 Punkte** für die gezeigte Aufgabe, gespeichert sofort, ein Strg+Z nimmt es zurück. „Fertig“ setzt du weiter selbst. Mit Abhakeliste kommen die Punkte aus den Häkchen.
 - **Zuschnitt: Jeder Rahmen trägt seinen Namen.** Oben rechts steht jetzt der Name aus der Bereichsliste vor den Aufgaben, zum Beispiel „A · 1A (2 P)“, in beiden Schritten. Ein neuer Rahmen ohne Aufgaben zeigt schon seinen Namen.
 - **Korrektur: Die rechte Spalte ist wieder so breit, wie ihr Inhalt braucht.** Seit die Seite mehr Platz bekommt, wurde unter anderem „Bearbeiten…“ am Erwartungshorizont gestaucht.
 - **Zuschnitt: Bereiche aus der Blattwerk-Klausur.** Im Schulpiloten legt Schritt 1 die Bereiche jetzt selbst an: Jede Aufgabe bekommt den Rahmen, den sie auf der gedruckten Klausur hat. Eine Aufgabe über einen Seitenumbruch bekommt zwei Rahmen.

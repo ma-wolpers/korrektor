@@ -57,3 +57,21 @@ def test_a_missing_source_is_a_template_copy_error(tmp_path):
     _, name = _pdf(tmp_path)
     with pytest.raises(TemplateCopyError, match="Vorlage"):
         store_template_copies(tmp_path / "Klausur", _link(tmp_path / "fehlt.pdf", name))
+
+
+def test_the_stored_solution_follows_its_own_layout_and_needs_the_copy(tmp_path):
+    """`stored_solution` = the rule of `stored_template` applied to the solution: usable layout and an existing copy."""
+    from korrektor.core.domain.models import ExamProject, utc_now_iso
+    from korrektor.core.domain.print_layout import STATUS_OK, STATUS_OUTDATED, VARIANT_SOLUTION, PrintLayout
+    from korrektor.infrastructure.repositories.template_copies import stored_solution, stored_template
+
+    name = template_name("ab" * 32, VARIANT_SOLUTION)
+    now = utc_now_iso()
+    exam = ExamProject(exam_id="e", exam_name="Probe", folder_path=str(tmp_path), created_at=now, updated_at=now, standard_page_count=1)
+    exam.catalog_link = CatalogLink("probe.kbw", now, catalog_data(), None, PrintLayout(STATUS_OK, template=name))
+    assert stored_solution(exam) is None  # the copy is not there
+    (tmp_path / name).parent.mkdir(parents=True)
+    (tmp_path / name).write_bytes(b"%PDF")
+    assert stored_solution(exam) == tmp_path / name and stored_template(exam) is None
+    exam.catalog_link = CatalogLink("probe.kbw", now, catalog_data(), None, PrintLayout(STATUS_OUTDATED, "neu exportieren"))
+    assert stored_solution(exam) is None

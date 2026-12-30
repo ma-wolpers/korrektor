@@ -25,11 +25,12 @@ from bw_gui.files import FileServiceError, OnExisting, copy_file, delete_file, q
 
 from korrektor.core.domain.catalog_link import CatalogLink
 from korrektor.core.domain.models import ExamProject
+from korrektor.core.domain.print_layout import PrintLayout
 from korrektor.core.domain.validation import TemplateCopyError
 
 
 def stored_template(exam: ExamProject) -> Path | None:
-    """The exam's copy of its printed exam, if regions can be placed from its layout; else ``None``.
+    """The exam's copy of its printed exam, if regions can be placed from its layout; else ``None`` (`_stored_copy`).
 
     The one rule for "Mit Blattwerk-Klausur" (Auto-Justierung) and "Bereiche aus
     Blattwerk" (Zuschnitt): the layout is usable (`PrintLayout.is_usable`: status ok,
@@ -38,7 +39,22 @@ def stored_template(exam: ExamProject) -> Path | None:
     without its ``.korrektor_vorlage`` simply has none.
     """
     link = exam.catalog_link
-    layout = link.layout if link is not None else None
+    return _stored_copy(exam, link.layout if link is not None else None)
+
+
+def stored_solution(exam: ExamProject) -> Path | None:
+    """The exam's copy of its printed solution for the module "Lösung" of the correction; else ``None``.
+
+    Same rule as `stored_template`, applied to the solution's own layout: an
+    outdated or missing solution PDF shows no solution (its boxes no longer fit
+    the print), an exam without a solution export has none.
+    """
+    link = exam.catalog_link
+    return _stored_copy(exam, link.solution_layout if link is not None else None)
+
+
+def _stored_copy(exam: ExamProject, layout: PrintLayout | None) -> Path | None:
+    """The copy ``layout`` names, if the layout is usable (`PrintLayout.is_usable`) and the copy lies in the exam folder."""
     if layout is None or not layout.is_usable:
         return None
     path = Path(exam.folder_path) / layout.template

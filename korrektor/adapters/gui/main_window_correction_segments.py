@@ -155,8 +155,9 @@ class MainWindowCorrectionSegmentsMixin:
         Schritt 1: every region of the current task for the current person,
         stacked, and a notice if a page of the task is missing. Every re-render (person/task switch,
         zoom, undo, a placed mark) goes through here, so it always follows
-        the current step.
+        the current step; so does the module "Lösung" (`_refresh_solution_view`).
         """
+        self._refresh_solution_view()
         if self._correction_in_results_step():
             self._render_results_page()
             return

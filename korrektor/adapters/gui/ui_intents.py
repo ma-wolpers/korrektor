@@ -23,6 +23,8 @@ class UiIntent:
     CORRECTION_SELECT_MARKER_TOOL = "correction.select_marker_tool"
     CORRECTION_DIGIT_TO_POINTS = "correction.digit_to_points"
     CORRECTION_CHECKLIST_ALL = "correction.checklist_all"
+    CORRECTION_FULL_POINTS = "correction.full_points"
+    CORRECTION_ZERO_POINTS = "correction.zero_points"
     CORRECTION_ZOOM_IN = "correction.zoom_in"
     CORRECTION_ZOOM_OUT = "correction.zoom_out"
     CORRECTION_ZOOM_RESET = "correction.zoom_reset"

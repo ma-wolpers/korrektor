@@ -37,7 +37,7 @@ from korrektor.core.domain.models import SCORING_CHECKLIST, SCORING_POINTS, Exam
 
 from bw_gui.contracts.events import EventResult
 
-POINTS_KEYS_HINT = "Tasten 1–9, 0: Punkte eintippen."
+POINTS_KEYS_HINT = "Tasten 1–9, 0: Punkte eintippen, + volle Punkte, − 0 Punkte."
 CHECKLIST_KEYS_HINT = (
     "Tasten 1–9, 0 (= 10): Erwartung abhaken – die Punkte ergeben sich daraus. "
     "Strg+Klick, Strg+1–9: bei allen nicht fertigen Abgaben. "

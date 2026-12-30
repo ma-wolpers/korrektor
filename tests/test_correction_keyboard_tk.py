@@ -239,3 +239,44 @@ def test_rejected_points_report_one_error_and_keep_the_field(correction, monkeyp
     entry.event_generate("<FocusOut>")  # leaving the field
     window.update()
     assert len(errors) == 1 and not window._correction_score_guard.running
+
+
+def _saved_points(window) -> str:
+    """What the score CSV holds for the shown person and task ("" = unscored)."""
+    student = window._current_correction_student()
+    code, _max = window._selected_correction_task()
+    return window._controller.load_saved_points(exam=window._current_exam, student_id=student.student_id, task_code=code) or ""
+
+
+def test_plus_gives_full_points_and_minus_zero_in_one_undo_step_each_never_finished(correction):
+    """Stufe 2.11: + and - save at once (task 1A has 2 points), Strg+Z takes each back, "Fertig" stays off."""
+    window = correction
+    assert _saved_points(window) == ""
+    assert _press(window._correction_canvas, "+")
+    assert typed_points(_saved_points(window)) == "2" and window._correction_points_var.get() == "2"
+    assert not window._is_current_person_area_finished()
+
+    assert _press(window._correction_points_entry, "-")  # in the field the key is no text either
+    assert typed_points(_saved_points(window)) == "0" and window._correction_points_var.get() == "0"
+
+    window._controller.undo()
+    window.update()
+    assert typed_points(_saved_points(window)) == "2"
+    window._controller.undo()
+    window.update()
+    assert _saved_points(window) == ""
+
+
+def test_plus_and_minus_save_nothing_while_the_person_is_finished(correction):
+    window = correction
+    assert _press(window._correction_canvas, "-")
+    window._correction_finished_check.invoke()
+    window.update()
+    assert _press(window._correction_canvas, "+")
+    assert typed_points(_saved_points(window)) == "0" and "gesperrt" in window._status_var.get()
+
+
+def test_plus_and_minus_are_typed_in_the_note_field(correction):
+    window = correction
+    assert not _press(window._correction_note.field.text, "+")
+    assert _saved_points(window) == ""

@@ -5,6 +5,8 @@ Modules (display order) and what has to be visible together:
 * ``grade`` "Bewerten" (primary, Schritt 1): points, expectation horizon,
   "Fertig", note on the task - the core of grading, always together.
 * ``results`` "Ergebnisse eintragen" (primary, Schritt 2 only).
+* ``solution`` "Lösung" (Schritt 1 only, and only with a printed solution:
+  `main_window_correction_solution.py` decides when it is shown).
 * ``supersymbol`` "Supersymbol (Filter)" (Schritt 1 only, collapsed by default).
 
 The user arranges them below each other (default), side by side or as tabs
@@ -23,11 +25,13 @@ from bw_gui.widgets import LAYOUT_STACK, ModulePanel, ModulePanelState
 
 MODULE_GRADE = "grade"
 MODULE_RESULTS = "results"
+MODULE_SOLUTION = "solution"
 MODULE_SUPERSYMBOL = "supersymbol"
 
 _MODULES = (
     (MODULE_GRADE, "Bewerten", True),
     (MODULE_RESULTS, "Ergebnisse eintragen", True),
+    (MODULE_SOLUTION, "Lösung", False),
     (MODULE_SUPERSYMBOL, "Supersymbol (Filter)", False),
 )
 DEFAULT_COLLAPSED = frozenset({MODULE_SUPERSYMBOL})
@@ -43,7 +47,7 @@ class MainWindowCorrectionPanelMixin:
     """Builds the module panel of the correction view and stores its arrangement."""
 
     def _build_correction_panel(self, parent) -> ModulePanel:
-        """Create the panel with every module (``results`` hidden: Schritt 1 is the start step)."""
+        """Create the panel with every module (``results`` hidden: Schritt 1 is the start step; ``solution`` until it has one)."""
         panel = ModulePanel(
             parent,
             state=panel_state_from_settings(self.deps.runtime_settings),
@@ -54,6 +58,7 @@ class MainWindowCorrectionPanelMixin:
         for key, title, primary in _MODULES:
             panel.add_module(key, title, primary=primary)
         panel.set_module_hidden(MODULE_RESULTS, True)
+        panel.set_module_hidden(MODULE_SOLUTION, True)
         self._correction_panel = panel
         return panel
 

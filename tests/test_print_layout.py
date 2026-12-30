@@ -74,3 +74,16 @@ def test_the_copy_is_named_by_its_content_and_its_version():
     assert template_name(digest, VARIANT_TASK) == f"{TEMPLATE_DIR_NAME}/0123456789abcdef/vorlage.pdf"
     assert template_name(digest, VARIANT_SOLUTION).endswith("/0123456789abcdef/loesung.pdf")
     assert STATUS_OK == "ok"
+
+
+def test_regions_of_a_code_come_in_print_order_and_an_unknown_code_has_none():
+    from korrektor.core.domain.print_layout import PrintLayout
+
+    first, other, second = (
+        LayoutRegion("1B", 1, RegionBox(0, 700, 10, 842)),
+        LayoutRegion("1A", 1, RegionBox(0, 0, 10, 10)),
+        LayoutRegion("1B", 2, RegionBox(0, 0, 10, 100)),
+    )
+    layout = PrintLayout(STATUS_OK, pages=((595.0, 842.0),) * 2, regions=(first, other, second))
+    assert layout.regions_of("1B") == (first, second)
+    assert layout.regions_of("2") == ()

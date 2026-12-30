@@ -95,6 +95,14 @@ class PrintLayout:
         """True when regions can be placed: status ``ok`` and a template copy to align onto."""
         return self.status == STATUS_OK and self.template is not None
 
+    def regions_of(self, code: str) -> tuple[LayoutRegion, ...]:
+        """Every region of the (sub)task ``code``, in print order (two over a page break); ``()`` for an unknown code.
+
+        Codes are the catalog's (`points_model.iter_units` in the source), the same the
+        exam's tasks carry once the Zuschnitt made them, so the match is exact.
+        """
+        return tuple(region for region in self.regions if region.code == code)
+
     def to_dict(self) -> dict[str, Any]:
         """The stored form (module docstring)."""
         return {

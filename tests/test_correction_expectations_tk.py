@@ -278,3 +278,20 @@ def test_a_deduction_per_mistake_counts_up_to_the_whole_task_and_wraps(korrektor
         assert window._current_exam.expectation_ticks == {"anna": {"1A": [0, 1]}} and redrawn.variable.get() == 0
     finally:
         _close(window)
+
+
+def test_plus_and_minus_leave_the_points_to_the_abhakeliste(linked_correction):
+    """Stufe 2.11: while the ticks score 1A, + and - save nothing and say why; 1B (no checklist) takes them."""
+    window = linked_correction
+    assert "+ volle Punkte" in window._expectation_hint_var.get()
+    window._scoring_mode_switch.invoke()
+    settle(window)
+    assert press_key(window._correction_canvas, "plus", char="+")
+    settle(window)
+    assert window._correction_points_var.get() == "" and "Häkchen" in window._status_var.get()
+
+    window._cycle_correction_task(1)
+    settle(window)
+    assert press_key(window._correction_canvas, "plus", char="+")
+    settle(window)
+    assert window._correction_points_var.get() == "1"  # 1B has 1 P in this exam
