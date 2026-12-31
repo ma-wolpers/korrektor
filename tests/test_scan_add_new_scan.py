@@ -9,7 +9,7 @@ import fitz
 import pytest
 
 from korrektor.core.domain.page_geometry import PageTransform
-from korrektor.core.domain.scan_page_order import NOTE_DUPLICATE, MissingPage
+from korrektor.core.domain.scan_page_order import MissingPage
 from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, ScanSource, run_auto_adjust
 from korrektor.infrastructure.pdf.page_editing import PageEdit, edit_transform
 from tests.scan_fixtures import MM, image_pdf, other_scanner, render_gray, scan_image, scribble, template_pdf
@@ -45,7 +45,7 @@ def scans(tmp_path_factory) -> tuple[Path, list[ScanSource]]:
                 images.append(scan_image(other_scanner(sheet), tilt_deg=tilt, shift_mm=shift))
             new = range(len(old) + 1, len(images) + 1)
             saved = _GAPS.get(pdf, tuple(range(1, len(old) + 1)))
-            sources.append(ScanSource(pdf, image_pdf(folder / pdf, images), frozenset(new), (*saved, *new)))
+            sources.append(ScanSource(pdf, image_pdf(folder / pdf, images), new_pages=frozenset(new), order=(*saved, *new)))
     return template, sources
 
 
@@ -77,11 +77,12 @@ def test_only_new_pages_are_moved_and_they_lie_where_the_old_ones_lie(scans, wit
     # In the PDFs: a = 1 2 | 1 2 3 4, b = 1 3 | 1 2 3 4, c = 1 2 3 | 1 2 3 4
     a, b, c = (result.plans[pdf] for pdf in _OLD)
     assert (a.order, b.order, c.order) == ([1, 2, 5, 6, 3, 4], [1, 4, 2, 6, 3, 5], [1, 2, 3, 7, 4, 5, 6])
-    assert a.notes == {3: NOTE_DUPLICATE, 4: NOTE_DUPLICATE} and b.notes == {3: NOTE_DUPLICATE, 5: NOTE_DUPLICATE}
+    assert (a.copy_of, b.copy_of, c.copy_of) == ({3: 1, 4: 2}, {3: 1, 5: 2}, {4: 1, 5: 2, 6: 3})
     for pdf, old in _OLD.items():
         plan = result.plans[pdf]
         assert not set(range(1, len(old) + 1)) & set(plan.edits), pdf
-        assert not any(edit.deleted for edit in plan.edits.values()) and plan.missing_slots == []
+        assert {page for page, edit in plan.edits.items() if edit.deleted} == set(plan.copy_of)
+        assert plan.missing_slots == [] and plan.notes == {}
     for pdf, plan, original, page in (("a.pdf", a, 5, 3), ("b.pdf", b, 4, 2)):
         for point in ((80.0, 120.0), (500.0, 700.0)):
             expected = [value + moved * MM for value, moved in zip(point, _OLD_SHIFT)]
@@ -95,4 +96,5 @@ def test_without_the_switch_all_pages_are_adjusted_but_the_old_one_stays_the_gru
     result = _run(sources, template, only_new=False)
     a, b = result.plans["a.pdf"], result.plans["b.pdf"]
     assert result.slot_count == _PAGES and a.order == [1, 2, 5, 6, 3, 4] and b.order == [1, 4, 2, 6, 3, 5]
+    assert a.copy_of == {3: 1, 4: 2} and a.notes == {}
     assert a.edits[1].offset_x_pt == pytest.approx(-_OLD_SHIFT[0] * MM, abs=0.6 * MM)

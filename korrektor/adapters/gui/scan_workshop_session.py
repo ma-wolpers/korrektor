@@ -48,7 +48,8 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
     The Auto-Justierung fills the same pending edits (`apply_auto_plan`) and
     adds review data next to them - ``notes`` (e.g. "unsicher", "leer") and
     ``slot_of`` (which Grundseite a page is), both keyed by pdf and
-    original page. They are never PDF edits and go away with `discard`.
+    original page, and ``copy_of`` (a page proposed for deletion because it is a second
+    scan of another page, with that page). They are never PDF edits and go away with `discard`.
 
     Grundseiten: ``slot_of`` holds a fixed id per Grundseite, ``slot_order``
     the ids in their current order. The *number* shown to the user is the
@@ -86,6 +87,7 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
         self.crosshair = (0.5, 0.5)
         self.notes: dict[str, dict[PageKey, str]] = {}
         self.slot_of: dict[str, dict[PageKey, int]] = {}
+        self.copy_of: dict[str, dict[int, int]] = {}
         self.slot_order: list[int] = []
         self.superpage = False
         self.history = UndoHistory()
@@ -374,6 +376,7 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
             self.states[pdf] = state.unchanged()
         self.notes.clear()
         self.slot_of.clear()
+        self.copy_of.clear()
         self.slot_order = []
         self.position = max(1, min(self.position, self.page_count_shown()))
 
@@ -400,6 +403,7 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
             state.edits = {page: edit for page, edit in plan.edits.items() if edit != PageEdit()}
             self.notes[pdf] = dict(plan.notes)
             self.slot_of[pdf] = dict(plan.slot_of)
+            self.copy_of[pdf] = dict(plan.copy_of)
             changed.append(pdf)
         self.position = max(1, min(self.position, self.page_count_shown()))
         return changed
@@ -419,6 +423,10 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
     def note_for(self, pdf: str, original_page: PageKey) -> str:
         """Review hint of the Auto-Justierung for that page ("" if none)."""
         return self.notes.get(pdf, {}).get(original_page, "")
+
+    def original_of(self, pdf: str, original_page: PageKey) -> int | None:
+        """The page this one is a certain second copy of, ``None`` if it is none."""
+        return self.copy_of.get(pdf, {}).get(original_page)
 
     def _review_pages(self) -> list[tuple[int, int]]:
         """``(student index, position)`` of every page the Auto-Justierung asks to check, in exam order.

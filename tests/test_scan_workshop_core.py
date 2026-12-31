@@ -304,6 +304,7 @@ def test_auto_plan_skips_locked_persons_and_refuses_plans_that_lose_a_page():
 def test_page_row_shows_grundseite_state_and_hint():
     assert page_row(1, 3, PageEdit(rotation_deg=1.5), 2, "unsicher") == (1, 3, 2, "1.5°", "", "geändert · unsicher")
     assert page_row(4, 4, PageEdit(deleted=True), None, "leer")[5] == "gelöscht"
+    assert page_row(4, 4, PageEdit(deleted=True), None, "", copy_of="3")[5] == "gelöscht · Dopplung von 3"
     assert page_row(2, 2, PageEdit(), None, "vermutlich leer")[2:] == ("", "0°", "", "vermutlich leer")
 
 
@@ -475,3 +476,16 @@ def test_urposition_resets_rotation_and_shift_of_the_group_but_not_order_and_del
     assert all(edit == PageEdit(deleted=True) for edit in session.target_edits()) and len(session.target_edits()) == 3
     session.toggle_delete()
     assert session.states["c.pdf"].edits == {} and session.states["a.pdf"].order == [2, 1, 3, 4]
+
+
+def test_a_second_copy_names_its_original_until_it_is_undone_or_discarded():
+    session = ScanWorkshopSession([_student("a.pdf", 3)])
+    plan = AutoPagePlan(order=[1, 3, 2], edits={2: PageEdit(deleted=True)}, slot_of={}, notes={}, copy_of={2: 1})
+    session.apply_auto_plan({"a.pdf": plan}, 0)
+    assert session.original_of("a.pdf", 2) == 1 and session.original_of("a.pdf", 1) is None and session.review_count() == 0
+    session.history.undo()
+    assert session.original_of("a.pdf", 2) is None
+    session.history.redo()
+    assert session.original_of("a.pdf", 2) == 1
+    session.discard()
+    assert session.original_of("a.pdf", 2) is None

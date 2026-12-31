@@ -37,7 +37,7 @@ def insert_new_pages(
         slot_order: The order of all Grundseiten.
 
     Returns:
-        The plan; new pages without Grundseite stand behind everything else, white ones last.
+        The plan; new pages without Grundseite stand behind everything else, white ones and second copies last (deleted).
         Only new pages carry hints: the old ones were checked before.
     """
     result = [page for page in order if page not in new_pages]
@@ -60,8 +60,8 @@ def insert_new_pages(
             key += 1
             result.insert(_place_of(slot, result, slot_of, slot_order), MissingPage(key))
             slot_of[MissingPage(key)] = slot
-    rest, blank, notes = sort_out_loose_pages([finding for finding in findings if finding.original_page in new_pages], assignment)
-    return StudentPagePlan(order=[*result, *rest, *blank], deleted=set(blank), slot_of=slot_of, notes=notes)
+    rest, gone, notes = sort_out_loose_pages([finding for finding in findings if finding.original_page in new_pages], assignment)
+    return StudentPagePlan(order=[*result, *rest, *gone], deleted=set(gone), slot_of=slot_of, notes=notes, copy_of=assignment.copy_of)
 
 
 def _place_of(slot: int, order: Sequence[PageKey], slot_of: Mapping[PageKey, int], slot_order: Sequence[int]) -> int:

@@ -66,20 +66,21 @@ def print_pattern(reference: Reference) -> PrintPattern:
     return PrintPattern(reference.raster.shape, mask, _spectrum(mask, fft_shape(mask.shape)), corners, ink)
 
 
-def _thicken(mask: np.ndarray) -> np.ndarray:
-    """The mask grown by one pixel in every direction, so half a pixel of misalignment does not count as missing print."""
-    grown = mask.copy()
-    grown[1:] |= mask[:-1]
-    grown[:-1] |= mask[1:]
-    result = grown.copy()
-    result[:, 1:] |= grown[:, :-1]
-    result[:, :-1] |= grown[:, 1:]
-    return result
+def thicken(mask: np.ndarray, pixels: int = 1) -> np.ndarray:
+    """The mask grown by ``pixels`` in every direction, so a slight misalignment does not count as missing print."""
+    for _step in range(pixels):
+        grown = mask.copy()
+        grown[1:] |= mask[:-1]
+        grown[:-1] |= mask[1:]
+        mask = grown.copy()
+        mask[:, 1:] |= grown[:, :-1]
+        mask[:, :-1] |= grown[:, 1:]
+    return mask
 
 
 def scan_ink(view: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     """What `print_presence` looks for print in: the ink of an oriented page raster, fitted to the template page's ``shape``."""
-    return _thicken(content_mask(fit_to_shape(view, shape), tuning.PRINT_SCAN_CONTRAST))
+    return thicken(content_mask(fit_to_shape(view, shape), tuning.PRINT_SCAN_CONTRAST))
 
 
 def print_presence(pattern: PrintPattern, scan: np.ndarray) -> float:

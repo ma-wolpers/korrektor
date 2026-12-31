@@ -13,6 +13,7 @@ without images, so the rules are easy to read and to test:
    already taken is "doppelt?". After a Nachscan a person has two scans, and
    each of them can contain every Grundseite: `assign_scans` assigns the pages scan by scan,
    and a new page whose Grundseite an old one already is stands for a second copy of it.
+   If the image analysis is certain that both are the same sheet, the copy is deleted (`drop_copies`).
 2. `consensus_slot_order`: the order of the Grundseiten - the template order,
    or without template a pairwise majority vote over all persons;
    `unsure_neighbours` names the places nobody's pages can prove.
@@ -95,11 +96,23 @@ class SlotAssignment:
     """Result of `assign_slots` for one scan, or of `assign_scans` for one person.
 
     ``rival_of``: for every "doppelt?" page the page that is its Grundseite instead.
+    ``copy_of``: pages that are certainly a second scan of the same sheet, with the page to keep (`drop_copies`).
     """
 
     slot_of: dict[int, int] = field(default_factory=dict)
     notes: dict[int, str] = field(default_factory=dict)
     rival_of: dict[int, int] = field(default_factory=dict)
+    copy_of: dict[int, int] = field(default_factory=dict)
+
+    def holder_of(self, page: int) -> int:
+        """The page that is the Grundseite ``page`` lost, also if it lost to a page that lost itself (two scans)."""
+        while page in self.rival_of:
+            page = self.rival_of[page]
+        return page
+
+    def shown_slots(self) -> dict[int, int]:
+        """Which Grundseite every page *shows*: like ``slot_of``, and "doppelt?" pages with the one they lost."""
+        return self.slot_of | {page: self.slot_of[self.holder_of(page)] for page in self.rival_of}
 
 
 @dataclass
@@ -107,13 +120,14 @@ class StudentPagePlan:
     """New page order of one person plus review hints; ``deleted`` pages are at the end of ``order``.
 
     ``order`` holds a `MissingPage` for every Grundseite the person lacks;
-    ``slot_of`` names the Grundseite of pages and gaps alike.
+    ``slot_of`` names the Grundseite of pages and gaps alike. ``copy_of``: deleted second copies with the page kept.
     """
 
     order: list[PageKey]
     deleted: set[int]
     slot_of: dict[PageKey, int]
     notes: dict[int, str]
+    copy_of: dict[int, int] = field(default_factory=dict)
 
 
 def _margin(scores: Sequence[float], slot: int) -> float:
@@ -207,6 +221,22 @@ def assign_scans(scans: Sequence[SlotAssignment]) -> SlotAssignment:
     return result
 
 
+def drop_copies(assignment: SlotAssignment, copy_of: Mapping[int, int]) -> None:
+    """Enter the certain second copies (in place): they are no Grundseite and nothing to check any more.
+
+    If a copy was the Grundseite, because the page to keep fitted a little worse, that page takes it over.
+    """
+    for page, kept in copy_of.items():
+        slot = assignment.slot_of.pop(page, None)
+        if slot is not None:
+            assignment.slot_of[kept] = slot
+            assignment.notes.pop(kept, None)
+            assignment.rival_of.pop(kept, None)
+        assignment.notes.pop(page, None)
+        assignment.rival_of.pop(page, None)
+    assignment.copy_of = dict(copy_of)
+
+
 def _precedence(assignments: Sequence[Mapping[int, int]], slot_count: int) -> list[list[int]]:
     """What the persons' PDFs say about the order: ``[a][b]`` is 1 if a comes before b, -1 if after, 0 if unknown.
 
@@ -264,21 +294,22 @@ def consensus_slot_order(assignments: Sequence[Mapping[int, int]], slot_count: i
 
 
 def sort_out_loose_pages(findings: Sequence[PageFinding], assignment: SlotAssignment) -> tuple[list[int], list[int], dict[int, str]]:
-    """``(rest, blank, notes)``: the pages without Grundseite and the white ones, each in original order, and the hints on all pages.
+    """``(rest, gone, notes)``: the pages without Grundseite and those to delete, each in original order, and the hints on all pages.
 
+    To delete: white pages and second copies (``SlotAssignment.copy_of``, which need no hint).
     Notes: white pages "leer" (they are deleted), unwritten grid sheets
     without Grundseite "vermutlich leer" (kept, user decision), pages turned
     by their writing "gewendet?", other pages without Grundseite "keine
     Grundseite" unless `assign_slots` already noted them.
     """
     notes: dict[int, str] = {}
-    rest, blank = [], []
+    rest, gone = [], []
     for finding in sorted(findings, key=lambda finding: finding.original_page):
         page = finding.original_page
         noted = assignment.notes.get(page, "")
-        if finding.blank:
-            blank.append(page)
-            noted = NOTE_BLANK
+        if finding.blank or page in assignment.copy_of:
+            gone.append(page)
+            noted = NOTE_BLANK if finding.blank else ""
         elif page in assignment.slot_of:
             noted = noted or (NOTE_TURNED if finding.turned_by_writing else "")
         else:
@@ -286,11 +317,11 @@ def sort_out_loose_pages(findings: Sequence[PageFinding], assignment: SlotAssign
             noted = NOTE_TURNED if finding.turned_by_writing else noted or (NOTE_GRID if finding.empty_grid else NOTE_UNMATCHED)
         if noted:
             notes[page] = noted
-    return rest, blank, notes
+    return rest, gone, notes
 
 
 def plan_page_order(findings: Sequence[PageFinding], assignment: SlotAssignment, slot_order: Sequence[int]) -> StudentPagePlan:
-    """New order of one person: Grundseiten in ``slot_order``, then the rest in original order, white pages last (`sort_out_loose_pages`).
+    """New order of one person: Grundseiten in ``slot_order``, then the rest in original order, white pages and second copies last (`sort_out_loose_pages`).
 
     For every Grundseite the person lacks a `MissingPage` keeps
     the place, also at the end: so place k is the same Grundseite for everyone,
@@ -298,8 +329,8 @@ def plan_page_order(findings: Sequence[PageFinding], assignment: SlotAssignment,
     """
     page_of = {slot: page for page, slot in assignment.slot_of.items()}
     slot_of: dict[PageKey, int] = {page_of.get(slot, MissingPage(place)): slot for place, slot in enumerate(slot_order, start=1)}
-    rest, blank, notes = sort_out_loose_pages(findings, assignment)
-    return StudentPagePlan(order=[*slot_of, *rest, *blank], deleted=set(blank), slot_of=slot_of, notes=notes)
+    rest, gone, notes = sort_out_loose_pages(findings, assignment)
+    return StudentPagePlan(order=[*slot_of, *rest, *gone], deleted=set(gone), slot_of=slot_of, notes=notes, copy_of=assignment.copy_of)
 
 
 def move_slot(slot_order: Sequence[int], slot: int, target: int, *, after: bool) -> list[int]:

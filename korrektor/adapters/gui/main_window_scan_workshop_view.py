@@ -234,6 +234,7 @@ class MainWindowScanWorkshopViewMixin:
             iid = tree.insert("", ui.END, values=page_row(
                 position, original if isinstance(original, MissingPage) else state.page_label(original), state.edit_for(original),
                 session.slot_number(pdf, original), session.note_for(pdf, original), from_backup=original in state.added,
+                copy_of=str(session.original_of(pdf, original) or ""),
             ))
             if position == session.position:
                 treeview_selection.set(tree, [iid], notify=True)

@@ -78,6 +78,17 @@ MAX_SHIFT_FRACTION = 0.15
 ALIGN_CONTRAST_CAP = 80
 """Aligning a page (`registration.content_raster`): contrast above this many gray levels counts no more."""
 
+COPY_MIN_PRESENCE = 0.9
+COPY_MIN_BLOCKS = 3
+COPY_NEAR_PX = 2
+COPY_LETTER_PX = 4
+"""Second copy of a sheet (`page_copies`): least share of each page found on the other, least blocks with content to say so, and
+from which size on ink without a counterpart within 1 mm is something added (≈ 2 mm in both directions).
+
+Synthetic pages, two scanners: same sheet 0.90-1.0 (68 of 72 above), other handwriting on the same page <= 0.90 and always
+with ink of its own, other extra sheets <= 0.68.
+"""
+
 FIXED_PAGES_MEASURED = 5
 """Auto-Justierung "Nur neue Seiten": so many old pages of a Grundseite say where the new ones go (`scan_placement`)."""
 

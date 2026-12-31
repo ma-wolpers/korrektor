@@ -111,8 +111,7 @@ def residual_scale(reference: np.ndarray, scanned: ScannedPage, scale: float = 1
         `tuning.PRINT_SCALE_MIN_TILES` usable, too little spread): then the
         search result stands.
     """
-    offset = _offset(reference, scanned, scale)
-    view = fit_to_shape(_upright_view(scanned, scale, offset), reference.shape)
+    view = laid_view(scanned, scale, _offset(reference, scanned, scale), reference.shape)
     rows_count, columns_count = tuning.PRINT_SCALE_TILES
     height, width = reference.shape
     tile_height, tile_width = height // rows_count, width // columns_count
@@ -158,6 +157,17 @@ def _fit_residual_scale(measured: list[tuple[float, float, float, float]], *, sp
             return float(solution[2])
         measured = [entry for entry, kept in zip(measured, keep) if kept]
     return None
+
+
+def laid_view(scanned: ScannedPage, scale: float, offset_pt: tuple[float, float], shape: tuple[int, int]) -> np.ndarray:
+    """The upright page with the placement `fit_scale` found, on a raster of the reference's ``shape``."""
+    return fit_to_shape(_upright_view(scanned, scale, offset_pt), shape)
+
+
+def straight_view(scanned: ScannedPage) -> np.ndarray:
+    """The page upright and straight for comparing it with another scan - also a fixed page, which itself stays as askew as it is."""
+    edit = PageEdit(rotation_deg=scanned.lean + scanned.quarter)
+    return transform_raster(scanned.raster, edit_transform(scanned.width, scanned.height, edit), SCALE)
 
 
 def _upright_view(scanned: ScannedPage, scale: float, offset_pt: tuple[float, float] = (0.0, 0.0)) -> np.ndarray:

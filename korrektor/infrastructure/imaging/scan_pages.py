@@ -40,7 +40,8 @@ class ScannedPage:
 
     ``new``: came with a Nachscan; with the old pages of the same person it may be there
     twice, once per scan. ``fixed``: stays exactly as it lies ("Nur neue Seiten"), so it is
-    compared only the way it is and never turned.
+    compared only the way it is and never turned. ``lean`` is the measured deskew angle of
+    every page, ``skew`` the one that is corrected (0 for a fixed page). ``marked``: carries correction marks.
     """
 
     pdf: str
@@ -50,6 +51,8 @@ class ScannedPage:
     raster: np.ndarray
     blank: bool
     skew: float = 0.0
+    lean: float = 0.0
+    marked: bool = False
     new: bool = False
     fixed: bool = False
     quarter: float = 0.0
@@ -94,7 +97,8 @@ def read_page(document: fitz.Document, pdf: str, page: int) -> ScannedPage:
     rect = document.load_page(page - 1).rect
     raster = rasterize_page(document, page, SCALE)
     blank = is_blank(raster)
-    return ScannedPage(pdf, page, float(rect.width), float(rect.height), raster, blank, 0.0 if blank else estimate_skew(raster))
+    lean = 0.0 if blank else estimate_skew(raster)
+    return ScannedPage(pdf, page, float(rect.width), float(rect.height), raster, blank, skew=lean, lean=lean)
 
 
 def oriented_raster(scanned: ScannedPage, quarter: float, offset_pt: tuple[float, float] = (0.0, 0.0)) -> np.ndarray:

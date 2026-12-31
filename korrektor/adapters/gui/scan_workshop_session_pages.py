@@ -56,6 +56,7 @@ class ScanSessionPagesMixin:
         self.current_state.replace_all(sources, missing_pages)
         self.notes.pop(self.current_pdf, None)
         self.slot_of.pop(self.current_pdf, None)
+        self.copy_of.pop(self.current_pdf, None)
         self.position = 1
         return True
 

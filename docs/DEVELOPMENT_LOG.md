@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Zweimal gescannte Blätter werden zum Löschen vorgemerkt (2026-12-31, Nutzerwunsch).**
+  - Neu `imaging/page_copies.py`. Gesichert ist eine Dopplung nur, wenn (1) der Inhalt jeder Seite auf der anderen liegt (`print_presence` in beide Richtungen ≥ 0,9) **und** (2) keine von beiden Tinte hat, wo auf der anderen nichts ist (`_has_more`, Flecken ab 2 mm). Der Plan sah nur (1) mit 0,94 vor; die Messung zeigte, dass ein Mittelwert ein ergänztes Wort nie erkennt (0,97-0,99). Mit (2) und genauem Aufeinanderlegen (`fit_scale(search=False)`): 68 von 72 echten Dopplungen, 0 von 66 mit anderer Handschrift, 2 von 62 mit einem ergänzten Wort (beide direkt über Gedrucktem, GRENZE).
+  - Behalten wird: mit Korrekturzeichen vor alt vor neu, sonst die frühere Seite. Tragen beide Zeichen oder sind beide festgehalten, bleibt alles. Jede Seite kommt höchstens in einer Dopplung vor.
+  - Passungs-Check: Kein neuer Löschweg. Die Dopplung ist ein vorgemerktes `PageEdit(deleted=True)` wie eine weiße Seite; daneben steht nur der Grund (`SlotAssignment.copy_of` → `AutoPagePlan.copy_of` → Sitzung und Undo-Schnappschuss).
+  - „doppelt?“-Seiten werden jetzt wie ihre Grundseite gewendet (`shown_slots`), vorher entschied das Schriftbild, obwohl der Druck die Richtung zeigt.
+  - Tests: `test_page_copies.py`, `test_scan_add_new_scan.py`, `test_scan_workshop_core.py`.
 - **Auto-Justierung kennt zwei Scans je Person und kann alte Seiten festhalten (2026-12-31).** Kein CHANGELOG-Eintrag (in der Oberfläche erst mit dem Schalter „Nur neue Seiten“).
   - Passungs-Check: Die Regel „eine Person hat jede Grundseite höchstens einmal“ gilt in Wahrheit je **Scan**. Nach einem Nachscan gründeten die Zweitexemplare sonst ohne Vorlage eigene Grundseiten, und jede Person mit angehängten Seiten stimmte für „Seite 3 kommt nach Seite 4“. Jetzt arbeiten `discover_references`, `assign_slots` und `consensus_slot_order` je Scan (`ScannedPage.scan`); `assign_scans` fügt die Scans einer Person zusammen, der ältere hat seine Grundseiten schon. Eine Vorrangregel in der gierigen Zuordnung war damit unnötig.
   - `run_auto_adjust` bekommt `ScanSource` (PDF, neue Seiten, gespeicherte Reihenfolge) statt `(Name, Pfad)` und `only_new`. Alte Seiten sind dann `fixed`: Schräglage 0, nur eine mögliche Lage, kein `PageEdit`, keine Löschung.

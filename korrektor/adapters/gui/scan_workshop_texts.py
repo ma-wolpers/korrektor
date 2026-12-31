@@ -77,8 +77,13 @@ def scale_text(edit: PageEdit) -> str:
     return f"Größe {edit.scale * 100:.0f} %" if edit.is_scaled else ""
 
 
+def copy_text(kept_label: str) -> str:
+    """Why a page is proposed for deletion: it is a second scan of the page ``kept_label``; "" if it is none."""
+    return f"Dopplung von {kept_label}" if kept_label else ""
+
+
 def page_row(
-    position: int, original: MissingPage | int | str, edit: PageEdit, slot: int | None, note: str, *, from_backup: bool = False
+    position: int, original: MissingPage | int | str, edit: PageEdit, slot: int | None, note: str, *, from_backup: bool = False, copy_of: str = ""
 ) -> tuple[object, ...]:
     """Values of one page-list row, in `PAGE_LIST_COLUMNS` order.
 
@@ -87,14 +92,15 @@ def page_row(
     "geändert · unsicher"; a white page's "leer" is already said by "gelöscht".
     A gap has no original number and nothing to turn: "fehlt im Scan".
     ``original`` is the label of a real page (`PdfEditState.page_label`); a page
-    brought back from a backup says "aus Original".
+    brought back from a backup says "aus Original". ``copy_of``: label of the page this one is a
+    second scan of ("gelöscht · Dopplung von 3").
     """
     if isinstance(original, MissingPage):
         return (position, "–", "" if slot is None else slot, "", "", "gelöscht" if edit.deleted else "fehlt im Scan")
     state = "gelöscht" if edit.deleted else ("geändert" if edit.changes_geometry else "")
     hint = "" if edit.deleted and note == NOTE_BLANK else note
     shift = f"{edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f}" if edit.is_shifted else ""
-    status = " · ".join(part for part in ("aus Original" if from_backup else "", state, scale_text(edit), hint) if part)
+    status = " · ".join(part for part in ("aus Original" if from_backup else "", state, scale_text(edit), copy_text(copy_of), hint) if part)
     return (position, original, "" if slot is None else slot, f"{edit.rotation_deg:g}°", shift, status)
 
 

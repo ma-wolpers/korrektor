@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Scan-Werkstatt: Die Auto-Justierung merkt Dopplungen zum Löschen vor.** Wurde dasselbe Blatt zweimal gescannt, auch von einem anderen Scanner, bleibt die Seite mit Korrekturzeichen, sonst die ältere. Die andere ist vorgemerkt, der Status nennt den Grund („gelöscht · Dopplung von 3“).
+  - Das geschieht nur bei gesicherten Dopplungen: Steht auf einer der beiden Seiten etwas, das auf der anderen fehlt, bleibt es beim Hinweis „doppelt?“ und du entscheidest.
+  - Gelöscht wird erst mit „Änderungen übernehmen“, Entf holt eine Seite vorher zurück.
+  - GRENZE: Ein Wort, das direkt über gedrucktem Text ergänzt wurde, kann übersehen werden. Zwei fast leere Exemplare desselben Blatts sind nicht zu unterscheiden.
 - **Der Korrektor merkt sich, welche Seiten mit einem Nachscan dazukamen.** Eine Seite gilt als neu, bis du auf ihr ein Korrekturzeichen setzt. Das ist die Grundlage für die Scan-Werkstatt. Klausuren aus dieser Version lassen sich mit einem älteren Korrektor nicht mehr öffnen; aktualisiere beide Rechner.
 - **Scan-Werkstatt: Die Auto-Justierung schneidet nichts Geschriebenes mehr ab.**
   - Bei Seiten mit wenig Druck und viel Handschrift lag sie manchmal um mehrere Zentimeter daneben, und Text verschwand am Rand. Sie richtet sich jetzt danach, wo der Druck der Grundseite wirklich auf dem Scan liegt.

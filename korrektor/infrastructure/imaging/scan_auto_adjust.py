@@ -29,7 +29,7 @@ treat them as two scans, so a page may be there twice. With ``only_new`` the old
 from __future__ import annotations
 
 from collections.abc import Generator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, dataclass, field
 from pathlib import Path
 
 from korrektor.core.domain.page_geometry import normalize_rotation
@@ -45,6 +45,7 @@ from korrektor.core.domain.scan_page_order import (
     assign_scans,
     assign_slots,
     consensus_slot_order,
+    drop_copies,
     join_notes,
     plan_page_order,
     unsure_neighbours,
@@ -53,6 +54,7 @@ from korrektor.infrastructure.imaging import tuning
 from korrektor.infrastructure.imaging.analysis_progress import Progress
 from korrektor.infrastructure.imaging.grundseiten_discovery import discover_references
 from korrektor.infrastructure.imaging.ink_guard import keep_ink
+from korrektor.infrastructure.imaging.page_copies import find_copies
 from korrektor.infrastructure.imaging.print_check import confirm_print, print_pattern
 from korrektor.infrastructure.imaging.scan_pages import (
     Reference,
@@ -77,13 +79,16 @@ _MM = 72.0 / 25.4
 class ScanSource:
     """One person's PDF to analyse, page numbers as in the PDF.
 
-    ``new_pages``: pages that count as new (`core/domain/page_origin.py`). ``order``: the
+    ``new_pages``: pages that count as new, ``marked_pages``: those with correction marks
+    (both from `core/domain/page_origin.py`). ``order``: the
     saved order with the known gaps, needed for "Nur neue Seiten"; empty = the PDF as it is.
     """
 
     pdf: str
     path: Path
+    _: KW_ONLY
     new_pages: frozenset[int] = frozenset()
+    marked_pages: frozenset[int] = frozenset()
     order: tuple[PageKey, ...] = ()
 
 
@@ -94,12 +99,14 @@ class AutoPagePlan:
     ``order`` has a `MissingPage` for every page missing in the scan. ``slot_of``
     uses *Grundseiten numbers*: 1-based places in the final order (with
     template: its non-white pages), what the page list shows as "GS k".
+    ``copy_of``: deleted pages that are a second scan of another page, with that page.
     """
 
     order: list[PageKey]
     edits: dict[int, PageEdit]
     slot_of: dict[PageKey, int]
     notes: dict[int, str]
+    copy_of: dict[int, int] = field(default_factory=dict)
 
     @property
     def missing_slots(self) -> list[int]:
@@ -165,9 +172,9 @@ def _fix_upside_down_slots(pages: Sequence[ScannedPage], slot_of: dict[tuple[str
 
 
 def _turn_loose_pages(pages: Sequence[ScannedPage], slot_of: dict[tuple[str, int], int], progress: Progress) -> Generator[Progress, None, None]:
-    """Turn the pages without Grundseite that are written upside down; ``progress`` is repeated after every page.
+    """Turn the pages that show no Grundseite and are written upside down; ``progress`` is repeated after every page.
 
-    No print tells their direction, so whatever `match_page` tried is dropped first.
+    No print tells their direction (it does on a "doppelt?" page, which is in ``slot_of`` too), so whatever `match_page` tried is dropped first.
     """
     for page in pages:
         if not page.blank and not page.fixed and (page.pdf, page.page) not in slot_of:
@@ -198,7 +205,7 @@ def _read_pages(sources: Sequence[ScanSource], units: int, only_new: bool) -> Ge
         for source in sources:
             for number in range(1, documents[source.pdf].page_count + 1):
                 page = read_page(documents[source.pdf], source.pdf, number)
-                page.new = number in source.new_pages
+                page.new, page.marked = number in source.new_pages, number in source.marked_pages
                 page.fixed = only_new and not page.new
                 page.skew = 0.0 if page.fixed else page.skew
                 pages[source.pdf].append(page)
@@ -250,10 +257,12 @@ def run_auto_adjust(
         yield Progress(done, whole, "Grundseiten erkennen")
 
     assignments, order_votes = _assign(pages, _thresholds(template is not None))
-    slot_of = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.slot_of.items()}
+    shown = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.shown_slots().items()}
     if template is None:
-        _fix_upside_down_slots(every_page, slot_of, references)
-    yield from _turn_loose_pages(every_page, slot_of, Progress(done, whole, "Handschrift prüfen"))
+        _fix_upside_down_slots(every_page, shown, references)
+    yield from _turn_loose_pages(every_page, shown, Progress(done, whole, "Handschrift prüfen"))
+    yield from _drop_second_copies(pages, assignments, Progress(done, whole, "Dopplungen prüfen"))
+    slot_of = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.slot_of.items()}
     slot_order = consensus_slot_order(order_votes, len(references), template_order=template is not None)
     number_of = {slot: place for place, slot in enumerate(slot_order, start=1)}
     result = AutoResult(slot_count=len(references), used_template=template is not None)
@@ -274,6 +283,21 @@ def run_auto_adjust(
             plan = plan_page_order(findings, assignments[source.pdf], slot_order)
         result.plans[source.pdf] = _auto_plan(scanned, plan, placements, number_of)
     return result
+
+
+def _drop_second_copies(
+    pages: Mapping[str, Sequence[ScannedPage]], assignments: Mapping[str, SlotAssignment], progress: Progress
+) -> Generator[Progress, None, None]:
+    """Find the certain second copies of every person and enter them (`find_copies`, `drop_copies`); ``progress`` is repeated."""
+    for pdf, scanned in pages.items():
+        search = find_copies(scanned, assignments[pdf])
+        while True:
+            try:
+                next(search)
+            except StopIteration as stop:
+                drop_copies(assignments[pdf], stop.value)
+                break
+            yield progress
 
 
 def _assign(pages: Mapping[str, Sequence[ScannedPage]], limits: MatchThresholds) -> tuple[dict[str, SlotAssignment], list[dict[int, int]]]:
@@ -337,4 +361,5 @@ def _auto_plan(
         edits=edits,
         slot_of={page: number_of[slot] for page, slot in plan.slot_of.items()},
         notes=notes,
+        copy_of=plan.copy_of,
     )

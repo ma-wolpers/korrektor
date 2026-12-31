@@ -41,6 +41,7 @@ class ScanEditSnapshot:
     """``{pdf: (order, edits)}``."""
     notes: dict[str, dict[PageKey, str]]
     slot_of: dict[str, dict[PageKey, int]]
+    copy_of: dict[str, dict[int, int]]
     slot_order: tuple[int, ...]
     place: tuple[int, int, bool] = field(compare=False)
 
@@ -51,6 +52,7 @@ class ScanEditSnapshot:
             pages={pdf: (tuple(state.order), dict(state.edits)) for pdf, state in session.states.items()},
             notes={pdf: dict(notes) for pdf, notes in session.notes.items() if notes},
             slot_of={pdf: dict(slots) for pdf, slots in session.slot_of.items() if slots},
+            copy_of={pdf: dict(copies) for pdf, copies in session.copy_of.items() if copies},
             slot_order=tuple(session.slot_order),
             place=(session.student_index, session.position, session.superpage),
         )
@@ -62,6 +64,7 @@ class ScanEditSnapshot:
             session.states[pdf].edits = dict(edits)
         session.notes = {pdf: dict(notes) for pdf, notes in self.notes.items()}
         session.slot_of = {pdf: dict(slots) for pdf, slots in self.slot_of.items()}
+        session.copy_of = {pdf: dict(copies) for pdf, copies in self.copy_of.items()}
         session.slot_order = list(self.slot_order)
         session.student_index, session.position, session.superpage = self.place
 

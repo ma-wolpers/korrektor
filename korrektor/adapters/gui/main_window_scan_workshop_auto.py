@@ -129,13 +129,16 @@ class MainWindowScanWorkshopAutoMixin:
 def scan_auto_summary(result: AutoResult, display_names: dict[str, str], review_count: int) -> str:
     """One message after the run: what was done, what to check, whose scan lacks pages, which order is a guess."""
     plans = result.plans
-    deleted = sum(edit.deleted for plan in plans.values() for edit in plan.edits.values())
+    copies = sum(len(plan.copy_of) for plan in plans.values())
+    white = sum(edit.deleted for plan in plans.values() for edit in plan.edits.values()) - copies
     turned = sum(abs(edit.rotation_deg) > 45 for plan in plans.values() for edit in plan.edits.values() if not edit.deleted)
     source = "der Vorlage" if result.used_template else "den Abgaben (Mehrheit)"
     lines = [
         f"{len(plans)} Person(en) bearbeitet, {result.slot_count} Grundseite(n) aus {source}.",
-        f"{deleted} weiße Seite(n) zum Löschen vorgemerkt, {turned} Seite(n) gewendet.",
+        f"{white} weiße Seite(n) zum Löschen vorgemerkt, {turned} Seite(n) gewendet.",
     ]
+    if copies:
+        lines.append(f"{copies} Dopplung(en) zum Löschen vorgemerkt: dasselbe Blatt wurde zweimal gescannt (Entf holt eine Seite zurück).")
     if result.scales:
         printed = [1.0 / scale for scale in result.scales]
         low, high = f"{min(printed) * 100:.0f} %", f"{max(printed) * 100:.0f} %"
