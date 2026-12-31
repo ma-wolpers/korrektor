@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Klausurdaten merken sich Seiten aus einem Nachscan (2026-12-31, Schema v9).**
+  - Neu `StudentExam.added_pages` (Plätze) und `core/domain/page_origin.py`. Passungs-Check: Gespeichert wird die Tatsache „mit dem letzten Nachscan dazugekommen“, nicht der Zustand „neu“; der ergibt sich daraus und aus den Korrekturzeichen. Ein gespeichertes „neu“ müsste bei jedem Zeichen gepflegt werden und liefe auseinander.
+  - `submission_roster.append_pages` ist die eine Regel „PDF ist am Ende gewachsen“, vorher setzten `apply_exam_import` und `adopt_page_counts` die Seitenzahl je selbst.
+  - Schema v8 → v9 hebt nur die Version, damit ein älterer Korrektor das Feld nicht still verwirft.
+  - Tests: `test_added_pages.py`.
 - **Auto-Justierung schneidet nichts mehr ab (2026-12-31, Nutzerfund).**
   - Ursache, synthetisch nachgestellt: Die Phasenkorrelation über die ganze Seite gibt jeder Ortsfrequenz dasselbe Gewicht. Bei wenig Druck unter viel Handschrift war ihr Gipfel ein Zufallstreffer am Rand des Suchbereichs (55 von 80 Seiten, bis 4,5 cm, 7-19 % der Tinte weg); bei Seiten mit viel Druck nie.
   - `registration.Aligner` sucht jetzt die Lage, an der am meisten Inhalt der Grundseite auf Tinte des Scans fällt (Kreuzkorrelation von `content_raster`: ohne Linien, Kontrast gedeckelt). 0 von 120 falsch, höchstens 0,6 mm. Verworfen nach Messung: Suchbereich nur auf „ohne Tintenverlust“ begrenzen (7 von 40 weiter falsch), Druckdeckung grob + Phasenkorrelation fein (nicht genauer, ein Ausreißer 2,5 mm).

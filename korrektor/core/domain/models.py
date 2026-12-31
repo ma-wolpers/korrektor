@@ -22,9 +22,9 @@ from korrektor.core.domain.model_regions import (  # noqa: F401 - re-exported, s
 from korrektor.core.domain.model_students import LiveValue, PdfAnnotation, PersonTaskCompletion, StudentExam  # noqa: F401
 from korrektor.core.domain.task_notes import TaskNote, notes_from_dict, notes_to_dict
 
-# Exam data schema written by this version (7 = notes on whole tasks, font of a text); older files
+# Exam data schema written by this version (9 = pages added by a Nachscan); older files
 # are upgraded by `schema_migration.migrate_schema`.
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"

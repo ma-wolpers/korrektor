@@ -19,6 +19,8 @@ Inventory (binding, see the Scan-Werkstatt plan): per edited student PDF
 - ``unscored_pages``: renumbered; dropped on a deleted page (reported).
 - ``StudentExam.pdf_page_count`` and ``missing_pages``: as planned; the exam's
   Standardseiten follow from them.
+- ``StudentExam.added_pages``: renumbered; a deleted page is no longer in it, and a
+  page from a backup never was.
 
 Shared by all persons: a Superseiten-Bereich and the name field follow their
 page if it goes to the same new place for **everyone** who has it (moving
@@ -146,6 +148,7 @@ def remap_exam(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> RemapResu
     for student in result.students:
         if plan := plans.get(student.pdf_filename):
             student.pdf_page_count, student.missing_pages = plan.new_page_count, tuple(sorted(plan.missing_pages))
+            student.added_pages = tuple(sorted(new for old in student.added_pages if (new := plan.mapping.get(old)) is not None))
     result.standard_page_count = standard_page_count_for(result.students)
     before = set(superseiten_page_violations(exam))
     introduced = [problem for problem in superseiten_page_violations(result) if problem not in before]

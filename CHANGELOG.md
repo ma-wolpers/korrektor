@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Der Korrektor merkt sich, welche Seiten mit einem Nachscan dazukamen.** Eine Seite gilt als neu, bis du auf ihr ein Korrekturzeichen setzt. Das ist die Grundlage für die Scan-Werkstatt. Klausuren aus dieser Version lassen sich mit einem älteren Korrektor nicht mehr öffnen; aktualisiere beide Rechner.
 - **Scan-Werkstatt: Die Auto-Justierung schneidet nichts Geschriebenes mehr ab.**
   - Bei Seiten mit wenig Druck und viel Handschrift lag sie manchmal um mehrere Zentimeter daneben, und Text verschwand am Rand. Sie richtet sich jetzt danach, wo der Druck der Grundseite wirklich auf dem Scan liegt.
   - Zusätzlich gilt eine feste Grenze: Eine Seite bewegt sich nur so weit, dass Schrift und Druck auf dem Blatt bleiben. Nur leeres Papier, durchgehende Karo- und Schreiblinien und Scannerschatten dürfen über den Rand.

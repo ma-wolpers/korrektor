@@ -1,0 +1,23 @@
+"""Which pages of a submission are new since the last Nachscan - the one rule for display, protection and deletion proposals.
+
+A page is *new* if it came with the last Nachscan (`StudentExam.added_pages`) and
+carries no correction mark yet. All others are *old*: they were there before, or
+the teacher has already corrected them. So a page of an earlier Nachscan that was
+corrected meanwhile is protected like any other, without anyone maintaining a state.
+
+Everything here is in places of the exam (`StudentExam`).
+"""
+
+from __future__ import annotations
+
+from korrektor.core.domain.models import ExamProject, StudentExam
+
+
+def marked_places(exam: ExamProject, student: StudentExam) -> frozenset[int]:
+    """Places of ``student`` with at least one correction mark."""
+    return frozenset(mark.page_number for mark in exam.pdf_annotations if mark.student_pdf == student.pdf_filename)
+
+
+def new_places(exam: ExamProject, student: StudentExam) -> frozenset[int]:
+    """Places of ``student`` whose page is new (see module docstring); empty as long as nothing was added."""
+    return frozenset(student.added_pages) - marked_places(exam, student)

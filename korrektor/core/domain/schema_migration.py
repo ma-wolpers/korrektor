@@ -1,9 +1,10 @@
-"""Exam data schema v1 -> ... -> v8 on the raw JSON dict (pure, idempotent).
+"""Exam data schema v1 -> ... -> v9 on the raw JSON dict (pure, idempotent).
 
 `migrate_schema` is the one entry point; every step writes the version it
 produces (a literal, not `SCHEMA_VERSION`), so the steps chain.
 
-v8 makes the linked exam file source-neutral (`migrate_v7_catalog`): the key ``blattwerk``
+v9 adds ``students[*].added_pages`` (pages that came with the last Nachscan); only the
+version changes. v8 makes the linked exam file source-neutral (`migrate_v7_catalog`): the key ``blattwerk``
 with Blattwerk's raw ``manifest`` becomes ``catalog_link`` with ``catalog``, a
 ``korrektor.grading-catalog`` v1, whose fields are exactly the manifest's (only the
 ``schema`` name changes). v7 adds ``task_notes`` (a note on a whole task) and ``pdf_annotations[*].text_font``; as with
@@ -65,7 +66,10 @@ def migrate_schema(raw: dict[str, Any]) -> dict[str, Any]:
     raw = migrate_v5_marks(raw)
     if raw.get("schema_version") == 6:
         raw["schema_version"] = 7
-    return migrate_v7_catalog(raw)
+    raw = migrate_v7_catalog(raw)
+    if raw.get("schema_version") == 8:
+        raw["schema_version"] = 9
+    return raw
 
 
 _V7_MANIFEST_SCHEMA = "blattwerk.exam-manifest"

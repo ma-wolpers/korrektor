@@ -47,6 +47,19 @@ def standard_page_count_for(students: Iterable[StudentExam]) -> int:
     return min(counts) if counts else 0
 
 
+def append_pages(student: StudentExam, page_count: int) -> None:
+    """``student``'s PDF grew at its end to ``page_count`` real pages: the new ones get the places behind the last one (in place).
+
+    They replace what an earlier Nachscan had added (`StudentExam.added_pages`):
+    only the last one is still to be checked. Without any new page nothing changes.
+    """
+    last = student.place_count
+    if page_count <= student.pdf_page_count:
+        return
+    student.pdf_page_count = page_count
+    student.added_pages = tuple(range(last + 1, student.place_count + 1))
+
+
 def adopt_page_counts(exam: ExamProject, actual_by_student: Mapping[str, int]) -> None:
     """Let the exam data follow the real page numbers of PDFs that changed outside Korrektor (in place).
 
@@ -67,8 +80,11 @@ def adopt_page_counts(exam: ExamProject, actual_by_student: Mapping[str, int]) -
         if actual is None:
             continue
         gone = student.pages()[actual:]
-        student.missing_pages = tuple(sorted((*student.missing_pages, *gone)))
-        student.pdf_page_count = actual
+        if gone:
+            student.missing_pages = tuple(sorted((*student.missing_pages, *gone)))
+            student.added_pages = tuple(page for page in student.added_pages if page not in gone)
+            student.pdf_page_count = actual
+        append_pages(student, actual)
     exam.standard_page_count = standard_page_count_for(exam.students)
 
 
@@ -128,8 +144,10 @@ def plan_new_submissions(
 
 
 def add_submissions(exam: ExamProject, students: Iterable[StudentExam]) -> None:
-    """Append ``students`` to ``exam`` and recompute its Standardseiten (in place)."""
-    exam.students.extend(students)
+    """Append ``students`` to ``exam`` and recompute its Standardseiten (in place); all their pages count as added."""
+    for student in students:
+        student.added_pages = tuple(student.pages())
+        exam.students.append(student)
     exam.standard_page_count = standard_page_count_for(exam.students)
 
 

@@ -35,7 +35,7 @@ def test_a_v6_file_only_gets_the_new_version():
     raw = _exam().to_dict()
     del raw["task_notes"]
     raw["schema_version"] = 6
-    assert migrate_schema(dict(raw)) == raw | {"schema_version": 8}
+    assert migrate_schema(dict(raw)) == raw | {"schema_version": 9}
     assert ExamProject.from_dict(migrate_schema(raw)).task_notes == {}
 
 

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from korrektor.core.domain.models import ExamProject, StudentExam
 from korrektor.core.domain.pdf_split_naming import PageRange, PlannedSplitFile, section_name_key
-from korrektor.core.domain.submission_roster import add_submissions, build_student
+from korrektor.core.domain.submission_roster import add_submissions, append_pages, build_student
 from korrektor.infrastructure.repositories.file_utils import build_pdf_filename_from_name
 
 
@@ -88,6 +88,7 @@ def apply_exam_import(exam: ExamProject, plan: ExamImportPlan, appended_page_cou
 
     Existing page numbers stay valid because Nachscans are appended at the
     end (behind the last place, known missing pages stay missing), so marks, Bereiche and scores need no change.
+    The new pages are noted as added (`submission_roster.append_pages`).
 
     Args:
         exam: The exam to change.
@@ -95,7 +96,7 @@ def apply_exam_import(exam: ExamProject, plan: ExamImportPlan, appended_page_cou
         appended_page_counts: ``{pdf_filename: real pages after appending}``.
     """
     for student in exam.students:
-        student.pdf_page_count = appended_page_counts.get(student.pdf_filename, student.pdf_page_count)
+        append_pages(student, appended_page_counts.get(student.pdf_filename, student.pdf_page_count))
     add_submissions(
         exam,
         [build_student(new.filename, sum(end - start + 1 for start, end in new.page_ranges), new.display_name) for new in plan.new_files],
