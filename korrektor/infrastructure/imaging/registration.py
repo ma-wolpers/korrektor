@@ -9,10 +9,16 @@ Zuschnitt boxes):
   the best shift (≈ -1..1). Blurring turns text lines into blocks, so the
   layout decides, not the letters - handwriting lowers the score a little
   but rarely changes the winner.
-- `align_shift`: phase correlation on the full analysis rasters with a Hann
-  window, peak refined by a parabola per axis (sub-pixel). `align` also
-  returns the peak height: how well the two fit at that shift, which lets a
-  caller compare candidate scales (`scan_pages.fit_scale`).
+- `Aligner` (`align_shift` for one comparison): the shift at which most of the
+  reference's content lies on ink of the scan, sub-pixel, and how much of it
+  does there, which lets a caller compare candidate scales
+  (`print_scale.fit_scale`). It weighs by ink, so handwriting beside the print
+  does no harm. Phase correlation gives every spatial frequency the same say
+  instead: with little print under much handwriting its peak was a chance hit up
+  to 4.5 cm away, which pushed writing off the page (synthetic pages,
+  2026-12-31: 55 of 80; now 0, at most 0.6 mm off).
+- `phase_shift`: phase correlation, only for small parts that already lie on each
+  other and show mostly the same print (`print_scale.residual_scale`).
 
 Shifts are returned as the displacement of the *moving* content relative to
 the reference, in pixels, right/down positive; the correcting
@@ -26,6 +32,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from korrektor.infrastructure.imaging import tuning
+from korrektor.infrastructure.imaging.page_content import content_contrast
 from korrektor.infrastructure.imaging.page_raster import box_blur
 
 
@@ -104,27 +111,77 @@ def max_shift(shape: tuple[int, int]) -> tuple[int, int]:
     return int(shape[1] * tuning.MAX_SHIFT_FRACTION), int(shape[0] * tuning.MAX_SHIFT_FRACTION)
 
 
+def correlation_peak(reference: np.ndarray, moving: np.ndarray, shape: tuple[int, int]) -> tuple[float, float, float]:
+    """Best shift ``(dx, dy, value)`` within `max_shift` between two images of ``shape``, given as spectra of size `fft_shape`.
+
+    The one search behind `similarity`, `Aligner` and the print check (`print_check.print_presence`).
+    """
+    return _peak(np.fft.irfft2(moving * np.conj(reference), s=fft_shape(shape)), max_shift(shape))
+
+
 def similarity(reference: Signature, moving: Signature) -> float:
     """Normalised correlation of two signatures of equal shape at their best shift (≈ -1..1, 1 = identical)."""
     if reference.shape != moving.shape:
         raise ValueError("similarity: Signaturen unterschiedlicher Größe")
-    surface = np.fft.irfft2(moving.spectrum * np.conj(reference.spectrum), s=fft_shape(reference.shape))
-    return _peak(surface, max_shift(reference.shape))[2]
+    return correlation_peak(reference.spectrum, moving.spectrum, reference.shape)[2]
 
 
-def align_shift(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float]:
-    """Displacement ``(dx, dy)`` in pixels of ``moving``'s content relative to ``reference`` (rasters of equal shape)."""
-    dx, dy, _ = align(reference, moving)
-    return dx, dy
-
-
-def align(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float, float]:
-    """`align_shift` plus the height of the phase-correlation peak (higher = the contents fit better at that shift)."""
+def phase_shift(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float]:
+    """Displacement ``(dx, dy)`` of ``moving`` by phase correlation: very precise, if both show mostly the same content (module docstring)."""
     if reference.shape != moving.shape:
-        raise ValueError("align_shift: Raster unterschiedlicher Größe")
+        raise ValueError("phase_shift: Raster unterschiedlicher Größe")
     window = np.outer(np.hanning(reference.shape[0]), np.hanning(reference.shape[1])).astype(np.float32)
     reference_ink = (255.0 - reference.astype(np.float32)) * window
     moving_ink = (255.0 - moving.astype(np.float32)) * window
     cross = np.fft.rfft2(moving_ink) * np.conj(np.fft.rfft2(reference_ink))
-    surface = np.fft.irfft2(cross / (np.abs(cross) + 1e-6), s=reference.shape)
-    return _peak(surface, max_shift(reference.shape))
+    dx, dy, _height = _peak(np.fft.irfft2(cross / (np.abs(cross) + 1e-6), s=reference.shape), max_shift(reference.shape))
+    return dx, dy
+
+
+def content_raster(raster: np.ndarray) -> np.ndarray:
+    """White page of the same size with only the content of a straight ``raster``: no ruled lines, no shadows, no border strip.
+
+    Darker than `tuning.ALIGN_CONTRAST_CAP` levels counts no more: a black pen must
+    not outweigh the gray print of a scan. What `Aligner` compares.
+    """
+    contrast = content_contrast(raster)
+    result = np.full(raster.shape, 255, dtype=np.uint8)
+    top, left = (raster.shape[0] - contrast.shape[0]) // 2, (raster.shape[1] - contrast.shape[1]) // 2
+    result[top : top + contrast.shape[0], left : left + contrast.shape[1]] = 255 - np.minimum(contrast, tuning.ALIGN_CONTRAST_CAP).round().astype(np.uint8)
+    return result
+
+
+class Aligner:
+    """Finds how far scans of one page are shifted against a reference page, which is prepared only once.
+
+    Works on content rasters (`content_raster`) of equal shape.
+    """
+
+    def __init__(self, reference: np.ndarray) -> None:
+        self._shape = reference.shape
+        self._spectrum = self._content_spectrum(reference)
+
+    def fit(self, content: np.ndarray) -> tuple[float, float, float]:
+        """Displacement ``(dx, dy)`` in pixels at which a scan's ``content`` covers most of the reference's, and how much (higher = more).
+
+        A page or reference of nothing but paper or ruled lines says nothing about the
+        place: ``(0.0, 0.0, 0.0)``, the page then stays where it is.
+        """
+        if content.shape != self._shape:
+            raise ValueError("Aligner: Raster unterschiedlicher Größe")
+        moving = self._content_spectrum(content)
+        if self._spectrum is None or moving is None:
+            return 0.0, 0.0, 0.0
+        return correlation_peak(self._spectrum, moving, self._shape)
+
+    @staticmethod
+    def _content_spectrum(content: np.ndarray) -> np.ndarray | None:
+        """Spectrum of a content raster's ink, ``None`` without any."""
+        ink = 255.0 - content.astype(np.float32)
+        return np.fft.rfft2(ink, s=fft_shape(ink.shape)) if ink.any() else None
+
+
+def align_shift(reference: np.ndarray, moving: np.ndarray) -> tuple[float, float]:
+    """Displacement ``(dx, dy)`` in pixels of the print on a scan ``moving`` against ``reference`` (`Aligner` for one comparison)."""
+    dx, dy, _covered = Aligner(content_raster(reference)).fit(content_raster(moving))
+    return dx, dy

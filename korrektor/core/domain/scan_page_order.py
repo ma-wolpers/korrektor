@@ -53,6 +53,12 @@ NOTE_UNMATCHED = "keine Grundseite"
 NOTE_DUPLICATE = "doppelt?"
 NOTE_UNSURE = "unsicher"
 NOTE_TURNED = "gewendet?"
+NOTE_EDGE = "Rand prüfen"
+
+
+def join_notes(*notes: str) -> str:
+    """Several hints on one page as one text ("unsicher · Rand prüfen"); empty ones are left out."""
+    return " · ".join(note for note in notes if note)
 
 
 @dataclass(frozen=True)

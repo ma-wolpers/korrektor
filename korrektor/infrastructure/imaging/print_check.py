@@ -30,7 +30,7 @@ import numpy as np
 from korrektor.infrastructure.imaging import tuning
 from korrektor.infrastructure.imaging.page_content import content_mask
 from korrektor.infrastructure.imaging.page_raster import fit_to_shape
-from korrektor.infrastructure.imaging.registration import fft_shape, max_shift
+from korrektor.infrastructure.imaging.registration import correlation_peak, fft_shape, max_shift
 from korrektor.infrastructure.imaging.scan_pages import Reference, ScannedPage, oriented_raster
 
 
@@ -77,17 +77,6 @@ def _thicken(mask: np.ndarray) -> np.ndarray:
     return result
 
 
-def _best_position(pattern: PrintPattern, scan: np.ndarray) -> tuple[int, int]:
-    """Displacement ``(dy, dx)`` in pixels at which most of the template's print is covered by the scan."""
-    size = fft_shape(pattern.mask.shape)
-    covered = np.fft.fftshift(np.fft.irfft2(_spectrum(scan, size) * np.conj(pattern.spectrum), s=size))
-    limit_x, limit_y = max_shift(pattern.mask.shape)
-    top, left = size[0] // 2 - limit_y, size[1] // 2 - limit_x
-    window = covered[top : top + 2 * limit_y + 1, left : left + 2 * limit_x + 1]
-    row, column = np.unravel_index(int(np.argmax(window)), window.shape)
-    return int(row) - limit_y, int(column) - limit_x
-
-
 def scan_ink(view: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     """What `print_presence` looks for print in: the ink of an oriented page raster, fitted to the template page's ``shape``."""
     return _thicken(content_mask(fit_to_shape(view, shape), tuning.PRINT_SCAN_CONTRAST))
@@ -104,7 +93,8 @@ def print_presence(pattern: PrintPattern, scan: np.ndarray) -> float:
     """
     if not pattern.blocks:
         return 1.0
-    dy, dx = _best_position(pattern, scan)
+    place = correlation_peak(pattern.spectrum, _spectrum(scan, fft_shape(pattern.mask.shape)), pattern.mask.shape)
+    dx, dy = round(place[0]), round(place[1])
     reach, (height, width) = tuning.PRINT_CHANCE_SHIFT, pattern.block_ink.shape[1:]
     limit_x, limit_y = max_shift(pattern.mask.shape)
     padded = np.pad(scan, ((limit_y + reach,) * 2, (limit_x + reach,) * 2))

@@ -42,9 +42,13 @@ def array_to_pixmap(raster: np.ndarray) -> fitz.Pixmap:
 
 
 def rasterize_page(document: fitz.Document, page_number: int, scale: float) -> np.ndarray:
-    """Grayscale raster of 1-based page ``page_number`` as it is seen (``/Rotate`` applied), ``scale`` px per point."""
+    """Grayscale raster of 1-based page ``page_number`` as it is seen (``/Rotate`` applied), ``scale`` px per point.
+
+    Annotations (Korrektor's marks) are left out, as in the written page: a corrected
+    page has to be compared by its print and writing.
+    """
     page = document.load_page(page_number - 1)
-    pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False)
+    pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False, annots=False)
     return pixmap_to_array(pixmap)
 
 

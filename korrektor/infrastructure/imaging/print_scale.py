@@ -7,8 +7,8 @@ printed reference the Auto-Justierung also measures the scale. Two steps:
 
 1. Search (`fit_scale`): for every printer scale ``s`` between
    `tuning.PRINT_SCALE_MIN` and `tuning.PRINT_SCALE_MAX` the upright page is
-   enlarged back by ``1/s`` around its center and correlated with the
-   reference (`registration.align`, peak height = how well they fit); the best
+   enlarged back by ``1/s`` around its center and laid onto the reference
+   (`registration.Aligner`: how much of the reference's print it covers there); the best
    coarse step is refined between its neighbours and by a parabola. Robust,
    but flat near the optimum: at 50 dpi a 0.5 % change moves a corner by one
    pixel only.
@@ -30,10 +30,11 @@ from __future__ import annotations
 
 import numpy as np
 
+from korrektor.core.domain.page_geometry import PageTransform
 from korrektor.infrastructure.imaging import tuning
 from korrektor.infrastructure.imaging.page_raster import fit_to_shape, transform_raster
-from korrektor.infrastructure.imaging.registration import align
-from korrektor.infrastructure.imaging.scan_pages import SCALE, ScannedPage, shift_to
+from korrektor.infrastructure.imaging.registration import Aligner, align_shift, content_raster, phase_shift
+from korrektor.infrastructure.imaging.scan_pages import SCALE, ScannedPage
 from korrektor.infrastructure.pdf.page_editing import PageEdit, edit_transform
 
 
@@ -50,12 +51,20 @@ def fit_scale(reference: np.ndarray, scanned: ScannedPage) -> tuple[float, tuple
         stays a 1:1 copy) and the offset at that scale, as `scan_pages.shift_to` gives it.
     """
     step = tuning.PRINT_SCALE_STEP
+    aligner, upright = Aligner(content_raster(reference)), _upright_view(scanned, 1.0)
+    content, (height, width) = content_raster(upright), (side / SCALE for side in upright.shape)
+
+    def fit(printed: float) -> float:
+        """How much of the reference the page covers, once enlarged back from ``printed`` and laid onto it."""
+        enlarged = transform_raster(content, PageTransform(width, height, 0.0, scale=1.0 / printed), SCALE)
+        return aligner.fit(fit_to_shape(enlarged, reference.shape))[2]
+
     coarse = list(np.arange(tuning.PRINT_SCALE_MIN, tuning.PRINT_SCALE_MAX + step / 2, step))
-    heights = [_fit(reference, scanned, 1.0 / printed)[2] for printed in coarse]
+    heights = [fit(printed) for printed in coarse]
     best = int(np.argmax(heights))
     low, high = coarse[max(best - 1, 0)], coarse[min(best + 1, len(coarse) - 1)]
     fine = list(np.linspace(low, high, tuning.PRINT_SCALE_REFINE_STEPS + 1))
-    heights = [_fit(reference, scanned, 1.0 / printed)[2] for printed in fine]
+    heights = [fit(printed) for printed in fine]
     best = int(np.argmax(heights))
     printed = fine[best]
     if 0 < best < len(fine) - 1:
@@ -68,9 +77,8 @@ def fit_scale(reference: np.ndarray, scanned: ScannedPage) -> tuple[float, tuple
         residual = residual_scale(reference, scanned, scale)
         scale *= 1.0 if residual is None else 1.0 / (1.0 + residual)
     if abs(scale - 1.0) < tuning.MIN_SCALE_CHANGE:
-        return 1.0, shift_to(reference, scanned)
-    dx, dy, _peak = _fit(reference, scanned, scale)
-    return round(float(scale), 4), (-dx / SCALE, -dy / SCALE)
+        scale = 1.0
+    return round(float(scale), 4), _offset(reference, scanned, scale)
 
 
 def residual_scale(reference: np.ndarray, scanned: ScannedPage, scale: float = 1.0) -> float | None:
@@ -96,8 +104,8 @@ def residual_scale(reference: np.ndarray, scanned: ScannedPage, scale: float = 1
         `tuning.PRINT_SCALE_MIN_TILES` usable, too little spread): then the
         search result stands.
     """
-    dx, dy, _peak = _fit(reference, scanned, scale)
-    view = fit_to_shape(_upright_view(scanned, scale, (-dx / SCALE, -dy / SCALE)), reference.shape)
+    offset = _offset(reference, scanned, scale)
+    view = fit_to_shape(_upright_view(scanned, scale, offset), reference.shape)
     rows_count, columns_count = tuning.PRINT_SCALE_TILES
     height, width = reference.shape
     tile_height, tile_width = height // rows_count, width // columns_count
@@ -111,7 +119,7 @@ def residual_scale(reference: np.ndarray, scanned: ScannedPage, scale: float = 1
             ink = (255.0 - part.astype(np.float64)) * window
             if ink.mean() < tuning.PRINT_SCALE_TILE_MIN_INK:
                 continue
-            dx, dy, _peak = align(part, view[top : top + tile_height, left : left + tile_width])
+            dx, dy = phase_shift(part, view[top : top + tile_height, left : left + tile_width])
             if max(abs(dx), abs(dy)) > tuning.PRINT_SCALE_TILE_MAX_PX:
                 continue
             qx = left + float((ink * columns).sum() / ink.sum()) - width / 2
@@ -151,6 +159,7 @@ def _upright_view(scanned: ScannedPage, scale: float, offset_pt: tuple[float, fl
     return transform_raster(scanned.raster, edit_transform(scanned.width, scanned.height, edit), SCALE)
 
 
-def _fit(reference: np.ndarray, scanned: ScannedPage, scale: float) -> tuple[float, float, float]:
-    """`registration.align` of the upright page at ``scale`` onto ``reference``: displacement and peak height."""
-    return align(reference, fit_to_shape(_upright_view(scanned, scale), reference.shape))
+def _offset(reference: np.ndarray, scanned: ScannedPage, scale: float) -> tuple[float, float]:
+    """Offset in points that lays the upright page at ``scale`` onto ``reference``."""
+    dx, dy = align_shift(reference, fit_to_shape(_upright_view(scanned, scale), reference.shape))
+    return -dx / SCALE, -dy / SCALE

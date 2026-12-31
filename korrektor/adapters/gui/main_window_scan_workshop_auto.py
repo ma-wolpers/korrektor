@@ -142,7 +142,7 @@ def scan_auto_summary(result: AutoResult, display_names: dict[str, str], review_
         span = low if low == high else f"{low} bis {high}"
         lines.append(f"{len(printed)} Seite(n) waren mit {span} Größe gedruckt und sind auf Vorlagengröße gebracht.")
     if review_count:
-        lines.append(f"{review_count} Seite(n) bitte prüfen (Spalte „Status“: unsicher, gewendet?, doppelt?, keine Grundseite, vermutlich leer).")
+        lines.append(f"{review_count} Seite(n) bitte prüfen (Spalte „Status“: unsicher, gewendet?, doppelt?, keine Grundseite, vermutlich leer, Rand prüfen).")
     missing = [f"{display_names.get(pdf, pdf)}: GS {', '.join(map(str, plan.missing_slots))}" for pdf, plan in plans.items() if plan.missing_slots]
     if missing:
         lines.append(f"\nBei {len(missing)} Person(en) fehlen Seiten im Scan (als Lücke eingetragen):\n" + bullet_listing(missing, _MAX_LISTED))

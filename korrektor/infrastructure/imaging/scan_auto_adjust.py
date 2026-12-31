@@ -21,7 +21,8 @@ Steps (page rules in `core/domain/scan_page_order.py`, page work in
 5. align: per Grundseite onto the template page with the printer's scale
    (`scan_pages.fit_scale`: the template is the printed exam, so its size is
    the right one), or - without template - onto the median of all its pages
-   (handwriting drops out), shift only, in points. GRENZE: without a template
+   (handwriting drops out), shift only, in points; no edit may push writing
+   off the page (`ink_guard.py`). GRENZE: without a template
    a scaled print stays scaled; nothing there says which size is right.
 """
 
@@ -33,6 +34,7 @@ from pathlib import Path
 
 from korrektor.core.domain.page_geometry import normalize_rotation
 from korrektor.core.domain.scan_page_order import (
+    NOTE_EDGE,
     MatchThresholds,
     MissingPage,
     PageFinding,
@@ -40,12 +42,14 @@ from korrektor.core.domain.scan_page_order import (
     StudentPagePlan,
     assign_slots,
     consensus_slot_order,
+    join_notes,
     plan_page_order,
     unsure_neighbours,
 )
 from korrektor.infrastructure.imaging import tuning
 from korrektor.infrastructure.imaging.analysis_progress import Progress
 from korrektor.infrastructure.imaging.grundseiten_discovery import discover_references
+from korrektor.infrastructure.imaging.ink_guard import keep_ink
 from korrektor.infrastructure.imaging.print_check import confirm_print, print_pattern
 from korrektor.infrastructure.imaging.print_scale import fit_scale
 from korrektor.infrastructure.imaging.scan_pages import (
@@ -274,8 +278,11 @@ def _auto_plan(
     deskew, and 180° if the writing is upside down (never 90°: a landscape
     Zusatzblatt may be meant that way). White pages:
     deleted, otherwise untouched. Slots become Grundseiten numbers (``number_of``).
+
+    No edit may cut off writing or print (`ink_guard.keep_ink`). A page held back for that
+    does not lie where it was measured to belong, so it gets the hint "Rand prüfen".
     """
-    edits = {}
+    edits, notes = {}, dict(plan.notes)
     for page in scanned:
         key = (page.pdf, page.page)
         if page.page in plan.deleted:
@@ -285,11 +292,14 @@ def _auto_plan(
             edit = _edit(page, page.skew + page.quarter, offset, scale)
         else:
             edit = _edit(page, page.skew + page.quarter)
+        kept = keep_ink(page, edit)
+        if kept is not edit:
+            edit, notes[page.page] = kept, join_notes(notes.get(page.page, ""), NOTE_EDGE)
         if edit != PageEdit():
             edits[page.page] = edit
     return AutoPagePlan(
         order=plan.order,
         edits=edits,
         slot_of={page: number_of[slot] for page, slot in plan.slot_of.items()},
-        notes=plan.notes,
+        notes=notes,
     )

@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Scan-Werkstatt: Die Auto-Justierung schneidet nichts Geschriebenes mehr ab.**
+  - Bei Seiten mit wenig Druck und viel Handschrift lag sie manchmal um mehrere Zentimeter daneben, und Text verschwand am Rand. Sie richtet sich jetzt danach, wo der Druck der Grundseite wirklich auf dem Scan liegt.
+  - Zusätzlich gilt eine feste Grenze: Eine Seite bewegt sich nur so weit, dass Schrift und Druck auf dem Blatt bleiben. Nur leeres Papier, durchgehende Karo- und Schreiblinien und Scannerschatten dürfen über den Rand.
+  - Musste sie eine Seite deshalb zurückhalten, steht in der Spalte „Status“ der Hinweis „Rand prüfen“.
+  - Auch die Druckgröße („An Seite anpassen“) stimmt jetzt bei solchen Seiten.
 - **Eigenes Programmsymbol:** ein Haken mit Korrektur-Kringel, in der Titelleiste, in der Taskleiste und bei Alt+Tab. Der Korrektor erscheint in der Taskleiste jetzt als eigenes Programm statt als Python; ein angeheftetes Symbol einmal lösen und neu anheften.
 - **Einstellungen: Kleinster Punkteschritt.** Im neuen Abschnitt „Bewertung“ wählst du, in welchen Schritten du Punkte vergibst: 0,1, 0,25, 0,5 oder 1. Der Standard ist 0,5, auch wenn du nie etwas gewählt hast.
   - Eingetippte Punkte neben dem Schritt (bei 0,5 zum Beispiel 0,75) speichert der Korrektor nicht und sagt dir, warum.

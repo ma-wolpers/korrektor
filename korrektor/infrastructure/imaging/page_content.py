@@ -50,8 +50,13 @@ def local_contrast(raster: np.ndarray) -> np.ndarray:
     """
     height, width = raster.shape
     margin_y, margin_x = int(height * tuning.MARGIN_FRACTION), int(width * tuning.MARGIN_FRACTION)
-    inner = raster[margin_y : height - margin_y, margin_x : width - margin_x].astype(np.float32)
-    return np.clip(box_blur(inner, tuning.PAPER_BLUR_RADIUS) - inner, 0.0, None)
+    return _contrast(raster[margin_y : height - margin_y, margin_x : width - margin_x])
+
+
+def _contrast(part: np.ndarray) -> np.ndarray:
+    """How much darker each pixel is than the paper around it (see `local_contrast`), for any part of a page."""
+    part = part.astype(np.float32)
+    return np.clip(box_blur(part, tuning.PAPER_BLUR_RADIUS) - part, 0.0, None)
 
 
 def _detail(raster: np.ndarray) -> np.ndarray:
@@ -73,20 +78,42 @@ def is_blank(raster: np.ndarray) -> bool:
     return not detail.size or float(detail.std()) < tuning.BLANK_DETAIL_STD
 
 
-def _without_lines(contrast: np.ndarray) -> np.ndarray:
-    """`local_contrast` minus everything that runs through whole rows or columns (ruled and squared lines).
+def _line_profile(contrast: np.ndarray, axis: int) -> np.ndarray:
+    """Contrast of the lines that run through whole rows (``axis`` 1) or columns (0), shaped to be laid over ``contrast``.
 
     The median of a row is the line where a line crosses the whole row and
     paper elsewhere; it is widened by ±`GRID_LINE_SPREAD_PX` rows so a line
-    that wanders by a pixel (residual skew, scanner) is removed too. Same for
-    columns (margin lines, squares). Writing, text and boxes stay.
+    that wanders by a pixel (residual skew, scanner) is found too.
     """
     spread = tuning.GRID_LINE_SPREAD_PX
+    profile = np.median(contrast, axis=axis)
+    profile = np.max(np.stack([np.roll(profile, shift) for shift in range(-spread, spread + 1)]), axis=0)
+    return profile[:, None] if axis == 1 else profile[None, :]
+
+
+def _without_lines(contrast: np.ndarray) -> np.ndarray:
+    """`local_contrast` minus ruled and squared lines (`_line_profile` of rows, then columns). Writing, text and boxes stay."""
     for axis in (1, 0):
-        profile = np.median(contrast, axis=axis)
-        profile = np.max(np.stack([np.roll(profile, shift) for shift in range(-spread, spread + 1)]), axis=0)
-        contrast = np.clip(contrast - (profile[:, None] if axis == 1 else profile[None, :]), 0.0, None)
+        contrast = np.clip(contrast - _line_profile(contrast, axis), 0.0, None)
     return contrast
+
+
+def content_contrast(raster: np.ndarray) -> np.ndarray:
+    """`local_contrast` of writing, print and drawings only: ruled and squared lines are taken out. Expects a deskewed raster."""
+    return _without_lines(local_contrast(raster))
+
+
+def ink_off_lines(raster: np.ndarray, contrast: float) -> np.ndarray:
+    """Pixels of the whole raster, border strip included, darker than their paper by ``contrast`` and on no full-length line.
+
+    For finding out how far writing reaches (`ink_guard`). A row or column with a line
+    is left out as a whole: towards the end of the sheet a line stands
+    out more than in the middle, so subtracting it as in `content_mask` would leave
+    its ends. Writing is higher than a line and stays visible beside it.
+    """
+    levels = _contrast(raster)
+    line_level = contrast / 4
+    return (levels > contrast) & (_line_profile(levels, 1) < line_level) & (_line_profile(levels, 0) < line_level)
 
 
 def content_mask(raster: np.ndarray, contrast: float) -> np.ndarray:
@@ -96,7 +123,7 @@ def content_mask(raster: np.ndarray, contrast: float) -> np.ndarray:
     test, the print check (`print_check`) and the writing direction
     (`writing_direction`). Expects a deskewed raster.
     """
-    return _without_lines(local_contrast(raster)) > contrast
+    return content_contrast(raster) > contrast
 
 
 def writing_fraction(raster: np.ndarray) -> float:

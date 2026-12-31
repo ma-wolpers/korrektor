@@ -68,6 +68,14 @@ def test_transform_raster_draws_a_cached_raster_at_another_scale(source_scale: f
     assert abs((centre_x + 0.5) - expected_x * target_scale) < 0.3 and abs((centre_y + 0.5) - expected_y * target_scale) < 0.3
 
 
+def test_the_analysis_does_not_see_annotations(tmp_path: Path):
+    """Korrektor's marks are annotations: a corrected page is compared by its print and writing, like the written page."""
+    with fitz.open(template_pdf(tmp_path / "t.pdf", pages=1)) as document:
+        plain = rasterize_page(document, 1, 0.8)
+        document[0].add_freetext_annot(fitz.Rect(100, 300, 400, 500), "Zeichen", fontsize=60)
+        assert np.array_equal(rasterize_page(document, 1, 0.8), plain)
+
+
 def test_dark_wins_takes_the_darkest_pixel_and_rejects_mixed_sizes():
     first = np.array([[255, 10], [100, 200]], dtype=np.uint8)
     second = np.array([[0, 50], [150, 199]], dtype=np.uint8)

@@ -75,6 +75,13 @@ COMMON_PART_PAGES = 5
 MAX_SHIFT_FRACTION = 0.15
 """Largest shift searched when aligning, as a share of the page size (≈ 3 cm on A4)."""
 
+ALIGN_CONTRAST_CAP = 80
+"""Aligning a page (`registration.content_raster`): contrast above this many gray levels counts no more."""
+
+INK_GUARD_MIN_PX = 4
+INK_GUARD_BORDER = 0.12
+"""Guard against cut-off writing (`ink_guard`): smaller specks (≈ 1 mm²) are dust; white border around the sheet while it is turned."""
+
 PAPER_BLUR_RADIUS = 8
 """Radius (px, ≈ 4 mm) of the local paper level the content measures subtract (removes shadows/gradients)."""
 
