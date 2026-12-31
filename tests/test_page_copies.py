@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 
 from korrektor.core.domain.scan_page_order import NOTE_DUPLICATE, PageFinding, SlotAssignment, drop_copies, plan_page_order
 from korrektor.infrastructure.imaging import page_copies
-from korrektor.infrastructure.imaging.page_copies import find_copies, same_sheet
+from korrektor.infrastructure.imaging.page_copies import copy_pairs, find_copies, same_sheet
 from korrektor.infrastructure.imaging.scan_pages import ScannedPage, read_page
 from tests.scan_fixtures import grid_image, image_pdf, other_scanner, render_gray, scan_image, template_pdf, write_lines
 
@@ -68,7 +68,7 @@ def _fake(number: int, **flags) -> ScannedPage:
 def _found(monkeypatch, pages: list[ScannedPage], assignment: SlotAssignment, presence=lambda kept, other: 0.95) -> dict[int, int]:
     """`find_copies` with a given comparison instead of real images."""
     monkeypatch.setattr(page_copies, "same_sheet", presence)
-    search = find_copies(pages, assignment)
+    search = find_copies(copy_pairs(pages, assignment))
     while True:
         try:
             next(search)

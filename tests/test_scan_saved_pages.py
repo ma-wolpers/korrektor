@@ -167,7 +167,7 @@ def test_a_reset_abgabe_loses_its_own_bereiche_and_marks_and_only_those(exam_run
     exam_run.save(zuschnitt)
     exam_run.controller._deps.score_repository.save_score(exam=exam_run.exam, student_id="a", task_code="1A", points=2.0, max_points=4.0)
     remap = exam_run.plan(exam_run.reset())
-    assert remap.moved_students == ("a",)  # points stay with their task, the confirmation asks to check them
+    assert list(remap.moved_pages) == ["a"]  # points stay with their task, the confirmation asks to check them
     assert sorted(remap.dropped) == [
         "Anna: Einzelseiten-Bereich E auf Seite 2 (ersetzt)", "Anna: Symbol „✓“ auf Seite 1 (ersetzt)", "Anna: „ohne Bewertung“ auf Seite 2 (ersetzt)",
     ]

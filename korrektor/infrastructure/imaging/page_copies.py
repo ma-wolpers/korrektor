@@ -27,6 +27,7 @@ import numpy as np
 
 from korrektor.core.domain.scan_page_order import SlotAssignment
 from korrektor.infrastructure.imaging import tuning
+from korrektor.infrastructure.imaging.adjust_effort import COPY, UNLIKE
 from korrektor.infrastructure.imaging.components import find_components
 from korrektor.infrastructure.imaging.page_content import content_mask
 from korrektor.infrastructure.imaging.page_raster import fit_to_shape
@@ -36,28 +37,41 @@ from korrektor.infrastructure.imaging.registration import similarity
 from korrektor.infrastructure.imaging.scan_pages import Reference, ScannedPage
 
 
-def find_copies(pages: Sequence[ScannedPage], assignment: SlotAssignment) -> Generator[None, None, dict[int, int]]:
-    """``{second copy: page to keep}`` among the pages of one person; yields after every compared pair.
+Pair = tuple[ScannedPage, ScannedPage]
+
+
+def copy_pairs(pages: Sequence[ScannedPage], assignment: SlotAssignment) -> list[Pair]:
+    """``(page to keep, possible second copy)`` among the pages of one person.
 
     Compared are a "doppelt?" page with the page that is its Grundseite, and the pages
     without Grundseite (extra sheets) with each other. A page is kept if it has
     correction marks, otherwise the old one, otherwise the earlier one; of two pages
-    with marks, or two fixed ones, neither goes. Every page is kept or dropped for at
-    most one other: a sheet is in each scan once, a third similar page is something else.
+    with marks, or two fixed ones, neither goes.
     """
     by_number = {page.page: page for page in pages if not page.blank}
     loose = [page for number, page in by_number.items() if number not in assignment.slot_of and number not in assignment.rival_of]
-    pairs = [(by_number[page], by_number[assignment.holder_of(page)]) for page in assignment.rival_of]
-    pairs += list(combinations(loose, 2))
+    pairs = [(by_number[page], by_number[assignment.holder_of(page)]) for page in assignment.rival_of] + list(combinations(loose, 2))
+    ordered = [sorted(pair, key=lambda page: (not page.marked, page.new, page.page)) for pair in pairs]
+    return [(kept, other) for kept, other in ordered if not (other.marked or other.fixed)]
+
+
+def pair_cost(pair: Pair, assignment: SlotAssignment) -> float:
+    """What comparing the pair will roughly cost (`adjust_effort`): extra sheets are mostly dismissed at first sight."""
+    return COPY if {page.page for page in pair} & set(assignment.rival_of) else UNLIKE
+
+
+def find_copies(pairs: Sequence[Pair]) -> Generator[Pair, None, dict[int, int]]:
+    """``{second copy: page to keep}`` for the `copy_pairs` of one person; yields every pair once it is compared.
+
+    Every page is kept or dropped for at most one other: a sheet is in each scan
+    once, a third similar page is something else.
+    """
     certain = []
-    for one, other in pairs:
-        kept, dropped = sorted((one, other), key=lambda page: (not page.marked, page.new, page.page))
-        if dropped.marked or dropped.fixed:
-            continue
-        presence = same_sheet(kept, dropped)
-        yield
+    for kept, other in pairs:
+        presence = same_sheet(kept, other)
         if presence is not None:
-            certain.append((presence, dropped.page, kept.page))
+            certain.append((presence, other.page, kept.page))
+        yield kept, other
     copies: dict[int, int] = {}
     for _presence, dropped_page, kept_page in sorted(certain, key=lambda item: (-item[0], item[1])):
         if not {dropped_page, kept_page} & {*copies, *copies.values()}:

@@ -22,7 +22,7 @@ from statistics import median
 import numpy as np
 
 from korrektor.infrastructure.imaging import tuning
-from korrektor.infrastructure.imaging.analysis_progress import Progress
+from korrektor.infrastructure.imaging.adjust_effort import FINE_FIT, FIT, SHIFT
 from korrektor.infrastructure.imaging.print_scale import fit_scale
 from korrektor.infrastructure.imaging.scan_pages import Reference, ScannedPage, common_part, shift_to
 
@@ -63,40 +63,70 @@ class Lie:
         return round(whole, 4), (x, y)
 
 
+@dataclass(frozen=True)
+class _SlotWork:
+    """What is to do for one Grundseite: pages to lay down, fixed ones to measure, and whether the median of all is the target."""
+
+    raster: np.ndarray
+    members: list[ScannedPage]
+    moving: list[ScannedPage]
+    fixed: list[ScannedPage]
+    median: bool
+
+    def costs(self, with_template: bool) -> tuple[float, float]:
+        """``(per page for the median, per page laid down or measured)``, see `adjust_effort`."""
+        return SHIFT if self.median else 0, FIT if with_template else FINE_FIT if self.fixed else SHIFT
+
+
 def place_pages(
     pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int], references: Sequence[Reference], *, with_template: bool
-) -> Generator[Progress, None, dict[PageId, Placement]]:
-    """``(scale, offset)`` of every page that is a Grundseite and not fixed (module docstring); yields after every measured page."""
-    total = max(1, sum(not page.fixed for page in pages))
-    done = 0
+) -> Generator[float, None, dict[PageId, Placement]]:
+    """``(scale, offset)`` of every page that is a Grundseite and not fixed (module docstring); yields the share done after every page."""
+    works = _works(pages, slot_of, references, with_template)
+    total = placement_cost(pages, slot_of, references, with_template=with_template)
+    done = 0.0
     placements: dict[PageId, Placement] = {}
-    for slot, reference in enumerate(references):
-        members = [page for page in pages if slot_of.get((page.pdf, page.page)) == slot]
-        moving = [page for page in members if not page.fixed]
-        fixed = [page for page in members if page.fixed][: tuning.FIXED_PAGES_MEASURED]
-        if not moving:
-            continue
-        target = reference.raster
-        if not with_template and len(members) > 2:
-            target = yield from _median_target(members, target, Progress(done, total, "Ausrichten"))
-        lies = []
-        for page in fixed:
-            lies.append(Lie.of_fixed(page, fit_scale(target, page, search=with_template)))
+    for work in works:
+        first_cost, cost = work.costs(with_template)
+        target, lies = work.raster, []
+        if work.median:
+            first = []
+            for page in work.members:
+                first.append(shift_to(target, page))
+                done += first_cost
+                yield done / total
+            target = common_part(work.members, first, target.shape)
+        for page in (*work.fixed, *work.moving):
+            measured = fit_scale(target, page, search=with_template) if with_template or work.fixed else (1.0, shift_to(target, page))
+            if page.fixed:
+                lies.append(Lie.of_fixed(page, measured))
+            else:
+                placements[(page.pdf, page.page)] = Lie.usual(lies).carry(page, measured) if lies else measured
             page.drop_views(keep_chosen=False)
-            yield Progress(done, total, "Ausrichten")
-        for page in moving:
-            measured = fit_scale(target, page, search=with_template) if with_template or lies else (1.0, shift_to(target, page))
-            placements[(page.pdf, page.page)] = Lie.usual(lies).carry(page, measured) if lies else measured
-            page.drop_views(keep_chosen=False)
-            done += 1
-            yield Progress(done, total, "Ausrichten")
+            done += cost
+            yield done / total
     return placements
 
 
-def _median_target(members: Sequence[ScannedPage], target: np.ndarray, progress: Progress) -> Generator[Progress, None, np.ndarray]:
-    """What all pages of one Grundseite have in common, laid onto ``target``; repeats ``progress`` after every page."""
-    first = []
-    for page in members:
-        first.append(shift_to(target, page))
-        yield progress
-    return common_part(members, first, target.shape)
+def placement_cost(pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int], references: Sequence[Reference], *, with_template: bool) -> float:
+    """What `place_pages` will roughly take (`adjust_effort`)."""
+    total = 0.0
+    for work in _works(pages, slot_of, references, with_template):
+        first_cost, cost = work.costs(with_template)
+        total += len(work.members) * first_cost + (len(work.fixed) + len(work.moving)) * cost
+    return total
+
+
+def _works(pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int], references: Sequence[Reference], with_template: bool) -> list[_SlotWork]:
+    """The Grundseiten with at least one page to lay down."""
+    works = (_work_for(pages, slot_of, slot, reference, with_template) for slot, reference in enumerate(references))
+    return [work for work in works if work.moving]
+
+
+def _work_for(pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int], slot: int, reference: Reference, with_template: bool) -> _SlotWork:
+    """The pages of Grundseite ``slot``, sorted by what is to do with them."""
+    members = [page for page in pages if slot_of.get((page.pdf, page.page)) == slot]
+    return _SlotWork(
+        reference.raster, members, moving=[page for page in members if not page.fixed],
+        fixed=[page for page in members if page.fixed][: tuning.FIXED_PAGES_MEASURED], median=not with_template and len(members) > 2,
+    )

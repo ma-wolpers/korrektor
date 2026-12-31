@@ -94,7 +94,7 @@ def test_a_page_missing_for_everyone_takes_shared_bereiche_and_marks_along():
             missing_pages=tuple(place for place, page in enumerate(order, start=1) if isinstance(page, MissingPage)),
         )
     result = remap_exam(exam, plans)
-    assert (result.dropped, result.moved_students) == ((), ())
+    assert (result.dropped, result.moved_pages) == ((), {})
     assert result.exam.regions[0].page_number == 3
     assert [(mark.page_number, mark.region_id, mark.x, mark.y) for mark in result.exam.pdf_annotations] == [(3, "r", 50.0, 60.0)] * 2
     assert [(student.missing_pages, student.added_pages) for student in result.exam.students] == [((), (2,)), ((2,), ())]

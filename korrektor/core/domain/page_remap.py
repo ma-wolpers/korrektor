@@ -31,7 +31,7 @@ the right Bereich. Their boxes are never turned.
 Not page-bound per student and unchanged: comments, scores, categories, the
 grading snapshot. So points already entered stay with their *task* even if
 another page now lies under it (the confirmation says so, see
-`RemapResult.moved_students`).
+`RemapResult.moved_pages`).
 
 `remap_exam` raises `ValueError` (naming region, page and person) if the edits
 would leave a Superseiten-Bereich on a page that is no place of some person
@@ -41,10 +41,10 @@ or that nobody has any more (rule A4), or delete its page for everyone.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from korrektor.core.domain.mark_bounds import point_in_box
-from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox
+from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam
 from korrektor.core.domain.page_geometry import PageTransform, quarter_turns
 from korrektor.core.domain.submission_roster import standard_page_count_for
 from korrektor.core.domain.task_regions import (
@@ -87,6 +87,23 @@ class PdfPagePlan:
 
 
 @dataclass(frozen=True)
+class MovedPage:
+    """A page that lay under the Bereich of ``task_codes`` at ``place``, where another page lies now, or none.
+
+    ``now``: its place afterwards, ``None`` if it was replaced.
+    """
+
+    place: int
+    now: int | None
+    task_codes: tuple[str, ...]
+
+    def text(self) -> str:
+        """For the user: which page goes where, and whose points depended on it."""
+        goes = "wird ersetzt" if self.now is None else f"wird Seite {self.now}"
+        return f"Seite {self.place} {goes} (Aufgabe {', '.join(self.task_codes)})"
+
+
+@dataclass(frozen=True)
 class RemapResult:
     """The re-mapped exam copy and what the user should know before confirming.
 
@@ -94,13 +111,13 @@ class RemapResult:
         exam: The re-mapped copy.
         dropped: German description of everything that is lost.
         followed: German description of shared Bereiche that moved with their page.
-        moved_students: ``student_id`` of persons whose pages now lie under other Bereiche.
+        moved_pages: Per ``student_id`` the pages that no longer lie under the Superseiten-Bereich they lay under.
     """
 
     exam: ExamProject
     dropped: tuple[str, ...]
     followed: tuple[str, ...] = ()
-    moved_students: tuple[str, ...] = ()
+    moved_pages: Mapping[str, tuple[MovedPage, ...]] = field(default_factory=dict)
 
 
 def remap_exam(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> RemapResult:
@@ -125,7 +142,7 @@ def remap_exam(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> RemapResu
         annotations.append(replace(annotation, page_number=new_page, x=x, y=y, rotation_deg=rotation))
     result.pdf_annotations = annotations
 
-    followed, moved_students = _move_shared(exam, result, plans, dropped)
+    followed, moved_pages = _move_shared(exam, result, plans, dropped)
     result.regions = [region for region in (_moved_single_region(region, plans, names, dropped) for region in result.regions) if region is not None]
     for code in prune_orphan_tasks(result):
         dropped.append(f"Aufgabe {code} (hatte nur Bereiche auf Seiten, die entfallen)")
@@ -158,7 +175,7 @@ def remap_exam(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> RemapResu
             + "\n".join(f"• {problem}" for problem in introduced)
             + "\nBitte fehlende Seiten als „Fehlende Seite“ eintragen, diese Seiten nicht löschen oder den Bereich im Zuschnitt vorher verschieben."
         )
-    return RemapResult(exam=result, dropped=tuple(dropped), followed=followed, moved_students=moved_students)
+    return RemapResult(exam=result, dropped=tuple(dropped), followed=followed, moved_pages=moved_pages)
 
 
 def shared_page_moves(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> dict[int, int | None]:
@@ -176,12 +193,10 @@ def shared_page_moves(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> di
 
 def _move_shared(
     exam: ExamProject, result: ExamProject, plans: Mapping[str, PdfPagePlan], dropped: list[str]
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
+) -> tuple[tuple[str, ...], dict[str, tuple[MovedPage, ...]]]:
     """Let Superseiten-Bereiche and the name field of ``result`` follow their page (`shared_page_moves`).
 
-    Returns ``(followed, moved_students)`` as in `RemapResult`; a person counts
-    as moved if one of their pages does not go where the Bereiche of its old place go,
-    or if another page lies there now.
+    Returns ``(followed, moved_pages)`` as in `RemapResult`.
     """
     moves = shared_page_moves(exam, plans)
     followed = []
@@ -204,13 +219,31 @@ def _move_shared(
         else:
             followed.append(f"Namensfeld: Seite {result.name_region_page} → Seite {new_page}")
             result.name_region_page = new_page
-    moved = [
-        student.student_id
+    return tuple(followed), {
+        student.student_id: moved
         for student in exam.students
-        if (plan := plans.get(student.pdf_filename))
-        and any(plan.is_replaced(old) or (new is not None and new != moves.get(old, old)) for old, new in plan.mapping.items())
-    ]
-    return tuple(followed), tuple(moved)
+        if (plan := plans.get(student.pdf_filename)) and (moved := _moved_pages(exam, student, plan, moves))
+    }
+
+
+def _moved_pages(exam: ExamProject, student: StudentExam, plan: PdfPagePlan, moves: Mapping[int, int | None]) -> tuple[MovedPage, ...]:
+    """Pages of ``student`` that lay under a Superseiten-Bereich and are replaced there by another page, or leave it.
+
+    Only these can make points wrong that were entered already. A page that fills a gap
+    does not count: nothing lay under that Bereich before, so nobody corrected there. Nor does
+    a page that is deleted without another one in its place.
+    """
+    codes: dict[int, list[str]] = {}
+    for region in superseiten_regions(exam):
+        if student.has_page(region.page_number):
+            codes.setdefault(region.page_number, []).extend(region.task_codes)
+    taken = {new for new in plan.mapping.values() if new is not None} | plan.added_places
+    result = []
+    for place, task_codes in sorted(codes.items()):
+        now, there = plan.mapping.get(place), moves.get(place, place)
+        if now != there and (now is not None or there in taken):
+            result.append(MovedPage(place, now, tuple(dict.fromkeys(task_codes))))
+    return tuple(result)
 
 
 def _moved_single_region(

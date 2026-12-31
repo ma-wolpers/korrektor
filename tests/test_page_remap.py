@@ -1,10 +1,13 @@
 """Scan-Werkstatt re-mapping of page-bound exam data - one test per inventory row (see `page_remap`)."""
 
+from dataclasses import replace
+
 import pytest
 
+from korrektor.adapters.gui.scan_workshop_texts import moved_score_lines
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition, UnscoredPage
 from korrektor.core.domain.page_geometry import PageTransform
-from korrektor.core.domain.page_remap import PdfPagePlan, remap_exam
+from korrektor.core.domain.page_remap import MovedPage, PdfPagePlan, remap_exam
 
 _A4 = (595.0, 842.0)
 
@@ -144,7 +147,22 @@ def test_entering_a_gap_moves_the_later_pages_of_that_person_only():
     anna = result.exam.students[0]
     assert (anna.pdf_page_count, anna.missing_pages, anna.pages()) == (2, (2,), [1, 3])
     assert [region.page_number for region in result.exam.regions] == [1, 2, 3]  # Bereich C may stay: page 3 exists for everyone now
-    assert result.moved_students == ("a",) and result.followed == () and result.dropped == ()
+    assert result.moved_pages == {"a": (MovedPage(2, 3, ("2A", "2B")),)} and result.followed == () and result.dropped == ()
+
+
+def test_a_page_that_fills_a_gap_is_no_reason_to_check_points():
+    """User report 2027-01-01: Anna's missing page 2 came with a Nachscan (place 4) and goes into its gap; her corrected pages stay."""
+    exam = _shared_exam()
+    exam.students[0] = replace(exam.students[0], pdf_page_count=3, missing_pages=(2,), added_pages=(4,))
+    exam.pdf_annotations = []
+    assert remap_exam(exam, {"a.pdf": _plan_for({1: 1, 3: 3, 4: 2})}).moved_pages == {}
+
+
+def test_only_moved_pages_with_points_are_named():
+    students = _exam().students
+    moved = {"a": (MovedPage(2, 3, ("2A", "2B")), MovedPage(3, None, ("3A",))), "b": (MovedPage(2, 3, ("2A",)),)}
+    assert moved_score_lines(students, moved, {"a": {"2b": 1.0}, "b": {"1A": 2.0}}) == ["Anna: Seite 2 wird Seite 3 (Aufgabe 2A, 2B)"]
+    assert moved_score_lines(students, moved, {"a": {"3A": 0.0}}) == ["Anna: Seite 3 wird ersetzt (Aufgabe 3A)"]
 
 
 def test_a_mark_on_a_moved_page_gets_the_bereich_around_it_there():
@@ -178,7 +196,7 @@ def test_shared_bereiche_and_the_name_field_follow_a_page_that_moves_for_everyon
     assert {region.region_id: region.page_number for region in result.exam.regions} == {"r1": 1, "r2": 3, "r3": 2}
     assert result.exam.name_region_page == 2
     assert result.followed == ("Bereich B: Seite 2 → Seite 3", "Bereich C: Seite 3 → Seite 2", "Namensfeld: Seite 3 → Seite 2")
-    assert result.moved_students == ()  # everything still lies under its own Bereich
+    assert result.moved_pages == {}  # everything still lies under its own Bereich
 
 
 def test_a_page_with_a_shared_bereich_cannot_be_deleted_for_everyone():

@@ -1,5 +1,7 @@
 """Auto-Justierung of the Scan-Werkstatt: suggest order, rotation, shift and deletion for every page.
 
+The percentage follows the time the steps really take (`adjust_effort.py`).
+
 `run_auto_adjust` is a generator so the GUI can run it in small steps in
 the Tk loop (PyMuPDF must stay on the UI thread): every ``next()`` does
 about one page of work and yields a `Progress`; the `AutoResult` comes as
@@ -29,7 +31,7 @@ treat them as two scans, so a page may be there twice. With ``only_new`` the old
 from __future__ import annotations
 
 from collections.abc import Generator, Mapping, Sequence
-from dataclasses import KW_ONLY, dataclass, field
+from dataclasses import KW_ONLY, dataclass, field, replace
 from pathlib import Path
 
 from korrektor.core.domain.page_geometry import normalize_rotation
@@ -51,10 +53,11 @@ from korrektor.core.domain.scan_page_order import (
     unsure_neighbours,
 )
 from korrektor.infrastructure.imaging import tuning
-from korrektor.infrastructure.imaging.analysis_progress import Progress
+from korrektor.infrastructure.imaging.adjust_effort import DIRECTION, READ, Effort
+from korrektor.infrastructure.imaging.analysis_progress import Progress, WorkMeter
 from korrektor.infrastructure.imaging.grundseiten_discovery import discover_references
 from korrektor.infrastructure.imaging.ink_guard import keep_ink
-from korrektor.infrastructure.imaging.page_copies import find_copies
+from korrektor.infrastructure.imaging.page_copies import Pair, copy_pairs, find_copies, pair_cost
 from korrektor.infrastructure.imaging.print_check import confirm_print, print_pattern
 from korrektor.infrastructure.imaging.scan_pages import (
     Reference,
@@ -66,7 +69,7 @@ from korrektor.infrastructure.imaging.scan_pages import (
     read_page,
     turn_by_writing,
 )
-from korrektor.infrastructure.imaging.scan_placement import PageId, Placement, place_pages
+from korrektor.infrastructure.imaging.scan_placement import PageId, Placement, place_pages, placement_cost
 from korrektor.infrastructure.imaging.template_alignment import template_pages
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 from korrektor.infrastructure.pdf.pdf_io import open_pdf
@@ -175,17 +178,23 @@ def _fix_upside_down_slots(pages: Sequence[ScannedPage], slot_of: dict[tuple[str
                 flip(page)
 
 
-def _turn_loose_pages(pages: Sequence[ScannedPage], slot_of: dict[tuple[str, int], int], progress: Progress) -> Generator[Progress, None, None]:
-    """Turn the pages that show no Grundseite and are written upside down; ``progress`` is repeated after every page.
+def _turn_loose_pages(pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int]) -> Generator[float, None, None]:
+    """Turn the pages that show no Grundseite and are written upside down; yields the share done after every page.
 
-    No print tells their direction (it does on a "doppelt?" page, which is in ``slot_of`` too), so whatever `match_page` tried is dropped first.
+    No print tells their direction (it does on a "doppelt?" page, which is in ``slot_of`` too),
+    so whatever `match_page` tried is dropped first.
     """
-    for page in pages:
-        if not page.blank and not page.fixed and (page.pdf, page.page) not in slot_of:
-            page.quarter = 0.0
-            turn_by_writing([page])
-            page.drop_views(keep_chosen=False)
-            yield progress
+    loose = _loose_pages(pages, slot_of)
+    for done, page in enumerate(loose, start=1):
+        page.quarter = 0.0
+        turn_by_writing([page])
+        page.drop_views(keep_chosen=False)
+        yield done / len(loose)
+
+
+def _loose_pages(pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int]) -> list[ScannedPage]:
+    """Written pages that show no Grundseite and may be turned."""
+    return [page for page in pages if not page.blank and not page.fixed and (page.pdf, page.page) not in slot_of]
 
 
 def _edit(page: ScannedPage, rotation: float, offset: tuple[float, float] = (0.0, 0.0), scale: float = 1.0) -> PageEdit:
@@ -199,8 +208,8 @@ def _edit(page: ScannedPage, rotation: float, offset: tuple[float, float] = (0.0
     return PageEdit(rotation_deg=round(rotation, 2), offset_x_pt=round(x, 2), offset_y_pt=round(y, 2), scale=scale)
 
 
-def _read_pages(sources: Sequence[ScanSource], units: int, only_new: bool) -> Generator[Progress, None, dict[str, list[ScannedPage]]]:
-    """Step 1: rasterize and measure every page; ``units`` = work steps per page of the whole run (for the progress)."""
+def _read_pages(sources: Sequence[ScanSource], only_new: bool) -> Generator[float, None, dict[str, list[ScannedPage]]]:
+    """Step 1: rasterize and measure every page; yields the share done after every page."""
     documents = {source.pdf: open_pdf(source.path) for source in sources}
     try:
         total = sum(document.page_count for document in documents.values())
@@ -214,22 +223,24 @@ def _read_pages(sources: Sequence[ScanSource], units: int, only_new: bool) -> Ge
                 page.skew = 0.0 if page.fixed else page.skew
                 pages[source.pdf].append(page)
                 done += 1
-                yield Progress(done, total * units, "Seiten lesen")
+                yield done / total
         return pages
     finally:
         for document in documents.values():
             close_quietly(document)
 
 
-def _discover(pages: dict[str, list[ScannedPage]], done: int, whole: int) -> Generator[Progress, None, list[Reference]]:
-    """Step 2 without template: `discover_references`, its page count translated to `Progress`."""
-    search = discover_references(pages)
-    while True:
-        try:
-            settled = next(search)
-        except StopIteration as stop:
-            return stop.value
-        yield Progress(done + settled, whole, "Grundseiten suchen")
+def _match_pages(pages: Sequence[ScannedPage], references: Sequence[Reference], with_template: bool) -> Generator[float, None, None]:
+    """Step 3: compare every page with every Grundseite, with a template also look for its print; yields the share done."""
+    patterns = [print_pattern(reference) for reference in references] if with_template else []
+    for done, page in enumerate(pages, start=1):
+        if not page.blank and references:
+            match_page(page, references)
+            if patterns:
+                confirm_print(page, patterns)
+            page.drop_views(keep_chosen=True)
+            page.drop_signatures()
+        yield done / len(pages)
 
 
 def run_auto_adjust(
@@ -240,44 +251,52 @@ def run_auto_adjust(
     ``only_new``: the old pages (`ScanSource.new_pages`) are compared, but stay
     as they are - no turn, shift or deletion, their order kept.
     """
-    units = 3 if template is not None else 4
-    pages = yield from _read_pages(sources, units, only_new)
+    with_template = template is not None
+    meter = WorkMeter()
+    pages_known = sum(len(source.order) for source in sources) or len(sources)
+    guess = Effort(
+        pages=pages_known, new=sum(len(source.new_pages) for source in sources), with_template=with_template, only_new=only_new,
+        slots=max((max(len(source.new_pages), len(source.order) - len(source.new_pages)) for source in sources), default=1) or 1,
+    )
+    meter.begin("Seiten lesen", guess.pages * READ, guess.discover + guess.match + guess.copies + guess.place + guess.finish)
+    pages = yield from meter.follow(_read_pages(sources, only_new))
     every_page = [page for scanned in pages.values() for page in scanned]
-    total, whole = len(every_page), len(every_page) * units
-    if template is not None:
+    guess = replace(guess, pages=len(every_page))
+    if with_template:
         references = _template_references(template)
     else:
-        references = yield from _discover(pages, total, whole)
-    patterns = [print_pattern(reference) for reference in references] if template is not None else []
-    done = total * (units - 2)
-    for page in every_page:
-        if not page.blank and references:
-            match_page(page, references)
-            if patterns:
-                confirm_print(page, patterns)
-            page.drop_views(keep_chosen=True)
-            page.drop_signatures()
-        done += 1
-        yield Progress(done, whole, "Grundseiten erkennen")
+        meter.begin("Grundseiten suchen", guess.discover, guess.match + guess.copies + guess.place + guess.finish)
+        references = yield from meter.follow(discover_references(pages))
+    guess = replace(guess, slots=len(references))
+    meter.begin("Grundseiten erkennen", guess.match, guess.copies + guess.place + guess.finish)
+    yield from meter.follow(_match_pages(every_page, references, with_template))
 
-    assignments, order_votes = _assign(pages, _thresholds(template is not None))
+    assignments, order_votes = _assign(pages, _thresholds(with_template))
     shown = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.shown_slots().items()}
-    if template is None:
+    if not with_template:
         _fix_upside_down_slots(every_page, shown, references)
-    yield from _turn_loose_pages(every_page, shown, Progress(done, whole, "Handschrift prüfen"))
-    yield from _drop_second_copies(pages, assignments, Progress(done, whole, "Dopplungen prüfen"))
-    slot_of = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.slot_of.items()}
-    slot_order = consensus_slot_order(order_votes, len(references), template_order=template is not None)
+    pairs = {pdf: copy_pairs(scanned, assignments[pdf]) for pdf, scanned in pages.items()}
+    copy_cost = sum(pair_cost(pair, assignments[pdf]) for pdf, found in pairs.items() for pair in found)
+    slot_of = _slots(assignments)
+    place_cost = placement_cost(every_page, slot_of, references, with_template=with_template)
+    meter.begin("Handschrift prüfen", len(_loose_pages(every_page, shown)) * DIRECTION, copy_cost + place_cost + guess.finish)
+    yield from meter.follow(_turn_loose_pages(every_page, shown))
+    meter.begin("Dopplungen prüfen", copy_cost, place_cost + guess.finish)
+    yield from meter.follow(_drop_second_copies(pairs, assignments, copy_cost))
+    slot_of = _slots(assignments)
+    slot_order = consensus_slot_order(order_votes, len(references), template_order=with_template)
     number_of = {slot: place for place, slot in enumerate(slot_order, start=1)}
-    result = AutoResult(slot_count=len(references), used_template=template is not None, only_new=only_new)
+    result = AutoResult(slot_count=len(references), used_template=with_template, only_new=only_new)
     if only_new:
         result.fixed_count = sum(page.fixed for page in every_page)
         result.placed_count = sum(page.new and (page.pdf, page.page) in slot_of for page in every_page)
-    if template is None:
+    if not with_template:
         result.unsure_neighbours = [(number_of[first], number_of[second]) for first, second in unsure_neighbours(order_votes, slot_order)]
-    placements = yield from _place(every_page, slot_of, references, template is not None, done, whole)
+    meter.begin("Ausrichten", place_cost, guess.finish)
+    placements = yield from meter.follow(place_pages(every_page, slot_of, references, with_template=with_template))
     result.scales = [scale for scale, _offset in placements.values() if scale != 1.0]
-    for source in sources:
+    meter.begin("Ränder prüfen", guess.finish, 0)
+    for done, source in enumerate(sources, start=1):
         scanned = pages[source.pdf]
         findings = [
             PageFinding(p.page, p.blank, (p.pdf, p.page) not in slot_of and empty_grid(p), p.scores, turned_by_writing=p.turned_by_writing)
@@ -289,22 +308,30 @@ def run_auto_adjust(
         else:
             plan = plan_page_order(findings, assignments[source.pdf], slot_order)
         result.plans[source.pdf] = _auto_plan(scanned, plan, placements, number_of)
+        yield meter.at(done / len(sources))
     return result
 
 
+def _slots(assignments: Mapping[str, SlotAssignment]) -> dict[PageId, int]:
+    """Which Grundseite every page of every person is."""
+    return {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.slot_of.items()}
+
+
 def _drop_second_copies(
-    pages: Mapping[str, Sequence[ScannedPage]], assignments: Mapping[str, SlotAssignment], progress: Progress
-) -> Generator[Progress, None, None]:
-    """Find the certain second copies of every person and enter them (`find_copies`, `drop_copies`); ``progress`` is repeated."""
-    for pdf, scanned in pages.items():
-        search = find_copies(scanned, assignments[pdf])
+    pairs: Mapping[str, Sequence[Pair]], assignments: Mapping[str, SlotAssignment], total_cost: float
+) -> Generator[float, None, None]:
+    """Find the certain second copies among the ``pairs`` of every person and enter them (`find_copies`, `drop_copies`); yields the share done."""
+    done = 0.0
+    for pdf, found in pairs.items():
+        search = find_copies(found)
         while True:
             try:
-                next(search)
+                compared = next(search)
             except StopIteration as stop:
                 drop_copies(assignments[pdf], stop.value)
                 break
-            yield progress
+            done += pair_cost(compared, assignments[pdf])
+            yield done / total_cost
 
 
 def _assign(pages: Mapping[str, Sequence[ScannedPage]], limits: MatchThresholds) -> tuple[dict[str, SlotAssignment], list[dict[int, int]]]:
@@ -317,19 +344,6 @@ def _assign(pages: Mapping[str, Sequence[ScannedPage]], limits: MatchThresholds)
         assignments[pdf] = assign_scans(scans)
         order_votes += [dict(scan.slot_of) for scan in scans if scan.slot_of]
     return assignments, order_votes
-
-
-def _place(
-    pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int], references: Sequence[Reference], with_template: bool, done: int, whole: int
-) -> Generator[Progress, None, dict[PageId, Placement]]:
-    """Step 5: `place_pages`, its progress translated to the last part of the whole run."""
-    placing = place_pages(pages, slot_of, references, with_template=with_template)
-    while True:
-        try:
-            part = next(placing)
-        except StopIteration as stop:
-            return stop.value
-        yield Progress(done + (whole - done) * part.done // part.total, whole, part.phase)
 
 
 def _auto_plan(

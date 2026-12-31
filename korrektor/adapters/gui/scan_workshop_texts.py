@@ -8,9 +8,11 @@ tooltips). So the line always shows the keys that are really bound.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from korrektor.adapters.gui.ui_intents import UiIntent
+from korrektor.core.domain.models import StudentExam
+from korrektor.core.domain.page_remap import MovedPage
 from korrektor.core.domain.scan_page_order import NOTE_BLANK, MissingPage
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 from bw_gui.contracts.key_spec import KeySpec
@@ -148,6 +150,19 @@ def slot_assigned_text(number: int | None, displaced_page: MissingPage | str | N
     if isinstance(displaced_page, MissingPage):
         return f"{text} und füllt dort die Lücke"
     return text if displaced_page is None else f"{text}; die bisherige (Original {displaced_page}) gehört zu keiner mehr"
+
+
+def moved_score_lines(
+    students: Sequence[StudentExam], moved: Mapping[str, tuple[MovedPage, ...]], scores: Mapping[str, Mapping[str, float]]
+) -> list[str]:
+    """``"Anna: Seite 2 wird Seite 3 (Aufgabe 2A)"`` for every moved page whose tasks already have points of that person."""
+    lines = []
+    for student in students:
+        scored = {code.upper() for code in scores.get(student.student_id, {})}
+        pages = [page.text() for page in moved.get(student.student_id, ()) if scored & set(page.task_codes)]
+        if pages:
+            lines.append(f"{student.display_name}: {', '.join(pages)}")
+    return lines
 
 
 def _common(values: list, fmt) -> str:

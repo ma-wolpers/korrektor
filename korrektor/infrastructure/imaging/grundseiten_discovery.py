@@ -14,7 +14,7 @@ extra sheet and stays "keine Grundseite"; a template PDF solves that.
 
 from __future__ import annotations
 
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 
 from korrektor.infrastructure.imaging import tuning
 from korrektor.infrastructure.imaging.page_content import is_blank, is_empty_grid
@@ -32,8 +32,10 @@ from korrektor.infrastructure.imaging.scan_pages import (
 )
 
 
-def discover_references(pages: Mapping[str, Sequence[ScannedPage]]) -> Generator[int, None, list[Reference]]:
-    """Find the Grundseiten of ``pages`` (per person); yields after about one page of work how many pages are settled.
+def discover_references(pages: Mapping[str, Sequence[ScannedPage]]) -> Generator[float, None, list[Reference]]:
+    """Find the Grundseiten of ``pages`` (per person); yields after about one page of work the share done (0..1).
+
+    The share counts settled pages; while a seed is compared, it moves on towards one page of every scan.
 
     The pages are tried as seeds one after the other, those of the person with
     the most pages first, old scans before new ones. A found Grundseite settles the page of each scan
@@ -57,17 +59,23 @@ def discover_references(pages: Mapping[str, Sequence[ScannedPage]]) -> Generator
     references: list[Reference] = []
     while unsettled:
         seed = unsettled.pop(0)
-        yield count - len(unsettled)
+        settled_pages, awaited = count - len(unsettled), min(len(scans), len(unsettled))
+
+        def share(part: float) -> float:
+            """Share done when ``part`` (0..1) of the work for this seed is."""
+            return (settled_pages + part * awaited) / count
+
+        yield share(0.0)
         if empty_grid(seed):
             continue
         seed.quarter = quarter_candidates(seed, landscape)[0]
         own = Reference(fit_to_shape(oriented_raster(seed, seed.quarter), shape), landscape)
-        found = own if alone else (yield from _shared_print(seed, own, unsettled, count))
+        found = own if alone else (yield from _shared_print(seed, own, unsettled, share))
         if found is None:
             continue
         references.append(found)
         settled: dict[tuple[str, bool], ScannedPage] = {}
-        for page in unsettled:
+        for index, page in enumerate(unsettled, start=1):
             if page.scan != seed.scan:
                 match_page(page, references)
                 page.drop_views(keep_chosen=False)
@@ -75,12 +83,14 @@ def discover_references(pages: Mapping[str, Sequence[ScannedPage]]) -> Generator
                 needed = tuning.MATCH_SAME_PAGE_SCORE if rival is None else rival.latest_score()
                 if page.latest_score() >= needed:
                     settled[page.scan] = page
-            yield count - len(unsettled)
+            yield share(0.5 + 0.5 * index / len(unsettled))
         unsettled = [page for page in unsettled if settled.get(page.scan) is not page]
     return references
 
 
-def _shared_print(seed: ScannedPage, own: Reference, others: Sequence[ScannedPage], count: int) -> Generator[int, None, Reference | None]:
+def _shared_print(
+    seed: ScannedPage, own: Reference, others: Sequence[ScannedPage], share: Callable[[float], float]
+) -> Generator[float, None, Reference | None]:
     """The print ``seed`` (as ``own``) shares with the same page of other persons, or ``None`` if nobody else has it.
 
     A second scan of the seed's own person proves nothing: it has the same handwriting.
@@ -90,13 +100,13 @@ def _shared_print(seed: ScannedPage, own: Reference, others: Sequence[ScannedPag
     nothing but their paper in common.
     """
     same: list[tuple[float, ScannedPage]] = []
-    for page in others:
+    for index, page in enumerate(others, start=1):
         if page.pdf != seed.pdf:
             score, page.quarter = resemblance(page, own)
             page.drop_views(keep_chosen=False)
             if score >= tuning.MATCH_SAME_PAGE_SCORE:
                 same.append((score, page))
-        yield count - len(others)
+        yield share(0.5 * index / len(others))
     if not same:
         return None
     best = sorted(same, key=lambda item: -item[0])[: tuning.COMMON_PART_PAGES - 1]
@@ -104,7 +114,7 @@ def _shared_print(seed: ScannedPage, own: Reference, others: Sequence[ScannedPag
     for _, page in best:
         sample.append(page)
         offsets.append(shift_to(own.raster, page))
-        yield count - len(others)
+        yield share(0.5)
     print_only = common_part(sample, offsets, own.raster.shape)
     for page in sample:
         page.drop_views(keep_chosen=False)

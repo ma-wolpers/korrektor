@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Scan-Werkstatt: Die Prozentanzeige der Auto-Justierung läuft gleichmäßig.** Sie blieb bei der Suche nach Dopplungen minutenlang stehen und sprang danach ans Ende. Jetzt richtet sie sich danach, wie lange die Schritte wirklich dauern, und nennt auch „Dopplungen prüfen“ und „Ränder prüfen“.
+- **Scan-Werkstatt: Keine falsche Warnung mehr beim Nachladen fehlender Seiten.** „Bei diesen Personen liegen Seiten danach unter anderen Bereichen“ kam auch, wenn eine neue Seite nur eine Lücke füllte. Die Warnung kommt jetzt nur noch, wenn unter einem Bereich mit eingetragenen Punkten danach eine andere Seite liegt als vorher. Sie nennt Seite und Aufgabe, zum Beispiel „Anna: Seite 2 wird Seite 3 (Aufgabe 2A)“.
 - **Scan-Werkstatt: Einen vollständigen Scan in eine teilkorrigierte Klausur nachladen.** Fehlten im ersten Scan Seiten, teilst du den neuen Gesamtscan mit „Klausur → Sammel-PDF in diese Klausur aufteilen…“ auf dieselben Namen auf. Was du schon korrigiert hast, bleibt.
   - **Neue Seiten sind sofort zu erkennen:** hellblau in der Seitenliste mit „● neu“, vorgemerkte Dopplungen rötlich. Auf der Seite selbst steht oben links „● neu“ oder „alt“. Die Superseite zählt „3 neu“.
   - **Schalter „Nur neue Seiten“ neben „Auto-Justierung…“**, von Anfang an ein und nur da, wenn es neue Seiten gibt. Alte Seiten werden dann weder gedreht noch verschoben, umsortiert oder gelöscht. Die neuen füllen die Lücken und liegen genau dort, wo die alten liegen. Fehlt jemandem noch eine Seite, kommt an die Stelle eine Lücke.
