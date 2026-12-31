@@ -15,7 +15,7 @@ from korrektor.infrastructure.imaging.ink_guard import ink_box, keep_ink
 from korrektor.infrastructure.imaging.page_raster import fit_to_shape, rasterize_page
 from korrektor.infrastructure.imaging.print_scale import fit_scale
 from korrektor.infrastructure.imaging.registration import align_shift
-from korrektor.infrastructure.imaging.scan_auto_adjust import run_auto_adjust
+from korrektor.infrastructure.imaging.scan_auto_adjust import ScanSource, run_auto_adjust
 from korrektor.infrastructure.imaging.scan_pages import SCALE, ScannedPage, oriented_raster, read_page
 from korrektor.infrastructure.pdf.page_editing import PageEdit, edit_transform
 from tests.scan_fixtures import A4, MM, grid_image, image_pdf, render_gray, scan_image, shrunk_print, template_pdf, write_lines
@@ -126,7 +126,7 @@ def test_a_page_held_back_is_named_and_keeps_its_ink(tmp_path):
         images = [scan_image(write_lines(render_gray(template, number), number, lines=8, top=0.5), shift_mm=(0, 12)) for number in (1, 2)]
     images[0] = _marked((300, 14, 420, 30), base=images[0])
     path = image_pdf(tmp_path / "a.pdf", images)
-    generator = run_auto_adjust([("a.pdf", path)], template=tmp_path / "t.pdf")
+    generator = run_auto_adjust([ScanSource("a.pdf", path)], template=tmp_path / "t.pdf")
     try:
         while True:
             next(generator)

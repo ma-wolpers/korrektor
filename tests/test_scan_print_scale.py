@@ -8,7 +8,7 @@ import pytest
 from korrektor.adapters.gui.main_window_scan_workshop_auto import scan_auto_summary
 from korrektor.adapters.gui.scan_workshop_texts import page_row, scale_text
 from korrektor.core.domain.page_geometry import PageTransform
-from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, run_auto_adjust
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, ScanSource, run_auto_adjust
 from korrektor.infrastructure.pdf.page_editing import PageEdit, edit_transform
 from tests.scan_fixtures import MM, image_pdf, render_gray, scan_image, scribble, shrunk_print, template_pdf
 
@@ -56,7 +56,7 @@ def scans(tmp_path_factory) -> tuple[Path, dict[str, Path]]:
 
 
 def _run(paths: dict[str, Path], template: Path | None) -> AutoResult:
-    generator = run_auto_adjust(list(paths.items()), template=template)
+    generator = run_auto_adjust([ScanSource(*item) for item in paths.items()], template=template)
     try:
         while True:
             next(generator)

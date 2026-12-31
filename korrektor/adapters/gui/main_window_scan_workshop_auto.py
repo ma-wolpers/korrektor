@@ -16,7 +16,7 @@ from korrektor.adapters.gui.dialog_services import choicedialog, filedialog, mes
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.gui.sliced_run import SlicedRun
 from korrektor.infrastructure.imaging.analysis_progress import Progress
-from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, run_auto_adjust
+from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, ScanSource, run_auto_adjust
 from korrektor.infrastructure.repositories.template_copies import stored_template
 from bw_gui.dialogs import ChoiceOption
 
@@ -80,7 +80,7 @@ class MainWindowScanWorkshopAutoMixin:
         folder = Path(self._current_exam.folder_path)
         self._scan_auto_run = SlicedRun(
             self._scan_view.canvas,
-            run_auto_adjust([(pdf, folder / pdf) for pdf in persons], template=template),
+            run_auto_adjust([ScanSource(pdf, folder / pdf) for pdf in persons], template=template),
             on_progress=self._show_scan_auto_progress,
             on_done=self._finish_scan_auto_adjust,
             on_failed=self._scan_auto_failed,

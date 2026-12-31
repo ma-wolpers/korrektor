@@ -38,18 +38,31 @@ from korrektor.infrastructure.imaging.scan_pages import SCALE, ScannedPage
 from korrektor.infrastructure.pdf.page_editing import PageEdit, edit_transform
 
 
-def fit_scale(reference: np.ndarray, scanned: ScannedPage) -> tuple[float, tuple[float, float]]:
+def fit_scale(reference: np.ndarray, scanned: ScannedPage, *, search: bool = True) -> tuple[float, tuple[float, float]]:
     """Scale and offset (points) that lay the upright page onto ``reference``, a page of the printed exam it came from.
 
     Args:
         reference: Analysis raster of the printed exam's page (`scan_pages.SCALE`).
         scanned: The page, deskewed and with its quarter turn decided.
+        search: ``False`` skips step 1: enough when both are scans of the same print, whose
+            sizes differ only by what two scanners make of a sheet (about 1 %).
 
     Returns:
         ``(scale, offset)``: the `PageEdit.scale` (enlarges a shrunk print back;
         1.0 when the change would be below `tuning.MIN_SCALE_CHANGE`, the page then
         stays a 1:1 copy) and the offset at that scale, as `scan_pages.shift_to` gives it.
     """
+    scale = 1.0 / _printed_scale(reference, scanned) if search else 1.0
+    for _round in range(tuning.PRINT_SCALE_TILE_ROUNDS):
+        residual = residual_scale(reference, scanned, scale)
+        scale *= 1.0 if residual is None else 1.0 / (1.0 + residual)
+    if abs(scale - 1.0) < tuning.MIN_SCALE_CHANGE:
+        scale = 1.0
+    return round(float(scale), 4), _offset(reference, scanned, scale)
+
+
+def _printed_scale(reference: np.ndarray, scanned: ScannedPage) -> float:
+    """Step 1 of `fit_scale`: the printer scale at which the page, enlarged back, covers most of ``reference``."""
     step = tuning.PRINT_SCALE_STEP
     aligner, upright = Aligner(content_raster(reference)), _upright_view(scanned, 1.0)
     content, (height, width) = content_raster(upright), (side / SCALE for side in upright.shape)
@@ -72,13 +85,7 @@ def fit_scale(reference: np.ndarray, scanned: ScannedPage) -> tuple[float, tuple
         curvature = left - 2 * middle + right
         if curvature < 0:
             printed += 0.5 * (left - right) / curvature * (fine[1] - fine[0])
-    scale = 1.0 / printed
-    for _round in range(tuning.PRINT_SCALE_TILE_ROUNDS):
-        residual = residual_scale(reference, scanned, scale)
-        scale *= 1.0 if residual is None else 1.0 / (1.0 + residual)
-    if abs(scale - 1.0) < tuning.MIN_SCALE_CHANGE:
-        scale = 1.0
-    return round(float(scale), 4), _offset(reference, scanned, scale)
+    return float(printed)
 
 
 def residual_scale(reference: np.ndarray, scanned: ScannedPage, scale: float = 1.0) -> float | None:

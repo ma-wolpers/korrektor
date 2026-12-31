@@ -1,6 +1,12 @@
 # Development Log
 
 ## [Unreleased]
+- **Auto-Justierung kennt zwei Scans je Person und kann alte Seiten festhalten (2026-12-31).** Kein CHANGELOG-Eintrag (in der Oberfläche erst mit dem Schalter „Nur neue Seiten“).
+  - Passungs-Check: Die Regel „eine Person hat jede Grundseite höchstens einmal“ gilt in Wahrheit je **Scan**. Nach einem Nachscan gründeten die Zweitexemplare sonst ohne Vorlage eigene Grundseiten, und jede Person mit angehängten Seiten stimmte für „Seite 3 kommt nach Seite 4“. Jetzt arbeiten `discover_references`, `assign_slots` und `consensus_slot_order` je Scan (`ScannedPage.scan`); `assign_scans` fügt die Scans einer Person zusammen, der ältere hat seine Grundseiten schon. Eine Vorrangregel in der gierigen Zuordnung war damit unnötig.
+  - `run_auto_adjust` bekommt `ScanSource` (PDF, neue Seiten, gespeicherte Reihenfolge) statt `(Name, Pfad)` und `only_new`. Alte Seiten sind dann `fixed`: Schräglage 0, nur eine mögliche Lage, kein `PageEdit`, keine Löschung.
+  - Neu `core/domain/scan_page_insert.py`: eigener Einfügeplan statt Ausnahmen in `plan_page_order`. `slot_for_gap` zog aus der Werkstatt-Sitzung dorthin (eine Lückensuche für beide).
+  - Neu `scan_placement.py` (aus `scan_auto_adjust._align`): Neue Seiten kommen dorthin, wo die alten liegen (`Lie`, Median von bis zu fünf), nicht auf die nackte Vorlage. Sonst lägen Bereiche und Zeichen daneben, wenn die Klausur früher ohne Vorlage justiert wurde. Ohne Vorlage sagen die alten Seiten auch die Größe (`fit_scale(search=False)`), ein anderer Scanner weicht um etwa 1 % ab.
+  - Tests: `test_scan_page_insert.py`, `test_scan_add_new_scan.py` (anderer Scanner: 1 % größer, dunkler, unschärfer, schief; mit und ohne Vorlage auf 0,8 mm).
 - **Klausurdaten merken sich Seiten aus einem Nachscan (2026-12-31, Schema v9).**
   - Neu `StudentExam.added_pages` (Plätze) und `core/domain/page_origin.py`. Passungs-Check: Gespeichert wird die Tatsache „mit dem letzten Nachscan dazugekommen“, nicht der Zustand „neu“; der ergibt sich daraus und aus den Korrekturzeichen. Ein gespeichertes „neu“ müsste bei jedem Zeichen gepflegt werden und liefe auseinander.
   - `submission_roster.append_pages` ist die eine Regel „PDF ist am Ende gewachsen“, vorher setzten `apply_exam_import` und `adopt_page_counts` die Seitenzahl je selbst.

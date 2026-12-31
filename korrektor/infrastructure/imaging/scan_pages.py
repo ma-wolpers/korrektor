@@ -37,6 +37,10 @@ class ScannedPage:
     (`print_check.confirm_print`); ``None`` without template, where nobody
     knows the bare print. ``turned_by_writing``: ``quarter`` was only guessed
     from the handwriting (`turn_by_writing`).
+
+    ``new``: came with a Nachscan; with the old pages of the same person it may be there
+    twice, once per scan. ``fixed``: stays exactly as it lies ("Nur neue Seiten"), so it is
+    compared only the way it is and never turned.
     """
 
     pdf: str
@@ -46,6 +50,8 @@ class ScannedPage:
     raster: np.ndarray
     blank: bool
     skew: float = 0.0
+    new: bool = False
+    fixed: bool = False
     quarter: float = 0.0
     scores: tuple[float, ...] = ()
     printed: tuple[bool, ...] | None = None
@@ -57,6 +63,11 @@ class ScannedPage:
     @property
     def landscape(self) -> bool:
         return self.width > self.height
+
+    @property
+    def scan(self) -> tuple[str, bool]:
+        """Which scan the page belongs to: a person has an old one and, after a Nachscan, a new one."""
+        return self.pdf, self.new
 
     def latest_score(self) -> float:
         """Similarity to the last Grundseite of the latest `match_page` call, under its better quarter turn."""
@@ -98,8 +109,10 @@ def oriented_raster(scanned: ScannedPage, quarter: float, offset_pt: tuple[float
     return view
 
 
-def quarter_candidates(scanned: ScannedPage, reference_landscape: bool) -> tuple[float, float]:
-    """Upright or upside down; a page whose format differs from the Grundseite needs a quarter turn either way."""
+def quarter_candidates(scanned: ScannedPage, reference_landscape: bool) -> tuple[float, ...]:
+    """Upright or upside down; a page whose format differs from the Grundseite needs a quarter turn either way. A fixed page: as it is."""
+    if scanned.fixed:
+        return (0.0,)
     return (90.0, -90.0) if scanned.landscape != reference_landscape else (0.0, 180.0)
 
 

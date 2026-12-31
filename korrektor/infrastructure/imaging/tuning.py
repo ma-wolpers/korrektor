@@ -78,6 +78,9 @@ MAX_SHIFT_FRACTION = 0.15
 ALIGN_CONTRAST_CAP = 80
 """Aligning a page (`registration.content_raster`): contrast above this many gray levels counts no more."""
 
+FIXED_PAGES_MEASURED = 5
+"""Auto-Justierung "Nur neue Seiten": so many old pages of a Grundseite say where the new ones go (`scan_placement`)."""
+
 INK_GUARD_MIN_PX = 4
 INK_GUARD_BORDER = 0.12
 """Guard against cut-off writing (`ink_guard`): smaller specks (≈ 1 mm²) are dust; white border around the sheet while it is turned."""

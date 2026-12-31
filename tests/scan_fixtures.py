@@ -22,7 +22,7 @@ import random
 from pathlib import Path
 
 import fitz
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 A4 = (595.0, 842.0)
 SCAN_DPI = 100
@@ -140,6 +140,12 @@ def scan_image(
     )
     tilted = shifted.rotate(tilt_deg, resample=Image.Resampling.BILINEAR, fillcolor=255)
     return tilted.rotate(180) if upside_down else tilted
+
+
+def other_scanner(image: Image.Image) -> Image.Image:
+    """The same sheet as another scanner sees it: 1 % larger, a little blurred, gray paper and weaker black."""
+    larger = shrunk_print(image, 1.01)
+    return larger.filter(ImageFilter.GaussianBlur(0.6)).point(lambda value: int(30 + value * 0.82))
 
 
 def blank_image(dpi: int = SCAN_DPI) -> Image.Image:

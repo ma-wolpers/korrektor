@@ -18,28 +18,31 @@ Steps (page rules in `core/domain/scan_page_order.py`, page work in
    itself upside down - all of them turn by 180°;
    pages no print can turn are turned by their handwriting (`writing_direction.py`);
 4. order per person (domain rules), with a gap for every page that is missing;
-5. align: per Grundseite onto the template page with the printer's scale
-   (`scan_pages.fit_scale`: the template is the printed exam, so its size is
-   the right one), or - without template - onto the median of all its pages
-   (handwriting drops out), shift only, in points; no edit may push writing
-   off the page (`ink_guard.py`). GRENZE: without a template
-   a scaled print stays scaled; nothing there says which size is right.
+5. place: the pages of a Grundseite onto each other (`scan_placement.py`); no
+   edit may push writing off the page (`ink_guard.py`).
+
+After a Nachscan a person has two scans, old and new pages (`ScanSource.new_pages`); steps 2 to 4
+treat them as two scans, so a page may be there twice. With ``only_new`` the old pages are fixed
+(`ScannedPage.fixed`) and the new ones are put between them (`core/domain/scan_page_insert.py`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from korrektor.core.domain.page_geometry import normalize_rotation
+from korrektor.core.domain.scan_page_insert import insert_new_pages
 from korrektor.core.domain.scan_page_order import (
     NOTE_EDGE,
     MatchThresholds,
     MissingPage,
     PageFinding,
     PageKey,
+    SlotAssignment,
     StudentPagePlan,
+    assign_scans,
     assign_slots,
     consensus_slot_order,
     join_notes,
@@ -51,25 +54,37 @@ from korrektor.infrastructure.imaging.analysis_progress import Progress
 from korrektor.infrastructure.imaging.grundseiten_discovery import discover_references
 from korrektor.infrastructure.imaging.ink_guard import keep_ink
 from korrektor.infrastructure.imaging.print_check import confirm_print, print_pattern
-from korrektor.infrastructure.imaging.print_scale import fit_scale
 from korrektor.infrastructure.imaging.scan_pages import (
     Reference,
     ScannedPage,
-    common_part,
     empty_grid,
     flip,
     match_page,
     quarter_candidates,
     read_page,
-    shift_to,
     turn_by_writing,
 )
+from korrektor.infrastructure.imaging.scan_placement import PageId, Placement, place_pages
 from korrektor.infrastructure.imaging.template_alignment import template_pages
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 from korrektor.infrastructure.pdf.pdf_io import open_pdf
 from korrektor.infrastructure.pdf.pdf_sources import close_quietly
 
 _MM = 72.0 / 25.4
+
+
+@dataclass(frozen=True)
+class ScanSource:
+    """One person's PDF to analyse, page numbers as in the PDF.
+
+    ``new_pages``: pages that count as new (`core/domain/page_origin.py`). ``order``: the
+    saved order with the known gaps, needed for "Nur neue Seiten"; empty = the PDF as it is.
+    """
+
+    pdf: str
+    path: Path
+    new_pages: frozenset[int] = frozenset()
+    order: tuple[PageKey, ...] = ()
 
 
 @dataclass
@@ -132,10 +147,13 @@ def _fix_upside_down_slots(pages: Sequence[ScannedPage], slot_of: dict[tuple[str
     """Without template: a Grundseite whose matched pages mostly needed 180° was itself upside down - turn them all.
 
     With a single scan, or as many scans one way as the other, there is no
-    majority; then the writing decides (`turn_by_writing`).
+    majority; then the writing decides (`turn_by_writing`). A fixed page lies as it
+    should, and the others were already turned to match it.
     """
     for slot, reference in enumerate(references):
         members = [page for page in pages if slot_of.get((page.pdf, page.page)) == slot]
+        if any(page.fixed for page in members):
+            continue
         turned = sum(abs(normalize_rotation(page.quarter - quarter_candidates(page, reference.landscape)[0])) > 90 for page in members)
         undecided = len(members) == 1 or turned * 2 == len(members)
         if undecided and turn_by_writing(members):
@@ -152,7 +170,7 @@ def _turn_loose_pages(pages: Sequence[ScannedPage], slot_of: dict[tuple[str, int
     No print tells their direction, so whatever `match_page` tried is dropped first.
     """
     for page in pages:
-        if not page.blank and (page.pdf, page.page) not in slot_of:
+        if not page.blank and not page.fixed and (page.pdf, page.page) not in slot_of:
             page.quarter = 0.0
             turn_by_writing([page])
             page.drop_views(keep_chosen=False)
@@ -170,16 +188,20 @@ def _edit(page: ScannedPage, rotation: float, offset: tuple[float, float] = (0.0
     return PageEdit(rotation_deg=round(rotation, 2), offset_x_pt=round(x, 2), offset_y_pt=round(y, 2), scale=scale)
 
 
-def _read_pages(sources: Sequence[tuple[str, Path]], units: int) -> Generator[Progress, None, dict[str, list[ScannedPage]]]:
+def _read_pages(sources: Sequence[ScanSource], units: int, only_new: bool) -> Generator[Progress, None, dict[str, list[ScannedPage]]]:
     """Step 1: rasterize and measure every page; ``units`` = work steps per page of the whole run (for the progress)."""
-    documents = {pdf: open_pdf(path) for pdf, path in sources}
+    documents = {source.pdf: open_pdf(source.path) for source in sources}
     try:
         total = sum(document.page_count for document in documents.values())
         pages: dict[str, list[ScannedPage]] = {pdf: [] for pdf in documents}
         done = 0
-        for pdf, document in documents.items():
-            for number in range(1, document.page_count + 1):
-                pages[pdf].append(read_page(document, pdf, number))
+        for source in sources:
+            for number in range(1, documents[source.pdf].page_count + 1):
+                page = read_page(documents[source.pdf], source.pdf, number)
+                page.new = number in source.new_pages
+                page.fixed = only_new and not page.new
+                page.skew = 0.0 if page.fixed else page.skew
+                pages[source.pdf].append(page)
                 done += 1
                 yield Progress(done, total * units, "Seiten lesen")
         return pages
@@ -199,10 +221,16 @@ def _discover(pages: dict[str, list[ScannedPage]], done: int, whole: int) -> Gen
         yield Progress(done + settled, whole, "Grundseiten suchen")
 
 
-def run_auto_adjust(sources: Sequence[tuple[str, Path]], *, template: Path | None = None) -> Generator[Progress, None, AutoResult]:
-    """Analyse the PDFs ``sources`` (``(name, path)`` per person) and return suggestions; yields progress per page."""
+def run_auto_adjust(
+    sources: Sequence[ScanSource], *, template: Path | None = None, only_new: bool = False
+) -> Generator[Progress, None, AutoResult]:
+    """Analyse the PDFs of ``sources`` and return suggestions; yields progress per page.
+
+    ``only_new``: the old pages (`ScanSource.new_pages`) are compared, but stay
+    as they are - no turn, shift or deletion, their order kept.
+    """
     units = 3 if template is not None else 4
-    pages = yield from _read_pages(sources, units)
+    pages = yield from _read_pages(sources, units, only_new)
     every_page = [page for scanned in pages.values() for page in scanned]
     total, whole = len(every_page), len(every_page) * units
     if template is not None:
@@ -221,63 +249,68 @@ def run_auto_adjust(sources: Sequence[tuple[str, Path]], *, template: Path | Non
         done += 1
         yield Progress(done, whole, "Grundseiten erkennen")
 
-    limits = _thresholds(template is not None)
-    assignments = {pdf: assign_slots([PageFinding(p.page, p.blank, False, p.scores, p.printed) for p in scanned], limits) for pdf, scanned in pages.items()}
+    assignments, order_votes = _assign(pages, _thresholds(template is not None))
     slot_of = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.slot_of.items()}
     if template is None:
         _fix_upside_down_slots(every_page, slot_of, references)
     yield from _turn_loose_pages(every_page, slot_of, Progress(done, whole, "Handschrift prüfen"))
-    maps = [assignment.slot_of for assignment in assignments.values()]
-    slot_order = consensus_slot_order(maps, len(references), template_order=template is not None)
+    slot_order = consensus_slot_order(order_votes, len(references), template_order=template is not None)
     number_of = {slot: place for place, slot in enumerate(slot_order, start=1)}
     result = AutoResult(slot_count=len(references), used_template=template is not None)
     if template is None:
-        result.unsure_neighbours = [(number_of[first], number_of[second]) for first, second in unsure_neighbours(maps, slot_order)]
-    placements = yield from _align(every_page, slot_of, references, template is None, done, whole)
+        result.unsure_neighbours = [(number_of[first], number_of[second]) for first, second in unsure_neighbours(order_votes, slot_order)]
+    placements = yield from _place(every_page, slot_of, references, template is not None, done, whole)
     result.scales = [scale for scale, _offset in placements.values() if scale != 1.0]
-    for pdf, scanned in pages.items():
-        findings = [PageFinding(p.page, p.blank, (pdf, p.page) not in slot_of and empty_grid(p), p.scores, turned_by_writing=p.turned_by_writing) for p in scanned]
-        result.plans[pdf] = _auto_plan(scanned, plan_page_order(findings, assignments[pdf], slot_order), placements, number_of)
+    for source in sources:
+        scanned = pages[source.pdf]
+        findings = [
+            PageFinding(p.page, p.blank, (p.pdf, p.page) not in slot_of and empty_grid(p), p.scores, turned_by_writing=p.turned_by_writing)
+            for p in scanned
+        ]
+        if only_new:
+            order = source.order or tuple(p.page for p in scanned)
+            plan = insert_new_pages(order, source.new_pages, findings, assignments[source.pdf], slot_order)
+        else:
+            plan = plan_page_order(findings, assignments[source.pdf], slot_order)
+        result.plans[source.pdf] = _auto_plan(scanned, plan, placements, number_of)
     return result
 
 
-def _align(
-    pages: list[ScannedPage], slot_of: dict[tuple[str, int], int], references: list[Reference], median: bool, done: int, whole: int
-) -> Generator[Progress, None, dict[tuple[str, int], tuple[float, tuple[float, float]]]]:
-    """``(scale, offset)`` of every matched page onto its Grundseite: onto the template page with the printer's scale,
-    without template shift only, against what all its pages have in common.
+def _assign(pages: Mapping[str, Sequence[ScannedPage]], limits: MatchThresholds) -> tuple[dict[str, SlotAssignment], list[dict[int, int]]]:
+    """Grundseite of every page, per person (`assign_scans`: old scan first), and what each single scan says about their order."""
+    assignments, order_votes = {}, []
+    for pdf, scanned in pages.items():
+        scans = [
+            assign_slots([PageFinding(p.page, p.blank, False, p.scores, p.printed) for p in scanned if p.new == new], limits) for new in (False, True)
+        ]
+        assignments[pdf] = assign_scans(scans)
+        order_votes += [dict(scan.slot_of) for scan in scans if scan.slot_of]
+    return assignments, order_votes
 
-    Yields after every page of both passes (the median pass included), so no
-    single step blocks the UI for long.
-    """
-    placements: dict[tuple[str, int], tuple[float, tuple[float, float]]] = {}
-    for slot, reference in enumerate(references):
-        members = [page for page in pages if slot_of.get((page.pdf, page.page)) == slot]
-        target = reference.raster
-        if median and len(members) > 2:
-            first = []
-            for page in members:
-                first.append(shift_to(target, page))
-                yield Progress(min(done, whole), whole, "Ausrichten")
-            target = common_part(members, first, target.shape)
-        for page in members:
-            placements[(page.pdf, page.page)] = (1.0, shift_to(target, page)) if median else fit_scale(target, page)
-            page.drop_views(keep_chosen=False)
-            done += 1
-            yield Progress(min(done, whole), whole, "Ausrichten")
-    return placements
+
+def _place(
+    pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int], references: Sequence[Reference], with_template: bool, done: int, whole: int
+) -> Generator[Progress, None, dict[PageId, Placement]]:
+    """Step 5: `place_pages`, its progress translated to the last part of the whole run."""
+    placing = place_pages(pages, slot_of, references, with_template=with_template)
+    while True:
+        try:
+            part = next(placing)
+        except StopIteration as stop:
+            return stop.value
+        yield Progress(done + (whole - done) * part.done // part.total, whole, part.phase)
 
 
 def _auto_plan(
-    scanned: list[ScannedPage], plan: StudentPagePlan, placements: dict[tuple[str, int], tuple[float, tuple[float, float]]],
-    number_of: dict[int, int],
+    scanned: list[ScannedPage], plan: StudentPagePlan, placements: Mapping[PageId, Placement],
+    number_of: Mapping[int, int],
 ) -> AutoPagePlan:
     """Domain plan + measured angles/scales/offsets -> edits in the Scan-Werkstatt page model.
 
     Matched pages: deskew + quarter turn + scale + offset. Pages without Grundseite:
     deskew, and 180° if the writing is upside down (never 90°: a landscape
     Zusatzblatt may be meant that way). White pages:
-    deleted, otherwise untouched. Slots become Grundseiten numbers (``number_of``).
+    deleted, otherwise untouched. Fixed pages: untouched. Slots become Grundseiten numbers (``number_of``).
 
     No edit may cut off writing or print (`ink_guard.keep_ink`). A page held back for that
     does not lie where it was measured to belong, so it gets the hint "Rand prüfen".
@@ -285,6 +318,8 @@ def _auto_plan(
     edits, notes = {}, dict(plan.notes)
     for page in scanned:
         key = (page.pdf, page.page)
+        if page.fixed:
+            continue
         if page.page in plan.deleted:
             edit = PageEdit(deleted=True)
         elif page.page in plan.slot_of:

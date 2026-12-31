@@ -36,20 +36,22 @@ def discover_references(pages: Mapping[str, Sequence[ScannedPage]]) -> Generator
     """Find the Grundseiten of ``pages`` (per person); yields after about one page of work how many pages are settled.
 
     The pages are tried as seeds one after the other, those of the person with
-    the most pages first. A found Grundseite settles the page of each person
+    the most pages first, old scans before new ones. A found Grundseite settles the page of each scan
     that shows it best, so the later seeds have fewer pages to compare. Only
-    one per person: if an exam has two nearly equal pages (the same header over
-    writing lines), the second one stays and founds its own Grundseite. With a single
-    person there is nothing to compare: all their pages become Grundseiten.
+    one per scan: if an exam has two nearly equal pages (the same header over
+    writing lines), the second one stays and founds its own Grundseite. After a Nachscan
+    a person has two scans (`ScannedPage.scan`) and possibly the same page in both; without
+    that distinction the second copies would found Grundseiten of their own. With a single
+    person there is nobody to compare with: all pages of a scan become Grundseiten.
     """
-    persons = sorted(
-        ([page for page in scanned if not page.blank] for scanned in pages.values()), key=lambda scanned: len(scanned), reverse=True
-    )
-    unsettled = [page for scanned in persons for page in scanned]
+    scans: dict[tuple[str, bool], list[ScannedPage]] = {}
+    for page in (page for scanned in pages.values() for page in scanned if not page.blank):
+        scans.setdefault(page.scan, []).append(page)
+    unsettled = [page for scan in sorted(scans.values(), key=lambda scan: (scan[0].new, -len(scan))) for page in scan]
     if not unsettled:
         return []
     count = len(unsettled)
-    alone = sum(bool(scanned) for scanned in persons) == 1
+    alone = len({pdf for pdf, _new in scans}) == 1
     landscape = sum(page.landscape for page in unsettled) * 2 > count
     shape = oriented_raster(unsettled[0], quarter_candidates(unsettled[0], landscape)[0]).shape
     references: list[Reference] = []
@@ -64,24 +66,24 @@ def discover_references(pages: Mapping[str, Sequence[ScannedPage]]) -> Generator
         if found is None:
             continue
         references.append(found)
-        if alone:
-            continue
-        settled: dict[str, ScannedPage] = {}
+        settled: dict[tuple[str, bool], ScannedPage] = {}
         for page in unsettled:
-            if page.pdf != seed.pdf:
+            if page.scan != seed.scan:
                 match_page(page, references)
                 page.drop_views(keep_chosen=False)
-                rival = settled.get(page.pdf)
+                rival = settled.get(page.scan)
                 needed = tuning.MATCH_SAME_PAGE_SCORE if rival is None else rival.latest_score()
                 if page.latest_score() >= needed:
-                    settled[page.pdf] = page
+                    settled[page.scan] = page
             yield count - len(unsettled)
-        unsettled = [page for page in unsettled if settled.get(page.pdf) is not page]
+        unsettled = [page for page in unsettled if settled.get(page.scan) is not page]
     return references
 
 
 def _shared_print(seed: ScannedPage, own: Reference, others: Sequence[ScannedPage], count: int) -> Generator[int, None, Reference | None]:
     """The print ``seed`` (as ``own``) shares with the same page of other persons, or ``None`` if nobody else has it.
+
+    A second scan of the seed's own person proves nothing: it has the same handwriting.
 
     The most similar scans (at most `tuning.COMMON_PART_PAGES`) are laid on
     top of each other. If only a white or empty squared sheet is left, the pages had

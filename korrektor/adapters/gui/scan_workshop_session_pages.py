@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from korrektor.adapters.gui.scan_workshop_history import undo_step
+from korrektor.core.domain.scan_page_insert import slot_for_gap
 from korrektor.infrastructure.pdf.page_editing import PageSource
 
 
@@ -22,13 +23,13 @@ class ScanSessionPagesMixin:
         """Einfg: enter a missing page before the shown one; the view then shows the gap.
 
         Where Grundseiten are known, the gap gets the one that is missing there
-        (`_slot_for_gap`). False for a locked person and in the Superseite (it
+        (`slot_for_gap`). False for a locked person and in the Superseite (it
         would be a gap for everyone).
         """
         if not self.can_change_page_set():
             return False
         gap = self.current_state.insert_gap(self.position)
-        slot = self._slot_for_gap(self.current_pdf, self.position - 1)
+        slot = slot_for_gap(self.current_state.order, self.slot_of.get(self.current_pdf, {}), self.slot_order, self.position - 1)
         if slot is not None:
             self.slot_of.setdefault(self.current_pdf, {})[gap] = slot
         return True
@@ -57,16 +58,6 @@ class ScanSessionPagesMixin:
         self.slot_of.pop(self.current_pdf, None)
         self.position = 1
         return True
-
-    def _slot_for_gap(self, pdf: str, index: int) -> int | None:
-        """The Grundseite missing at ``order[index]``: the last one between its neighbours there that the person does not have."""
-        slots = self.slot_of.get(pdf, {})
-        order = self.states[pdf].order
-        earlier = [self.slot_order.index(slots[page]) for page in order[:index] if page in slots]
-        later = [self.slot_order.index(slots[page]) for page in order[index + 1 :] if page in slots]
-        between = self.slot_order[(earlier[-1] + 1 if earlier else 0) : (later[0] if later else None)]
-        free = [slot for slot in between if slot not in slots.values()]
-        return free[-1] if free else None
 
     def _remove_shown_gaps(self) -> bool:
         """Take out the gap(s) at the shown position (single page: of this person, Superseite: of everyone)."""

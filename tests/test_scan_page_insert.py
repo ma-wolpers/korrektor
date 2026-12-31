@@ -1,0 +1,74 @@
+"""Auto-Justierung "Nur neue Seiten", order (pure): new pages go between the old ones, which keep their places."""
+
+from korrektor.core.domain.scan_page_insert import insert_new_pages, slot_for_gap
+from korrektor.core.domain.scan_page_order import (
+    NOTE_BLANK,
+    NOTE_DUPLICATE,
+    NOTE_UNMATCHED,
+    MatchThresholds,
+    MissingPage,
+    PageFinding,
+    SlotAssignment,
+    assign_scans,
+    assign_slots,
+    consensus_slot_order,
+)
+
+_T = MatchThresholds(min_score=0.35, confident_score=0.5, confident_margin=0.08)
+_GAP = MissingPage
+
+
+def _findings(count: int, **kinds) -> list[PageFinding]:
+    """Findings of ``count`` pages; ``kinds`` like ``blank={3}``."""
+    return [PageFinding(page, blank=page in kinds.get("blank", ())) for page in range(1, count + 1)]
+
+
+def test_a_new_page_fills_the_gap_of_its_grundseite_and_old_ones_stay():
+    order = (1, _GAP(2), 2, 3, 4)
+    plan = insert_new_pages(order, {4}, _findings(4), SlotAssignment({1: 0, 2: 2, 3: 3, 4: 1}), [0, 1, 2, 3])
+    assert plan.order == [1, 4, 2, 3] and plan.slot_of == {1: 0, 4: 1, 2: 2, 3: 3} and plan.notes == {} and plan.deleted == set()
+
+
+def test_without_a_gap_it_goes_behind_the_previous_grundseite_and_an_extra_sheet_stays_where_it_is():
+    """Page 3 is an extra sheet at the end; the new pages are Grundseite 2 and 4, Grundseite 5 is nowhere."""
+    plan = insert_new_pages((1, 2, 3, 4, 5), {4, 5}, _findings(5), SlotAssignment({1: 0, 2: 2, 4: 3, 5: 1}), [0, 1, 2, 3, 4])
+    assert plan.order == [1, 5, 2, 4, _GAP(1), 3] and plan.slot_of[_GAP(1)] == 4
+
+
+def test_a_person_without_new_pages_gets_the_gaps_too_and_keeps_an_own_order():
+    plan = insert_new_pages((2, 1), set(), _findings(2), SlotAssignment({1: 1, 2: 2}), [0, 1, 2, 3])
+    # Grundseite 1 before the nearest later one (page 1), Grundseite 4 behind the nearest earlier one (page 2).
+    assert plan.order == [2, _GAP(2), _GAP(1), 1] and (plan.slot_of[_GAP(1)], plan.slot_of[_GAP(2)]) == (0, 3)
+
+
+def test_two_saved_gaps_in_a_row_are_two_different_grundseiten():
+    order = (1, _GAP(2), _GAP(3), 2, 3)
+    plan = insert_new_pages(order, {3}, _findings(3), SlotAssignment({1: 0, 2: 3, 3: 1}), [0, 1, 2, 3])
+    assert plan.order == [1, 3, _GAP(3), 2] and plan.slot_of[_GAP(3)] == 2
+
+
+def test_white_old_pages_stay_white_new_ones_go_and_only_new_pages_get_hints():
+    assignment = SlotAssignment({1: 0}, {4: NOTE_DUPLICATE, 2: NOTE_DUPLICATE}, {4: 1})
+    plan = insert_new_pages((1, 2, 3, 4, 5, 6), {4, 5, 6}, _findings(6, blank={3, 5}), assignment, [0])
+    assert plan.order == [1, 2, 3, 4, 6, 5] and plan.deleted == {5}
+    assert plan.notes == {4: NOTE_DUPLICATE, 5: NOTE_BLANK, 6: NOTE_UNMATCHED}
+
+
+def test_a_gap_belongs_to_the_last_free_grundseite_between_its_neighbours():
+    assert slot_for_gap([1, _GAP(1), 2], {1: 0, 2: 3}, [0, 1, 2, 3], 1) == 2
+    assert slot_for_gap([1, _GAP(1), 2], {1: 0, 2: 1}, [0, 1], 1) is None
+
+
+def test_the_better_new_scan_does_not_take_the_grundseite_from_the_old_page():
+    old = assign_slots([PageFinding(1, scores=(0.6, 0.1)), PageFinding(2, scores=(0.1, 0.7))], _T)
+    new = assign_slots([PageFinding(3, scores=(0.95, 0.1)), PageFinding(4, scores=(0.1, 0.9)), PageFinding(5, scores=(0.8, 0.1))], _T)
+    person = assign_scans([old, new])
+    assert person.slot_of == {1: 0, 2: 1}
+    assert person.notes == dict.fromkeys((3, 4, 5), NOTE_DUPLICATE)
+    assert person.rival_of == {3: 1, 4: 2, 5: 3}
+
+
+def test_only_within_one_scan_does_the_order_of_the_pdf_vote():
+    """Page 2 was missing and comes behind page 3 in the PDF: that says nothing about the order of the exam."""
+    old, new = {1: 0, 2: 2}, {3: 0, 4: 1, 5: 2}
+    assert consensus_slot_order([old, new, old, old], 3, template_order=False) == [0, 1, 2]
