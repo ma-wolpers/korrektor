@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Scan-Werkstatt: Einen vollständigen Scan in eine teilkorrigierte Klausur nachladen.** Fehlten im ersten Scan Seiten, teilst du den neuen Gesamtscan mit „Klausur → Sammel-PDF in diese Klausur aufteilen…“ auf dieselben Namen auf. Was du schon korrigiert hast, bleibt.
+  - **Neue Seiten sind sofort zu erkennen:** hellblau in der Seitenliste mit „● neu“, vorgemerkte Dopplungen rötlich. Auf der Seite selbst steht oben links „● neu“ oder „alt“. Die Superseite zählt „3 neu“.
+  - **Schalter „Nur neue Seiten“ neben „Auto-Justierung…“**, von Anfang an ein und nur da, wenn es neue Seiten gibt. Alte Seiten werden dann weder gedreht noch verschoben, umsortiert oder gelöscht. Die neuen füllen die Lücken und liegen genau dort, wo die alten liegen. Fehlt jemandem noch eine Seite, kommt an die Stelle eine Lücke.
+  - Ohne den Schalter werden alle Seiten ausgerichtet; die alte Seite bleibt aber die Grundseite, auch wenn der neue Scan besser aussieht.
+  - Von Hand gilt weiter: Eine Änderung an einer Grundseite gilt für alle Personen, auch für alte Seiten.
 - **Scan-Werkstatt: Die Auto-Justierung merkt Dopplungen zum Löschen vor.** Wurde dasselbe Blatt zweimal gescannt, auch von einem anderen Scanner, bleibt die Seite mit Korrekturzeichen, sonst die ältere. Die andere ist vorgemerkt, der Status nennt den Grund („gelöscht · Dopplung von 3“).
   - Das geschieht nur bei gesicherten Dopplungen: Steht auf einer der beiden Seiten etwas, das auf der anderen fehlt, bleibt es beim Hinweis „doppelt?“ und du entscheidest.
   - Gelöscht wird erst mit „Änderungen übernehmen“, Entf holt eine Seite vorher zurück.

@@ -122,6 +122,7 @@ class AutoResult:
     submissions. ``unsure_neighbours`` are pairs of Grundseiten numbers whose
     order the submissions do not prove (never with a template). ``scales``:
     the printer scale corrected per scaled page (only with a template).
+    With ``only_new``: ``placed_count`` new pages got a Grundseite, ``fixed_count`` old ones stayed as they are.
     """
 
     plans: dict[str, AutoPagePlan] = field(default_factory=dict)
@@ -129,6 +130,9 @@ class AutoResult:
     used_template: bool = False
     unsure_neighbours: list[tuple[int, int]] = field(default_factory=list)
     scales: list[float] = field(default_factory=list)
+    only_new: bool = False
+    placed_count: int = 0
+    fixed_count: int = 0
 
 
 def _thresholds(with_template: bool) -> MatchThresholds:
@@ -265,7 +269,10 @@ def run_auto_adjust(
     slot_of = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.slot_of.items()}
     slot_order = consensus_slot_order(order_votes, len(references), template_order=template is not None)
     number_of = {slot: place for place, slot in enumerate(slot_order, start=1)}
-    result = AutoResult(slot_count=len(references), used_template=template is not None)
+    result = AutoResult(slot_count=len(references), used_template=template is not None, only_new=only_new)
+    if only_new:
+        result.fixed_count = sum(page.fixed for page in every_page)
+        result.placed_count = sum(page.new and (page.pdf, page.page) in slot_of for page in every_page)
     if template is None:
         result.unsure_neighbours = [(number_of[first], number_of[second]) for first, second in unsure_neighbours(order_votes, slot_order)]
     placements = yield from _place(every_page, slot_of, references, template is not None, done, whole)

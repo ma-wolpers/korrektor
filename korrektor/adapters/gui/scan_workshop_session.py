@@ -41,7 +41,8 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
     are locked - by product decision the Werkstatt never moves that marker
     page; it has to be removed first (Auswertung → von der PDF entfernen).
     The caller can lock more persons (``blocked``: PDFs that do not fit the exam
-    data). ``locked`` names the reason per PDF, for the user.
+    data). ``locked`` names the reason per PDF, for the user. ``new_pages``: original pages
+    per PDF that came with the last Nachscan and are not corrected yet (`page_origin`); fixed for the session.
     The crosshair is a fraction of the shown page (start: center) and stays
     where it was set across pages and students until the next click.
 
@@ -77,11 +78,14 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
     pages have new numbers, so only the whole apply can be undone (app-wide history).
     """
 
-    def __init__(self, students: Sequence[StudentExam], blocked: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self, students: Sequence[StudentExam], blocked: Mapping[str, str] | None = None, new_pages: Mapping[str, frozenset[int]] | None = None
+    ) -> None:
         self.pdfs = [student.pdf_filename for student in students]
         self.display_names = {student.pdf_filename: student.display_name for student in students}
         self.locked = {student.pdf_filename: STATS_PAGE_LOCK for student in students if student.stats_report_appended} | dict(blocked or {})
         self.states = {student.pdf_filename: PdfEditState.for_student(student) for student in students}
+        self.new_pages = {pdf: pages for pdf, pages in (new_pages or {}).items() if pages}
         self.student_index = 0
         self.position = 1
         self.crosshair = (0.5, 0.5)
@@ -423,6 +427,10 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
     def note_for(self, pdf: str, original_page: PageKey) -> str:
         """Review hint of the Auto-Justierung for that page ("" if none)."""
         return self.notes.get(pdf, {}).get(original_page, "")
+
+    def is_new(self, pdf: str, original_page: PageKey) -> bool:
+        """Whether that page counts as new; a gap or a page of a backup never does."""
+        return original_page in self.new_pages.get(pdf, ())
 
     def original_of(self, pdf: str, original_page: PageKey) -> int | None:
         """The page this one is a certain second copy of, ``None`` if it is none."""

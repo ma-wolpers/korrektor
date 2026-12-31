@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **Scan-Werkstatt zeigt alte und neue Seiten, Schalter „Nur neue Seiten“ (2026-12-31, Nutzerentscheidung: der Schalter gilt nur für die Auto-Justierung).**
+  - Neues Mixin `main_window_scan_workshop_list.py`: Einzelseite und Superseite füllten dieselbe Liste mit zwei fast gleichen Schleifen, jetzt `_fill_scan_page_list` für beide. Farben über bw-guis neues `theme_tree_tags` (Token `info_soft`, `danger_soft`), Schild über `canvas_fill`/`canvas_text_fill`. `_refresh_single_page_labels`/`_refresh_superpage_labels` heißen `_single_page_info`/`_superpage_info` und liefern nur noch den Infotext.
+  - `ScanWorkshopSession.new_pages` kommt fest aus `page_origin.new_places` (`_checked_scan_session`), in PDF-Seiten übersetzt mit `pdf_pages`.
+  - Der Schalter zählt nur, solange er zu sehen ist (`_scan_only_new`); sonst wirkte ein unsichtbarer Modus. Bei jedem Öffnen der Werkstatt steht er wieder auf „ein“. Rückfrage (`auto_adjust_question`) und Zusammenfassung nennen, was er bewirkt.
+  - Tests: `test_scan_new_pages_tk.py` (Liste, Schild, Schalter, ein Lauf bis „Übernehmen“ mit Korrekturzeichen, Platz bei 900 px, alle Themes).
 - **Zweimal gescannte Blätter werden zum Löschen vorgemerkt (2026-12-31, Nutzerwunsch).**
   - Neu `imaging/page_copies.py`. Gesichert ist eine Dopplung nur, wenn (1) der Inhalt jeder Seite auf der anderen liegt (`print_presence` in beide Richtungen ≥ 0,9) **und** (2) keine von beiden Tinte hat, wo auf der anderen nichts ist (`_has_more`, Flecken ab 2 mm). Der Plan sah nur (1) mit 0,94 vor; die Messung zeigte, dass ein Mittelwert ein ergänztes Wort nie erkennt (0,97-0,99). Mit (2) und genauem Aufeinanderlegen (`fit_scale(search=False)`): 68 von 72 echten Dopplungen, 0 von 66 mit anderer Handschrift, 2 von 62 mit einem ergänzten Wort (beide direkt über Gedrucktem, GRENZE).
   - Behalten wird: mit Korrekturzeichen vor alt vor neu, sonst die frühere Seite. Tragen beide Zeichen oder sind beide festgehalten, bleibt alles. Jede Seite kommt höchstens in einer Dopplung vor.

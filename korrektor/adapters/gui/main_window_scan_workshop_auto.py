@@ -15,10 +15,12 @@ from pathlib import Path
 from korrektor.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.gui.sliced_run import SlicedRun
+from korrektor.core.domain.page_origin import marked_places, pdf_pages
 from korrektor.infrastructure.imaging.analysis_progress import Progress
 from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, ScanSource, run_auto_adjust
 from korrektor.infrastructure.repositories.template_copies import stored_template
 from bw_gui.dialogs import ChoiceOption
+from bw_gui.runtime import ui
 
 _MAX_LISTED = 10
 
@@ -39,13 +41,8 @@ class MainWindowScanWorkshopAutoMixin:
         if not persons:
             messagebox.showinfo("Auto-Justierung", "Alle Personen sind gesperrt:\n" + bullet_listing(session.lock_lines()))
             return
-        text = (
-            "Korrektor erkennt die Grundseiten, sortiert sie, dreht sie gerade (auch über Kopf), legt sie deckungsgleich "
-            "übereinander und merkt weiße Seiten zum Löschen vor. Alles landet als offene Änderung - du prüfst und übernimmst danach.\n\n"
-            "Mit Vorlage (die leere Klausur-PDF) richtet sich alles nach ihr; ohne Vorlage entscheidet die Mehrheit der Abgaben. "
-            "Handbeschriebene Zusatzblätter werden nach dem Schriftbild gedreht (Hinweis „gewendet?“). "
-            "Fehlen vielen Abgaben Seiten, nimm am besten die Vorlage."
-        )
+        only_new = self._scan_only_new()
+        text = auto_adjust_question(only_new=only_new, has_new=bool(session.new_pages))
         if session.changed_pdfs():
             text += f"\n\nDie offenen Änderungen bei {len(session.changed_pdfs())} Person(en) werden dabei ersetzt."
         if any(session.states[pdf].added_places() for pdf in persons):
@@ -80,13 +77,38 @@ class MainWindowScanWorkshopAutoMixin:
         folder = Path(self._current_exam.folder_path)
         self._scan_auto_run = SlicedRun(
             self._scan_view.canvas,
-            run_auto_adjust([ScanSource(pdf, folder / pdf) for pdf in persons], template=template),
+            run_auto_adjust([self._scan_source(folder, pdf) for pdf in persons], template=template, only_new=only_new),
             on_progress=self._show_scan_auto_progress,
             on_done=self._finish_scan_auto_adjust,
             on_failed=self._scan_auto_failed,
         )
         self._status_var.set("Auto-Justierung startet … (Esc bricht ab)")
         self._scan_auto_run.start()
+
+    def _scan_only_new(self) -> bool:
+        """Whether only new pages are to be adjusted: the switch counts only while it can be seen."""
+        return bool(self._scan_session.new_pages) and bool(self._scan_view.only_new_var.get())
+
+    def _on_only_new_switched(self, on: bool) -> None:
+        """The switch changes nothing by itself; the status line says what the next Auto-Justierung will do."""
+        self._status_var.set("Auto-Justierung: " + ("nur neue Seiten, alte bleiben, wie sie sind" if on else "alle Seiten, auch die alten"))
+
+    def _refresh_only_new_switch(self) -> None:
+        """Show the switch beside its button exactly while the exam has new pages."""
+        view = self._scan_view
+        if self._scan_session.new_pages:
+            view.only_new_switch.pack(side=ui.LEFT, padx=(8, 0), after=view.auto_button)
+        else:
+            view.only_new_switch.pack_forget()
+
+    def _scan_source(self, folder: Path, pdf: str) -> ScanSource:
+        """One person for the analysis: which pages are new or carry marks, and the saved order."""
+        session = self._scan_session
+        student = next(item for item in self._current_exam.students if item.pdf_filename == pdf)
+        return ScanSource(
+            pdf, folder / pdf, new_pages=session.new_pages.get(pdf, frozenset()),
+            marked_pages=pdf_pages(student, marked_places(self._current_exam, student)), order=session.states[pdf].initial,
+        )
 
     def _show_scan_auto_progress(self, progress: Progress) -> None:
         """Status line while the analysis runs."""
@@ -126,6 +148,29 @@ class MainWindowScanWorkshopAutoMixin:
         messagebox.showinfo("Auto-Justierung", scan_auto_summary(result, session.display_names, session.review_count()))
 
 
+def auto_adjust_question(*, only_new: bool, has_new: bool) -> str:
+    """What the Auto-Justierung is about to do, for the one question before it starts."""
+    if only_new:
+        what = (
+            "Korrektor ordnet nur die neuen Seiten ein: Er erkennt ihre Grundseite, setzt sie an die richtige Stelle, dreht sie gerade "
+            "und legt sie genau dorthin, wo die alten Seiten liegen. Alte Seiten bleiben, wie sie sind; nur Lücken für fehlende Seiten kommen dazu. "
+            "Ist eine neue Seite sicher dasselbe Blatt wie eine alte, wird sie zum Löschen vorgemerkt."
+        )
+    else:
+        what = (
+            "Korrektor erkennt die Grundseiten, sortiert sie, dreht sie gerade (auch über Kopf), legt sie deckungsgleich "
+            "übereinander und merkt weiße Seiten und Dopplungen zum Löschen vor."
+        )
+        if has_new:
+            what += " Das gilt für alle Seiten, auch für die alten (Schalter „Nur neue Seiten“ ist aus)."
+    return (
+        f"{what} Alles landet als offene Änderung - du prüfst und übernimmst danach.\n\n"
+        "Mit Vorlage (die leere Klausur-PDF) richtet sich alles nach ihr; ohne Vorlage entscheidet die Mehrheit der Abgaben. "
+        "Handbeschriebene Zusatzblätter werden nach dem Schriftbild gedreht (Hinweis „gewendet?“). "
+        "Fehlen vielen Abgaben Seiten, nimm am besten die Vorlage."
+    )
+
+
 def scan_auto_summary(result: AutoResult, display_names: dict[str, str], review_count: int) -> str:
     """One message after the run: what was done, what to check, whose scan lacks pages, which order is a guess."""
     plans = result.plans
@@ -137,6 +182,8 @@ def scan_auto_summary(result: AutoResult, display_names: dict[str, str], review_
         f"{len(plans)} Person(en) bearbeitet, {result.slot_count} Grundseite(n) aus {source}.",
         f"{white} weiße Seite(n) zum Löschen vorgemerkt, {turned} Seite(n) gewendet.",
     ]
+    if result.only_new:
+        lines.append(f"{result.placed_count} neue Seite(n) eingeordnet, {result.fixed_count} alte unverändert.")
     if copies:
         lines.append(f"{copies} Dopplung(en) zum Löschen vorgemerkt: dasselbe Blatt wurde zweimal gescannt (Entf holt eine Seite zurück).")
     if result.scales:

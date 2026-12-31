@@ -77,13 +77,18 @@ def scale_text(edit: PageEdit) -> str:
     return f"Größe {edit.scale * 100:.0f} %" if edit.is_scaled else ""
 
 
+NEW_TEXT, OLD_TEXT = "● neu", "alt"
+"""How a page of the last Nachscan and one that was there before are called; the sign is in Segoe UI."""
+
+
 def copy_text(kept_label: str) -> str:
     """Why a page is proposed for deletion: it is a second scan of the page ``kept_label``; "" if it is none."""
     return f"Dopplung von {kept_label}" if kept_label else ""
 
 
 def page_row(
-    position: int, original: MissingPage | int | str, edit: PageEdit, slot: int | None, note: str, *, from_backup: bool = False, copy_of: str = ""
+    position: int, original: MissingPage | int | str, edit: PageEdit, slot: int | None, note: str, *, from_backup: bool = False,
+    copy_of: str = "", new: bool = False,
 ) -> tuple[object, ...]:
     """Values of one page-list row, in `PAGE_LIST_COLUMNS` order.
 
@@ -93,14 +98,14 @@ def page_row(
     A gap has no original number and nothing to turn: "fehlt im Scan".
     ``original`` is the label of a real page (`PdfEditState.page_label`); a page
     brought back from a backup says "aus Original". ``copy_of``: label of the page this one is a
-    second scan of ("gelöscht · Dopplung von 3").
+    second scan of ("gelöscht · Dopplung von 3"). ``new``: came with the last Nachscan ("● neu · geändert").
     """
     if isinstance(original, MissingPage):
         return (position, "–", "" if slot is None else slot, "", "", "gelöscht" if edit.deleted else "fehlt im Scan")
     state = "gelöscht" if edit.deleted else ("geändert" if edit.changes_geometry else "")
     hint = "" if edit.deleted and note == NOTE_BLANK else note
     shift = f"{edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f}" if edit.is_shifted else ""
-    status = " · ".join(part for part in ("aus Original" if from_backup else "", state, scale_text(edit), copy_text(copy_of), hint) if part)
+    status = " · ".join(part for part in (NEW_TEXT if new else "", "aus Original" if from_backup else "", state, scale_text(edit), copy_text(copy_of), hint) if part)
     return (position, original, "" if slot is None else slot, f"{edit.rotation_deg:g}°", shift, status)
 
 
@@ -154,12 +159,12 @@ def _common(values: list, fmt) -> str:
 
 
 def superpage_row(
-    position: int, edits: list[PageEdit], slots: list[int | None], notes: list[str], missing: int = 0
+    position: int, edits: list[PageEdit], slots: list[int | None], notes: list[str], missing: int = 0, new: int = 0
 ) -> tuple[object, ...]:
     """Values of one Superseite page-list row (one row per position), in `PAGE_LIST_COLUMNS` order.
 
     "Orig." shows how many persons have this position; GS/Drehung/Versch.
-    show the common value or "versch."; Status counts missing (gaps),
+    show the common value or "versch."; Status counts new, missing (gaps),
     deleted and changed pages and the review hints, e.g. "2 fehlen · 1 unsicher".
     """
     deleted = sum(edit.deleted for edit in edits)
@@ -168,7 +173,7 @@ def superpage_row(
     for note, edit in zip(notes, edits):
         if note and not (edit.deleted and note == NOTE_BLANK):
             hints[note] = hints.get(note, 0) + 1
-    parts = [f"{missing} {'fehlt' if missing == 1 else 'fehlen'}" if missing else "", f"{deleted} gelöscht" if deleted else "", f"{changed} geändert" if changed else ""]
+    parts = [f"{new} neu" if new else "", f"{missing} {'fehlt' if missing == 1 else 'fehlen'}" if missing else "", f"{deleted} gelöscht" if deleted else "", f"{changed} geändert" if changed else ""]
     parts += [f"{count} {note}" for note, count in hints.items()]
     shifts = [(round(edit.offset_x_pt / POINTS_PER_CM, 1), round(edit.offset_y_pt / POINTS_PER_CM, 1)) for edit in edits]
     return (

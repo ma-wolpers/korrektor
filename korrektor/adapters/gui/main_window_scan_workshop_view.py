@@ -11,7 +11,6 @@ from korrektor.adapters.gui.scan_workshop_texts import (
     POINTS_PER_CM,
     format_cm,
     missing_page_text,
-    page_row,
     scale_text,
     slot_assigned_text,
     slot_choices,
@@ -21,7 +20,7 @@ from korrektor.core.domain.scan_page_order import MissingPage
 from korrektor.infrastructure.pdf.page_editing import render_edited_page, source_transform
 
 from bw_gui.contracts.events import EventResult
-from bw_gui.runtime import treeview_selection, ui
+from bw_gui.runtime import ui
 
 _CROSSHAIR_COLOR = "#e11d48"
 _GAP_COLOR = "#6b7280"
@@ -92,6 +91,7 @@ class MainWindowScanWorkshopViewMixin:
             view.canvas.after_cancel(view.pending_render)
         view.pending_render = None
         view.superpage_button.configure(text="Einzelseite" if session.superpage else "Superseite")
+        self._refresh_only_new_switch()
         view.canvas.delete("all")
         if session.superpage:
             shown = self._scan_super_image(self._scan_display_scale)
@@ -144,6 +144,7 @@ class MainWindowScanWorkshopViewMixin:
         x, y = left + fraction_x * pix.width, top + fraction_y * pix.height
         canvas.create_line(left, y, left + pix.width, y, fill=_CROSSHAIR_COLOR, width=1)
         canvas.create_line(x, top, x, top + pix.height, fill=_CROSSHAIR_COLOR, width=1)
+        self._draw_scan_origin(left, top)
 
     def _scan_field_values(self) -> tuple[float | None, float | None, float | None]:
         """Rotation, x and y shift (points) the fields show: the current page's, in the Superseite the common value or ``None``."""
@@ -184,7 +185,8 @@ class MainWindowScanWorkshopViewMixin:
         self._refresh_scan_slot_dropdown()
         changed = session.changed_pdfs()
         view.pending_var.set(f"Offene Änderungen: {len(changed)} Person(en)" if changed else "Keine offenen Änderungen")
-        info = self._refresh_superpage_labels() if session.superpage else self._refresh_single_page_labels()
+        info = self._superpage_info() if session.superpage else self._single_page_info()
+        self._fill_scan_page_list()
         if view.zoom_percent != 100:
             info += f" · Zoom {view.zoom_percent} %"
         if session.review_count():
@@ -210,9 +212,9 @@ class MainWindowScanWorkshopViewMixin:
         number = session.slot_number(session.current_pdf, session.current_page)
         self._status_var.set(slot_assigned_text(number, displaced))
 
-    def _refresh_single_page_labels(self) -> str:
-        """Page list of the current person; returns the info text of the single-page view."""
-        session, view = self._scan_session, self._scan_view
+    def _single_page_info(self) -> str:
+        """Info text of the single-page view."""
+        session = self._scan_session
         state, edit = session.current_state, session.current_edit
         info = f"{session.display_names[session.current_pdf]} ({session.student_index + 1}/{len(session.pdfs)}) · Seite {session.position}/{len(state.order)} "
         info += "fehlt im Scan" if session.shows_missing_page() else f"(Original {state.page_label(session.current_page)}) · Drehung {edit.rotation_deg:+.1f}°"
@@ -227,18 +229,6 @@ class MainWindowScanWorkshopViewMixin:
             info += " · wird gelöscht"
         if session.is_current_locked():
             info += f" · gesperrt: {session.locked[session.current_pdf]}"
-        tree = view.page_tree
-        tree.delete(*tree.get_children())
-        pdf = session.current_pdf
-        for position, original in enumerate(state.order, start=1):
-            iid = tree.insert("", ui.END, values=page_row(
-                position, original if isinstance(original, MissingPage) else state.page_label(original), state.edit_for(original),
-                session.slot_number(pdf, original), session.note_for(pdf, original), from_backup=original in state.added,
-                copy_of=str(session.original_of(pdf, original) or ""),
-            ))
-            if position == session.position:
-                treeview_selection.set(tree, [iid], notify=True)
-                tree.see(iid)
         return info
 
     # --- actions (buttons, keys) -----------------------------------------------------

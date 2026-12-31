@@ -21,3 +21,8 @@ def marked_places(exam: ExamProject, student: StudentExam) -> frozenset[int]:
 def new_places(exam: ExamProject, student: StudentExam) -> frozenset[int]:
     """Places of ``student`` whose page is new (see module docstring); empty as long as nothing was added."""
     return frozenset(student.added_pages) - marked_places(exam, student)
+
+
+def pdf_pages(student: StudentExam, places: frozenset[int]) -> frozenset[int]:
+    """``places`` of ``student`` as page numbers of the PDF, which the Scan-Werkstatt counts in; places without a page are left out."""
+    return frozenset(student.pdf_page(place) for place in places if student.has_page(place))

@@ -7,13 +7,15 @@ from typing import Any
 from korrektor.adapters.gui.dialog_services import choicedialog, messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.gui.local_keys import ENTER, bind_widget_keys
+from korrektor.adapters.gui.main_window_scan_workshop_list import PAGE_LIST_ROW_COLOURS
 from korrektor.adapters.gui.nav_dropdown import NavDropdown
 from korrektor.adapters.gui.scan_workshop_texts import PAGE_LIST_COLUMNS, scan_key_help_text
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.adapters.gui.zuschnitt_drafts import LOST_DRAFTS_TEXT
 from bw_gui.dialogs import ChoiceOption
-from bw_gui.theming import set_button_icon, theme_canvas
+from bw_gui.theming import set_button_icon, theme_canvas, theme_tree_tags
 
+from bw_gui.widgets import Switch
 from bw_gui.runtime import bind_click, bind_wheel, on_focus_change, on_key, on_resize, on_treeview_select, ui, widgets
 
 _MAX_LISTED = 15
@@ -36,6 +38,9 @@ class ScanWorkshopView:
     page_tree: Any
     delete_button: Any
     superpage_button: Any
+    auto_button: Any
+    only_new_var: Any
+    only_new_switch: Any
     slot_dropdown: NavDropdown
     photo: Any = None
     image_box: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)
@@ -71,7 +76,11 @@ class MainWindowScanWorkshopMixin:
         actions = widgets.Frame(root, style="Surface.TFrame")
         actions.pack(side=ui.BOTTOM, fill=ui.X, pady=(6, 0))
         widgets.Button(actions, text="Zurück zur Klausur", style="Action.Tinted.TButton", command=self._leave_scan_workshop).pack(side=ui.LEFT)
-        widgets.Button(actions, text="Auto-Justierung…", style="TButton", command=self._start_scan_auto_adjust).pack(side=ui.LEFT, padx=(8, 0))
+        auto_button = widgets.Button(actions, text="Auto-Justierung…", style="TButton", command=self._start_scan_auto_adjust)
+        auto_button.pack(side=ui.LEFT, padx=(8, 0))
+        only_new_var = ui.BooleanVar(value=True)  # shown by `_refresh_only_new_switch` while there are new pages
+        only_new_switch = Switch(actions, text="Nur neue Seiten", variable=only_new_var, on_change=self._on_only_new_switched, takefocus=False)
+        self._attach_hover_help(only_new_switch, label="Alte Seiten bleiben bei der Auto-Justierung, wie sie sind; die neuen kommen dazwischen")
         widgets.Button(actions, text="Originale wiederherstellen…", style="TButton", command=self._restore_scan_originals).pack(side=ui.LEFT, padx=(8, 0))
         widgets.Button(actions, text="Änderungen übernehmen", style="Action.Primary.TButton", command=self._apply_scan_workshop).pack(side=ui.RIGHT)
         widgets.Button(actions, text="Verwerfen", style="TButton", command=self._discard_scan_workshop).pack(side=ui.RIGHT, padx=(0, 8))
@@ -154,6 +163,7 @@ class MainWindowScanWorkshopMixin:
             page_tree.heading(column, text=title)
             page_tree.column(column, width=width, anchor=ui.CENTER, stretch=column == "status")
         page_tree.pack(fill=ui.BOTH, expand=True)
+        theme_tree_tags(page_tree, PAGE_LIST_ROW_COLOURS)
         on_treeview_select(page_tree, self._on_scan_page_selected)
         canvas = ui.Canvas(middle, takefocus=0)
         canvas.pack(side=ui.LEFT, fill=ui.BOTH, expand=True)
@@ -165,7 +175,7 @@ class MainWindowScanWorkshopMixin:
         self._scan_view = ScanWorkshopView(
             info_var=info_var, pending_var=pending_var, key_help_var=key_help_var, degree_var=degree_var, degree_hint_var=degree_hint_var,
             degree_entry=degree_entry, shift_x_var=shift_x_var, shift_y_var=shift_y_var, shift_entries=shift_entries, canvas=canvas, page_tree=page_tree, delete_button=delete_button,
-            superpage_button=superpage_button, slot_dropdown=slot_dropdown,
+            superpage_button=superpage_button, auto_button=auto_button, only_new_var=only_new_var, only_new_switch=only_new_switch, slot_dropdown=slot_dropdown,
         )
 
     def _start_scan_workshop(self) -> None:
@@ -184,6 +194,7 @@ class MainWindowScanWorkshopMixin:
         self._scan_view.key_help_var.set(scan_key_help_text(self._runtime_shortcuts.shortcut_for_intent))
         self._scan_session = self._checked_scan_session()
         self._scan_view.super_cache.clear()
+        self._scan_view.only_new_var.set(True)
         self._show_view("scan_workshop")
         self._render_scan_workshop()
         self._status_var.set("Scan-Werkstatt aktiv")

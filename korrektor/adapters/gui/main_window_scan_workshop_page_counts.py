@@ -13,6 +13,7 @@ from bw_gui.dialogs import ChoiceOption
 from korrektor.adapters.gui.dialog_services import choicedialog
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.gui.scan_workshop_session import ScanWorkshopSession
+from korrektor.core.domain.page_origin import new_places, pdf_pages
 from korrektor.infrastructure.pdf.page_counts import PageCountMismatch
 
 _RESTORE, _ADOPT = "restore", "adopt"
@@ -37,7 +38,11 @@ class MainWindowScanWorkshopPageCountsMixin:
         """A fresh session of the open exam; persons whose PDF does not fit are locked and kept in ``_scan_mismatches``."""
         exam = self._current_exam
         self._scan_mismatches = self._controller.scan_page_mismatches(exam=exam) if self._controller is not None else []
-        return ScanWorkshopSession(exam.students, blocked={item.student.pdf_filename: PAGE_COUNT_LOCK for item in self._scan_mismatches})
+        return ScanWorkshopSession(
+            exam.students,
+            blocked={item.student.pdf_filename: PAGE_COUNT_LOCK for item in self._scan_mismatches},
+            new_pages={student.pdf_filename: pdf_pages(student, new_places(exam, student)) for student in exam.students},
+        )
 
     def _ask_about_page_counts(self) -> None:
         """Offer the two ways out for ``_scan_mismatches``; cancelling leaves these persons locked."""

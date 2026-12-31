@@ -18,12 +18,11 @@ from collections import OrderedDict
 import fitz
 import numpy as np
 
-from korrektor.adapters.gui.scan_workshop_texts import superpage_row
 from korrektor.infrastructure.imaging.page_raster import array_to_pixmap, dark_wins, fit_to_shape, rasterize_page, transform_raster
 from korrektor.infrastructure.pdf.page_editing import edit_transform
 
 from bw_gui.contracts.events import EventResult
-from bw_gui.runtime import treeview_selection, ui
+from bw_gui.runtime import ui
 
 _CACHE_SCALE = 1.0
 """Cached raster resolution (px per point, 72 dpi) - enough for a fitted page; zooming in renders sharper rasters."""
@@ -106,9 +105,9 @@ class MainWindowScanWorkshopSuperMixin:
         shape = layers[0].shape
         return array_to_pixmap(dark_wins([fit_to_shape(layer, shape) for layer in layers])), all_deleted
 
-    def _refresh_superpage_labels(self) -> str:
-        """Superseite page list (one row per position) and the info text; returns the info text."""
-        session, view = self._scan_session, self._scan_view
+    def _superpage_info(self) -> str:
+        """Info text of the Superseite."""
+        session = self._scan_session
         having = len(session.superpage_pages())
         info = f"Superseite · Seite {session.position}/{session.page_count_shown()} · {having} Person(en)"
         without = len(session.pdfs) - len(session.locked) - having
@@ -116,17 +115,4 @@ class MainWindowScanWorkshopSuperMixin:
             info += f" · {without} ohne diese Seite"
         if session.locked:
             info += f" · {len(session.locked)} gesperrt (nicht dabei)"
-        tree = view.page_tree
-        tree.delete(*tree.get_children())
-        unlocked = [pdf for pdf in session.pdfs if pdf not in session.locked]
-        for position in range(1, session.page_count_shown() + 1):
-            pages = session.superpage_pages(position)
-            gaps = sum(1 for pdf in unlocked if len(session.states[pdf].order) >= position) - len(pages)
-            edits = [session.states[pdf].edit_for(page) for pdf, page in pages]
-            slots = [session.slot_number(pdf, page) for pdf, page in pages]
-            notes = [session.note_for(pdf, page) for pdf, page in pages]
-            iid = tree.insert("", ui.END, values=superpage_row(position, edits, slots, notes, gaps))
-            if position == session.position:
-                treeview_selection.set(tree, [iid], notify=True)
-                tree.see(iid)
         return info
