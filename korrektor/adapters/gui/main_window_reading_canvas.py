@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 from korrektor.adapters.gui.main_window_region_specs import frame_caption
+from korrektor.adapters.gui.page_origin_label import ORIGIN_TAG, draw_origin_label
+from korrektor.adapters.gui.page_origin_texts import with_sign
 from korrektor.adapters.gui.region_click_band import draw_click_band
+from korrektor.core.domain.models import StudentExam
+from korrektor.core.domain.page_origin import new_places
 
 from bw_gui.contracts.pointer import DRAG_RESUME_MS
 from bw_gui.runtime import bind_drag, bind_wheel, ui, widgets
@@ -73,15 +77,17 @@ class MainWindowReadingCanvasMixin:
         Schritt 1: Superseiten-Bereiche (editable). Schritt 2: the student's
         Einzelseiten-Bereiche (editable) and - when the page also carries
         Superseiten-Bereiche - those in grey, not selectable, so it is
-        visible where they lie. (The name field lives in the naming window.)
+        visible where they lie. On a page that came with a Nachscan every frame has the
+        dot behind its name (`with_sign`). (The name field lives in the naming window.)
         """
         self._reading_canvas.delete("region")
         self._reading_canvas.delete("superseite")
+        self._reading_canvas.delete(ORIGIN_TAG)
         context = self._current_canvas_context()
         if context is None or self._canvas_image_id is None:
             return
         student, page_number = context
-        step2 = self._extra_mode_active
+        step2, new = self._extra_mode_active, self._reading_page_is_new(student, page_number)
         for region in self._current_exam.regions:
             if region.page_number != page_number:
                 continue
@@ -91,12 +97,12 @@ class MainWindowReadingCanvasMixin:
             if step2 and not region.student_pdf:
                 self._reading_canvas.create_rectangle(*coords, outline="#9ca3af", dash=(3, 3), width=2, tags=("superseite",))
                 caption = frame_caption(region.assigned_area_codes, self._region_caption(region))
-                self._draw_caption(coords, f"{caption} (Superseite)".lstrip(), color="#6b7280", tags=("superseite",))
+                self._draw_caption(coords, with_sign(f"{caption} (Superseite)".lstrip(), new), color="#6b7280", tags=("superseite",))
                 continue
             is_selected = self._selected_region_kind == "region" and region.region_id == self._selected_region_id
             self._draw_selectable_frame(coords, color="#0b8f59", selected=is_selected, tag=f"region:{region.region_id}")
             caption = frame_caption(region.assigned_area_codes, self._region_caption(region))
-            self._draw_caption(coords, caption, color="#0b6b43", tags=("region", f"region:{region.region_id}"))
+            self._draw_caption(coords, with_sign(caption, new), color="#0b6b43", tags=("region", f"region:{region.region_id}"))
 
         for draft in self._draft_regions.values():
             if draft.page_number != page_number or draft.student_pdf != (student.pdf_filename if step2 else ""):
@@ -104,8 +110,22 @@ class MainWindowReadingCanvasMixin:
             is_selected = self._selected_region_kind == "draft" and draft.draft_id == self._selected_region_id
             coords, tag = self._box_to_canvas(draft.box), f"draft:{draft.draft_id}"
             self._draw_selectable_frame(coords, color="#1f6feb", selected=is_selected, tag=tag, dash=(4, 2))
-            self._draw_caption(coords, frame_caption(draft.area_codes, self._draft_caption(draft)), color="#1f4fa3", tags=("region", tag))
+            self._draw_caption(coords, with_sign(frame_caption(draft.area_codes, self._draft_caption(draft)), new), color="#1f4fa3", tags=("region", tag))
+        self._draw_reading_origin(student, page_number)
         self._keep_move_after_redraw()
+
+    def _reading_page_is_new(self, student: StudentExam, page_number: int) -> bool:
+        """Whether the shown page came with a Nachscan; never in the Superseite, which shows everybody's page."""
+        return not self._shows_reading_superpage() and page_number in new_places(self._current_exam, student)
+
+    def _shows_reading_superpage(self) -> bool:
+        """True if Schritt 1 shows all Abgaben on top of each other."""
+        return not self._extra_mode_active and bool(self._superpage_var.get())
+
+    def _draw_reading_origin(self, student: StudentExam, page_number: int) -> None:
+        """Label "● neu"/"alt" in the upper left corner of the page, only for a person who got new pages."""
+        if not self._shows_reading_superpage() and new_places(self._current_exam, student):
+            draw_origin_label(self._reading_canvas, 6, 6, new=self._reading_page_is_new(student, page_number))
 
     def _draw_caption(self, coords, text: str, *, color: str, tags: tuple[str, ...]) -> None:
         """Name and tasks of a frame (`frame_caption`) in its upper right corner, where little is written.

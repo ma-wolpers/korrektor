@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Zuschnitt: Neue Seiten sind gekennzeichnet.** Nach einem Nachscan steht oben links auf der Seite „● neu“ oder „alt“, in beiden Schritten. Die Rahmen auf neuen Seiten und die Einträge in „Abgabe“ und „Seite“ tragen einen Punkt („Anna ●“, „Seite 3 ●“). Auf der Superseite nennt die Infozeile, bei wie vielen Personen die Seite neu ist. Wie in der Scan-Werkstatt gilt eine Seite als neu, bis ein Korrekturzeichen darauf steht.
 - **Scan-Werkstatt: Klausurseiten stehen immer vorn, Zusatzblätter dahinter.** So ist Platz 2 bei allen dieselbe Klausurseite, und die gemeinsamen Bereiche passen. Das gilt jetzt auch für „Nur neue Seiten“; ein altes Zusatzblatt rückt samt seinen Bereichen und Zeichen nach hinten.
   - Von Hand sortierst du Klausurseiten nur untereinander um und Zusatzblätter nur untereinander. Gehört eine Seite zur Klausur, wähle bei „Grundseite“ ihre Nummer: Sie springt an ihren Platz. Bei „keine“ rückt sie nach hinten, und an ihrer Stelle bleibt eine Lücke, damit nichts nachrutscht.
   - Ein Zusatzblatt direkt hinter „seiner“ Klausurseite geht damit nicht mehr.

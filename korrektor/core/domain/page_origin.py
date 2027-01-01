@@ -30,7 +30,7 @@ def bound_places(exam: ExamProject, student: StudentExam) -> frozenset[int]:
 
 def new_places(exam: ExamProject, student: StudentExam) -> frozenset[int]:
     """Places of ``student`` whose page is new (see module docstring); empty as long as nothing was added."""
-    return frozenset(student.added_pages) - marked_places(exam, student)
+    return frozenset(student.added_pages) - marked_places(exam, student) if student.added_pages else frozenset()
 
 
 def pdf_pages(student: StudentExam, places: frozenset[int]) -> frozenset[int]:

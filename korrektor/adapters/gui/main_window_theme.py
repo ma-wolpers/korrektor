@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from korrektor.adapters.gui.page_origin_label import colour_origin_labels
+
 from bw_gui.theming import apply_window_theme
 from bw_gui.theming import configure_ttk_theme
 from bw_gui.theming import theme_canvas
@@ -27,8 +29,11 @@ class MainWindowThemeMixin:
             if canvas is not None:
                 try:
                     theme_canvas(canvas, tk)
+                    colour_origin_labels(canvas)
                 except Exception:
                     pass
+        if getattr(self, "_scan_view", None) is not None:
+            colour_origin_labels(self._scan_view.canvas)
         if getattr(self, "_correction_canvas", None) is not None:
             self._color_correction_notes()
         if self._extra_popup_preview is not None:

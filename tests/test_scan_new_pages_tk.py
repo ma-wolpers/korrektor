@@ -13,7 +13,8 @@ from tk_test_support import settle
 
 from korrektor.adapters.gui import dialog_services
 from korrektor.adapters.gui.main_window_scan_workshop_auto import auto_adjust_question
-from korrektor.adapters.gui.scan_workshop_texts import NEW_TEXT, OLD_TEXT, page_row, superpage_row
+from korrektor.adapters.gui.page_origin_texts import NEW_TEXT, OLD_TEXT
+from korrektor.adapters.gui.scan_workshop_texts import page_row, superpage_row
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, StudentExam, utc_now_iso
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 from tests.scan_fixtures import image_pdf, other_scanner, render_gray, scan_image, scribble, template_pdf

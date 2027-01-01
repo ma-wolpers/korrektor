@@ -24,7 +24,10 @@ import bisect
 from collections.abc import Hashable
 
 from korrektor.adapters.gui.nav_dropdown import NavDropdown
+from korrektor.adapters.gui.page_origin_texts import with_sign
 from korrektor.adapters.gui.ui_intents import UiIntent
+from korrektor.core.domain.models import StudentExam
+from korrektor.core.domain.page_origin import new_places
 
 from bw_gui.runtime import ui, widgets
 
@@ -215,12 +218,17 @@ class MainWindowZuschnittNavigationMixin:
         students = exam.students if exam is not None else []
         current = self._get_reading_student()
         self._reading_student_dropdown.set_items(
-            [(student.student_id, student.display_name) for student in students],
+            [(student.student_id, self._name_with_sign(student)) for student in students],
             current.student_id if current is not None else None,
         )
         self._reading_student_dropdown.set_enabled(not bool(self._superpage_var.get()))
-        pages = [(page, f"Seite {page}") for page in self._reading_page_choices()] if students else []
+        new = new_places(exam, current) if current is not None and not self._shows_reading_superpage() else ()
+        pages = [(page, with_sign(f"Seite {page}", page in new)) for page in self._reading_page_choices()] if students else []
         self._reading_page_dropdown.set_items(pages, self._reading_page)
+
+    def _name_with_sign(self, student: StudentExam) -> str:
+        """Entry of a person: with the dot while the person has pages from a Nachscan without a correction mark."""
+        return with_sign(student.display_name, bool(new_places(self._current_exam, student)))
 
     def _on_reading_student_picked(self, student_id: Hashable) -> None:
         """Schritt-1 person pick: page kept like ←/→ (`cursor_for_student`); the list is locked in the Superseite."""
@@ -251,10 +259,11 @@ class MainWindowZuschnittNavigationMixin:
         student_items = []
         for index in dict.fromkeys(item[0] for item in sequence):
             student = exam.students[index]
-            student_items.append((student.student_id, student.display_name))
+            student_items.append((student.student_id, self._name_with_sign(student)))
         current_id = exam.students[student_index].student_id
         self._extra_student_dropdown.set_items(student_items, current_id)
-        page_items = [((current_id, p), f"Seite {p}") for s, p in sequence if s == student_index]
+        new = new_places(exam, exam.students[student_index])
+        page_items = [((current_id, p), with_sign(f"Seite {p}", p in new)) for s, p in sequence if s == student_index]
         self._extra_page_dropdown.set_items(page_items, (current_id, page))
 
     def _go_to_extra_cursor(self, cursor: int) -> None:

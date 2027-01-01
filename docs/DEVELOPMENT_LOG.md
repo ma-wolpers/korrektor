@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **„neu“ im Zuschnitt (2027-01-01, Nutzerwunsch).** Das Schild der Scan-Werkstatt ist jetzt ein gemeinsamer Baustein: Wörter in `page_origin_texts.py` (Tk-frei, `with_sign`), Zeichnen in `page_origin_label.py`. Farben beim Themenwechsel über die vorhandene Stelle `_apply_canvas_theme_tokens`, nicht über eigene Anmeldungen. Gezeichnet wird in `_redraw_region_frames`, weil dort ohnehin jede Änderung der Seite und der Rahmen ankommt. Regel bleibt `page_origin.new_places`. Tests: `test_page_origin_views_tk.py`.
 - **Grundseiten immer vorn, Teil 2: Handarbeit (2027-01-01).**
   - Neues Mixin `scan_workshop_session_slots.py` (Zuordnen, Umsortieren, Mitnehmen nach dem Übernehmen), herausgezogen aus `scan_workshop_session.py`.
   - `move_page` lehnt das Tauschen über die Grenze ab (`MoveProblem` „extra_behind“, Text auch in der Einzelseite). `assign_slot` verschiebt jetzt auch: rein in `scan_page_insert.reassign_page`. Die verlassene Stelle wird eine Lücke, sonst rutschten alle folgenden Seiten dieser Person unter andere Bereiche. `PdfEditState.fill_gap` ist darin aufgegangen. `insert_missing` vor einem Zusatzblatt setzt die Lücke hinter die letzte Grundseite.

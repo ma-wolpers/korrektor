@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
+from korrektor.adapters.gui.page_origin_texts import NEW_TEXT
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.page_remap import MovedPage
@@ -77,10 +78,6 @@ def scale_text(edit: PageEdit) -> str:
     field for it, so this text is the only place the user sees it.
     """
     return f"Größe {edit.scale * 100:.0f} %" if edit.is_scaled else ""
-
-
-NEW_TEXT, OLD_TEXT = "● neu", "alt"
-"""How a page of the last Nachscan and one that was there before are called; the sign is in Segoe UI."""
 
 
 def copy_text(kept_label: str) -> str:

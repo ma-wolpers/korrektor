@@ -11,11 +11,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from korrektor.adapters.gui.scan_workshop_texts import NEW_TEXT, OLD_TEXT, page_row, superpage_row
+from korrektor.adapters.gui.page_origin_label import draw_origin_label
+from korrektor.adapters.gui.scan_workshop_texts import page_row, superpage_row
 from korrektor.core.domain.scan_page_order import MissingPage
 
 from bw_gui.runtime import treeview_selection, ui
-from bw_gui.theming import canvas_fill, canvas_outline_color, canvas_text_fill
 
 _NEW_ROW, _COPY_ROW = "scan_new", "scan_copy"
 PAGE_LIST_ROW_COLOURS = {_NEW_ROW: "info_soft", _COPY_ROW: "danger_soft"}
@@ -68,11 +68,4 @@ class MainWindowScanWorkshopListMixin:
         session, canvas = self._scan_session, self._scan_view.canvas
         if session.superpage or not session.new_pages.get(session.current_pdf):
             return
-        new = session.is_new(session.current_pdf, session.current_page)
-        text = canvas.create_text(left + 12, top + 9, anchor=ui.NW, text=NEW_TEXT if new else OLD_TEXT, font=("TkDefaultFont", 10, "bold"))
-        x0, y0, x1, y1 = canvas.bbox(text)
-        box = canvas.create_rectangle(x0 - 6, y0 - 3, x1 + 6, y1 + 3)
-        canvas.tag_lower(box, text)
-        canvas_fill(canvas, box, token="info_soft" if new else "bg_panel")
-        canvas_outline_color(canvas, box, token="border")
-        canvas_text_fill(canvas, text, token="fg_primary")
+        draw_origin_label(canvas, left + 6, top + 6, new=session.is_new(session.current_pdf, session.current_page))
