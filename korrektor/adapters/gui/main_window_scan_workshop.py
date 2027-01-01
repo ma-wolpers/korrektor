@@ -148,6 +148,9 @@ class MainWindowScanWorkshopMixin:
         self._attach_hover_help(missing_button, label="Vor dieser Seite fehlt im Scan eine: Lücke einfügen", intent=UiIntent.SCAN_INSERT_MISSING)
         originals_button = widgets.Button(shift_row, text="Originalseiten…", style="TButton", command=self._open_scan_originals, takefocus=False)
         originals_button.pack(side=ui.LEFT, padx=(8, 0))
+        hand_over_button = widgets.Button(shift_row, text="Andere Abgabe…", style="TButton", command=self._hand_over_scan_page, takefocus=False)
+        hand_over_button.pack(side=ui.LEFT, padx=(8, 0))
+        self._attach_hover_help(hand_over_button, label="Diese Seite gehört zu einer anderen Person: dorthin verschieben oder mit ihrer Seite tauschen")
         self._attach_hover_help(originals_button, label="Original dieser Person: einzelne Seiten zurückholen oder die ganze Abgabe zurücksetzen")
         self._attach_hover_help(slot_dropdown.widget, label="Zu welcher Grundseite die Seite gehört; „keine“: Änderungen gelten nur für diese Seite")
         key_help_var = ui.StringVar(value="")  # filled from the bindings on entering (`_start_scan_workshop`)
@@ -317,13 +320,15 @@ class MainWindowScanWorkshopMixin:
         text = f"Geändert werden die PDFs von: {names}.\n\nDie Originale werden im Klausurordner unter .korrektor_originale gesichert."
         if remap.dropped:
             text += "\n\nDabei entfällt:\n" + bullet_listing(remap.dropped, _MAX_LISTED)
+        if remap.handed_over:
+            text += "\n\nZu einer anderen Abgabe gehen, mit Zeichen und eigenen Bereichen:\n" + bullet_listing(remap.handed_over, _MAX_LISTED)
         if remap.followed:
             text += "\n\nMit ihrer Seite wandern:\n" + bullet_listing(remap.followed, _MAX_LISTED)
         scores = self._controller.load_scores_for_exam(exam=self._current_exam) if remap.moved_pages else {}
         if to_check := moved_score_lines(self._current_exam.students, remap.moved_pages, scores):
             text += (
                 "\n\nHier liegt danach eine andere Seite unter einem Bereich, für den schon Punkte eingetragen sind. "
-                "Die Punkte bleiben bei ihrer Aufgabe, bitte prüfen:\n" + bullet_listing(to_check, _MAX_LISTED)
+                "Die Punkte bleiben bei ihrer Person und Aufgabe, bitte prüfen:\n" + bullet_listing(to_check, _MAX_LISTED)
             )
         text += (
             "\n\nSymbole wandern mit ihrer Seite (auch beim Drehen). Markierungen, die schon in den PDFs stehen, "

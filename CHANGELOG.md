@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Scan-Werkstatt: Seiten einer anderen Abgabe zuordnen.** Ist eine Seite bei der falschen Person gelandet, zeigst du sie und wählst „Andere Abgabe…“ und die richtige Person.
+  - Hat die andere Person an dieser Stelle schon eine Seite, kannst du beide **tauschen** oder die Seite hinten anfügen. Sonst geht die Seite an ihren Platz oder ans Ende.
+  - Korrekturzeichen, eigene Bereiche und „ohne Bewertung“ gehen mit der Seite mit. Punkte und „Fertig“ bleiben bei ihrer Person; die Rückfrage nennt, wo du sie prüfen solltest.
+  - Wie alles in der Werkstatt ist das erst eine offene Änderung: Strg+Z nimmt sie zurück, geschrieben wird mit „Änderungen übernehmen“.
+  - Die Seite gilt bei der neuen Person als „neu“, bis du sie dort korrigiert hast.
 - **Formeln: Kommazahlen stehen ohne Lücke.** „2,5“ wird in einer Formel jetzt als eine Zahl gesetzt, im Erwartungshorizont, in Kommentaren und im PDF. Aufzählungen wie „1,2,3“ und ein Komma mit Leerzeichen („(2, 5)“) behalten ihren Abstand. PDFs mit betroffenen Kommentaren werden neu geschrieben.
 - **Korrektur: Was mit einem Nachscan dazukam, ist gekennzeichnet, bis du es bewertet hast.**
   - Neben der Überschrift des Bereichs steht „● neu“. Die Auswahl „Abgabe“ nennt es bei der Person, die Auswahl „Aufgabe“ zählt mit: „2B (2 P.) · ● 3“ heißt, dass 2B bei drei Personen noch neu ist.

@@ -12,7 +12,7 @@ from korrektor.core.domain.models import ExamProject
 from korrektor.core.domain.page_remap import PdfPagePlan, RemapResult, remap_exam
 from korrektor.core.domain.submission_roster import adopt_page_counts
 from korrektor.infrastructure.pdf.page_counts import PageCountMismatch, page_count_mismatches
-from korrektor.infrastructure.pdf.page_editing import source_transform, write_edited_pdf
+from korrektor.infrastructure.pdf.page_editing import PageEdit, source_transform, write_edited_pdf
 from korrektor.infrastructure.pdf.pdf_io import open_pdf
 from korrektor.infrastructure.pdf.pdf_replacement import ScanWorkshopApplyError
 from korrektor.infrastructure.pdf.pdf_sources import close_quietly
@@ -36,16 +36,21 @@ class UiIntentControllerScanWorkshopMixin:
             ValueError: A PDF got another number of pages since the Werkstatt was
                 opened (unknown pages would be left out), or `remap_exam` refuses.
         """
-        plans: dict[str, PdfPagePlan] = {}
         folder = Path(exam.folder_path)
         if mismatches := page_count_mismatches(folder, [student for student in exam.students if student.pdf_filename in states]):
             raise ValueError("\n".join(item.text() for item in mismatches) + "\nBitte die Scan-Werkstatt verlassen und neu öffnen.")
         places = {student.pdf_filename: student.pages() for student in exam.students}
+        handed_over = _handed_over(folder, states)
+        plans: dict[str, PdfPagePlan] = {}
         for pdf, state in states.items():
             source = open_pdf(folder / pdf)
             place_of = dict(enumerate(places[pdf], start=1))
+            gone = handed_over.get(pdf, {})
             try:
-                transforms = {place_of[page]: source_transform(source, page, state.edit_for(page)) for page in range(1, state.page_count + 1)}
+                transforms = {
+                    place_of[page]: source_transform(source, page, gone[page][2] if page in gone else state.edit_for(page))
+                    for page in range(1, state.page_count + 1)
+                }
             finally:
                 close_quietly(source)
             plans[pdf] = PdfPagePlan(
@@ -54,6 +59,7 @@ class UiIntentControllerScanWorkshopMixin:
                 new_page_count=len(real_pages(state.kept_order())),
                 missing_pages=state.missing_places(),
                 added_places=state.added_places(),
+                handed_over={place_of[page]: (to, place) for page, (to, place, _edit) in gone.items()},
             )
         return remap_exam(exam, plans)
 
@@ -111,3 +117,17 @@ class UiIntentControllerScanWorkshopMixin:
             return None
         self._app.set_status(f"Scan-Werkstatt: {len(states)} PDF(s) geändert, Originale in {backup}")
         return updated
+
+
+def _handed_over(folder: Path, states: dict[str, PdfEditState]) -> dict[str, dict[int, tuple[str, int, PageEdit]]]:
+    """``{PDF: {its page: (PDF it goes to, new place there, edit there)}}`` of all pages that change the person.
+
+    Such a page lies in another person's present PDF; a page from a backup lies in the backup folder.
+    """
+    result: dict[str, dict[int, tuple[str, int, PageEdit]]] = {}
+    for target, state in states.items():
+        for place, page in enumerate(state.kept_order(), start=1):
+            source = state.added.get(page)
+            if source is not None and source.path.parent == folder and source.path.name in states:
+                result.setdefault(source.path.name, {})[source.page_number] = (target, place, state.edit_for(page))
+    return result

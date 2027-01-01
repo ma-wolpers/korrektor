@@ -7,6 +7,7 @@ edits to such a PDF would silently leave the others out.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 
 from bw_gui.dialogs import ChoiceOption
 
@@ -42,6 +43,7 @@ class MainWindowScanWorkshopPageCountsMixin:
             exam.students,
             blocked={item.student.pdf_filename: PAGE_COUNT_LOCK for item in self._scan_mismatches},
             new_pages={student.pdf_filename: pdf_pages(student, new_places(exam, student)) for student in exam.students},
+            folder=Path(exam.folder_path),
         )
 
     def _ask_about_page_counts(self) -> None:

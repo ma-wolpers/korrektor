@@ -3,6 +3,11 @@
 All page numbers here are *places* in the exam (`StudentExam`), before and
 after; the caller translates the PDF's own page numbers.
 
+A page can also go to another person (``PdfPagePlan.handed_over``): the scan was split wrongly.
+Everything that lies on the page goes along: marks, its Einzelseiten-Bereiche, "ohne
+Bewertung". What belongs to person and task stays: points, "Fertig", ticks
+(the confirmation names them, `RemapResult.moved_pages`).
+
 Inventory (binding, see the Scan-Werkstatt plan): per edited student PDF
 
 - ``pdf_annotations``: page renumbered; position mapped with the same
@@ -20,7 +25,7 @@ Inventory (binding, see the Scan-Werkstatt plan): per edited student PDF
 - ``StudentExam.pdf_page_count`` and ``missing_pages``: as planned; the exam's
   Standardseiten follow from them.
 - ``StudentExam.added_pages``: renumbered; a deleted page is no longer in it, and a
-  page from a backup never was.
+  page from a backup never was. A page from another person counts as added there.
 
 Shared by all persons: a Superseiten-Bereich and the name field follow their
 page if it goes to the same new place for **everyone** who has it (moving
@@ -63,8 +68,9 @@ class PdfPagePlan:
     ``mapping``: old -> new place of every page of the scan (``None`` =
     deleted); ``transforms`` per old place; ``new_page_count``: real pages
     afterwards; ``missing_pages``: places without a page afterwards;
-    ``added_places``: places that get a page from a backup. Nothing is known
-    about such a page, so no mark ever lies on it.
+    ``added_places``: places that get a page from a backup or from another person;
+    ``handed_over``: old places whose page goes to another person, as
+    ``(their PDF, the place there)``. Their ``transforms`` are those of the page at its new place.
     """
 
     mapping: dict[int, int | None]
@@ -72,13 +78,23 @@ class PdfPagePlan:
     new_page_count: int
     missing_pages: tuple[int, ...] = ()
     added_places: frozenset[int] = frozenset()
+    handed_over: Mapping[int, tuple[str, int]] = field(default_factory=dict)
+
+    def destination(self, pdf: str, place: int) -> tuple[str, int] | None:
+        """``(PDF, new place)`` of the page at ``place`` of ``pdf``, whose plan this is; ``None`` if it is deleted."""
+        if place in self.handed_over:
+            return self.handed_over[place]
+        new = self.mapping.get(place)
+        return None if new is None else (pdf, new)
 
     def is_replaced(self, place: int) -> bool:
         """True if the page there goes and a page from a backup takes its place."""
         return self.mapping.get(place) is None and place in self.added_places
 
     def shared_target(self, place: int) -> int | None:
-        """Where shared Bereiche of ``place`` belong for this person: with the page, or still there if it is replaced."""
+        """Where shared Bereiche of ``place`` belong for this person: with the page (also at another person), or still there if it is replaced."""
+        if place in self.handed_over:
+            return self.handed_over[place][1]
         return place if self.is_replaced(place) else self.mapping.get(place)
 
     def reason_gone(self, place: int) -> str:
@@ -90,16 +106,17 @@ class PdfPagePlan:
 class MovedPage:
     """A page that lay under the Bereich of ``task_codes`` at ``place``, where another page lies now, or none.
 
-    ``now``: its place afterwards, ``None`` if it was replaced.
+    ``now``: its place afterwards, ``None`` if it was replaced. ``to``: name of the person it went to.
     """
 
     place: int
     now: int | None
     task_codes: tuple[str, ...]
+    to: str = ""
 
     def text(self) -> str:
         """For the user: which page goes where, and whose points depended on it."""
-        goes = "wird ersetzt" if self.now is None else f"wird Seite {self.now}"
+        goes = f"geht an {self.to}" if self.to else "wird ersetzt" if self.now is None else f"wird Seite {self.now}"
         return f"Seite {self.place} {goes} (Aufgabe {', '.join(self.task_codes)})"
 
 
@@ -111,12 +128,14 @@ class RemapResult:
         exam: The re-mapped copy.
         dropped: German description of everything that is lost.
         followed: German description of shared Bereiche that moved with their page.
+        handed_over: German description of every page that went to another person.
         moved_pages: Per ``student_id`` the pages that no longer lie under the Superseiten-Bereich they lay under.
     """
 
     exam: ExamProject
     dropped: tuple[str, ...]
     followed: tuple[str, ...] = ()
+    handed_over: tuple[str, ...] = ()
     moved_pages: Mapping[str, tuple[MovedPage, ...]] = field(default_factory=dict)
 
 
@@ -132,14 +151,16 @@ def remap_exam(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> RemapResu
         if plan is None:
             annotations.append(annotation)
             continue
-        new_page = plan.mapping.get(annotation.page_number)
-        if new_page is None:
+        destination = plan.destination(annotation.student_pdf, annotation.page_number)
+        if destination is None:
             dropped.append(f"{names.get(annotation.student_pdf, annotation.student_pdf)}: Symbol „{annotation.content}“ auf Seite {annotation.page_number} ({plan.reason_gone(annotation.page_number)})")
             continue
         transform = plan.transforms[annotation.page_number]
         x, y = transform.map_point(annotation.x, annotation.y)
         rotation = (annotation.rotation_deg - 90.0 * quarter_turns(transform.rotation_deg)) % 360.0
-        annotations.append(replace(annotation, page_number=new_page, x=x, y=y, rotation_deg=rotation))
+        pdf, new_page = destination
+        detached = annotation.position_detached or (pdf != annotation.student_pdf and bool(annotation.sync_group_id))
+        annotations.append(replace(annotation, student_pdf=pdf, page_number=new_page, x=x, y=y, rotation_deg=rotation, position_detached=detached))
     result.pdf_annotations = annotations
 
     followed, moved_pages = _move_shared(exam, result, plans, dropped)
@@ -155,17 +176,18 @@ def remap_exam(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> RemapResu
         if plan is None:
             unscored.append(page)
             continue
-        new_page = plan.mapping.get(page.page_number)
-        if new_page is None:
+        destination = plan.destination(page.student_pdf, page.page_number)
+        if destination is None:
             dropped.append(f"{names.get(page.student_pdf, page.student_pdf)}: „ohne Bewertung“ auf Seite {page.page_number} ({plan.reason_gone(page.page_number)})")
             continue
-        unscored.append(replace(page, page_number=new_page))
+        unscored.append(replace(page, student_pdf=destination[0], page_number=destination[1]))
     result.unscored_pages = unscored
 
     for student in result.students:
         if plan := plans.get(student.pdf_filename):
             student.pdf_page_count, student.missing_pages = plan.new_page_count, tuple(sorted(plan.missing_pages))
-            student.added_pages = tuple(sorted(new for old in student.added_pages if (new := plan.mapping.get(old)) is not None))
+            received = {place for other in plans.values() for pdf, place in other.handed_over.values() if pdf == student.pdf_filename}
+            student.added_pages = tuple(sorted(received | {new for old in student.added_pages if (new := plan.mapping.get(old)) is not None}))
     result.standard_page_count = standard_page_count_for(result.students)
     before = set(superseiten_page_violations(exam))
     introduced = [problem for problem in superseiten_page_violations(result) if problem not in before]
@@ -175,7 +197,10 @@ def remap_exam(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> RemapResu
             + "\n".join(f"• {problem}" for problem in introduced)
             + "\nBitte fehlende Seiten als „Fehlende Seite“ eintragen, diese Seiten nicht löschen oder den Bereich im Zuschnitt vorher verschieben."
         )
-    return RemapResult(exam=result, dropped=tuple(dropped), followed=followed, moved_pages=moved_pages)
+    handed_over = tuple(
+        f"{names[pdf]}: Seite {place} → {names[to]}, Seite {new}" for pdf, plan in plans.items() for place, (to, new) in sorted(plan.handed_over.items())
+    )
+    return RemapResult(exam=result, dropped=tuple(dropped), followed=followed, handed_over=handed_over, moved_pages=moved_pages)
 
 
 def shared_page_moves(exam: ExamProject, plans: Mapping[str, PdfPagePlan]) -> dict[int, int | None]:
@@ -227,7 +252,8 @@ def _move_shared(
 
 
 def _moved_pages(exam: ExamProject, student: StudentExam, plan: PdfPagePlan, moves: Mapping[int, int | None]) -> tuple[MovedPage, ...]:
-    """Pages of ``student`` that lay under a Superseiten-Bereich and are replaced there by another page, or leave it.
+    """Pages of ``student`` that lay under a Superseiten-Bereich and are replaced there by another page, or leave it;
+    and pages with any Bereich that go to another person.
 
     Only these can make points wrong that were entered already. A page that fills a gap
     does not count: nothing lay under that Bereich before, so nobody corrected there. Nor does
@@ -237,11 +263,17 @@ def _moved_pages(exam: ExamProject, student: StudentExam, plan: PdfPagePlan, mov
     for region in superseiten_regions(exam):
         if student.has_page(region.page_number):
             codes.setdefault(region.page_number, []).extend(region.task_codes)
+    for region in exam.regions:
+        if region.student_pdf == student.pdf_filename and region.page_number in plan.handed_over:
+            codes.setdefault(region.page_number, []).extend(region.task_codes)
+    names = {item.pdf_filename: item.display_name for item in exam.students}
     taken = {new for new in plan.mapping.values() if new is not None} | plan.added_places
     result = []
     for place, task_codes in sorted(codes.items()):
         now, there = plan.mapping.get(place), moves.get(place, place)
-        if now != there and (now is not None or there in taken):
+        if place in plan.handed_over:
+            result.append(MovedPage(place, None, tuple(dict.fromkeys(task_codes)), to=names[plan.handed_over[place][0]]))
+        elif now != there and (now is not None or there in taken):
             result.append(MovedPage(place, now, tuple(dict.fromkeys(task_codes))))
     return tuple(result)
 
@@ -249,15 +281,15 @@ def _moved_pages(exam: ExamProject, student: StudentExam, plan: PdfPagePlan, mov
 def _moved_single_region(
     region: RegionAssignment, plans: Mapping[str, PdfPagePlan], names: Mapping[str, str], dropped: list[str]
 ) -> RegionAssignment | None:
-    """An Einzelseiten-Bereich on its page's new place, ``None`` (reported) if that page is deleted; others unchanged."""
+    """An Einzelseiten-Bereich on its page's new place, also at another person, ``None`` (reported) if that page is deleted; others unchanged."""
     plan = plans.get(region.student_pdf) if region.student_pdf else None
     if plan is None:
         return region
-    new_page = plan.mapping.get(region.page_number)
-    if new_page is None:
+    destination = plan.destination(region.student_pdf, region.page_number)
+    if destination is None:
         dropped.append(f"{names.get(region.student_pdf, region.student_pdf)}: Einzelseiten-Bereich {region_label(region)} auf Seite {region.page_number} ({plan.reason_gone(region.page_number)})")
         return None
-    return replace(region, page_number=new_page, box=_transformed_box(plan.transforms[region.page_number], region.box))
+    return replace(region, student_pdf=destination[0], page_number=destination[1], box=_transformed_box(plan.transforms[region.page_number], region.box))
 
 
 def _refit_marks(exam: ExamProject, pdfs: set[str], names: Mapping[str, str], dropped: list[str]) -> list[PdfAnnotation]:

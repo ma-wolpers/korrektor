@@ -1,9 +1,9 @@
 """Pending Scan-Werkstatt edits of one student's PDF (Tk-free, unit-tested).
 
 Page identity: a real page is its *original* 1-based page number within the
-PDF, a page missing in the scan is a `MissingPage` (a gap). A page brought back
-from a backup gets the next number above those of the PDF; ``added`` says where
-it lies. ``order`` lists all of them in
+PDF, a page missing in the scan is a `MissingPage` (a gap). A page from another file
+(brought back from a backup, or handed over by another person) gets the next number above
+those of the PDF; ``added`` says where it lies. ``order`` lists all of them in
 the new order, so the place in ``order`` is the place in the exam - apart from
 pages marked as deleted, which stay visible until the edits are applied.
 Rotation, shift and deletion live in ``edits`` keyed by the same identity, so
@@ -80,7 +80,7 @@ class PdfEditState:
         return [page for page in self.order if not self.edit_for(page).deleted]
 
     def page_mapping(self) -> dict[int, int | None]:
-        """``{original page: new place in the exam}``; deleted and replaced pages map to ``None``, added ones have no old place."""
+        """``{original page: new place in the exam}``; deleted, replaced and handed over pages map to ``None``, added ones have no old place."""
         new_place = {page: index for index, page in enumerate(self.kept_order(), start=1)}
         return {page: new_place.get(page) for page in range(1, self.page_count + 1)}
 
@@ -89,14 +89,18 @@ class PdfEditState:
         return tuple(place for place, page in enumerate(self.kept_order(), start=1) if isinstance(page, MissingPage))
 
     def added_places(self) -> frozenset[int]:
-        """Places in the exam that get a page from a backup."""
+        """Places in the exam that get a page from another file."""
         return frozenset(place for place, page in enumerate(self.kept_order(), start=1) if page in self.added)
 
     def add_page(self, source: PageSource) -> None:
         """Append a page of a backup."""
+        self.order.append(self.new_number(source))
+
+    def new_number(self, source: PageSource) -> int:
+        """The number a page of another file has from now on; it is not in the order yet."""
         number = self.page_count + len(self.added) + 1
         self.added[number] = source
-        self.order.append(number)
+        return number
 
     def replace_all(self, sources: Sequence[PageSource], missing_pages: Sequence[int]) -> None:
         """Put the pages of a backup in the place of everything there is now, with the gaps known then."""

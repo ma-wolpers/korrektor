@@ -41,11 +41,12 @@ class MainWindowScanWorkshopListMixin:
         session, pdf = self._scan_session, self._scan_session.current_pdf
         state = session.current_state
         for position, original in enumerate(state.order, start=1):
+            owner = session.owner_name(pdf, original)
             edit, kept, new = state.edit_for(original), session.original_of(pdf, original), session.is_new(pdf, original)
             values = page_row(
                 position, original if isinstance(original, MissingPage) else state.page_label(original), edit,
-                session.slot_number(pdf, original), session.note_for(pdf, original), from_backup=original in state.added,
-                copy_of=str(kept or ""), new=new,
+                session.slot_number(pdf, original), session.note_for(pdf, original), from_backup=original in state.added and not owner,
+                copy_of=str(kept or ""), new=new, owner=owner,
             )
             yield values, _COPY_ROW if kept is not None and edit.deleted else _NEW_ROW if new else ""
 

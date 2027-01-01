@@ -46,7 +46,7 @@ class MainWindowScanWorkshopAutoMixin:
         if session.changed_pdfs():
             text += f"\n\nDie offenen Änderungen bei {len(session.changed_pdfs())} Person(en) werden dabei ersetzt."
         if any(session.states[pdf].added_places() for pdf in persons):
-            text += " Das gilt auch für zurückgeholte Originalseiten: Übernimm sie vorher, wenn du sie behalten willst."
+            text += " Das gilt auch für Originalseiten und Seiten aus anderen Abgaben: Übernimm sie vorher, wenn du sie behalten willst."
         if session.locked:
             text += "\n\nGesperrt sind und unverändert bleiben:\n" + bullet_listing(session.lock_lines())
         stored = stored_template(self._current_exam)

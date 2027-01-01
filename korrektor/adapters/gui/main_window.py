@@ -55,6 +55,7 @@ from korrektor.adapters.gui.main_window_correction_keys import MainWindowCorrect
 from korrektor.adapters.gui.main_window_naming import MainWindowNamingMixin
 from korrektor.adapters.gui.main_window_scan_workshop import MainWindowScanWorkshopMixin
 from korrektor.adapters.gui.main_window_scan_workshop_auto import MainWindowScanWorkshopAutoMixin
+from korrektor.adapters.gui.main_window_scan_workshop_hand_over import MainWindowScanWorkshopHandOverMixin
 from korrektor.adapters.gui.main_window_scan_workshop_list import MainWindowScanWorkshopListMixin
 from korrektor.adapters.gui.main_window_scan_workshop_page_counts import MainWindowScanWorkshopPageCountsMixin
 from korrektor.adapters.gui.main_window_scan_workshop_restore import MainWindowScanWorkshopRestoreMixin
@@ -160,6 +161,7 @@ class MainWindow(
     MainWindowNamingMixin,
     MainWindowScanWorkshopMixin,
     MainWindowScanWorkshopAutoMixin,
+    MainWindowScanWorkshopHandOverMixin,
     MainWindowScanWorkshopListMixin,
     MainWindowScanWorkshopPageCountsMixin,
     MainWindowScanWorkshopRestoreMixin,

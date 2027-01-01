@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from pathlib import Path
 
 from korrektor.adapters.gui.scan_workshop_history import undo_step
 from korrektor.adapters.gui.scan_workshop_session_pages import ScanSessionPagesMixin
@@ -41,6 +42,7 @@ class ScanWorkshopSession(ScanSessionSlotsMixin, ScanSessionPagesMixin):
     The caller can lock more persons (``blocked``: PDFs that do not fit the exam
     data). ``locked`` names the reason per PDF, for the user. ``new_pages``: original pages
     per PDF that came with the last Nachscan and are not corrected yet (`page_origin`); fixed for the session.
+    ``folder``: where the PDFs lie (for pages that go from one person to another).
     The crosshair is a fraction of the shown page (start: center) and stays
     where it was set across pages and students until the next click.
 
@@ -78,8 +80,10 @@ class ScanWorkshopSession(ScanSessionSlotsMixin, ScanSessionPagesMixin):
     """
 
     def __init__(
-        self, students: Sequence[StudentExam], blocked: Mapping[str, str] | None = None, new_pages: Mapping[str, frozenset[int]] | None = None
+        self, students: Sequence[StudentExam], blocked: Mapping[str, str] | None = None, new_pages: Mapping[str, frozenset[int]] | None = None,
+        folder: Path = Path(),
     ) -> None:
+        self.folder = folder
         self.pdfs = [student.pdf_filename for student in students]
         self.display_names = {student.pdf_filename: student.display_name for student in students}
         self.locked = {student.pdf_filename: STATS_PAGE_LOCK for student in students if student.stats_report_appended} | dict(blocked or {})
@@ -316,7 +320,7 @@ class ScanWorkshopSession(ScanSessionSlotsMixin, ScanSessionPagesMixin):
         return self.notes.get(pdf, {}).get(original_page, "")
 
     def is_new(self, pdf: str, original_page: PageKey) -> bool:
-        """Whether that page counts as new; a gap or a page of a backup never does."""
+        """Whether that page counts as new; a gap or a page from another file never does."""
         return original_page in self.new_pages.get(pdf, ())
 
     def original_of(self, pdf: str, original_page: PageKey) -> int | None:

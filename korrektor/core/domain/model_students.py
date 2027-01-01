@@ -238,7 +238,7 @@ class StudentExam:
     missing_pages: tuple[int, ...] = ()
     """Places without a page in the scan, ascending (checked by `validation.validate_regions`)."""
     added_pages: tuple[int, ...] = ()
-    """Places whose page came with the last Nachscan, ascending. Only this fact; whether such a page still counts as
+    """Places whose page came later, with the last Nachscan or from another person's Abgabe, ascending. Only this fact; whether such a page still counts as
     new says `page_origin.new_places`. Empty in an exam nothing was added to."""
     person_id: str = ""
     """The person in Kartograph's register; empty while unknown. Korrektor itself never guesses it from the name."""

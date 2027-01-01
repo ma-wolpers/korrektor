@@ -87,7 +87,7 @@ def copy_text(kept_label: str) -> str:
 
 def page_row(
     position: int, original: MissingPage | int | str, edit: PageEdit, slot: int | None, note: str, *, from_backup: bool = False,
-    copy_of: str = "", new: bool = False,
+    copy_of: str = "", new: bool = False, owner: str = "",
 ) -> tuple[object, ...]:
     """Values of one page-list row, in `PAGE_LIST_COLUMNS` order.
 
@@ -98,13 +98,14 @@ def page_row(
     ``original`` is the label of a real page (`PdfEditState.page_label`); a page
     brought back from a backup says "aus Original". ``copy_of``: label of the page this one is a
     second scan of ("gelöscht · Dopplung von 3"). ``new``: came with the last Nachscan ("● neu · geändert").
+    ``owner``: the person who handed the page over ("von Anna").
     """
     if isinstance(original, MissingPage):
         return (position, "–", "" if slot is None else slot, "", "", "gelöscht" if edit.deleted else "fehlt im Scan")
     state = "gelöscht" if edit.deleted else ("geändert" if edit.changes_geometry else "")
     hint = "" if edit.deleted and note == NOTE_BLANK else note
     shift = f"{edit.offset_x_pt / POINTS_PER_CM:+.1f}/{edit.offset_y_pt / POINTS_PER_CM:+.1f}" if edit.is_shifted else ""
-    status = " · ".join(part for part in (NEW_TEXT if new else "", "aus Original" if from_backup else "", state, scale_text(edit), copy_text(copy_of), hint) if part)
+    status = " · ".join(part for part in (NEW_TEXT if new else "", "aus Original" if from_backup else "", f"von {owner}" if owner else "", state, scale_text(edit), copy_text(copy_of), hint) if part)
     return (position, original, "" if slot is None else slot, f"{edit.rotation_deg:g}°", shift, status)
 
 

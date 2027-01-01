@@ -1,18 +1,21 @@
-"""Scan-Werkstatt session: pages that are not in the person's PDF - gaps and pages from a backup (Tk-free).
+"""Scan-Werkstatt session: pages that are not in the person's PDF - gaps, pages from a backup or from another person (Tk-free).
 
 Part of `ScanWorkshopSession`; split off by responsibility. A gap says that a
 page is missing in the scan. A page from a backup comes back to the end of the
-shown person's pages, or a whole backup replaces them. Both are pending edits
-with an undo step, and both concern one person, so they refuse in the Superseite.
+shown person's pages, or a whole backup replaces them. A page that the scan was split
+to the wrong person for goes over to the right one, or changes places with theirs (`hand_over`).
+All are pending edits with an undo step, and start from one shown person, so they refuse in the Superseite.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from korrektor.adapters.gui.scan_workshop_history import undo_step
-from korrektor.core.domain.scan_page_insert import slot_for_gap
-from korrektor.core.domain.scan_page_order import is_exam_place
+from korrektor.adapters.gui.scan_workshop_state import real_pages
+from korrektor.core.domain.scan_page_insert import reassign_page, slot_for_gap
+from korrektor.core.domain.scan_page_order import MissingPage, PageKey, is_exam_place
 from korrektor.infrastructure.pdf.page_editing import PageSource
 
 
@@ -63,6 +66,104 @@ class ScanSessionPagesMixin:
         self.copy_of.pop(self.current_pdf, None)
         self.position = 1
         return True
+
+    def can_hand_over(self) -> bool:
+        """True if the shown page can go to another person: a real page, and not the only one (a PDF without pages cannot be written)."""
+        return self.can_change_page_set() and not self.shows_missing_page() and len(self._kept_pages(self.current_pdf)) > 1
+
+    def _kept_pages(self, pdf: str) -> list[int]:
+        """Real pages of a person that are not marked as deleted."""
+        return real_pages(self.states[pdf].kept_order())
+
+    def hand_over_targets(self) -> list[str]:
+        """PDFs of everyone the shown page could go to, in exam order."""
+        return [pdf for pdf in self.pdfs if pdf != self.current_pdf and pdf not in self.locked]
+
+    def rival_page(self, target: str) -> PageKey | None:
+        """What stands in Abgabe ``target`` where the shown page belongs: the same Grundseite, before an Auto-Justierung the same position.
+
+        A page or a gap; ``None`` if nothing is there, or if the shown page is an extra sheet.
+        """
+        order, slots = self.states[target].order, self.slot_of.get(target, {})
+        if not self.slot_order:
+            return order[self.position - 1] if self.position <= len(order) else None
+        slot = self.slot_at(self.current_pdf, self.current_page)
+        return None if slot is None else next((page for page, own in slots.items() if own == slot), None)
+
+    @undo_step("Seite einer anderen Abgabe zuordnen")
+    def hand_over(self, target: str, *, swap: bool = False) -> int | None:
+        """Give the shown page to the person with PDF ``target``; the view stays with the shown person.
+
+        It goes to the place where it belongs (`rival_page`) if that is free or a gap, otherwise
+        behind all other pages of that person. With ``swap`` both pages change places. Rotation and shift go along. Where the page was, a gap
+        stays if it was a Grundseite; otherwise the later pages move up, as if it had never been there.
+
+        Returns:
+            The 1-based position the page has there now, ``None`` if nothing was done.
+        """
+        if not self.can_hand_over() or target not in self.hand_over_targets():
+            return None
+        source, page, rival, slot = self.current_pdf, self.current_page, self.rival_page(target), self.slot_at(self.current_pdf, self.current_page)
+        taken = rival is not None and not isinstance(rival, MissingPage)
+        arriving = self._carry(source, page, target)
+        here, there = self.states[source], self.states[target]
+        if swap and taken:
+            returning = self._carry(target, rival, source)
+            here.order[here.order.index(page)], there.order[there.order.index(rival)] = returning, arriving
+            self._exchange_slot(source, page, returning)
+            self._exchange_slot(target, rival, arriving)
+        else:
+            if slot is None:
+                here.order.remove(page)
+            else:
+                gap = here.new_gap()
+                here.order[here.order.index(page)] = gap
+                self._exchange_slot(source, page, gap)
+            there.order.append(arriving)
+            if slot is not None and not taken:
+                there.order, self.slot_of[target], rival = reassign_page(
+                    there.order, self.slot_of.get(target, {}), self.slot_order, arriving, slot, gap=there.new_gap()
+                )
+            elif isinstance(rival, MissingPage):  # before an Auto-Justierung: the gap at the same position
+                there.order.pop()
+                there.order[there.order.index(rival)] = arriving
+            if isinstance(rival, MissingPage):
+                there.edits.pop(rival, None)
+        self.position = max(1, min(self.position, len(here.order)))
+        return there.order.index(arriving) + 1
+
+    def _carry(self, source: str, page: int, target: str) -> int:
+        """The number ``page`` of ``source`` has in Abgabe ``target``; its edit goes along, its hints stay behind.
+
+        A page that comes back to its own PDF gets its own number again, so going there and back is no change.
+        """
+        origin, state = self.source_of(source, page), self.states[target]
+        if origin.path == self.folder / target:
+            number = origin.page_number
+        else:
+            number = state.new_number(origin)
+        edit = self.states[source].edits.pop(page, None)
+        if edit is not None:
+            self._set_edit(target, number, replace(edit, deleted=False))
+        for hints in (self.notes, self.copy_of):
+            hints.get(source, {}).pop(page, None)
+        return number
+
+    def _exchange_slot(self, pdf: str, old: PageKey, new: PageKey) -> None:
+        """``new`` is the Grundseite ``old`` was, if any."""
+        slots = self.slot_of.get(pdf, {})
+        if old in slots:
+            slots[new] = slots.pop(old)
+
+    def source_of(self, pdf: str, page: int) -> PageSource:
+        """File and page number where a page of that person lies now."""
+        return self.states[pdf].added.get(page) or PageSource(self.folder / pdf, page)
+
+    def owner_name(self, pdf: str, page: PageKey) -> str:
+        """Name of the person whose PDF a handed over page still lies in, "" for every other page."""
+        origin = self.states[pdf].added.get(page)
+        owner = next((other for other in self.pdfs if origin is not None and origin.path == self.folder / other), None)
+        return "" if owner is None else self.display_names[owner]
 
     def _remove_shown_gaps(self) -> bool:
         """Take out the gap(s) at the shown position (single page: of this person, Superseite: of everyone)."""

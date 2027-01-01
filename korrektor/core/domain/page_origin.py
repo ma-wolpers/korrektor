@@ -1,6 +1,7 @@
 """Which pages of a submission are new since the last Nachscan - the one rule for display, protection and deletion proposals.
 
-A page is *new* if it came with the last Nachscan (`StudentExam.added_pages`) and
+A page is *new* if it came later (`StudentExam.added_pages`: with the last Nachscan, or from another
+person's Abgabe in the Scan-Werkstatt) and
 carries no correction mark yet. All others are *old*: they were there before, or
 the teacher has already corrected them. So a page of an earlier Nachscan that was
 corrected meanwhile is protected like any other, without anyone maintaining a state.
