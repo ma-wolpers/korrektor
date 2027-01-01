@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Korrektur: Was mit einem Nachscan dazukam, ist gekennzeichnet, bis du es bewertet hast.**
+  - Neben der Überschrift des Bereichs steht „● neu“. Die Auswahl „Abgabe“ nennt es bei der Person, die Auswahl „Aufgabe“ zählt mit: „2B (2 P.) · ● 3“ heißt, dass 2B bei drei Personen noch neu ist.
+  - Das gilt je Person und Aufgabe. Sobald dort ein Zeichen, Punkte, ein Häkchen oder „Fertig“ steht, verschwindet es; andere Aufgaben auf derselben Seite bleiben neu. Strg+Z bringt es zurück.
+  - Lag ein Teil der Aufgabe schon auf einer alten Seite, können deren Punkte von vorher sein. Der neue Teil bleibt dann „neu“, bis auf ihm ein Zeichen steht. GRENZE: Ohne Zeichen auf der neuen Seite bleibt der Hinweis stehen.
+  - Beim Eintragen der Ergebnisse sind die Seiten wie im Zuschnitt gekennzeichnet.
 - **Zuschnitt: Neue Seiten sind gekennzeichnet.** Nach einem Nachscan steht oben links auf der Seite „● neu“ oder „alt“, in beiden Schritten. Die Rahmen auf neuen Seiten und die Einträge in „Abgabe“ und „Seite“ tragen einen Punkt („Anna ●“, „Seite 3 ●“). Auf der Superseite nennt die Infozeile, bei wie vielen Personen die Seite neu ist. Wie in der Scan-Werkstatt gilt eine Seite als neu, bis ein Korrekturzeichen darauf steht.
 - **Scan-Werkstatt: Klausurseiten stehen immer vorn, Zusatzblätter dahinter.** So ist Platz 2 bei allen dieselbe Klausurseite, und die gemeinsamen Bereiche passen. Das gilt jetzt auch für „Nur neue Seiten“; ein altes Zusatzblatt rückt samt seinen Bereichen und Zeichen nach hinten.
   - Von Hand sortierst du Klausurseiten nur untereinander um und Zusatzblätter nur untereinander. Gehört eine Seite zur Klausur, wähle bei „Grundseite“ ihre Nummer: Sie springt an ihren Platz. Bei „keine“ rückt sie nach hinten, und an ihrer Stelle bleibt eine Lücke, damit nichts nachrutscht.

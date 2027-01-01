@@ -168,6 +168,7 @@ class MainWindowCorrectionCompletionMixin:
         scores: dict[str, dict[str, float]] = {}
         if self._controller is not None and self._current_exam is not None and template is not None:
             scores = self._controller.load_scores_for_exam(exam=self._current_exam)
+            self._show_correction_origin(scores)
 
         can_toggle = (
             self._correction_mode_active

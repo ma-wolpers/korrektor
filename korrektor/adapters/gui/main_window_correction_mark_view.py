@@ -42,6 +42,7 @@ class MainWindowCorrectionMarkViewMixin:
         self._leave_mark_text()
         self._correction_drawn_width = self._correction_canvas.winfo_width()
         self._correction_segments = []
+        self._correction_heading_ends = {}
         self._correction_photos = []
         self._mark_layer.clear()
         self._mark_layer.pages.clear()
@@ -110,6 +111,7 @@ class MainWindowCorrectionMarkViewMixin:
         # Always (not only with a selection): the module "Auswahl" must also follow a deselection.
         self._refresh_correction_sync_info()
         self._refresh_ready_texts()
+        self._show_correction_origin()
 
     def _redraw_marks(self, annotations: list[PdfAnnotation]) -> None:
         """Show changed marks as they are now (a running gesture); marks that are not on the canvas are left out."""

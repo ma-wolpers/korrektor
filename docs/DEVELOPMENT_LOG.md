@@ -1,6 +1,11 @@
 # Development Log
 
 ## [Unreleased]
+- **„neu“ in der Korrektur (2027-01-01, Nutzerentscheidung: je Aufgabe, bis sie bewertet ist).**
+  - Passungs-Check: „neu“ je Seite (Werkstatt: schützen?) endet mit dem ersten Zeichen auf der Seite. In der Korrektur teilen sich mehrere Aufgaben eine Seite, dort ist die Frage „muss diese Aufgabe noch angesehen werden?“. Neu `page_origin.new_task_regions` neben `new_places`, beide berechnet aus `added_pages`, kein gespeicherter Zustand.
+  - Aufgabe auf alter und neuer Seite: Punkte und „Fertig“ können vom alten Teil stammen und beenden „neu“ dort nicht, nur ein Zeichen der Aufgabe auf der neuen Seite. GRENZE: ohne ein solches Zeichen bleibt der Hinweis.
+  - Neues Mixin `main_window_correction_origin.py`. `_show_correction_origin` hängt an den zwei Stellen, durch die jede Bewertung läuft: `_render_correction_annotations` (Zeichen, Neuzeichnen, Strg+Z) und `_refresh_correction_completion_controls` (Punkte, Häkchen, „Fertig“; bekommt die dort schon gelesenen Punkte). Ohne Nachscan wird keine Punktedatei zusätzlich gelesen.
+  - Tests: `test_added_pages.py` (je Auslöser, geteilte Seite, alte und neue Seite), `test_page_origin_views_tk.py`.
 - **„neu“ im Zuschnitt (2027-01-01, Nutzerwunsch).** Das Schild der Scan-Werkstatt ist jetzt ein gemeinsamer Baustein: Wörter in `page_origin_texts.py` (Tk-frei, `with_sign`), Zeichnen in `page_origin_label.py`. Farben beim Themenwechsel über die vorhandene Stelle `_apply_canvas_theme_tokens`, nicht über eigene Anmeldungen. Gezeichnet wird in `_redraw_region_frames`, weil dort ohnehin jede Änderung der Seite und der Rahmen ankommt. Regel bleibt `page_origin.new_places`. Tests: `test_page_origin_views_tk.py`.
 - **Grundseiten immer vorn, Teil 2: Handarbeit (2027-01-01).**
   - Neues Mixin `scan_workshop_session_slots.py` (Zuordnen, Umsortieren, Mitnehmen nach dem Übernehmen), herausgezogen aus `scan_workshop_session.py`.

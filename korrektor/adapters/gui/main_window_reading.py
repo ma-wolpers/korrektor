@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Sequence
 
 from korrektor.adapters.gui.dialog_services import messagebox
-from korrektor.adapters.gui.page_origin_texts import NEW_TEXT
+from korrektor.adapters.gui.page_origin_texts import new_for_text
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.page_origin import new_places
@@ -137,9 +137,8 @@ class MainWindowReadingMixin:
             max_page = self._max_available_page()
             if used > 0:
                 new = sum(self._reading_page in new_places(self._current_exam, item) for item in self._current_exam.students)
-                self._reading_info_var.set(
-                    f"Superseite | Seite {self._reading_page}/{max_page} | Quellen: {used}" + (f" | {NEW_TEXT} bei {new}" if new else "")
-                )
+                parts = ("Superseite", f"Seite {self._reading_page}/{max_page}", f"Quellen: {used}", new_for_text(new))
+                self._reading_info_var.set(" | ".join(part for part in parts if part))
             return
 
         self._render_pdf_page(student=student, page_number=self._reading_page)

@@ -6,6 +6,7 @@ import pytest
 from bw_gui.testing.theme_audit import audit_theme, format_findings
 from bw_gui.theming import THEME_ORDER
 from bw_gui.theming._theme_manager import get_theme
+from correction_mouse import Mouse
 from tk_test_support import build_pdf, settle
 
 from korrektor.adapters.gui.page_origin_texts import NEW_TEXT, OLD_TEXT
@@ -113,3 +114,82 @@ def test_the_label_follows_every_theme(nachscan_exam):
             assert not findings, f"{theme_key}:\n{format_findings(findings)}"
     finally:
         window.apply_theme(before)
+
+
+def _start_correction(window, code: str = "2A") -> None:
+    window._start_correction_mode()
+    settle(window, 150)
+    window._go_to_correction_task(code)
+
+
+def _task_entry(window, code: str) -> str:
+    dropdown = window._correction_task_dropdown
+    return _entries(dropdown)[dropdown.keys.index(code)]
+
+
+def test_the_korrektur_marks_a_task_until_it_is_evaluated_and_undo_brings_it_back(nachscan_exam):
+    """2A and 2B share Anna's new page 2: points for 2A say nothing about 2B."""
+    window = nachscan_exam((2, 3, 4))
+    _start_correction(window)
+    canvas = window._correction_canvas
+    assert _labels(canvas) == [NEW_TEXT] and "Seite 2" in _texts(canvas)
+    assert [_task_entry(window, code) for code in ("1A", "2A", "2B")] == ["1A (2 P.)", "2A (2 P.) · ● 1", "2B (2 P.) · ● 1"]
+    assert _entries(window._correction_student_dropdown) == [f"Anna (1/2, {NEW_TEXT})", "Ben (2/2)"]
+    window._change_correction_student(1)
+    assert _labels(canvas) == []  # Ben had page 2 from the start
+    window._change_correction_student(1)
+
+    window._correction_points_var.set("1")
+    assert window._commit_points_if_possible()
+    assert _labels(canvas) == [] and _task_entry(window, "2A") == "2A (2 P.)" and _task_entry(window, "2B") == "2B (2 P.) · ● 1"
+    assert _entries(window._correction_student_dropdown)[0] == "Anna (1/2)"
+    window._controller.undo()
+    settle(window)
+    assert _labels(canvas) == [NEW_TEXT] and _task_entry(window, "2A") == "2A (2 P.) · ● 1"
+
+    window._go_to_correction_task("3A")
+    assert _labels(canvas) == [NEW_TEXT, NEW_TEXT] and "Seite 4 · Einzelseite" in _texts(canvas)
+    window._go_to_correction_task("1A")
+    assert _labels(canvas) == []  # page 1 was there before
+
+
+def test_the_pages_of_step_two_are_marked_like_in_the_zuschnitt(nachscan_exam):
+    window = nachscan_exam((3, 4))
+    _start_correction(window, "1A")
+    window._toggle_correction_step()
+    window._results_superpage_var.set(False)
+    window._on_results_superpage_toggled()
+    canvas = window._correction_canvas
+    assert _labels(canvas) == [OLD_TEXT]
+    assert _entries(window._results_page_dropdown) == ["Seite 1", "Seite 2", "Seite 3 ●", "Seite 4 ●"]
+    assert _entries(window._correction_student_dropdown) == [f"Anna (1/2, {NEW_TEXT})", "Ben (2/2)"]
+    window._change_results_page(2)
+    assert _labels(canvas) == [NEW_TEXT]
+    window._results_superpage_var.set(True)
+    window._on_results_superpage_toggled()
+    assert _labels(canvas) == [] and not any("●" in entry for entry in _entries(window._results_page_dropdown))
+    assert window._correction_notice_var.get().endswith(f" · {NEW_TEXT} bei 1")
+
+
+def test_without_a_nachscan_no_score_file_is_read_for_the_signs(nachscan_exam, monkeypatch):
+    window = nachscan_exam(())
+    _start_correction(window)
+    with monkeypatch.context() as patch:
+        patch.setattr(window._controller, "load_scores_for_exam", lambda **_k: pytest.fail("nothing is new, nothing to look up"))
+        window._show_correction_origin()
+        window._read_new_regions()
+    assert _labels(window._correction_canvas) == [] and "●" not in _task_entry(window, "2A")
+
+
+def test_a_mark_ends_it_for_its_task_only_and_at_once(nachscan_exam):
+    window = nachscan_exam((2, 3, 4))
+    _start_correction(window)
+    window._set_correction_marker_tool("check")
+    segment = window._correction_segments[0]
+    Mouse(window).click((120.0, segment.y_offset + 120.0))
+    assert [mark.task_code for mark in window._current_exam.pdf_annotations] == ["2A"]
+    assert _labels(window._correction_canvas) == [] and _task_entry(window, "2A") == "2A (2 P.)"
+    assert _task_entry(window, "2B") == "2B (2 P.) · ● 1"
+    window._controller.undo()
+    settle(window)
+    assert _labels(window._correction_canvas) == [NEW_TEXT]

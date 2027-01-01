@@ -91,6 +91,7 @@ from korrektor.adapters.gui.main_window_zuschnitt_navigation import MainWindowZu
 from korrektor.adapters.gui.main_window_correction_core import MainWindowCorrectionCoreMixin
 from korrektor.adapters.gui.main_window_correction_escape import MainWindowCorrectionEscapeMixin
 from korrektor.adapters.gui.main_window_correction_navigation import MainWindowCorrectionNavigationMixin
+from korrektor.adapters.gui.main_window_correction_origin import MainWindowCorrectionOriginMixin
 from korrektor.adapters.gui.main_window_correction_places import MainWindowCorrectionPlacesMixin
 from korrektor.adapters.gui.main_window_correction_segments import MainWindowCorrectionSegmentsMixin
 from korrektor.adapters.gui.main_window_correction_steps import MainWindowCorrectionStepsMixin
@@ -195,6 +196,7 @@ class MainWindow(
     MainWindowCorrectionCoreMixin,
     MainWindowCorrectionEscapeMixin,
     MainWindowCorrectionNavigationMixin,
+    MainWindowCorrectionOriginMixin,
     MainWindowCorrectionPlacesMixin,
     MainWindowCorrectionSegmentsMixin,
     MainWindowCorrectionStepsMixin,

@@ -18,6 +18,7 @@ from collections.abc import Hashable
 
 from korrektor.adapters.gui.evaluation_format import task_label
 from korrektor.adapters.gui.nav_dropdown import NavDropdown
+from korrektor.adapters.gui.page_origin_texts import NEW_TEXT
 from korrektor.adapters.gui.ui_intents import UiIntent
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.task_regions import absent_tasks, missing_task_pages
@@ -72,7 +73,11 @@ class MainWindowCorrectionNavigationMixin:
         Called after every move and after an in-place reload, so a person renamed
         meanwhile shows the new name. Never triggers a pick.
         """
-        task_items = [(code, task_label(code, max_points, self._correction_task_is_bonus(code))) for code, max_points in self._correction_task_items]
+        self._read_new_regions()
+        task_items = [
+            (code, task_label(code, max_points, self._correction_task_is_bonus(code)) + self._new_count_text(code))
+            for code, max_points in self._correction_task_items
+        ]
         self._correction_task_dropdown.set_items(task_items, self._correction_task_code)
         student_items: list[tuple[Hashable, str]] = []
         if self._current_exam is not None:
@@ -82,6 +87,8 @@ class MainWindowCorrectionNavigationMixin:
                 notes = [f"{len(student_items) + 1}/{len(self._correction_student_indices)}"]
                 if student.student_id in skipped:
                     notes.append(self._absence_text(student))
+                if self._is_new_in_correction(student):
+                    notes.append(NEW_TEXT)
                 student_items.append((student.student_id, f"{student.display_name} ({', '.join(notes)})"))
         current = self._current_correction_student()
         self._correction_student_dropdown.set_items(student_items, current.student_id if current else None)

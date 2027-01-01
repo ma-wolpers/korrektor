@@ -20,7 +20,9 @@ from collections.abc import Hashable
 
 import fitz
 
+from korrektor.adapters.gui.page_origin_texts import new_for_text, with_sign
 from korrektor.core.domain.models import StudentExam
+from korrektor.core.domain.page_origin import new_places
 from korrektor.infrastructure.pdf.student_page import student_page
 
 
@@ -52,19 +54,21 @@ class MainWindowCorrectionResultsViewMixin:
         """Entries of the "Seite" dropdown: ``(page, "Seite 3")``.
 
         On the Superseite with "(n von m)" where not all have the page; in the
-        single view with "(fehlt)" where the person's scan lacks it.
+        single view with "(fehlt)" where the person's scan lacks it, and with a dot
+        where the page came with a Nachscan (`with_sign`).
         """
         if not self._correction_in_results_step():
             return []
         students = self._results_correction_students()
         superpage, shown = self._results_superpage_var.get(), self._current_correction_student()
+        new = new_places(self._current_exam, shown) if shown is not None and not superpage else ()
         items: list[tuple[Hashable, str]] = []
         for page in range(1, max(self._results_page_limit(), 1) + 1):
             having = sum(1 for student in students if student.has_page(page))
             suffix = f" ({having} von {len(students)})" if superpage and having < len(students) else ""
             if not superpage and shown is not None and not shown.has_page(page):
                 suffix = " (fehlt)"
-            items.append((page, f"Seite {page}{suffix}"))
+            items.append((page, with_sign(f"Seite {page}{suffix}", page in new)))
         return items
 
     def _go_to_results_page(self, page: int) -> None:
@@ -123,6 +127,7 @@ class MainWindowCorrectionResultsViewMixin:
         self._render_correction_annotations()
         if superpage:
             count = "einer Person" if len(targets) == 1 else f"allen {len(targets)} Personen"
-            self._show_correction_notice(f"Superseite: Ein Klick fügt den Wert bei {count} mit Seite {page_number} ein.")
+            new = new_for_text(sum(page_number in new_places(self._current_exam, item) for item in targets))
+            self._show_correction_notice(f"Superseite: Ein Klick fügt den Wert bei {count} mit Seite {page_number} ein." + (f" · {new}" if new else ""))
         else:
             self._show_correction_notice(f"Ein Klick fügt den Wert nur bei {student.display_name} ein.")
