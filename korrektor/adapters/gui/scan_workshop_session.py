@@ -2,7 +2,8 @@
 
 The page model of one PDF (order, gaps for pages missing in the scan, edits) is
 `scan_workshop_state.PdfEditState`; this module adds what spans persons:
-navigation, Grundseiten and the Superseite. Pages that are not in the PDF (gaps,
+navigation, edits and the Superseite. Which page is which Grundseite, and the order that follows from it,
+is in `scan_workshop_session_slots`; pages that are not in the PDF (gaps,
 pages from a backup) are entered in `scan_workshop_session_pages`. Positions (``position``) are
 1-based places within ``order`` - with the gaps, a page of the exam sits at the
 same position for everyone.
@@ -12,15 +13,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from typing import Literal
 
 from korrektor.adapters.gui.scan_workshop_history import undo_step
 from korrektor.adapters.gui.scan_workshop_session_pages import ScanSessionPagesMixin
+from korrektor.adapters.gui.scan_workshop_session_slots import ScanSessionSlotsMixin
 from korrektor.adapters.gui.scan_workshop_state import PdfEditState, real_pages
 from korrektor.adapters.undo import UndoHistory
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.page_geometry import normalize_rotation
-from korrektor.core.domain.scan_page_order import NOTE_BLANK, MissingPage, PageKey, move_slot, place_slot_page
+from korrektor.core.domain.scan_page_order import NOTE_BLANK, MissingPage, PageKey
 from korrektor.infrastructure.imaging.scan_auto_adjust import AutoPagePlan
 from korrektor.infrastructure.pdf.page_editing import PageEdit
 
@@ -30,11 +31,8 @@ _FIELD_DIGITS = 6
 STATS_PAGE_LOCK = "Auswertungsseite zuerst entfernen (Auswertung → von der PDF entfernen)"
 """Lock reason of a person with an appended Auswertungsseite."""
 
-MoveProblem = Literal["no_target", "mixed_slots"]
-"""Why `ScanWorkshopSession.move_page` refuses: no such position (for everyone), or different Grundseiten in the Superseite."""
 
-
-class ScanWorkshopSession(ScanSessionPagesMixin):
+class ScanWorkshopSession(ScanSessionSlotsMixin, ScanSessionPagesMixin):
     """Pending Scan-Werkstatt edits for all students of an exam.
 
     Students with an appended Auswertungsseite (`stats_report_appended`)
@@ -56,7 +54,8 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
     the ids in their current order. The *number* shown to the user is the
     place in that order (`slot_number`), never stored - so moving a
     Grundseite renumbers all of them by itself. Every edit of a page that
-    is a Grundseite applies to that Grundseite of every unlocked person.
+    is a Grundseite applies to that Grundseite of every unlocked person. Once they
+    are known, Grundseiten and gaps stand in front of all other pages (`grundseiten_first`).
 
     Superseiten-Modus (``superpage``): the view overlays every person's page
     at the current position, and every edit applies to all of them. There
@@ -177,53 +176,6 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
         at_position = [(pdf, self.states[pdf].order[index : index + 1]) for pdf in self.pdfs if pdf not in self.locked]
         return [(pdf, page) for pdf, found in at_position for page in real_pages(found)]
 
-    def slot_at(self, pdf: str, original_page: PageKey) -> int | None:
-        """Id of the Grundseite that page is, ``None`` if it is none (or no Auto-Justierung ran)."""
-        return self.slot_of.get(pdf, {}).get(original_page)
-
-    def slot_number(self, pdf: str, original_page: PageKey) -> int | None:
-        """Number shown for that page ("GS k"): the 1-based place of its Grundseite in ``slot_order``."""
-        slot = self.slot_at(pdf, original_page)
-        return None if slot is None else self.slot_order.index(slot) + 1
-
-    def can_assign_slot(self) -> bool:
-        """True if the shown page can be given to a Grundseite: single page, person not locked, Grundseiten known."""
-        return bool(self.slot_order) and not self.superpage and not self.is_current_locked()
-
-    @undo_step("Grundseite zuordnen")
-    def assign_slot(self, slot: int | None) -> PageKey | None:
-        """Say which Grundseite the shown page is (``None`` = keine): from then on it is edited with that group, or alone.
-
-        Only the assignment changes - order, rotation and shift stay as they
-        are - and the page's review note goes, because a person decided. A
-        person has each Grundseite at most once, so another page of the same
-        person that was ``slot`` becomes "keine". If a gap was ``slot`` (e.g.
-        before a Nachscan), the page moves there and the gap disappears.
-
-        Returns:
-            The original page number that lost ``slot``, or the gap that was filled, else ``None``.
-        """
-        if not self.can_assign_slot():
-            return None
-        page = self.current_page
-        slots = self.slot_of.setdefault(self.current_pdf, {})
-        displaced = next((other for other, own in slots.items() if own == slot and other != page), None)
-        if displaced is not None:
-            del slots[displaced]
-        if isinstance(displaced, MissingPage):
-            self.current_state.fill_gap(displaced, page)
-            self.position = self.current_state.order.index(page) + 1
-        if slot is None:
-            slots.pop(page, None)
-        else:
-            slots[page] = slot
-        self.notes.get(self.current_pdf, {}).pop(page, None)
-        return displaced
-
-    def _slot_pages(self, slot: int) -> list[tuple[str, PageKey]]:
-        """``(pdf, page or gap)`` of a Grundseite for every unlocked person who has one for it, in exam order."""
-        return [(pdf, page) for pdf in self.pdfs if pdf not in self.locked for page, own in self.slot_of.get(pdf, {}).items() if own == slot]
-
     def _group(self) -> list[tuple[str, PageKey]]:
         """``(pdf, page or gap)`` that belong together now: the Superseite, the shown Grundseite of everyone, or the shown page alone.
 
@@ -248,59 +200,6 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
         """``value(edit)`` if it is the same for every target page (fields show it), else ``None`` ("verschieden" or no target)."""
         values = {round(value(edit), 6) for edit in self.target_edits()}
         return values.pop() if len(values) == 1 else None
-
-    def move_problem(self, delta: int) -> MoveProblem | None:
-        """Why `move_page` would refuse now; ``None`` if it moves (or if the person is locked, which the view explains)."""
-        return self._plan_move(delta)[1]
-
-    def _plan_move(self, delta: int) -> tuple[tuple[int, int] | None, MoveProblem | None]:
-        """``((slot, neighbour slot), None)`` if a whole Grundseite moves, ``(None, None)`` for a move by position, else the problem.
-
-        A Grundseite moves for everyone only past another Grundseite. Past a
-        page that is none (Zusatzblatt) just the shown page(s) change
-        places, because the order of the Grundseiten stays the same. In the
-        Superseite the pages at one position may be different Grundseiten
-        (someone lacks a page); there is no single right move then.
-        """
-        target = self.position + delta
-        pdfs = self.superpage_pdfs() if self.superpage else [self.current_pdf]
-        reaching = [pdf for pdf in pdfs if 1 <= target <= len(self.states[pdf].order)]
-        here = {self.slot_at(pdf, self.states[pdf].order[self.position - 1]) for pdf in pdfs}
-        there = {self.slot_at(pdf, self.states[pdf].order[target - 1]) for pdf in reaching}
-        if not reaching:
-            return None, "no_target"
-        if here == {None} or there == {None}:
-            return None, None if len(reaching) == len(pdfs) else "no_target"
-        if len(here) > 1 or len(there) > 1:
-            return None, "mixed_slots"
-        return (here.pop(), there.pop()), None
-
-    @undo_step("Umsortieren")
-    def move_page(self, delta: int) -> bool:
-        """Strg+↑/↓: move the page by ``delta`` places; the view follows the page.
-
-        Moving a Grundseite past another one moves it for every unlocked
-        person and renumbers the Grundseiten (`move_slot`,
-        `place_slot_page`); any other move changes only the shown page(s).
-        False (nothing changed) for a locked person or if `move_problem` names a reason.
-        """
-        slots, problem = self._plan_move(delta)
-        if problem is not None or (not self.superpage and self.is_current_locked()):
-            return False
-        target = self.position + delta
-        if slots is None:
-            for pdf in self.superpage_pdfs() if self.superpage else [self.current_pdf]:
-                order = self.states[pdf].order
-                order.insert(target - 1, order.pop(self.position - 1))
-            self.position = target
-            return True
-        shown = self.current_page if not self.superpage else None
-        self.slot_order = move_slot(self.slot_order, *slots, after=delta > 0)
-        for pdf, page in self._slot_pages(slots[0]):
-            state = self.states[pdf]
-            state.order = place_slot_page(state.order, self.slot_of[pdf], self.slot_order, page, after=delta > 0)
-        self.position = target if shown is None else self.current_state.order.index(shown) + 1
-        return True
 
     @undo_step("Löschen/Wiederherstellen")
     def toggle_delete(self) -> bool:
@@ -411,18 +310,6 @@ class ScanWorkshopSession(ScanSessionPagesMixin):
             changed.append(pdf)
         self.position = max(1, min(self.position, self.page_count_shown()))
         return changed
-
-    def carry_slots_from(self, applied: "ScanWorkshopSession") -> None:
-        """Take over the Grundseiten of a session whose edits were just written to the PDFs.
-
-        The written files hold exactly the kept pages and gaps in their new order,
-        so both orders match entry by entry. The review notes are not taken over: with
-        "Änderungen übernehmen" they count as checked.
-        """
-        self.slot_order = list(applied.slot_order)
-        for pdf, slots in applied.slot_of.items():
-            kept = applied.states[pdf].kept_order()
-            self.slot_of[pdf] = {new: slots[old] for old, new in zip(kept, self.states[pdf].order) if old in slots}
 
     def note_for(self, pdf: str, original_page: PageKey) -> str:
         """Review hint of the Auto-Justierung for that page ("" if none)."""

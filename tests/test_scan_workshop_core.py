@@ -1,5 +1,6 @@
 """Scan-Werkstatt core: page model (order/rotation/deletion), geometry and PDF output."""
 
+import random
 from pathlib import Path
 
 import fitz
@@ -10,6 +11,7 @@ from korrektor.adapters.gui.scan_workshop_state import PdfEditState
 from korrektor.adapters.gui.scan_workshop_texts import page_row
 from korrektor.core.domain.models import StudentExam
 from korrektor.core.domain.page_geometry import PageTransform, normalize_rotation, quarter_turns
+from korrektor.core.domain.scan_page_order import MissingPage, grundseiten_first
 from korrektor.infrastructure.imaging.scan_auto_adjust import AutoPagePlan
 from korrektor.infrastructure.pdf.page_editing import PageEdit, render_edited_page, source_transform, write_edited_pdf
 
@@ -408,12 +410,20 @@ def test_moving_a_grundseite_moves_it_for_everyone_and_renumbers():
     assert session.move_page(1) and session.states["c.pdf"].order == [1, 2, 3] and session.position == 3
 
 
-def test_moving_past_a_zusatzblatt_changes_only_this_person():
+def test_an_extra_sheet_never_changes_places_with_a_page_of_the_exam():
     session = _with_slots()
     session.position = 3
-    assert session.move_page(1) and session.states["a.pdf"].order == [2, 1, 4, 3] and session.position == 4
-    assert session.states["c.pdf"].order == [1, 2, 3] and session.slot_order == [1, 2, 3]
-    assert not session.move_page(1) and session.move_problem(1) == "no_target"
+    assert session.move_problem(1) == "extra_behind" and not session.move_page(1)
+    session.position = 4
+    assert session.move_problem(-1) == "extra_behind" and not session.move_page(-1)
+    assert session.states["a.pdf"].order == [2, 1, 3, 4] and session.move_problem(1) == "no_target"
+
+
+def test_extra_sheets_change_places_among_themselves_for_this_person_only():
+    session = ScanWorkshopSession([_student("a.pdf", 3), _student("b.pdf", 3)])
+    session.apply_auto_plan({pdf: _plan([1, 2, 3], slots={1: 1}) for pdf in ("a.pdf", "b.pdf")}, 1)
+    session.position = 3
+    assert session.move_page(-1) and session.states["a.pdf"].order == [1, 3, 2] and session.states["b.pdf"].order == [1, 2, 3]
 
 
 def test_superpage_moves_grundseiten_and_refuses_mixed_positions():
@@ -442,19 +452,65 @@ def test_grundseiten_survive_applying_with_the_new_page_numbers():
     assert fresh.changed_pdfs() == ["a.pdf", "b.pdf", "c.pdf"]
 
 
-def test_uncoupled_page_is_edited_alone_and_can_be_coupled_again():
+def _order(session, pdf: str) -> list[int | None]:
+    """Original pages in order, ``None`` for a gap."""
+    return [None if isinstance(page, MissingPage) else page for page in session.states[pdf].order]
+
+
+def test_an_uncoupled_page_goes_behind_the_exam_pages_and_leaves_a_gap():
     session = _with_slots()
     session.notes["a.pdf"] = {2: "unsicher"}
     assert session.assign_slot(None) is None and session.note_for("a.pdf", 2) == ""
+    assert _order(session, "a.pdf") == [None, 1, 3, 2, 4] and _numbers(session, "a.pdf") == [1, 2, 3, None, None]
+    assert session.current_page == 2  # the view follows the page
     session.rotate_by(2.0)
     assert session.states["a.pdf"].edit_for(2).rotation_deg == 3.0 and not session.states["c.pdf"].is_changed()
-    assert session.states["a.pdf"].order == [2, 1, 3, 4]  # only the assignment changed
 
-    session.position = 4  # the Zusatzblatt becomes GS 3; page 3 loses it (one page per Grundseite)
+    assert isinstance(session.assign_slot(1), MissingPage)  # back again: it fills its gap
+    assert _order(session, "a.pdf") == [2, 1, 3, 4] and session.position == 1
+
+
+def test_an_extra_sheet_takes_the_place_of_the_page_that_was_that_grundseite():
+    session = _with_slots()
+    session.position = 4
     assert session.assign_slot(3) == 3
-    assert _numbers(session, "a.pdf") == [None, 2, None, 3]
+    assert _order(session, "a.pdf") == [2, 1, 4, 3] and _numbers(session, "a.pdf") == [1, 2, 3, None] and session.position == 3
     session.rotate_by(1.0)
     assert session.states["a.pdf"].edit_for(4).rotation_deg == session.states["b.pdf"].edit_for(2).rotation_deg == 1.0
+
+
+def test_a_page_given_to_another_grundseite_leaves_a_gap_and_moves_nobody_else():
+    session = _with_slots()
+    session.student_index, session.position = 1, 2  # b: GS 1, GS 3 (no gap entered for GS 2)
+    assert session.assign_slot(2) is None
+    assert _order(session, "b.pdf") == [1, 2, None] and _numbers(session, "b.pdf") == [1, 2, 3]
+    assert session.states["a.pdf"].order == [2, 1, 3, 4]
+
+
+def test_a_gap_entered_before_an_extra_sheet_goes_to_the_exam_pages():
+    session = ScanWorkshopSession([_student("a.pdf", 3)])
+    session.apply_auto_plan({"a.pdf": _plan([1, 2, 3], slots={1: 1})}, 2)
+    session.position = 3
+    assert session.insert_missing() and _order(session, "a.pdf") == [1, None, 2, 3] and _numbers(session, "a.pdf") == [1, 2, None, None]
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_whatever_is_edited_the_exam_pages_stay_in_front(seed):
+    """Random moves, assignments, gaps, deletions, undo and redo: `grundseiten_first` holds for everyone, and no page gets lost."""
+    rng, session = random.Random(seed), _with_slots()
+    for _step in range(60):
+        session.student_index = rng.randrange(3)
+        session.position = rng.randint(1, len(session.current_state.order))
+        rng.choice([
+            lambda: session.move_page(rng.choice([-1, 1])), lambda: session.assign_slot(rng.choice([None, 1, 2, 3])),
+            session.insert_missing, session.toggle_delete, session.history.undo, session.history.redo,
+        ])()
+        for pdf, state in session.states.items():
+            slots = session.slot_of.get(pdf, {})
+            if pdf != "d.pdf" and session.slot_order:
+                assert state.order == grundseiten_first(state.order, slots), pdf
+            assert sorted(page for page in state.order if not isinstance(page, MissingPage)) == list(range(1, state.page_count + 1))
+            assert len(set(slots.values())) == len(slots) and set(slots) <= set(state.order)
 
 
 def test_grundseite_cannot_be_assigned_without_auto_correction_locked_or_in_the_superpage():

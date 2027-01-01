@@ -1,6 +1,10 @@
 # Development Log
 
 ## [Unreleased]
+- **Grundseiten immer vorn, Teil 2: Handarbeit (2027-01-01).**
+  - Neues Mixin `scan_workshop_session_slots.py` (Zuordnen, Umsortieren, Mitnehmen nach dem Übernehmen), herausgezogen aus `scan_workshop_session.py`.
+  - `move_page` lehnt das Tauschen über die Grenze ab (`MoveProblem` „extra_behind“, Text auch in der Einzelseite). `assign_slot` verschiebt jetzt auch: rein in `scan_page_insert.reassign_page`. Die verlassene Stelle wird eine Lücke, sonst rutschten alle folgenden Seiten dieser Person unter andere Bereiche. `PdfEditState.fill_gap` ist darin aufgegangen. `insert_missing` vor einem Zusatzblatt setzt die Lücke hinter die letzte Grundseite.
+  - Tests: `test_scan_workshop_core.py`, darunter zufällige Folgen aus Umsortieren, Zuordnen, Lücken, Löschen, Rückgängig und Wiederholen: `grundseiten_first` gilt nach jedem Schritt, keine Seite geht verloren.
 - **Grundseiten immer vorn, Teil 1: Auto-Justierung (2027-01-01, Nutzerentscheidung).**
   - Die Regel steht in `scan_page_order.grundseiten_first`. `plan_page_order` hielt sie schon ein, `insert_new_pages` („Nur neue Seiten“) ließ alte Zusatzblätter zwischen den Grundseiten.
   - Fehler beim Prüfen gefunden: Eine nicht erkannte alte Seite 2 bekam eine Lücke davor, die korrigierte Seite 3 rutschte auf Platz 4. Neu `assume_bound_pages`, vor `assign_scans`: Eine alte Seite mit Zeichen in einem **gemeinsamen** Bereich (`page_origin.bound_places`) ist die Grundseite, die an ihrer Stelle fehlt. Zeichen in eigenen Bereichen zählen nicht, die wandern mit dem Blatt. Fehlen dort mehrere Grundseiten und keine gehört genau auf diesen Platz, wird nichts geraten.

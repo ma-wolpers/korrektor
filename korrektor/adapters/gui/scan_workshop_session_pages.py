@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 from korrektor.adapters.gui.scan_workshop_history import undo_step
 from korrektor.core.domain.scan_page_insert import slot_for_gap
+from korrektor.core.domain.scan_page_order import is_exam_place
 from korrektor.infrastructure.pdf.page_editing import PageSource
 
 
@@ -23,13 +24,16 @@ class ScanSessionPagesMixin:
         """Einfg: enter a missing page before the shown one; the view then shows the gap.
 
         Where Grundseiten are known, the gap gets the one that is missing there
-        (`slot_for_gap`). False for a locked person and in the Superseite (it
+        (`slot_for_gap`), and before an extra sheet it goes behind the last Grundseite. False for a locked person and in the Superseite (it
         would be a gap for everyone).
         """
         if not self.can_change_page_set():
             return False
-        gap = self.current_state.insert_gap(self.position)
-        slot = slot_for_gap(self.current_state.order, self.slot_of.get(self.current_pdf, {}), self.slot_order, self.position - 1)
+        state, slots = self.current_state, self.slot_of.get(self.current_pdf, {})
+        if self.slot_order and not is_exam_place(self.current_page, slots):  # shown is an extra sheet: a gap belongs in front of all of them
+            self.position = sum(is_exam_place(page, slots) for page in state.order) + 1
+        gap = state.insert_gap(self.position)
+        slot = slot_for_gap(state.order, slots, self.slot_order, self.position - 1)
         if slot is not None:
             self.slot_of.setdefault(self.current_pdf, {})[gap] = slot
         return True

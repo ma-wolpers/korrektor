@@ -112,10 +112,11 @@ def page_row(
 
 
 MOVE_PROBLEM_TEXTS: dict[str, str] = {
+    "extra_behind": "Klausurseiten stehen immer vor den anderen Seiten. Gehört eine Seite dazu, wähle bei „Grundseite“ ihre Nummer.",
     "no_target": "Superseite: nicht verschoben - nicht jede Person hat die Zielposition",
     "mixed_slots": "Superseite: nicht verschoben - hier liegen verschiedene Grundseiten übereinander, bitte in der Einzelseite umsortieren",
 }
-"""Status text per `scan_workshop_session.MoveProblem` (Superseite only; the single page just stops at the end)."""
+"""Status text per `scan_workshop_session_slots.MoveProblem`; in the single page only for "extra_behind" (at the end it just stops)."""
 
 
 def slot_scope_text(number: int, persons: int) -> str:
@@ -145,11 +146,11 @@ def missing_page_text(position: int, *, for_everyone: bool = False) -> str:
 def slot_assigned_text(number: int | None, displaced_page: MissingPage | str | None) -> str:
     """Status text after the user changed a page's Grundseite; names the page (label) of this person that lost it, or the filled gap."""
     if number is None:
-        return "Seite gehört zu keiner Grundseite mehr - Änderungen gelten nur für sie"
+        return "Seite gehört zu keiner Grundseite mehr und steht jetzt hinter den Klausurseiten; an ihrer Stelle ist eine Lücke"
     text = f"Seite gehört jetzt zu Grundseite {number}"
     if isinstance(displaced_page, MissingPage):
         return f"{text} und füllt dort die Lücke"
-    return text if displaced_page is None else f"{text}; die bisherige (Original {displaced_page}) gehört zu keiner mehr"
+    return text if displaced_page is None else f"{text}; die bisherige (Original {displaced_page}) steht jetzt hinter den Klausurseiten"
 
 
 def moved_score_lines(

@@ -7,6 +7,7 @@ from tk_test_support import FOCUS_ONLY, build_pdf, pdf_texts, settle
 
 from korrektor.adapters.gui import dialog_services
 from korrektor.core.domain.models import ExamProject, StudentExam, utc_now_iso
+from korrektor.core.domain.scan_page_order import MissingPage
 from korrektor.infrastructure.imaging.scan_auto_adjust import AutoPagePlan
 from bw_gui.contracts.events import EventResult
 from bw_gui.runtime import combobox_selection
@@ -316,7 +317,16 @@ def test_grundseite_edits_reach_everyone_until_the_page_is_uncoupled(scan_window
 
     assert window._apply_scan_workshop()  # the assignment survives applying, with the new page numbers
     assert pdf_texts(folder / "b.pdf") == ["B 2", "B 1"]
-    assert window._scan_session.slot_of == {"a.pdf": {1: 2}, "b.pdf": {1: 2, 2: 1}}
+    assert window._scan_session.slot_of == {"a.pdf": {1: 2, MissingPage(2): 1}, "b.pdf": {1: 2, 2: 1}}
+    assert window._current_exam.students[0].missing_pages == (2,)  # the uncoupled page left a gap and stands behind it
+
+
+def test_the_status_line_says_why_an_extra_sheet_stays_behind_the_exam_pages(scan_window):
+    window, _folder = scan_window
+    _recognise_two_grundseiten(window)
+    window._scan_go_page(2)
+    window._scan_move_page(-1)
+    assert window._scan_session.states["a.pdf"].order == [1, 2, 3] and "Klausurseiten stehen immer vor" in window._status_var.get()
 
 
 @FOCUS_ONLY

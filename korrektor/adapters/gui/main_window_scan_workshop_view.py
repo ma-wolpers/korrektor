@@ -263,7 +263,7 @@ class MainWindowScanWorkshopViewMixin:
         session = self._scan_session
         problem = session.move_problem(delta)
         self._scan_after(session.move_page(delta), locked_message=True)
-        if problem is not None and session.superpage:
+        if problem is not None and (session.superpage or problem == "extra_behind"):
             self._status_var.set(MOVE_PROBLEM_TEXTS[problem])
 
     def _scan_toggle_delete(self) -> None:

@@ -24,6 +24,7 @@ from korrektor.core.domain.scan_page_order import (
     SlotAssignment,
     StudentPagePlan,
     grundseiten_first,
+    is_exam_place,
     sort_out_loose_pages,
 )
 
@@ -113,6 +114,39 @@ def insert_new_pages(
     rest, gone, notes = sort_out_loose_pages([finding for finding in findings if finding.original_page in new_pages], assignment)
     notes |= dict.fromkeys(assignment.assumed, NOTE_UNSURE)
     return StudentPagePlan(order=[*result, *rest, *gone], deleted=set(gone), slot_of=slot_of, notes=notes, copy_of=assignment.copy_of)
+
+
+def reassign_page(
+    order: Sequence[PageKey], slot_of: Mapping[PageKey, int], slot_order: Sequence[int], page: PageKey, slot: int | None, *, gap: MissingPage
+) -> tuple[list[PageKey], dict[PageKey, int], PageKey | None]:
+    """Give ``page`` of one person the Grundseite ``slot`` (``None`` = none) and put it where it then belongs.
+
+    The other exam pages keep their places: ``gap`` takes the place ``page`` leaves, and ``page`` the
+    place of the page or gap that was ``slot`` until now. Whatever is no Grundseite any more
+    goes directly behind the exam pages (`grundseiten_first`).
+
+    Returns:
+        ``(order, slot_of, displaced)``: the page or gap that was ``slot`` before; a gap is no longer in the order.
+    """
+    result, slots = list(order), dict(slot_of)
+    before = slots.pop(page, None)
+    if before is None:
+        result.remove(page)
+    else:
+        result[result.index(page)] = gap
+        slots[gap] = before
+    displaced = next((other for other, own in slots.items() if own == slot), None) if slot is not None else None
+    leaving = [page] if slot is None else []
+    if displaced is not None:
+        result[result.index(displaced)] = page
+        del slots[displaced]
+        leaving = [] if isinstance(displaced, MissingPage) else [displaced]
+    elif slot is not None:
+        result.insert(_place_of(slot, result, slots, slot_order), page)
+    if slot is not None:
+        slots[page] = slot
+    front = sum(is_exam_place(other, slots) for other in result)
+    return [*result[:front], *leaving, *result[front:]], slots, displaced
 
 
 def _place_of(slot: int, order: Sequence[PageKey], slot_of: Mapping[PageKey, int], slot_order: Sequence[int]) -> int:

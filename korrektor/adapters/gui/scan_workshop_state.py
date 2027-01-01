@@ -112,20 +112,18 @@ class PdfEditState:
         source = self.added.get(page)
         return str(page) if source is None else f"+{source.page_number}"
 
+    def new_gap(self) -> MissingPage:
+        """A gap that is not in the order yet, different from all others of this person."""
+        used = [page.key for page in (*self.initial, *self.order) if isinstance(page, MissingPage)]
+        return MissingPage(max(used, default=0) + 1)
+
     def insert_gap(self, position: int) -> MissingPage:
         """Insert a new gap at the 1-based ``position`` of ``order``; what was there moves one place back."""
-        used = [page.key for page in (*self.initial, *self.order) if isinstance(page, MissingPage)]
-        gap = MissingPage(max(used, default=0) + 1)
+        gap = self.new_gap()
         self.order.insert(position - 1, gap)
         return gap
 
     def remove_gap(self, gap: MissingPage) -> None:
         """Take a gap out again; the later pages move one place forward."""
         self.order.remove(gap)
-        self.edits.pop(gap, None)
-
-    def fill_gap(self, gap: MissingPage, page: PageKey) -> None:
-        """Put ``page`` where ``gap`` is; the gap disappears."""
-        self.order.remove(page)
-        self.order[self.order.index(gap)] = page
         self.edits.pop(gap, None)
