@@ -1,6 +1,7 @@
 # Development Log
 
 ## [Unreleased]
+- **Dezimalkomma in Formeln (2027-01-01, Nutzerfund).** mathtext setzt nach jedem `,` einen Abstand und nimmt nur den Dezimalpunkt aus. `formula_source.mathtext_source` übersetzt deshalb ein einzelnes Komma direkt zwischen Ziffern in `{,}` (`_DECIMAL_COMMA`); das gilt für Erwartungshorizont, Kommentare und Stempel. `STAMP_FORMAT_VERSION` bleibt: `pdf_mark_fingerprint` enthält den übersetzten Text, nur PDFs mit solchen Kommentaren bekommen einen neuen Abdruck. GRENZE(dezimalkomma): `(2,5)` gilt als Zahl, nicht als Punkt. Tests: `test_formula_source.py`, `test_formula_renderer.py`.
 - **„neu“ in der Korrektur (2027-01-01, Nutzerentscheidung: je Aufgabe, bis sie bewertet ist).**
   - Passungs-Check: „neu“ je Seite (Werkstatt: schützen?) endet mit dem ersten Zeichen auf der Seite. In der Korrektur teilen sich mehrere Aufgaben eine Seite, dort ist die Frage „muss diese Aufgabe noch angesehen werden?“. Neu `page_origin.new_task_regions` neben `new_places`, beide berechnet aus `added_pages`, kein gespeicherter Zustand.
   - Aufgabe auf alter und neuer Seite: Punkte und „Fertig“ können vom alten Teil stammen und beenden „neu“ dort nicht, nur ein Zeichen der Aufgabe auf der neuen Seite. GRENZE: ohne ein solches Zeichen bleibt der Hinweis.

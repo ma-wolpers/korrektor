@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Formeln: Kommazahlen stehen ohne Lücke.** „2,5“ wird in einer Formel jetzt als eine Zahl gesetzt, im Erwartungshorizont, in Kommentaren und im PDF. Aufzählungen wie „1,2,3“ und ein Komma mit Leerzeichen („(2, 5)“) behalten ihren Abstand. PDFs mit betroffenen Kommentaren werden neu geschrieben.
 - **Korrektur: Was mit einem Nachscan dazukam, ist gekennzeichnet, bis du es bewertet hast.**
   - Neben der Überschrift des Bereichs steht „● neu“. Die Auswahl „Abgabe“ nennt es bei der Person, die Auswahl „Aufgabe“ zählt mit: „2B (2 P.) · ● 3“ heißt, dass 2B bei drei Personen noch neu ist.
   - Das gilt je Person und Aufgabe. Sobald dort ein Zeichen, Punkte, ein Häkchen oder „Fertig“ steht, verschwindet es; andere Aufgaben auf derselben Seite bleiben neu. Strg+Z bringt es zurück.

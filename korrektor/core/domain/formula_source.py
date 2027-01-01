@@ -3,7 +3,7 @@ r"""LaTeX formulas as matplotlib's mathtext writes them (pure) - the one formula
 Formulas come from the Blattwerk exam (Erwartungshorizont) and from comments the
 teacher types. Both are set by matplotlib's mathtext, which knows less LaTeX than
 Blattwerk's MathJax. ``mathtext_source`` translates the common differences
-(``\le``, ``\tfrac``, ``\frac12``, ``\sqrt2``, ``\bigl`` …) for one formula,
+(``\le``, ``\tfrac``, ``\frac12``, ``\sqrt2``, ``\bigl`` …) and the German decimal comma (``2,5``) for one formula,
 ``mathtext_comment`` for every formula in a text.
 
 ``pdf_mark_fingerprint`` uses the translation too: a comment that is drawn
@@ -11,6 +11,9 @@ differently because of it gets a new digest, so its PDF is written again.
 
 GRENZE: environments (``\begin{…}``: matrices, aligned) and rare commands do not
 exist in mathtext; they pass through unchanged and the renderers show the source.
+
+GRENZE(dezimalkomma): ``(2,5)`` can be a number or a point; it is read as the number.
+A list or point keeps its gap when typed with a space (``(2, 5)``) or ``;``/``|``.
 """
 
 from __future__ import annotations
@@ -23,6 +26,8 @@ _COMMAND = re.compile(r"\\[A-Za-z]+")
 _TOKEN = re.compile(r"\\[A-Za-z]+|\\.|.")
 _SHORT_FRACTION = re.compile(r"(\\[dt]?frac)\s*([0-9A-Za-z])\s*([0-9A-Za-z])")
 _SHORT_ROOT = re.compile(r"\\sqrt\s*([0-9A-Za-z])")
+_DECIMAL_COMMA = re.compile(r"(?<![0-9_^])(?<![0-9],)([0-9]+),([0-9]+)(?![0-9]|,[0-9])")
+r"""One comma directly between digits; not a list (``1,2,3``) and not after an index or exponent (``x_1,2``)."""
 _MATHTEXT_COMMANDS = {
     r"\le": r"\leq",
     r"\ge": r"\geq",
@@ -44,7 +49,8 @@ def mathtext_source(source: str) -> str:
     r"""One formula as one mathtext expression ``$…$``.
 
     Strips the delimiters, joins lines, translates the commands of
-    ``_MATHTEXT_COMMANDS`` and the short forms ``\frac12`` and ``\sqrt2``. In a
+    ``_MATHTEXT_COMMANDS`` and the short forms ``\frac12`` and ``\sqrt2``. A decimal
+    comma becomes ``{,}``, because mathtext sets a gap after a plain comma. In a
     ``$$`` formula the outermost fractions become ``\dfrac``; one inside braces
     (exponent, root, another fraction) and ``\tfrac`` stay small, as in LaTeX.
 
@@ -62,6 +68,7 @@ def mathtext_source(source: str) -> str:
         text = text[1:-1]
     text = _SHORT_FRACTION.sub(r"\1{\2}{\3}", _LINE_BREAK.sub(" ", text))
     text = _SHORT_ROOT.sub(r"\\sqrt{\1}", text)
+    text = _DECIMAL_COMMA.sub(r"\1{,}\2", text)
     if display:  # before the translation, which turns \tfrac into \frac
         text = _with_large_fractions(text)
     return f"${_COMMAND.sub(lambda match: _MATHTEXT_COMMANDS.get(match[0], match[0]), text)}$"

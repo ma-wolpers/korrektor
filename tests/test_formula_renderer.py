@@ -31,6 +31,12 @@ def test_what_cannot_be_set_gives_no_picture(source):
     assert render_formula(source, 13.3, BLACK) is None
 
 
+def test_a_decimal_comma_leaves_no_gap():
+    number = render_formula("$2,5$", 40.0, BLACK)
+    assert number.width_px == pytest.approx(render_formula("$2.5$", 40.0, BLACK).width_px, abs=1)
+    assert number.width_px < render_formula("$2, 5$", 40.0, BLACK).width_px - 3
+
+
 def test_depth_is_the_part_below_the_baseline():
     assert render_formula("$x$", 40.0, BLACK).depth_px in (0, 1)
     assert render_formula(r"$\frac{1}{2}$", 40.0, BLACK).depth_px > 5
