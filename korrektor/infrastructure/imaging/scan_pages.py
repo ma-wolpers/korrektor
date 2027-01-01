@@ -42,6 +42,7 @@ class ScannedPage:
     twice, once per scan. ``fixed``: stays exactly as it lies ("Nur neue Seiten"), so it is
     compared only the way it is and never turned. ``lean`` is the measured deskew angle of
     every page, ``skew`` the one that is corrected (0 for a fixed page). ``marked``: carries correction marks.
+    ``assumed``: is a Grundseite only because of its place, its print was not found; never used to measure where others belong.
     """
 
     pdf: str
@@ -53,6 +54,7 @@ class ScannedPage:
     skew: float = 0.0
     lean: float = 0.0
     marked: bool = False
+    assumed: bool = False
     new: bool = False
     fixed: bool = False
     quarter: float = 0.0

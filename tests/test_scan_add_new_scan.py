@@ -8,11 +8,14 @@ from pathlib import Path
 import fitz
 import pytest
 
+from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition
 from korrektor.core.domain.page_geometry import PageTransform
+from korrektor.core.domain.page_origin import bound_places, marked_places, new_places, pdf_pages
+from korrektor.core.domain.page_remap import PdfPagePlan, remap_exam
 from korrektor.core.domain.scan_page_order import MissingPage
 from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, ScanSource, run_auto_adjust
 from korrektor.infrastructure.pdf.page_editing import PageEdit, edit_transform
-from tests.scan_fixtures import MM, image_pdf, other_scanner, render_gray, scan_image, scribble, template_pdf
+from tests.scan_fixtures import MM, grid_image, image_pdf, other_scanner, render_gray, scan_image, scribble, template_pdf, write_lines
 
 _PAGES = 4
 _OLD_SHIFT = (3.0, 2.0)
@@ -98,3 +101,38 @@ def test_without_the_switch_all_pages_are_adjusted_but_the_old_one_stays_the_gru
     assert result.slot_count == _PAGES and a.order == [1, 2, 5, 6, 3, 4] and b.order == [1, 4, 2, 6, 3, 5]
     assert a.copy_of == {3: 1, 4: 2} and a.notes == {}
     assert a.edits[1].offset_x_pt == pytest.approx(-_OLD_SHIFT[0] * MM, abs=0.6 * MM)
+
+
+def test_an_old_extra_sheet_between_goes_behind_with_its_own_bereich_and_mark(tmp_path):
+    """Anna: page 1, an extra sheet with a Bereich and a mark of its own, page 2; page 3 comes with the Nachscan. Nothing is lost."""
+    template = template_pdf(tmp_path / "vorlage.pdf", pages=3)
+    with fitz.open(template) as document:
+        printed = [scribble(render_gray(document, page), seed=page) for page in (1, 2, 3)]
+    sheet = write_lines(grid_image(written=False), seed=7, lines=12)
+    path = image_pdf(tmp_path / "a.pdf", [printed[0], sheet, printed[1], other_scanner(printed[2])])
+    student = StudentExam("a", "Anna", "a.pdf", 4, added_pages=(4,))
+    own = RegionAssignment("own", "a.pdf", 2, RegionBox(50.0, 50.0, 300.0, 300.0), ["1A"], ["A"])
+    mark = PdfAnnotation("m", "a.pdf", 2, "symbol", "✓", "#ff0000", 100.0, 200.0, task_code="1A", region_id="own")
+    exam = ExamProject("e", "Mathe", str(tmp_path), "", "", 4, students=[student], regions=[own], tasks=[TaskDefinition("1A", "1A", 2.0)], pdf_annotations=[mark])
+    source = ScanSource(
+        "a.pdf", path, new_pages=pdf_pages(student, new_places(exam, student)), marked_pages=pdf_pages(student, marked_places(exam, student)),
+        bound_pages=pdf_pages(student, bound_places(exam, student)), order=(1, 2, 3, 4),
+    )
+    plan = _run([source], template, only_new=True).plans["a.pdf"]
+    assert plan.order == [1, 3, 4, 2] and not {1, 2, 3} & set(plan.edits)
+    places = {page: place for place, page in enumerate(plan.order, start=1)}
+    after = remap_exam(exam, {"a.pdf": PdfPagePlan(places, {page: PageTransform(595.0, 842.0, 0.0) for page in places}, 4)})
+    assert after.dropped == () and after.exam.regions[0].page_number == 4
+    assert [(item.page_number, item.x, item.y, item.region_id) for item in after.exam.pdf_annotations] == [(4, 100.0, 200.0, "own")]
+
+
+def test_only_marks_in_shared_bereiche_bind_a_page_to_its_place():
+    student = StudentExam("a", "Anna", "a.pdf", 4)
+    regions = [RegionAssignment("all", "", 2, RegionBox(0, 0, 9, 9), ["1A"], ["A"]), RegionAssignment("own", "a.pdf", 3, RegionBox(0, 0, 9, 9), ["1A"], ["B"])]
+
+    def mark(place: int, region_id: str, page_level: bool = False) -> PdfAnnotation:
+        return PdfAnnotation(f"m{place}", "a.pdf", place, "symbol", "✓", "#ff0000", 1.0, 1.0, region_id=region_id, page_level=page_level)
+
+    marks = [mark(1, "", page_level=True), mark(2, "all"), mark(3, "own"), mark(4, "")]
+    exam = ExamProject("e", "Mathe", "x", "", "", 4, students=[student], regions=regions, pdf_annotations=marks)
+    assert bound_places(exam, student) == {2, 4} and marked_places(exam, student) == {1, 2, 3, 4}

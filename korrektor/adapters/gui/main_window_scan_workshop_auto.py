@@ -15,7 +15,7 @@ from pathlib import Path
 from korrektor.adapters.gui.dialog_services import choicedialog, filedialog, messagebox
 from korrektor.adapters.gui.listing_texts import bullet_listing
 from korrektor.adapters.gui.sliced_run import SlicedRun
-from korrektor.core.domain.page_origin import marked_places, pdf_pages
+from korrektor.core.domain.page_origin import bound_places, marked_places, pdf_pages
 from korrektor.infrastructure.imaging.analysis_progress import Progress
 from korrektor.infrastructure.imaging.scan_auto_adjust import AutoResult, ScanSource, run_auto_adjust
 from korrektor.infrastructure.repositories.template_copies import stored_template
@@ -107,7 +107,8 @@ class MainWindowScanWorkshopAutoMixin:
         student = next(item for item in self._current_exam.students if item.pdf_filename == pdf)
         return ScanSource(
             pdf, folder / pdf, new_pages=session.new_pages.get(pdf, frozenset()),
-            marked_pages=pdf_pages(student, marked_places(self._current_exam, student)), order=session.states[pdf].initial,
+            marked_pages=pdf_pages(student, marked_places(self._current_exam, student)),
+            bound_pages=pdf_pages(student, bound_places(self._current_exam, student)), order=session.states[pdf].initial,
         )
 
     def _show_scan_auto_progress(self, progress: Progress) -> None:
@@ -153,7 +154,7 @@ def auto_adjust_question(*, only_new: bool, has_new: bool) -> str:
     if only_new:
         what = (
             "Korrektor ordnet nur die neuen Seiten ein: Er erkennt ihre Grundseite, setzt sie an die richtige Stelle, dreht sie gerade "
-            "und legt sie genau dorthin, wo die alten Seiten liegen. Alte Seiten bleiben, wie sie sind; nur Lücken für fehlende Seiten kommen dazu. "
+            "und legt sie genau dorthin, wo die alten Seiten liegen. Alte Seiten bleiben, wie sie sind; nur Lücken für fehlende Seiten kommen dazu, und Zusatzblätter stehen danach hinter den Klausurseiten. "
             "Ist eine neue Seite sicher dasselbe Blatt wie eine alte, wird sie zum Löschen vorgemerkt."
         )
     else:

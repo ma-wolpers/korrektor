@@ -17,7 +17,9 @@ without images, so the rules are easy to read and to test:
 2. `consensus_slot_order`: the order of the Grundseiten - the template order,
    or without template a pairwise majority vote over all persons;
    `unsure_neighbours` names the places nobody's pages can prove.
-3. `plan_page_order`: Grundseiten in that order, a gap (`MissingPage`) for
+3. `grundseiten_first`: in every order the Grundseiten (and gaps) come first and all
+   other pages behind them, so place k is the same page of the exam for everyone.
+   `plan_page_order`: Grundseiten in their order, a gap (`MissingPage`) for
    each one the person lacks, then pages without
    Grundseite in their original order, white pages last (deleted).
 
@@ -97,12 +99,14 @@ class SlotAssignment:
 
     ``rival_of``: for every "doppelt?" page the page that is its Grundseite instead.
     ``copy_of``: pages that are certainly a second scan of the same sheet, with the page to keep (`drop_copies`).
+    ``assumed``: pages that have their Grundseite only because of their place (`scan_page_insert.assume_bound_pages`).
     """
 
     slot_of: dict[int, int] = field(default_factory=dict)
     notes: dict[int, str] = field(default_factory=dict)
     rival_of: dict[int, int] = field(default_factory=dict)
     copy_of: dict[int, int] = field(default_factory=dict)
+    assumed: set[int] = field(default_factory=set)
 
     def holder_of(self, page: int) -> int:
         """The page that is the Grundseite ``page`` lost, also if it lost to a page that lost itself (two scans)."""
@@ -212,6 +216,7 @@ def assign_scans(scans: Sequence[SlotAssignment]) -> SlotAssignment:
         page_of = {slot: page for page, slot in result.slot_of.items()}
         result.notes |= scan.notes
         result.rival_of |= scan.rival_of
+        result.assumed |= scan.assumed
         for page, slot in scan.slot_of.items():
             if slot in page_of:
                 result.notes[page] = NOTE_DUPLICATE
@@ -318,6 +323,21 @@ def sort_out_loose_pages(findings: Sequence[PageFinding], assignment: SlotAssign
         if noted:
             notes[page] = noted
     return rest, gone, notes
+
+
+def grundseiten_first(order: Sequence[PageKey], slot_of: Mapping[PageKey, int]) -> list[PageKey]:
+    """``order`` with Grundseiten and gaps in front and all other pages behind them; within both groups nothing changes.
+
+    The one rule about extra sheets (user decision 2027-01-01): an extra sheet between
+    Grundseiten would push the later ones of that person under the shared Bereiche of other pages.
+    """
+    front = [page for page in order if is_exam_place(page, slot_of)]
+    return front + [page for page in order if not is_exam_place(page, slot_of)]
+
+
+def is_exam_place(page: PageKey, slot_of: Mapping[PageKey, int]) -> bool:
+    """Whether ``page`` belongs to the front part of `grundseiten_first`: a Grundseite or a gap."""
+    return isinstance(page, MissingPage) or page in slot_of
 
 
 def plan_page_order(findings: Sequence[PageFinding], assignment: SlotAssignment, slot_order: Sequence[int]) -> StudentPagePlan:

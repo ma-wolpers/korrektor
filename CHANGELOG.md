@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Scan-Werkstatt: Klausurseiten stehen immer vorn, Zusatzblätter dahinter.** So ist Platz 2 bei allen dieselbe Klausurseite, und die gemeinsamen Bereiche passen. Das gilt jetzt auch für „Nur neue Seiten“; ein altes Zusatzblatt rückt samt seinen Bereichen und Zeichen nach hinten.
+  - Behoben: Erkannte die Auto-Justierung eine korrigierte Seite nicht, setzte sie davor eine Lücke, und die folgenden Seiten rutschten einen Platz weiter. Jetzt bleibt eine solche Seite an ihrem Platz und trägt den Hinweis „unsicher“.
 - **Scan-Werkstatt: Die Prozentanzeige der Auto-Justierung läuft gleichmäßig.** Sie blieb bei der Suche nach Dopplungen minutenlang stehen und sprang danach ans Ende. Jetzt richtet sie sich danach, wie lange die Schritte wirklich dauern, und nennt auch „Dopplungen prüfen“ und „Ränder prüfen“.
 - **Scan-Werkstatt: Keine falsche Warnung mehr beim Nachladen fehlender Seiten.** „Bei diesen Personen liegen Seiten danach unter anderen Bereichen“ kam auch, wenn eine neue Seite nur eine Lücke füllte. Die Warnung kommt jetzt nur noch, wenn unter einem Bereich mit eingetragenen Punkten danach eine andere Seite liegt als vorher. Sie nennt Seite und Aufgabe, zum Beispiel „Anna: Seite 2 wird Seite 3 (Aufgabe 2A)“.
 - **Scan-Werkstatt: Einen vollständigen Scan in eine teilkorrigierte Klausur nachladen.** Fehlten im ersten Scan Seiten, teilst du den neuen Gesamtscan mit „Klausur → Sammel-PDF in diese Klausur aufteilen…“ auf dieselben Namen auf. Was du schon korrigiert hast, bleibt.

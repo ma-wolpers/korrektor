@@ -35,7 +35,7 @@ from dataclasses import KW_ONLY, dataclass, field, replace
 from pathlib import Path
 
 from korrektor.core.domain.page_geometry import normalize_rotation
-from korrektor.core.domain.scan_page_insert import insert_new_pages
+from korrektor.core.domain.scan_page_insert import assume_bound_pages, insert_new_pages
 from korrektor.core.domain.scan_page_order import (
     NOTE_EDGE,
     MatchThresholds,
@@ -82,8 +82,8 @@ _MM = 72.0 / 25.4
 class ScanSource:
     """One person's PDF to analyse, page numbers as in the PDF.
 
-    ``new_pages``: pages that count as new, ``marked_pages``: those with correction marks
-    (both from `core/domain/page_origin.py`). ``order``: the
+    ``new_pages``: pages that count as new, ``marked_pages``: those with correction marks,
+    ``bound_pages``: with marks in shared Bereiche (all from `core/domain/page_origin.py`). ``order``: the
     saved order with the known gaps, needed for "Nur neue Seiten"; empty = the PDF as it is.
     """
 
@@ -92,6 +92,7 @@ class ScanSource:
     _: KW_ONLY
     new_pages: frozenset[int] = frozenset()
     marked_pages: frozenset[int] = frozenset()
+    bound_pages: frozenset[int] = frozenset()
     order: tuple[PageKey, ...] = ()
 
 
@@ -271,7 +272,12 @@ def run_auto_adjust(
     meter.begin("Grundseiten erkennen", guess.match, guess.copies + guess.place + guess.finish)
     yield from meter.follow(_match_pages(every_page, references, with_template))
 
-    assignments, order_votes = _assign(pages, _thresholds(with_template))
+    scans, order_votes = _assign(sources, pages, _thresholds(with_template))
+    slot_order = consensus_slot_order(order_votes, len(references), template_order=with_template)
+    if only_new:
+        for source in sources:
+            _keep_bound_pages(source, pages[source.pdf], scans[source.pdf][0], slot_order)
+    assignments = {pdf: assign_scans(both) for pdf, both in scans.items()}
     shown = {(pdf, page): slot for pdf, assignment in assignments.items() for page, slot in assignment.shown_slots().items()}
     if not with_template:
         _fix_upside_down_slots(every_page, shown, references)
@@ -284,7 +290,6 @@ def run_auto_adjust(
     meter.begin("Dopplungen prüfen", copy_cost, place_cost + guess.finish)
     yield from meter.follow(_drop_second_copies(pairs, assignments, copy_cost))
     slot_of = _slots(assignments)
-    slot_order = consensus_slot_order(order_votes, len(references), template_order=with_template)
     number_of = {slot: place for place, slot in enumerate(slot_order, start=1)}
     result = AutoResult(slot_count=len(references), used_template=with_template, only_new=only_new)
     if only_new:
@@ -334,16 +339,26 @@ def _drop_second_copies(
             yield done / total_cost
 
 
-def _assign(pages: Mapping[str, Sequence[ScannedPage]], limits: MatchThresholds) -> tuple[dict[str, SlotAssignment], list[dict[int, int]]]:
-    """Grundseite of every page, per person (`assign_scans`: old scan first), and what each single scan says about their order."""
-    assignments, order_votes = {}, []
-    for pdf, scanned in pages.items():
-        scans = [
-            assign_slots([PageFinding(p.page, p.blank, False, p.scores, p.printed) for p in scanned if p.new == new], limits) for new in (False, True)
+def _assign(
+    sources: Sequence[ScanSource], pages: Mapping[str, Sequence[ScannedPage]], limits: MatchThresholds
+) -> tuple[dict[str, list[SlotAssignment]], list[dict[int, int]]]:
+    """Grundseite of every page, per person and scan (old, new), and what each scan says about their order."""
+    scans = {
+        source.pdf: [
+            assign_slots([PageFinding(p.page, p.blank, False, p.scores, p.printed) for p in pages[source.pdf] if p.new == new], limits)
+            for new in (False, True)
         ]
-        assignments[pdf] = assign_scans(scans)
-        order_votes += [dict(scan.slot_of) for scan in scans if scan.slot_of]
-    return assignments, order_votes
+        for source in sources
+    }
+    return scans, [dict(scan.slot_of) for both in scans.values() for scan in both if scan.slot_of]
+
+
+def _keep_bound_pages(source: ScanSource, pages: Sequence[ScannedPage], old_scan: SlotAssignment, slot_order: Sequence[int]) -> None:
+    """Old pages that were corrected as an exam page stay one (`assume_bound_pages`); ``ScannedPage.assumed`` tells the later steps."""
+    order = [page for page in source.order if page not in source.new_pages]
+    assume_bound_pages(old_scan, order, source.bound_pages, slot_order)
+    for page in pages:
+        page.assumed = page.page in old_scan.assumed
 
 
 def _auto_plan(

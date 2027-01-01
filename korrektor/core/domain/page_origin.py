@@ -18,6 +18,16 @@ def marked_places(exam: ExamProject, student: StudentExam) -> frozenset[int]:
     return frozenset(mark.page_number for mark in exam.pdf_annotations if mark.student_pdf == student.pdf_filename)
 
 
+def bound_places(exam: ExamProject, student: StudentExam) -> frozenset[int]:
+    """Places of ``student`` with a mark in a shared Bereich (Superseiten-Bereich): such a page cannot leave its place without losing the mark."""
+    shared = {region.region_id for region in exam.regions if not region.student_pdf}
+    return frozenset(
+        mark.page_number
+        for mark in exam.pdf_annotations
+        if mark.student_pdf == student.pdf_filename and not mark.page_level and (mark.region_id in shared or not mark.region_id)
+    )
+
+
 def new_places(exam: ExamProject, student: StudentExam) -> frozenset[int]:
     """Places of ``student`` whose page is new (see module docstring); empty as long as nothing was added."""
     return frozenset(student.added_pages) - marked_places(exam, student)

@@ -3,11 +3,12 @@
 from korrektor.core.domain.models import ExamProject, PdfAnnotation, RegionAssignment, RegionBox, StudentExam, TaskDefinition
 from korrektor.core.domain.page_geometry import PageTransform
 from korrektor.core.domain.page_remap import PdfPagePlan, remap_exam
-from korrektor.core.domain.scan_page_insert import insert_new_pages, slot_for_gap
+from korrektor.core.domain.scan_page_insert import assume_bound_pages, insert_new_pages, slot_for_gap
 from korrektor.core.domain.scan_page_order import (
     NOTE_BLANK,
     NOTE_DUPLICATE,
     NOTE_UNMATCHED,
+    NOTE_UNSURE,
     MatchThresholds,
     MissingPage,
     PageFinding,
@@ -32,7 +33,7 @@ def test_a_new_page_fills_the_gap_of_its_grundseite_and_old_ones_stay():
     assert plan.order == [1, 4, 2, 3] and plan.slot_of == {1: 0, 4: 1, 2: 2, 3: 3} and plan.notes == {} and plan.deleted == set()
 
 
-def test_without_a_gap_it_goes_behind_the_previous_grundseite_and_an_extra_sheet_stays_where_it_is():
+def test_without_a_gap_it_goes_behind_the_previous_grundseite_and_an_extra_sheet_stays_behind():
     """Page 3 is an extra sheet at the end; the new pages are Grundseite 2 and 4, Grundseite 5 is nowhere."""
     plan = insert_new_pages((1, 2, 3, 4, 5), {4, 5}, _findings(5), SlotAssignment({1: 0, 2: 2, 4: 3, 5: 1}), [0, 1, 2, 3, 4])
     assert plan.order == [1, 5, 2, 4, _GAP(1), 3] and plan.slot_of[_GAP(1)] == 4
@@ -50,10 +51,43 @@ def test_two_saved_gaps_in_a_row_are_two_different_grundseiten():
     assert plan.order == [1, 3, _GAP(3), 2] and plan.slot_of[_GAP(3)] == 2
 
 
+def test_old_extra_sheets_go_behind_the_grundseiten():
+    """Extra sheets 1, 3 and 5 (in front, between, behind): the places belong to the exam pages."""
+    plan = insert_new_pages((1, 2, 3, 4, 5, 6), {6}, _findings(6), SlotAssignment({2: 0, 4: 1, 6: 2}), [0, 1, 2])
+    assert plan.order == [2, 4, 6, 1, 3, 5] and plan.notes == {} and plan.deleted == set()
+
+
+def _assumed(order, slots: dict[int, int], bound: set[int], count: int) -> SlotAssignment:
+    assignment = SlotAssignment(dict(slots), {2: NOTE_DUPLICATE}, {2: 1})
+    assume_bound_pages(assignment, order, bound, list(range(count)))
+    return assignment
+
+
+def test_an_unrecognised_page_with_shared_marks_keeps_its_place_and_the_later_pages_too():
+    """Page 2 has hardly any print: a gap before it pushed the corrected page 3 to place 4."""
+    assignment = _assumed((1, 2, 3), {1: 0, 3: 2}, {2}, 3)
+    assert assignment.slot_of == {1: 0, 2: 1, 3: 2} and assignment.assumed == {2} and assignment.rival_of == {}
+    plan = insert_new_pages((1, 2, 3), set(), _findings(3), assignment, [0, 1, 2])
+    assert plan.order == [1, 2, 3] and plan.notes == {2: NOTE_UNSURE}
+
+
+def test_an_extra_sheet_without_shared_marks_is_no_exam_page_but_moves_nobody_either():
+    assignment = _assumed((1, 2, 3), {1: 0, 3: 2}, set(), 3)
+    assert assignment.slot_of == {1: 0, 3: 2}
+    assert insert_new_pages((1, 2, 3), set(), _findings(3), assignment, [0, 1, 2]).order == [1, _GAP(1), 3, 2]
+
+
+def test_which_page_it_is_follows_from_its_place_or_stays_open():
+    assert _assumed((1, 2, 3), {1: 0, 3: 3}, {2}, 4).slot_of[2] == 1  # Grundseite 2 and 3 are missing, it lies on place 2
+    assert _assumed((1, _GAP(2), 2, 3), {1: 0, 3: 3}, {2}, 4).slot_of[2] == 2  # the gap is the other one
+    assert 4 not in _assumed((1, 2, 3, 4), {1: 0, 2: 1, 3: 2}, {4}, 3).slot_of  # nothing is missing
+    assert 2 not in _assumed((1, 2), {1: 2}, {2}, 5).slot_of  # Grundseite 4 or 5? It lies on neither place
+
+
 def test_white_old_pages_stay_white_new_ones_go_and_only_new_pages_get_hints():
     assignment = SlotAssignment({1: 0}, {4: NOTE_DUPLICATE, 2: NOTE_DUPLICATE}, {4: 1})
     plan = insert_new_pages((1, 2, 3, 4, 5, 6), {4, 5, 6}, _findings(6, blank={3, 5}), assignment, [0])
-    assert plan.order == [1, 2, 3, 4, 6, 5] and plan.deleted == {5}
+    assert plan.order == [1, 2, 3, 4, 6, 5] and plan.deleted == {5}  # 2 and 3 are behind Grundseite 1 already
     assert plan.notes == {4: NOTE_DUPLICATE, 5: NOTE_BLANK, 6: NOTE_UNMATCHED}
 
 

@@ -125,7 +125,7 @@ def _works(pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int], referenc
 
 def _work_for(pages: Sequence[ScannedPage], slot_of: Mapping[PageId, int], slot: int, reference: Reference, with_template: bool) -> _SlotWork:
     """The pages of Grundseite ``slot``, sorted by what is to do with them."""
-    members = [page for page in pages if slot_of.get((page.pdf, page.page)) == slot]
+    members = [page for page in pages if slot_of.get((page.pdf, page.page)) == slot and not page.assumed]
     return _SlotWork(
         reference.raster, members, moving=[page for page in members if not page.fixed],
         fixed=[page for page in members if page.fixed][: tuning.FIXED_PAGES_MEASURED], median=not with_template and len(members) > 2,
